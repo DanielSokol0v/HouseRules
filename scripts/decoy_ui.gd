@@ -102,7 +102,7 @@ func _cast(id: int) -> void:
 	if d.left > d.pub.opt.vote: Snd.play("no", -8.0); return
 	d._vote.rpc_id(1, id)
 func _verdict() -> void:
-	var r: Dictionary = d.pub.verdict; var v := _card(620, Color("b8323f")); v.get_parent().offset_top -= 210; v.get_parent().offset_bottom -= 210; _line(v, "Изгнан артист: %s" % _who(r.who)[0] if r.who else "Никто не изгнан", 32, UI.GOLD, 900)
+	var r: Dictionary = d.pub.verdict; var v := _card(620, Color("b8323f")); v.get_parent().offset_top -= 262; v.get_parent().offset_bottom -= 262; _line(v, "Изгнан артист: %s" % _who(r.who)[0] if r.who else "Никто не изгнан", 32, UI.GOLD, 900)
 	if r.evil >= 0: _line(v, "Это был подменыш!" if r.evil else "Это был свой.", 24, Color("ff7a80") if r.evil else Color("8dffb0"), 800)
 	for t: int in r.tally: _line(v, "%s: %s" % [_who(t)[0] if t else "Воздержались", ", ".join(r.tally[t].map(func(i: int) -> String: return _who(i)[0]))], 16, Color(1, 1, 1, 0.8), 600)
 func _over() -> void:

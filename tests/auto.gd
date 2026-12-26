@@ -133,6 +133,8 @@ func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подм
 		"play":
 			if _dt < 1.5: return
 			_dt = randf_range(-0.6, 0.0) if arg("slow") == "" else -float(arg("slow"))
+			if has("mob") and has("host") and c.me_alive() and c.bell_cool <= 0.0 and not c.pub.bodies: _to(p, c.spot("bell"), "bell"); await get_tree().create_timer(0.6).timeout; c._bell.rpc_id(1); return
+			if has("mob") and c.evil: return
 			if c.evil and c.me_alive():
 				if c.sab_cool <= 0.0 and c.pub.sab == "": c.sabotage(arg("sab", Decoy.SABS.keys().pick_random())); return
 				if c.cool <= 0.0 and arg("peace") == "":
@@ -148,7 +150,7 @@ func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подм
 				else:
 					_to(p, c.spot(q.k), q.k); await get_tree().create_timer(0.4).timeout; c._use = {"do": "task", "k": q.k, "text": ""}; if c.phase == "play": c.act(); await get_tree().create_timer(1.2).timeout; if c.game: c.finish(q.k)
 				break
-		"meet": if c.me_alive() and _dt > 3.0 + fmod(id, 5) * 0.4: _dt = -20.0; var a: Array = c.pub.alive.filter(func(i: int) -> bool: return i != id); c._vote.rpc_id(1, a.pick_random() if a and randf() < 0.8 else 0)
+		"meet": if c.me_alive() and _dt > 3.0 + fmod(id, 5) * 0.4: _dt = -20.0; var a: Array = c.pub.alive.filter(func(i: int) -> bool: return i != id); c._vote.rpc_id(1, (a.max() if has("mob") else a.pick_random()) if a and (has("mob") or randf() < 0.8) else 0)
 func _show(p: PlayHall, c: Decoy) -> void:   # по очереди всё, что бывает на экране
 	var k := int(_dt / 2.2); var me := p.me()
 	if k == _tour or not has("host"): return

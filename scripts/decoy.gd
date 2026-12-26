@@ -254,8 +254,14 @@ func _ring(ids: Array) -> void:   # все вокруг круглого сто�
 func _throw(p: Player) -> void:   # изгнанного разбирают на вату призрачные руки
 	var r := Rip.start(play, p.body); await play.get_tree().create_timer(2.6).timeout
 	if not is_instance_valid(p) or phase != "verdict": r.queue_free(); return
-	r.global_transform = Transform3D(p.body.global_basis.orthonormalized(), p.body.global_position); p.grabbed = true; p.drag = (play.place.position + Vector3(0, 0, 20) - p.position).normalized(); await r.play_all()
+	r.global_transform = Transform3D(p.body.global_basis.orthonormalized(), p.body.global_position); p.grabbed = true; p.drag = (play.place.position + Vector3(0, 0, 20) - p.position).normalized(); var c := _look_at(p); await r.play_all()
+	if is_instance_valid(c): c.queue_free()
+	if play.me() and is_instance_valid(play.me()): play.me().cam.current = true
 	if is_instance_valid(p): p.body.visible = true; p.grabbed = false; p.place(play.place.position + Vector3(0, 0.1, 17), 0.0)
+func _look_at(p: Player) -> Camera3D:   # на время изгнания все смотрят на жертву
+	var f := -p.body.global_basis.z.normalized(); var s := f.cross(Vector3.UP); var c := Camera3D.new(); c.fov = 58.0; c.attributes = play.me().cam.attributes; play.add_child(c); var o := p.body.global_position; var a := o + f * 3.3 + s * 0.9 + Vector3(0, 2.3, 0); c.global_position = a; c.look_at(o + Vector3(0, 1.45, 0)); c.current = true
+	var t := c.create_tween(); t.tween_method(func(k: float) -> void: c.global_position = a.lerp(o + f * 2.7 - s * 0.7 + Vector3(0, 2.2, 0), k); c.look_at(o + Vector3(0, 1.45 - 0.3 * k, 0)), 0.0, 1.0, 7.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	return c
 func _dress(_o: String, old: Dictionary) -> void:   # привести мир в соответствие с тем, что сказал хозяин
 	var pl := play.place; var im := me_alive(); var dead: Array = []
 	for id: int in play.players: if not alive(id): dead.append(id)
@@ -277,7 +283,7 @@ func _dress(_o: String, old: Dictionary) -> void:   # привести мир в
 			_moons.erase(id)
 	for id: int in pub.get("carry", []):
 		if id in _moons or not id in play.players: continue
-		var s := SphereMesh.new(); s.radius = 0.24; s.height = 0.48; var mm := StandardMaterial3D.new(); mm.albedo_color = Color("f0d890"); mm.emission_enabled = true; mm.emission = Color("ffdf90"); mm.emission_energy_multiplier = 0.7; var o := MeshInstance3D.new(); o.mesh = s; o.material_override = mm; o.layers = 2; o.position = Vector3(0, 0.55, -0.48); play.players[id].body.add_child(o); _moons[id] = o
+		var s := SphereMesh.new(); s.radius = 0.24; s.height = 0.48; var mm := StandardMaterial3D.new(); mm.albedo_color = Color("f0d890"); mm.emission_enabled = true; mm.emission = Color("ffdf90"); mm.emission_energy_multiplier = 0.7; var o := MeshInstance3D.new(); o.mesh = s; o.material_override = mm; o.layers = 2; o.position = Vector3(0, 0.40, -0.50); play.players[id].body.add_child(o); _moons[id] = o
 	var sb: String = pub.get("sab", ""); var os: String = old.get("sab", "")
 	if sb != os:
 		pl.dark = 1.0 if sb == "dark" else 0.0
