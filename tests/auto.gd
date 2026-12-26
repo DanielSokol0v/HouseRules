@@ -16,6 +16,7 @@ func _ready() -> void:
 	a = OS.get_cmdline_user_args(); Net.my_name = arg("name", "Бот"); Net.solo = has("solo"); Madness.skip = float(arg("mad", "0"))
 	Voice.heard.connect(func(id: int, lv: float, m: int) -> void:
 		if id != Net.me() and lv > 0.0: log_in["%d/%d" % [id, m]] = log_in.get("%d/%d" % [id, m], 0) + 1)
+	if has("cap"): var cp := Node.new(); cp.set_script(load("res://tests/cap.gd")); cp.dir = arg("cap"); add_child(cp)
 	if has("prof"): var pf := Node.new(); pf.set_script(load("res://tests/prof.gd")); add_child(pf)
 	await get_tree().create_timer(0.5).timeout
 	if has("host"): Net.host(int(arg("port", "27016")))

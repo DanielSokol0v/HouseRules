@@ -54,13 +54,13 @@ func run() -> void:
 	c.evil = false; say("игра"); await turn(0.0, 0.0, 0.5); await go(-1.6, 18.0); await go(0, 15.0); await go(0, 3.0, 5.0); await wait(0.4)
 	m.place(p.place.position + Vector3(-3.5, 0.65, -2.6), PI / 2); await go(-5.9, -2.6, 2.0); await turn(PI / 2, -0.35, 0.4); say("задание"); await wait(0.4); c._look(); c.act(); cursor(true); await wait(0.5)
 	if c.game:
-		var g := c.game; var k := g._o()
-		for i in 4: await slide(k + Vector2(170 + i * 140, 385 - g.v[i] * 250), 0.35); await ev(_cur.position, 1); await slide(k + Vector2(170 + i * 140, 385 - g.aim[i] * 250), 0.5, true); await ev(_cur.position, 0)
+		var g := c.game; var k := g._o(); var z: float = g.k()
+		for i in 4: await slide(k + Vector2(170 + i * 140, 385 - g.v[i] * 250) * z, 0.35); await ev(_cur.position, 1); await slide(k + Vector2(170 + i * 140, 385 - g.aim[i] * 250) * z, 0.5, true); await ev(_cur.position, 0)
 	await wait(1.2); cursor(false); say("саботаж"); await turn(-1.0, 0.0, 0.6); c.pub.sab = "dark"; c._push(0.0); await wait(1.2); m.lit = true
 	m.place(p.place.position + Vector3(10, 0.05, -1), 0.0); await go(10, -8, 3.0); await go(13.5, -8, 2.0); await go(18.3, -8.2, 3.0); await turn(-PI / 2, -0.05, 0.3); say("ремонт"); c._look(); c.act(); cursor(true); await wait(0.4)
 	if c.game:
-		var g := c.game; var k := g._o()
-		for i in 10: if g.v[i] != g.aim[i]: await click(k + Vector2(150 + i % 5 * 115, 245 + i / 5 * 140), 0.28)
+		var g := c.game; var k := g._o(); var z: float = g.k()
+		for i in 10: if g.v[i] != g.aim[i]: await click(k + Vector2(150 + i % 5 * 115, 245 + i / 5 * 140) * z, 0.28)
 	await wait(1.0); cursor(false); m.lit = false
 	var v: Player = p.players[o[1]]; c.pub.alive.erase(o[1]); c.pub.bodies[o[1]] = [p.place.position + Vector3(14.5, 0, 9.5), 0.6, v.kind]; c._push(0.0)
 	m.place(p.place.position + Vector3(10, 0.05, 13.5), 0.0); say("тело"); await go(10.2, 11.2, 2.0); await go(13.0, 10.8, 2.5); await turn(-0.9, -0.35, 0.5); await wait(1.2); c._report.rpc_id(1, o[1])
