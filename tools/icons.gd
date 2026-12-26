@@ -10,10 +10,10 @@ func run() -> void:
 		var b: AABB = m.mesh.get_aabb(); var h := Node3D.new(); h.rotation = Vector3(-0.28, PI - 0.45, 0) if n != "hand" else Vector3(-PI / 2 + 0.3, 0, 0); h.scale = Vector3.ONE / maxf(b.size.x, maxf(b.size.y, b.size.z * 0.85)); if n == "skull3": h.scale *= 0.72
 		if n == "bat":
 			for s in [-1, 1]: var w: Node3D = K.model("it_batw", false, false); w.scale = Vector3(s, 1, 1) * 0.72; w.position = Vector3(s * 0.12, 0.02, 0.02); m.add_child(w)
-			h.scale *= 0.42
+			h.scale *= 0.58; var gl := OmniLight3D.new(); gl.name = "gl"; gl.position = Vector3(0, 0.6, 2.0); gl.light_energy = 3.0; gl.omni_range = 6.0; v.add_child(gl); get_root().set_meta("gl", gl)
 		if n == "slime": h.rotation.x = -0.6
 		v.add_child(h); h.add_child(m); m.position = -b.get_center(); for f in 4: await process_frame
-		v.get_texture().get_image().save_png("res://art/icons/it_%s.png" % n); h.queue_free()
+		v.get_texture().get_image().save_png("res://art/icons/it_%s.png" % n); h.queue_free(); if root.has_meta("gl"): root.get_meta("gl").queue_free(); root.remove_meta("gl")
 	var RP = load("res://scripts/race/race_place.gd"); var P = RP.create(); root.add_child(P); var we := WorldEnvironment.new(); we.environment = P.env; root.add_child(we); var cam := Camera3D.new(); cam.fov = 75; cam.far = 700; root.add_child(cam); cam.current = true; root.size = Vector2i(960, 540)
 	for m: String in RP.MAPS:
 		P.load_map(m); var s: float = P.track.length * {"grave": 0.93, "swamp": 0.955, "kitchen": 0.985, "carnival": 0.285, "moon": 0.10, "mad": 0.1}[m]; var o = P.track.spot(0, s); cam.position = o.p + o.u * 5.0; cam.look_at(P.track.spot(0, s + 26.0).p + Vector3(0, 2, 0)); for f in 12: await process_frame

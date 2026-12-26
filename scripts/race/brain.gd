@@ -46,3 +46,4 @@ func think(d: float) -> void:
 	if k.grounded and tr.on_ramp(o) and tr.bump(tr.spot(0, o.s + 1.0, _spot)) < 0.2 and randf() < 0.3 + 0.6 * skill: k.hop_now = true
 	_stuck = _stuck + d if sp < 2.0 and k.lost <= 0.0 and k.stun <= 0.0 else 0.0
 	if _stuck > 1.2: k.gas = -1.0; k.steer = -k.steer; if _stuck > 2.4: _stuck = 0.0
+	if k.lost > 0.0: _way = 0   # сорвался: дальше по главной

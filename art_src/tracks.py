@@ -110,6 +110,14 @@ def kitchen(M):   # комната великана: стол, стойка, п�
     for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))): l = abs(a[0] - b[0]) + abs(a[1] - b[1]); M.add('wall', [(a[0], -.25, a[1]), (b[0], -.25, b[1]), (b[0], h, b[1]), (a[0], h, a[1])], [(0, 0), (l / 4, 0), (l / 4, h / 4), (0, h / 4)], [(0, 1, 2), (0, 2, 3)])
 def make(n):
     D = T[n]; C, own = spline(np.array(D['pts'], float)[:, [0, 2, 1, 3]], True); main = Path(C, own, True, D['side'], D['bank']); paths = [main]; meta = []
+    if n == 'kitchen':   # наклонное полотно не должно уходить под стол, стойку и пол
+        need = np.zeros(main.n)
+        for i in range(main.n):
+            for sg in np.linspace(-1, 1, 7):
+                q = main.P[i] + main.R[i] * sg * (np.maximum(*main.w)[i] + .3)
+                for P_, y_ in ((TABLE, 25.75), (COUNTER, 12.75), (None, -.25)):
+                    if (P_ is None or inside_(P_, q[0], q[2])) and abs(main.P[i, 1] - y_) < 2.2: need[i] = max(need[i], y_ + .10 - q[1])
+        r_ = 6; top = np.stack([np.roll(need, k) for k in range(-r_, r_ + 1)]).max(0); lift = np.stack([np.roll(top, k) for k in range(-r_, r_ + 1)]).mean(0); main.P[:, 1] += lift; print(f'kitchen: поднято до {lift.max():.2f} м')
     for b in D.get('branch', []):
         ia, ib = main.at(b['a']), main.at(b['b']); k = 9
         P0, P1 = main.P[ia], main.P[ib]; e0, e1 = main.P[ia] + main.T[ia] * k, main.P[ib] - main.T[ib] * k; w = b['pts'][0][3] * 1.75
@@ -117,6 +125,7 @@ def make(n):
     for p in paths[1:]:   # у развилки полотно лежит на высоте главного
         for i in range(p.n):
             j = int(np.argmin(((main.P - p.P[i])[:, [0, 2]] ** 2).sum(1))); dd = np.linalg.norm((main.P[j] - p.P[i])[[0, 2]]); w = np.clip((main.hw[j] + 6 - dd) / 6, 0, 1); x = (p.P[i] - main.P[j]) @ np.cross(main.T[j], [0, 1, 0]); p.P[i, 1] = p.P[i, 1] * (1 - w) + (main.P[j, 1] - np.sin(main.b[j]) * x) * w - .02 * (w > 0)
+            if 'halls' not in D: w2 = np.clip((np.maximum(*main.w)[j] + 7 - dd) / 6, 0, 1); um = main.U[j]; r_ = p.R[i].copy(); r_[1] = r_[1] * (1 - w2) - (r_[0] * um[0] + r_[2] * um[2]) / um[1] * w2; r_ /= np.linalg.norm(r_); p.R[i] = r_; u_ = np.cross(p.T[i], r_); p.U[i] = u_ / np.linalg.norm(u_) * np.sign(u_[1])   # и с тем же наклоном
     M = Mesh(); J = []; gaps = main.mask(D.get('gap', [])); glide = main.mask(D.get('glide', [])); deck = main.mask(D.get('deck', [])); bridge = main.mask(D.get('bridge', [])) | gaps
     for pi_, p in enumerate(paths):
         ow = [p.w[0].copy(), p.w[1].copy()]; dk = deck if pi_ == 0 else np.full(p.n, bool(meta[pi_ - 1][2].get('deck'))); br = bridge if pi_ == 0 else np.zeros(p.n, bool); gp = gaps if pi_ == 0 else np.zeros(p.n, bool)
@@ -135,15 +144,19 @@ def make(n):
         rl = np.full(p.n, bool(D['rail']) or (pi_ > 0 and not meta[pi_ - 1][2].get('bare'))) | (main.mask(D.get('railed', [])) if pi_ == 0 else False); rails = [rl & ~gp & ~opn[0], rl & ~gp & ~opn[1]]
         if pi_ == 0 and 'bare' in D: b_ = main.mask(D['bare']); rails = [x & ~b_ for x in rails]
         s = np.arange(p.n) * p.ds; up = p.U; pt = lambda x, h=0.: p.P + p.R * np.broadcast_to(x, p.n)[:, None] + up * np.broadcast_to(h, p.n)[:, None]; row = lambda xs, hs=None: np.stack([pt(x, 0 if hs is None else hs[i]) for i, x in enumerate(xs)], 1)
-        xs = [p.hw * k for k in np.linspace(-1, 1, 9)]; uv = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.linspace(-1, 1, 9)], 1); M.strip('road_deck', row(xs), uv, p.closed, gp | ~dk); zb = main.mask(D.get('zebra', [])) if pi_ == 0 else np.zeros(p.n, bool); hl = main.mask(D.get('halls', [])) if pi_ == 0 else np.full(p.n, 'halls' in D)
+        xs = [p.hw * k for k in np.linspace(-1, 1, 9)]; uv = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.linspace(-1, 1, 9)], 1); M.strip('road_deck', row(xs), uv, p.closed, gp | ~dk) if pi_ == 0 else None; zb = main.mask(D.get('zebra', [])) if pi_ == 0 else np.zeros(p.n, bool); hl = main.mask(D.get('halls', [])) if pi_ == 0 else np.full(p.n, 'halls' in D)
         if zb.any(): M.strip('road_z', row(xs), uv, p.closed, gp | ~zb)
-        if pi_ and 'halls' in D:   # ветка не рисует пол там, где уже лежит главный
+        if pi_:   # ветка не рисует пол там, где уже лежит главный, а рядом с ним ложится точно на его наклон
             A = row(xs)
+            if 'halls' not in D:
+                for k in range(9):
+                    j_ = ((main.P[None][:, :, [0, 2]] - A[:, k][:, None][:, :, [0, 2]]) ** 2).sum(2).argmin(1); v_ = A[:, k] - main.P[j_]; rh = np.hypot(main.R[j_, 0], main.R[j_, 2]); la = (v_[:, 0] * main.R[j_, 0] + v_[:, 2] * main.R[j_, 2]) / rh; y_ = main.P[j_, 1] + la * main.R[j_, 1] / rh + np.where(np.abs(la) > main.hw[j_], .05, -.05)
+                    w_ = np.clip((np.maximum(*main.ow)[j_] + 5 - np.hypot(v_[:, 0], v_[:, 2])) / 5, 0, 1) * (np.abs(v_[:, 1]) < 3); A[:, k, 1] = A[:, k, 1] * (1 - w_) + y_ * w_
             for k in range(8):
-                c_ = (A[:, k] + A[:, k + 1]) / 2; j_ = ((main.P[None] - c_[:, None]) ** 2).sum(2).argmin(1); v_ = c_ - main.P[j_]; in_ = (abs((v_ * main.R[j_]).sum(1)) < main.hw[j_] - .1) & (abs(v_[:, 1]) < 1.6); M.strip('road', A[:, k:k + 2], uv[:, k:k + 2], p.closed, in_)
+                c_ = (A[:, k] + A[:, k + 1]) / 2; j_ = ((main.P[None] - c_[:, None]) ** 2).sum(2).argmin(1); v_ = c_ - main.P[j_]; in_ = (abs((v_ * main.R[j_]).sum(1)) < main.hw[j_] - (.1 if 'halls' in D else 1.3)) & (abs(v_[:, 1]) < 1.6); [M.strip(m_, A[:, k:k + 2], uv[:, k:k + 2], p.closed, in_ | o_) for m_, o_ in (('road', dk), ('road_deck', ~dk)) if (~o_).any()]
         else: M.strip('road', row(xs), uv, p.closed, gp | (zb & np.roll(zb, 1) & np.roll(zb, -1)) | (dk & np.roll(dk, 1) & np.roll(dk, -1)) | (inside & np.roll(inside, 1) & np.roll(inside, -1)))
         for q, sg in ((0, -1), (1, 1)):   # обочина, бордюр, торец моста
-            f = [p.hw, p.hw + (ow[q] - p.hw) * .5, ow[q]]; oq = opn[q] * (.45 if 'halls' in D else 0.); hs = [-.0, -.06 + .05 * np.sin(s * .7) - oq * .7, -.03 - oq]; A = row([sg * x for x in f], hs); no = gp | (ow[q] - p.hw < .15) | (inside if 'halls' in D else False); U = np.stack([np.stack([x * sg / 4, s / 4], 1) for x in f], 1); M.strip('side', A, U, p.closed, no, flip=sg < 0)
+            f = [p.hw, p.hw + (ow[q] - p.hw) * .5, ow[q]]; oq = opn[q] * (.45 if 'halls' in D else 0.); hs = [-.0, -.06 + .05 * np.sin(s * .7) - oq * .7, -.03 - oq]; A = row([sg * x for x in f], hs); no = gp | (ow[q] - p.hw < .15) | (inside if 'halls' in D else opn[q] if pi_ else False); U = np.stack([np.stack([x * sg / 4, s / 4], 1) for x in f], 1); M.strip('side', A, U, p.closed, no, flip=sg < 0)
             c = [p.hw - .42, p.hw - .36, p.hw + .04, p.hw + .10]; A = row([sg * x for x in c], [0, .05, .05, -.02]); U = np.stack([np.stack([np.full(p.n, k / 3), s], 1) for k in range(4)], 1); M.strip('curb', A, U, p.closed, gp | inside | opn[q], flip=sg < 0)
             hang = br | dk | (n in ('moon', 'kitchen')); e = ow[q]; th = np.where(br | (n == 'moon'), 1.0, .3); A = row([sg * e, sg * (e + .25), sg * (e + .25), sg * (e - .6)], [0, -.1, -th, -th - .5]); U = np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0, .15, .6, 1.)], 1); M.strip('edge', A, U, p.closed, gp | ~hang | inside, flip=sg < 0)
             r = np.array([(0, 0), (0, .55), (.10, .72), (.34, .72), (.42, .55), (.42, -.3)]); A = np.stack([pt(sg * (e + .1 + a), b) for a, b in r], 1); U = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]], 1); M.strip('rail', A, U, p.closed, ~rails[q] | (hl if 'halls' in D else False), flip=sg < 0)
@@ -171,9 +184,16 @@ def make(n):
             x, z = np.atleast_1d(x).astype(float), np.atleast_1d(z).astype(float); d = np.hypot(x[:, None] - X[None], z[:, None] - Z[None]) - AW[None]; dl = np.maximum(d[:, low & ~dkm], .3); w = dl ** -3.; base = (w * AP[low & ~dkm, 1]).sum(1) / w.sum(1); dm = dl.min(1); away = np.clip((dm - 1) / 22, 0, 1) ** 1.5
             h = base + away * (t['hill'] * (noise(x, z, t['freq'], 5) + .55) * (1 + 1.4 * np.clip((dm - 25) / 40, 0, 1))) + np.clip(dm / 4, 0, 1) * .18 * noise(x, z, .3, 9)
             if water > -50: h = base * np.exp(-dm / 9) + (1 - np.exp(-dm / 7)) * (water + .1 + t['hill'] * noise(x, z, t['freq'], 5)); h = np.where(dm > 30, h + (dm - 30) * .12, h)
-            env = (np.where(AB | dkm, AP[:, 1] - 2.2, AP[:, 1] - .10)[None] + .55 * np.maximum(d - .3, 0)).min(1); return np.minimum(h, env)
+            rh = np.hypot(AR[:, 0], AR[:, 2]); la = np.clip(((x[:, None] - X[None]) * AR[:, 0] + (z[:, None] - Z[None]) * AR[:, 2]) / rh, -AW - 1.5, AW + 1.5); ry = AP[:, 1] + la * AR[:, 1] / rh   # полотно наклонено в поворотах: земля ниже его нижнего края
+            env = (np.where(AB | dkm, ry - 2.2, ry - .34) + .55 * np.maximum(d - .3, 0)).min(1); return np.minimum(h, env)
         g = 3.0; gx = np.arange(tr['box'][0], tr['box'][1] + g, g); gz = np.arange(tr['box'][2], tr['box'][3] + g, g); XX, ZZ = np.meshgrid(gx, gz); H = np.concatenate([height(a, b) for a, b in zip(np.array_split(XX.ravel(), 12), np.array_split(ZZ.ravel(), 12))]).reshape(XX.shape); nx, nz = len(gx), len(gz)
         i = np.arange(nx * nz).reshape(nz, nx); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); M.add('land', np.stack([XX, H, ZZ], -1), np.stack([XX, ZZ], -1) / 4, np.r_[np.stack([a, d, c], 1), np.stack([a, c, b], 1)])
+        bad = 0; tot = 0; mx = 0.   # проверка: трава нигде не выше дороги
+        for p in paths:
+            for k_ in np.linspace(-1, 1, 7):
+                q = p.P + p.R * (k_ * (np.maximum(*p.ow) - .2))[:, None]; q = q[~(p.br | p.gp)]; fx = (q[:, 0] - gx[0]) / g; fz = (q[:, 2] - gz[0]) / g; ix = np.clip(fx.astype(int), 0, nx - 2); iz = np.clip(fz.astype(int), 0, nz - 2); u_, v_ = fx - ix, fz - iz
+                y_ = np.where(v_ > u_, H[iz, ix] * (1 - v_) + H[iz + 1, ix] * (v_ - u_) + H[iz + 1, ix + 1] * u_, H[iz, ix] * (1 - u_) + H[iz, ix + 1] * (u_ - v_) + H[iz + 1, ix + 1] * v_); o_ = y_ - q[:, 1]; bad += int((o_ > 0).sum()); tot += len(o_); mx = max(mx, float(o_.max()))
+        print(f'{n}: трава выше дороги в {bad} из {tot} точек, самое большое {mx:.2f} м')
         tr['ground'] = lambda x, z: float(height(x, z)[0]); tr['height'] = height; tr['terrain'] = 1
     else: tr['ground'] = lambda x, z: 0.
     kitchen(M) if n == 'kitchen' else None
