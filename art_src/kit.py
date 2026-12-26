@@ -48,7 +48,7 @@ class Kit:
             ml = mat if isinstance(mat, list) else None   # материал на каждую грань
             for m_ in (dict.fromkeys(ml) if ml else [mat]): (mats.append(m_) if m_ not in mats else None)
             mat = ml[0] if ml else mat; k = s.sc.get(mat, 1.)
-            if ref is not None: RF[len(F)] = np.array(ref, float)
+            if ref is not None: RF.update((len(F) + q, np.array(ref, float)) for q in range(len(Fs)))
             for fi, f in enumerate(Fs):
                 p = L[f]; nr = sum((np.cross(p[i] - p[0], p[(i + 1) % len(f)] - p[0]) for i in range(1, len(f) - 1)), np.zeros(3)); a = np.abs(nr).argmax(); F.append([o + i for i in f]); MI.append(mats.index(ml[fi] if ml else mat)); SM.append(sm)
                 if uv is not None: UV += [uv[i] for i in f]

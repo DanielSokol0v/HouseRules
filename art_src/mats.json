@@ -1041,5 +1041,66 @@
 "rough": 0.2,
 "bump": 0.8,
 "age": 0.0
+},
+"copper": {
+"tex": "metal",
+"scale": 1.0,
+"color": "f09060",
+"avg": "a05838",
+"rough": 0.28,
+"metal": 0.85
+},
+"skin": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "e8b890",
+"avg": "e8b890",
+"rough": 0.55,
+"bump": 0.4,
+"age": 0.1
+},
+"skyb": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "1b2a66",
+"avg": "1b2a66",
+"rough": 0.6,
+"bump": 0.3,
+"age": 0.1
+},
+"petrol": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "2a6472",
+"avg": "2a6472",
+"rough": 0.35,
+"bump": 0.6,
+"age": 0.3
+},
+"mint": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "4a7a66",
+"avg": "4a7a66",
+"rough": 0.35,
+"bump": 0.6,
+"age": 0.3
+},
+"navy": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "2c3a68",
+"avg": "2c3a68",
+"rough": 0.35,
+"bump": 0.6,
+"age": 0.3
+},
+"brass": {
+"tex": "metal",
+"scale": 1.0,
+"color": "d8a850",
+"avg": "b08038",
+"rough": 0.34,
+"metal": 0.8
 }
 }

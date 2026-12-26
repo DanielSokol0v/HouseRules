@@ -7,6 +7,7 @@ static func start() -> void:
 	_read = true; Settings.start(); Settings.apply(); if DisplayServer.get_name() != "headless": _film.call_deferred()
 static func apply() -> void:
 	Animal.fluffy = high; var r: Window = (Engine.get_main_loop() as SceneTree).root; r.msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED; r.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if high else Viewport.SCREEN_SPACE_AA_FXAA
+static func res() -> float: return (Engine.get_main_loop() as SceneTree).root.scaling_3d_scale   # во сколько раз мельче рисуем мир
 static var film: ShaderMaterial
 static func _film() -> void:   # обработка кадра: под интерфейсом, поверх мира
 	if film: return
