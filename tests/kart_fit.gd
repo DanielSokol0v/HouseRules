@@ -20,7 +20,8 @@ func run() -> void:
 			if chk and (not b[0] in old or absf(old[b[0]][wn[0]][0] - res[0]) > 0.006 or absf(old[b[0]][wn[0]][1] - res[1]) > 0.006): bad += 1
 		var se: Vector3 = load("res://scripts/race/kart_look.gd").SEAT[b[0]]; var top := -1.0   # на чём сидит водитель
 		for p in seat(load("res://art/kb_%s.res" % b[0]), se): top = maxf(top, p)
-		out += "  сиденье %+.3f" % (se.y - top); if absf(se.y - top) > 0.03: bad += 1
+		var bk := back(load("res://art/kb_%s.res" % b[0]), se)
+		out += "  спинка %.2f" % bk; out += "  сиденье %+.3f" % (se.y - top); if absf(se.y - top) > 0.03: bad += 1
 		print(out)
 	if chk: print("ошибок ", bad)
 	else:
@@ -56,3 +57,12 @@ func seat(m: ArrayMesh, se: Vector3) -> Array[float]:   # высоты пове�
 			var h: Variant = Geometry3D.ray_intersects_triangle(se + Vector3(0.03, 0.12, 0.02), Vector3.DOWN, v[ix[i]], v[ix[i + 1]], v[ix[i + 2]])
 			if h != null: o.append((h as Vector3).y)
 	return o
+func back(m: ArrayMesh, se: Vector3) -> float:   # далеко ли опора за спиной
+	var best := 9.0
+	for s in m.get_surface_count():
+		var a := m.surface_get_arrays(s); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			for h: float in [0.07, 0.14, 0.22]:
+				var q: Variant = Geometry3D.ray_intersects_triangle(se + Vector3(0.03, h, 0.0), Vector3.BACK, v[ix[i]], v[ix[i + 1]], v[ix[i + 2]])
+				if q != null: best = minf(best, (q as Vector3).z - se.z)
+	return best

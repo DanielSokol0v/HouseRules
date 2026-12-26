@@ -1023,5 +1023,14 @@
 "rough": 0.75,
 "bump": 1.0,
 "age": 0.5
+},
+"sponge": {
+"tex": "leather",
+"scale": 0.25,
+"color": "ffd24a",
+"avg": "ffd24a",
+"rough": 0.95,
+"bump": 1.6,
+"age": 0.2
 }
 }
