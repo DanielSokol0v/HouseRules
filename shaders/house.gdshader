@@ -4,7 +4,7 @@ render_mode specular_schlick_ggx;
 uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic; uniform sampler2D nrm : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic; uniform sampler2D orm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D lm_warm : filter_linear; uniform sampler2D lm_dark : filter_linear;
 uniform bool mapped = false; uniform bool baked = true; uniform vec3 tint : source_color = vec3(1.0); uniform float rough = 0.6; uniform float metal = 0.0; uniform float bump = 1.0; uniform vec3 lamp = vec3(0.0, 5.6, 2.0);
-global uniform float mood; global uniform float power;
+global uniform float mood; global uniform float power; global uniform float flash;
 varying vec3 lw; varying vec3 ld; varying vec3 wp;
 void vertex() { lw = CUSTOM0.rgb; ld = CUSTOM1.rgb; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -15,7 +15,7 @@ void fragment() {
 	ALBEDO = a; ROUGHNESS = r; METALLIC = metal; AO = m.r; AO_LIGHT_AFFECT = 0.7; SPECULAR = 0.5;
 	if (baked) {
 		vec3 W = lw, D = ld; if (mapped) { W = texture(lm_warm, UV2).rgb; D = texture(lm_dark, UV2).rgb; }
-		vec3 l = mix(W * power, D, mood); vec3 L = normalize((VIEW_MATRIX * vec4(lamp, 1.0)).xyz - VERTEX); float base = max(dot(n0, L), 0.0);
+		vec3 l = mix(W * power, D, mood); l = l / (1.0 + max(l.r, max(l.g, l.b)) * 0.10) + vec3(dot(D, vec3(0.1, 0.2, 0.7))) * vec3(0.75, 0.85, 1.1) * flash * 3.0; vec3 L = normalize((VIEW_MATRIX * vec4(lamp, 1.0)).xyz - VERTEX); float base = max(dot(n0, L), 0.0);
 		float rel = clamp((max(dot(n, L), 0.0) + 0.35) / (base + 0.35), 0.35, 1.8); vec3 H = normalize(L + VIEW); float e = 2.0 / (r * r * r * r + 0.002); float sp = pow(max(dot(n, H), 0.0), e) * min((e + 8.0) * 0.03, 6.0);
 		vec3 f0 = mix(vec3(0.04), a, metal); EMISSION = a * (1.0 - metal * 0.55) * l * rel * m.r + f0 * l * sp * step(0.02, base);
 	}

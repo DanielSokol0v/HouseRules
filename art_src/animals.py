@@ -1,8 +1,9 @@
 # blender -b --factory-startup -P animals.py -- ПАПКА [звери через запятую] : 12 чиби-животных. Тело лепится из плавно слитых эллипсоидов и капсул,
 # из них же берутся цвета и привязка к костям. Пишет <зверь>.bin (вершины, нормали, цвета, кости, веса, треугольники) и bones.json. Оси Godot: Y вверх, лицо в -Z.
 import sys, os, json, struct
-import numpy as np, bpy, pyopenvdb as vdb
-A = sys.argv[sys.argv.index('--') + 1:]; OUT = A[0]; ONLY = A[1].split(',') if len(A) > 1 else None; VX = .0085
+sys.path.insert(0, os.path.dirname(os.path.abspath(globals().get('SRC', __file__))))
+import numpy as np, bpy, pyopenvdb as vdb, skin, coat
+A = sys.argv[sys.argv.index('--') + 1:]; OUT = A[0]; ONLY = A[1].split(',') if len(A) > 1 else None; VX = .0085; TEX = OUT + '/skins'; os.makedirs(TEX, exist_ok=True)
 BONES = [  # имя, родитель, где сустав
  ('hips', None, (0, .30, 0)), ('spine', 'hips', (0, .40, 0)), ('head', 'spine', (0, .56, 0)), ('earL', 'head', (.17, .95, .02)), ('earR', 'head', (-.17, .95, .02)), ('jaw', 'head', (0, .66, -.1)),
  ('armL', 'spine', (.135, .50, 0)), ('foreL', 'armL', (.235, .43, 0)), ('armR', 'spine', (-.135, .50, 0)), ('foreR', 'armR', (-.235, .43, 0)),
@@ -17,8 +18,8 @@ def ell(p, c, r, rot=0., tilt=0.):   # эллипсоид; rot вокруг Z, t
     r = np.array(r, float); k0 = np.linalg.norm(q / r, axis=-1); k1 = np.linalg.norm(q / r ** 2, axis=-1) + 1e-9; return k0 * (k0 - 1) / k1
 def cap(p, a, b, r0, r1): a = np.array(a, float); b = np.array(b, float); d = b - a; t = np.clip(((p - a) @ d) / (d @ d), 0, 1); return np.linalg.norm(p - a - t[..., None] * d, axis=-1) - (r0 + (r1 - r0) * t)
 class Body:
-    def __init__(s): s.P = []; s.K = []; s.cloth = (); s.shoe = ()
-    def add(s, f, color, bone, k=.03): s.P.append((f, color if callable(color) else hexc(color), bone, k)); s.K.append((1., 0.) if color in s.cloth and bone[:3] in ('spi', 'hip', 'arm', 'leg') else (0., 1.) if color in s.shoe and bone[:4] == 'foot' else (0., .8) if color in GLOSS else (0., 0.)); return s
+    def __init__(s): s.P = []; s.K = []; s.C = []; s.cloth = (); s.shoe = ()
+    def add(s, f, color, bone, k=.03): s.P.append((f, color if callable(color) else hexc(color), bone, k)); s.C.append(color); s.K.append((1., 0.) if color in s.cloth and bone[:3] in ('spi', 'hip', 'arm', 'leg') else (0., 1.) if color in s.shoe and bone[:4] == 'foot' else (0., .8) if color in GLOSS else (0., 0.)); return s
     def ell(s, c, r, color, bone, k=.03, rot=0., tilt=0., both=False):
         s.add(lambda p: ell(p, c, r, rot, tilt), color, bone, k)
         if both: s.ell((-c[0], c[1], c[2]), r, color, bone.replace('L', 'R') if bone[-1] == 'L' else bone, k, -rot, tilt)
@@ -27,9 +28,18 @@ class Body:
         s.add(lambda p: cap(p, a, b, r0, r1), color, bone, k)
         if both: s.cap((-a[0], *a[1:]), (-b[0], *b[1:]), r0, r1, color, bone.replace('L', 'R') if bone[-1] == 'L' else bone, k)
         return s
+    def near(s, p):   # какие части вообще могут достать до этой кучки точек: остальные не считаем
+        if p.ndim != 2 or len(p) < 200: return range(len(s.P))
+        a, z = p.min(0), p.max(0); R = np.linalg.norm(z - a) / 2
+        if R > .16: return range(len(s.P))
+        v = np.array([float(np.asarray(f((a + z)[None] / 2)).ravel()[0]) for f, *_ in s.P]); q = v < min(v.min(), .10) + 2.4 * R + getattr(s, 'far', .10); q |= np.array([i in getattr(s, 'CUT', ()) for i in range(len(v))]); q[0] = True; return np.nonzero(q)[0]
+    def cols(s, p):   # расстояния до всех частей, у далёких 9
+        D = np.full((len(p), len(s.P)), 9., np.float64)
+        for i in s.near(p): D[:, i] = s.P[i][0](p)
+        return D
     def dist(s, p):
         d = None
-        for f, _, _, k in s.P: e = f(p); d = e if d is None else (lambda h: d * h + e * (1 - h) - k * h * (1 - h))(np.clip(.5 + .5 * (e - d) / k, 0, 1))
+        for f, _, _, k in [s.P[i] for i in s.near(p)]: e = f(p); d = e if d is None else (lambda h: d * h + e * (1 - h) - k * h * (1 - h))(np.clip(.5 + .5 * (e - d) / k, 0, 1))
         return d
     def paint(s, p):   # цвет ближайшей части с узкой границей, вес костей с широкой
         D = np.stack([f(p) for f, *_ in s.P], -1); m = D.min(-1, keepdims=True); wc = np.exp(-(D - m) / .0035); wb = np.exp(-(D - m) / .022)
@@ -37,6 +47,24 @@ class Body:
         W = np.zeros((len(p), len(BONES)))
         for i, (_, _, b, _) in enumerate(s.P): W[:, BI[b]] += wb[:, i]
         return col, W / W.sum(1, keepdims=True), (np.array(s.K)[None] * wc[..., None]).sum(1) / wc.sum(1, keepdims=True)
+class Carved(Body):   # лепка с вырезами: рот, глазницы
+    def __init__(s): super().__init__(); s.CUT = {}
+    def cut(s, f, color, k): s.CUT[len(s.P)] = 1; s.P.append((f, hexc(color), 'head', k)); s.C.append(color); s.K.append((0., .5)); return s
+    def dist(s, p):
+        d = None
+        for i in s.near(p):
+            f, _, _, k = s.P[i]; e = f(p)
+            if d is None: d = e
+            elif i in s.CUT: h = np.clip(.5 - .5 * (d + e) / k, 0, 1); d = d * (1 - h) - e * h + k * h * (1 - h)
+            else: h = np.clip(.5 + .5 * (e - d) / k, 0, 1); d = d * h + e * (1 - h) - k * h * (1 - h)
+        return d
+    def paint(s, p):
+        D = np.stack([f(p) for f, *_ in s.P], -1); cut = sorted(s.CUT); U = D.copy(); U[:, cut] = 9.; m = U.min(-1, keepdims=True); wc = np.exp(-(U - m) / .0035); wb = np.exp(-(U - m) / .014)
+        C = np.stack([np.broadcast_to(c(p) if callable(c) else c, p.shape) for _, c, _, _ in s.P], -2); col = (C * wc[..., None]).sum(-2) / wc.sum(-1, keepdims=True); first = U.argmin(-1)
+        for i in cut: t = np.clip((.020 - np.abs(D[:, i])) / .012, 0, 1) * (first < i); col = col * (1 - t[:, None]) + s.P[i][1] * t[:, None]
+        W = np.zeros((len(p), len(BONES)))
+        for i, (_, _, b, _) in enumerate(s.P): W[:, BI[b]] += wb[:, i]
+        return np.clip(col, 0, 1), W / W.sum(1, keepdims=True), (np.array(s.K)[None] * wc[..., None]).sum(1) / wc.sum(1, keepdims=True)
 def stripes(base, dark, f): a, b = hexc(base), hexc(dark); return lambda p: a + (b - a) * np.clip(f(p), 0, 1)[..., None]
 def base(fur, belly, shirt, shorts, shoe, head=(.255, .225, .225), hy=.755, arm=None, hand=None, muzzle=None):
     b = Body(); b.cloth = (shirt, shorts); b.shoe = (shoe, 'f4f1ea'); arm = arm or fur; hand = hand or fur
@@ -102,23 +130,6 @@ def make(n):
         for i in range(9): a = i * .75; b.ell((.028 * np.cos(a), .335 + .028 * np.sin(a), .115 + .010 * i), (.015, .015, .015), 'f28a9b', 'tail1' if i < 4 else 'tail2', .012)
         F.update(mouth=(0, .605), mr=(.050, .024), eye=(.118, .790), iris='2f4f8a')
     return b, F
-CLOWN = {'spine': (0, .44, 0), 'head': (0, .62, 0), 'armL': (.17, .52, 0), 'armR': (-.17, .52, 0), 'foreL': (.40, .40, -.03), 'foreR': (-.40, .40, -.03), 'tail1': (0, .20, .02), 'tail2': (0, .02, .06), 'earL': (.24, .86, 0), 'earR': (-.24, .86, 0), 'jaw': (0, 1.02, 0)}
-def make_clown():
-    b = Body(); L, R_, Y_, W_ = '7a3fd0', 'f0a92c', 'ffd95a', 'f6f4ff'; b.cloth = (); suit = lambda p: np.where(p[..., :1] > 0, hexc(L), hexc(R_)); tl = lambda p: np.where(p[..., :1] > 0, hexc(L), hexc(R_)) * np.clip((p[..., 1:2] + .10) / .30, 0, 1) + hexc('8fffb4') * (1 - np.clip((p[..., 1:2] + .10) / .30, 0, 1))
-    b.ell((0, .43, 0), (.170, .165, .145), suit, 'spine', .04).cap((0, .34, 0), (0, .16, .02), .155, .120, tl, 'hips', .06).cap((0, .16, .02), (0, .0, .05), .115, .070, tl, 'tail1', .06).cap((0, .0, .05), (.03, -.16, .16), .070, .012, tl, 'tail2', .05)
-    for a in np.arange(5) / 5 * 6.283: b.cap((np.cos(a) * .10, .16, np.sin(a) * .09), (np.cos(a) * .15, -.02, np.sin(a) * .13 + .03), .045, .010, tl, 'tail1', .035)
-    for i, r in ((0, .235), (1, .20)):
-        for a in np.arange(12) / 12 * 6.283 + i * .26: b.ell((np.cos(a) * r, .565 + i * .035, np.sin(a) * r * .9), (.062, .022, .062), W_ if i else 'ff5fa8', 'spine', .015)
-    b.ell((0, .80, 0), (.245, .235, .220), W_, 'head', .03).ell((0, .745, -.215), (.050, .048, .048), 'ff2f3f', 'head', .004); b.K[-1] = (0., 1.)
-    for x, y, z, r in ((.235, .86, .02, .085), (.285, .80, .03, .080), (.265, .93, .03, .075), (.315, .88, .05, .065), (.250, .75, .05, .062), (.21, .97, .04, .06)): b.ell((x, y, z), (r, r, r), 'ff6a2a', 'earL', .02, both=True)
-    b.cap((-.05, .99, -.01), (-.115, 1.25, .02), .098, .012, L, 'jaw', .008).ell((-.05, .985, -.01), (.135, .028, .125), Y_, 'jaw', .010).ell((-.12, 1.27, .02), (.036, .036, .036), W_, 'jaw', .004)
-    for y in (.50, .40): b.ell((0, y, -.150 + (y - .4) * .2), (.032, .032, .026), 'ff2f3f' if y > .45 else 'ffd95a', 'spine', .004)
-    b.cap((.17, .52, 0), (.27, .45, -.01), .055, .072, L, 'armL', .02).cap((-.17, .52, 0), (-.27, .45, -.01), .055, .072, R_, 'armR', .02)
-    for s, n in ((1, 'foreL'), (-1, 'foreR')):
-        b.ell((s * .43, .39, -.03), (.078, .070, .046), W_, n, .02).ell((s * .365, .41, -.02), (.024, .056, .052), 'ff5fa8', n, .006)
-        for i, a in enumerate((.55, .12, -.32)): b.cap((s * .47, .40 + a * .06, -.03), (s * (.47 + .105 * np.cos(a)), .40 + a * .06 + .105 * np.sin(a), -.04), .030, .026, W_, n, .012)
-        b.cap((s * .42, .43, -.04), (s * .435, .505, -.07), .029, .024, W_, n, .015)
-    return b, dict(eye=(.088, .845), er=(.066, .082), iris='2fd8ff', mouth=(0, .665), mr=(.150, .075))
 def make_hand(grab):   # призрачная рука: пальцы в -Z
     b = Body(); c = 'b4ffc6'; b.ell((0, 0, 0), (.150, .060, .135), c, 'hips', .03).cap((0, 0, .10), (0, 0, .34), .070, .050, c, 'hips', .05)
     for x, l in ((-.105, .85), (-.035, 1.), (.038, 1.), (.108, .80)):
@@ -137,25 +148,25 @@ def patch(body, c, r, zf, off, n=9):   # выпуклая накладка по 
     k = np.hypot((P[:, 0] - c[0]) / r[0], (P[:, 1] - c[1]) / r[1]); P[:, 2] -= off * (1 - k ** 4) + .0015; return P, np.array(U), np.array(T)
 def normals(P, T): N = np.zeros_like(P); f = np.cross(P[T[:, 2]] - P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]]); [np.add.at(N, T[:, i], f) for i in range(3)]; return N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-12)
 def grad(b, P, e=.003): return np.stack([b.dist(P + np.eye(3)[i] * e) - b.dist(P - np.eye(3)[i] * e) for i in range(3)], -1)
+def shell(b, lo, hi, tris):   # поверхность тела: сетка из объёма, упрощение, точная посадка
+    S = np.ceil((hi - lo) / VX).astype(int); K = 14; D = np.full(S, .2, np.float32)
+    def block(o):
+        q = [np.arange(o[i], min(o[i] + K, S[i])) for i in range(3)]; G = np.stack(np.meshgrid(*[lo[i] + q[i] * VX for i in range(3)], indexing='ij'), -1); c = G.reshape(-1, 3); m = (c.min(0) + c.max(0))[None] / 2; v = float(b.dist(m)[0])
+        D[np.ix_(*q)] = b.dist(c).reshape(G.shape[:3]) if abs(v) < K * VX * 1.8 else v
+    b.far = .02
+    with skin.ThreadPoolExecutor(5) as ex: list(ex.map(block, [(i, j, k) for i in range(0, S[0], K) for j in range(0, S[1], K) for k in range(0, S[2], K)]))
+    b.far = .10; g = vdb.FloatGrid(1.); g.copyFromArray(np.ascontiguousarray(D)); P, T3, Q = g.convertToPolygons(isovalue=0., adaptivity=0.); P = lo + P * VX; T = np.concatenate([T3, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(int)
+    me = bpy.data.meshes.new('s'); me.from_pydata(P.tolist(), [], T.tolist()); o = bpy.data.objects.new('s', me); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / len(T)); o2 = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); P = np.empty(len(o2.vertices) * 3); o2.vertices.foreach_get('co', P); P = P.reshape(-1, 3); T = np.empty(len(o2.polygons) * 3, int); o2.polygons.foreach_get('vertices', T); T = T.reshape(-1, 3); bpy.data.objects.remove(o)
+    for _ in range(2): N = grad(b, P); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; P = P - N * np.clip(b.dist(P), -.008, .008)[:, None]
+    f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); return P, N, (T[:, ::-1] if (f * N[T[:, 0]]).sum() > 0 else T)   # Godot: лицевая сторона по часовой стрелке
+def flat(b, name, c, r, off, bone='head', e=.006): p, u, t = patch(b, c, r, 0, off); nn = grad(b, p, e); nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; w = np.zeros((len(p), len(BONES))); w[:, BI[bone]] = 1; return (name, p, nn, np.zeros((len(p), 4)), np.ones((len(p), 4)), u, w, t[:, ::-1] if (np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]) * nn[t[:, 0]]).sum() > 0 else t)
 def build(n):
-    sp = n in ('clown', 'hand_open', 'hand_grab'); b, F = make_clown() if n == 'clown' else make_hand(n == 'hand_grab') if sp else make(n); lo, hi = (np.array((-.66, -.24, -.36)), np.array((.66, 1.34, .42))) if sp else (np.array((-.46, -.02, -.36)), np.array((.46, 1.30, .60))); S = np.ceil((hi - lo) / VX).astype(int); G = np.stack(np.meshgrid(*[lo[i] + np.arange(S[i]) * VX for i in range(3)], indexing='ij'), -1).astype(np.float32); D = b.dist(G).astype(np.float32)
-    g = vdb.FloatGrid(1.); g.copyFromArray(D); P, T3, Q = g.convertToPolygons(isovalue=0., adaptivity=0.); P = lo + P * VX; T = np.concatenate([T3, Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(int)
-    me = bpy.data.meshes.new(n); me.from_pydata(P.tolist(), [], T.tolist()); o = bpy.data.objects.new(n, me); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, 17000 / len(T)); o2 = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); P = np.empty(len(o2.vertices) * 3); o2.vertices.foreach_get('co', P); P = P.reshape(-1, 3); T = np.empty(len(o2.polygons) * 3, int); o2.polygons.foreach_get('vertices', T); T = T.reshape(-1, 3)
-    for _ in range(2): N = grad(b, P); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; P = P - N * b.dist(P)[:, None]
-    f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); flip = (f * N[T[:, 0]]).sum() > 0; T = T[:, ::-1] if flip else T   # Godot: лицевая сторона по часовой стрелке
-    C, W, KM = b.paint(P); ao = np.clip(b.dist(P + N * .045) / .045, 0, 1) * .5 + np.clip(b.dist(P + N * .11) / .11, 0, 1) * .5
-    out = [('body', P, N, np.c_[C, .45 + .55 * ao], KM, W, T)]
-    zf = 0; ey = F.get('eye'); HW = np.zeros((1, len(BONES))); HW[0, BI['head']] = 1
-    def part(name, c, r, off): p, u, t = patch(b, c, r, 0, off); nn = grad(b, p, .006); nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; out.append((name, p, nn, np.ones((len(p), 4)), u, np.repeat(HW, len(p), 0), t[:, ::-1] if (np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]) * nn[t[:, 0]]).sum() > 0 else t))
-    if ey: part('eyeL', (ey[0], ey[1]), F['er'], .012), part('eyeR', (-ey[0], ey[1]), F['er'], .012)
-    for s in (1, -1) if ey and not sp else (): part('cheek' + 'LR'[s < 0], (s * (ey[0] + .070), ey[1] - .092), (.034, .023), .001)
-    if ey and not F.get('nomouth'): part('mouth', F['mouth'], F['mr'], .001)
-    with open(f'{OUT}/{n}.bin', 'wb') as f:
-        f.write(struct.pack('<i', len(out)))
-        for name, p, nn, c, u, w, t in out:
-            i4 = np.argsort(-w, 1)[:, :4]; w4 = np.take_along_axis(w, i4, 1); w4 /= w4.sum(1, keepdims=True); f.write(struct.pack('<8sii', name.encode(), len(p), len(t)))
-            for a, ty in ((p, '<f4'), (nn, '<f4'), (c, '<f4'), (u, '<f4'), (i4, '<i4'), (w4, '<f4'), (t, '<i4')): f.write(np.ascontiguousarray(a).astype(ty).tobytes())
-    print('ЗВЕРЬ', n, len(P), 'вершин', len(T), 'треугольников'); return {k: v for k, v in F.items() if k in ('iris', 'slit', 'bar')}
+    hand = n[:4] == 'hand'; b, F = make_hand(n == 'hand_grab') if hand else make(n); lo, hi = (np.array((-.40, -.24, -.50)), np.array((.40, .24, .44))) if hand else (np.array((-.46, -.02, -.36)), np.array((.46, 1.30, .60))); P, N, T = shell(b, lo, hi, 9000 if hand else 13000); face = {k: v for k, v in F.items() if k in ('iris', 'slit', 'bar')}
+    if hand: C, W, KM = b.paint(P); skin.write(f'{OUT}/{n}.bin', [('body', P, N, np.zeros((len(P), 4)), np.c_[C, np.ones(len(P))], KM, W, T)]); return face
+    vi, T, uv, tg, fur = skin.bake(b, P, N, T, coat.make_look(n, F), coat.tangent(b), f'{TEX}/{n}', int(os.environ.get('SIZE', 1024))); P, N = P[vi], N[vi]; W = b.paint(P)[1]
+    ey = F['eye']; out = [('body', P, N, tg, np.c_[fur, np.zeros((len(P), 2)), np.ones(len(P))], uv, W, T), flat(b, 'eyeL', ey, F['er'], .012), flat(b, 'eyeR', (-ey[0], ey[1]), F['er'], .012)]
+    if not F.get('nomouth'): out.append(flat(b, 'mouth', F['mouth'], F['mr'], .001))
+    skin.write(f'{OUT}/{n}.bin', out); print('ЗВЕРЬ', n, len(P), 'вершин', len(T), 'треугольников', flush=True); return face
 bone = [dict(name=a, parent=b, at=c) for a, b, c in BONES]; L = ONLY or ALL
 for n in L: json.dump(dict(face=build(n)), open(f'{OUT}/{n}.json', 'w'))
-json.dump(bone, open(f'{OUT}/bones.json', 'w')); json.dump([dict(b, at=CLOWN.get(b['name'], b['at'])) for b in bone], open(f'{OUT}/bones_clown.json', 'w'))
+json.dump(bone, open(f'{OUT}/../art/bones.json', 'w'))

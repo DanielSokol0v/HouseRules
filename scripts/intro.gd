@@ -105,7 +105,7 @@ func ghost(n: String, pose: String, evil: float, extra := 0.5) -> void:
 	var l: Dictionary = Snd.lines[n]
 	sub.add_theme_color_override("font_color", Color("ff8a80") if evil > 0.5 else Color("a8ffc4"))
 	sub.text = l.text if n in ["laugh", "laugh2"] else "Хохотун:  " + String(l.text)
-	_line = [l.env, 0.0]
+	_line = [l, 0.0]
 	var p := Snd.play("v_" + n, 2.0)
 	await w(float(l.len) + extra)
 	sub.text = ""
@@ -151,7 +151,7 @@ func _process(d: float) -> void:
 		if is_instance_valid(a): a.talk = (0.45 + 0.55 * absf(sin(_ct * 14.0))) if _tk[a] > 0.0 else 0.0
 	for i in mini(ids.size(), acts.size()):
 		if ids[i] in _vo and is_instance_valid(acts[i]) and _tk.get(acts[i], 0.0) <= 0.0: acts[i].talk = _vo[ids[i]][0]; acts[i].manner = _vo[ids[i]][1]
-	if _line.size() and clown: _line[1] += d; var i := int(_line[1] / 0.05); clown.talk = _line[0][i] if i < _line[0].size() else 0.0
+	if _line.size() and clown: _line[1] += d; clown.voice(_line[0], _line[1])
 func scene(n: Node3D) -> void:   # показать только улицу или только холл
 	for q: Node3D in [out, hall]:
 		if q == n and q.get_parent() == null: add_child(q)

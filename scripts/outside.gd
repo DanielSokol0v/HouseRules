@@ -7,6 +7,7 @@ var house: MeshInstance3D
 var doors: Array[Node3D] = []
 var gates: Array[Node3D] = []
 var _flash := 0.0
+var _rain: GPUParticles3D
 static func road_x(z: float) -> float:
 	return 9.0 * sin((z - 48.0) / 26.0) * smoothstep(48.0, 80.0, z)
 static func ground_y(x: float, z: float) -> float:
@@ -84,6 +85,10 @@ func _ready() -> void:
 	up.light_color = Color("7a6aff")
 	up.light_energy = 5.0; up.light_cull_mask = 0xFFFFF & ~8
 	add_child(up)
+	_rain = GPUParticles3D.new(); _rain.amount = 1400 if Gfx.high else 500; _rain.lifetime = 0.75; _rain.preprocess = 0.75; _rain.local_coords = false; _rain.visibility_aabb = AABB(Vector3(-20, -15, -20), Vector3(40, 30, 40))
+	var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(13, 1, 13); pm.direction = Vector3(0.12, -1, 0.05); pm.spread = 1.5; pm.initial_velocity_min = 14.0; pm.initial_velocity_max = 18.0; pm.gravity = Vector3.ZERO; pm.particle_flag_align_y = true; _rain.process_material = pm
+	var rq := QuadMesh.new(); rq.size = Vector2(0.010, 0.42); var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; rm.albedo_color = Color(0.62, 0.72, 1.0, 0.20); rm.cull_mode = BaseMaterial3D.CULL_DISABLED; rm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; rm.billboard_keep_scale = true; rm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; rm.distance_fade_min_distance = 0.5; rm.distance_fade_max_distance = 2.0; rq.material = rm; _rain.draw_pass_1 = rq; add_child(_rain)
+	if has_node("/root/Snd"): get_node("/root/Snd").bed("rain", -21.0, self); get_node("/root/Snd").bed("wind", -20.0, self); get_node("/root/Snd").bed("night", -30.0, self)
 func _ground() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var x0 := -70; var z0 := -50; var nx := 70; var nz := 130
 	for j in nz + 1:
@@ -98,19 +103,15 @@ func _ground() -> void:
 	var pts: Array[Vector3] = []
 	for j in 110: var z := 14.0 + j * 2.0; pts.append(Vector3(road_x(z), 0.02, z))
 	for j in pts.size():
-		for q in [-1, 1]: st.set_uv(Vector2(q * 0.7, pts[j].z / 4.0)); st.add_vertex(pts[j] + Vector3(q * 2.9, 0, 0))
+		for q in [-1, 1]: st.set_uv(Vector2(q * 1.45, pts[j].z / 2.0)); st.add_vertex(pts[j] + Vector3(q * 2.9, 0, 0))
 	for j in pts.size() - 1:
 		for q in [0, 1, 2, 1, 3, 2]: st.add_index(j * 2 + q)
 	st.generate_normals(); m = MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = Kit.mat("road", false, false); add_child(m)
-	var disk := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 11.5
-	c.bottom_radius = 11.5
-	c.height = 0.04
-	c.radial_segments = 48
-	disk.mesh = c
-	disk.position = Vector3(0, 0.0, 15.5)
-	disk.material_override = Kit.mat("road", false, false)
+	st = SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_uv(Vector2(0, 15.5) / 2.0); st.add_vertex(Vector3(0, 0.02, 15.5))   # круглая площадка у крыльца
+	for i in 49: var p := Vector3(sin(i * TAU / 48.0) * 11.5, 0.02, 15.5 + cos(i * TAU / 48.0) * 11.5); st.set_uv(Vector2(p.x, p.z) / 2.0); st.add_vertex(p)
+	for i in 48:
+		for q in [0, i + 2, i + 1]: st.add_index(q)
+	st.generate_normals(); var disk := MeshInstance3D.new(); disk.mesh = st.commit(); disk.material_override = Kit.mat("road", false, false)
 	add_child(disk)
 func _trees() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 5; var by := {"tree0": [], "tree1": [], "tree2": [], "fir": []}; var k := 0
@@ -138,4 +139,6 @@ func lit(v: float, dead := 0.0) -> void:
 	g.set_shader_parameter("lit", v)
 	g.set_shader_parameter("dead", dead)
 func _process(d: float) -> void:
+	var vc := get_viewport().get_camera_3d()
+	if vc: _rain.global_position = vc.global_position + Vector3(0, 6.5, 0) - vc.global_basis.z * 5.0
 	_flash = maxf(0.0, _flash - d * 1.6); var f := _flash * (1.0 if fmod(_flash * 9.0, 1.0) > 0.35 else 0.2); sky.set_shader_parameter("flash", f); moon.light_energy = 1.1 + f * 5.0

@@ -1,135 +1,140 @@
 class_name Clown extends Node3D
-# Призрак-клоун. evil 0 весёлый, 1 страшный; pose: float talk laugh bow point_l point_r scare juggle
+# Призрак-клоун Хохотун. evil 0 весёлый, 1 страшный (другая модель, Horror).
+# pose: float talk laugh bow point_l point_r scare juggle. Рот: формы open/close/wide/round, их ведёт речь.
+const SHAPES := ["open", "close", "wide", "round"]
 var evil := 0.0
 var target_evil := 0.0
-var talk := 0.0
+var talk := 0.0            # громкость речи 0..1
+var vow := 0.0             # форма губ: -1 трубочкой (о, у), 1 растянуты (и, э)
 var pose := "float"
 var show := 1.0
 var look_at_pos := Vector3.ZERO
-var skel: Skeleton3D
-var light: OmniLight3D
-var _m: Array[ShaderMaterial] = []
-var _mouth: ShaderMaterial
-var _p: Array[Vector3] = []
-var _t := 0.0
-var _bl := 2.0
-var _hand := [Vector3.ZERO, Vector3.ZERO]
-var _balls: Array[MeshInstance3D] = []
-var _rest: Array[Vector3] = []
+var skel := Skeleton3D.new()
+var light := OmniLight3D.new()
 var horror := Horror.new()
 var rage := 0.0            # бросок на жертву
+var _b := {}
+var _at: Array[Vector3] = []
+var _par: Array[int] = []
+var _mesh := MeshInstance3D.new()
+var _m: Array[ShaderMaterial] = []
+var _rot := {}
+var _hand := [Vector3(0.36, 0.30, -0.16), Vector3(-0.36, 0.30, -0.16)]
+var _w := [0.0, 1.0, 0.5, 0.0]
+var _t := randf() * 10.0
+var _bl := 2.0
+var _balls: Array[MeshInstance3D] = []
 var _flip := 0.0
 var _was := false
+var _gest := 0             # жест во время речи и время до следующего
+var _gt := 0.0
+var _beat := 0.0
+var _env := 0.0
+var _brow := 0.0
+var _last := Vector3.ZERO
+var _drag := Vector3.ZERO
+var _off := Vector3.ZERO
+var _yaw := 0.0
+var _wisp: GPUParticles3D
 
 func _ready() -> void:
-	var bones: Array = JSON.parse_string(FileAccess.get_file_as_string("res://art/bones_clown.json")); skel = Skeleton3D.new(); add_child(skel); var at: Array[Vector3] = []
-	for i in bones.size():
-		var b: Dictionary = bones[i]; skel.add_bone(b.name); at.append(Vector3(b.at[0], b.at[1], b.at[2])); var par := -1
-		if b.parent != null: par = skel.find_bone(b.parent); skel.set_bone_parent(i, par)
-		_rest.append(at[i] - (at[par] if par >= 0 else Vector3.ZERO)); skel.set_bone_rest(i, Transform3D(Basis(), _rest[i])); _p.append(Vector3.ZERO)
-	skel.reset_bone_poses()
-	var mi := MeshInstance3D.new()
-	mi.mesh = load("res://art/clown.res")
-	skel.add_child(mi)
-	mi.skeleton = NodePath("..")
-	var sk := Skin.new()
-	mi.layers = 4
-	mi.custom_aabb = AABB(Vector3(-1, -0.6, -0.8), Vector3(2, 2.4, 1.6))
-	for i in bones.size(): sk.add_bind(i, Transform3D(Basis(), -at[i]))
-	mi.skin = sk
-	for s in mi.mesh.get_surface_count():
-		var m := ShaderMaterial.new(); var part: String = mi.mesh.surface_get_name(s)
-		m.shader = load("res://shaders/ghost.gdshader" if part == "body" else "res://shaders/clown_mouth.gdshader" if part == "mouth" else "res://shaders/clown_eye.gdshader")
-		if part == "mouth": _mouth = m
-		if part == "eyeR": m.set_shader_parameter("side", -1.0)
-		if part == "eyeL": m.set_shader_parameter("paint", Color("7a3fd0"))
-		elif part == "eyeR": m.set_shader_parameter("paint", Color("f0a92c"))
-		_m.append(m); mi.set_surface_override_material(s, m)
+	add_child(skel); var sk := Skin.new()
+	for d: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://art/bones_clown.json")):
+		var i := skel.add_bone(d.name); _b[d.name] = i; _at.append(Vector3(d.at[0], d.at[1], d.at[2])); _par.append(-1); _rot[d.name] = Vector3.ZERO
+		if d.parent != null: _par[i] = _b[d.parent]; skel.set_bone_parent(i, _par[i])
+		skel.set_bone_rest(i, Transform3D(Basis(), _at[i] - (_at[_par[i]] if _par[i] >= 0 else Vector3.ZERO))); sk.add_bind(i, Transform3D(Basis(), -_at[i]))
+	skel.reset_bone_poses(); _mesh.mesh = load("res://art/clown.res"); _mesh.layers = 4; _mesh.custom_aabb = AABB(Vector3(-1, -0.7, -0.8), Vector3(2, 2.6, 1.6)); skel.add_child(_mesh); _mesh.skeleton = NodePath(".."); _mesh.skin = sk
+	for s in _mesh.mesh.get_surface_count():
+		var m := ShaderMaterial.new(); var part: String = _mesh.mesh.surface_get_name(s)
+		if part == "body":
+			m.shader = load("res://shaders/clown.gdshader")
+			for q: Array in [["tex", ""], ["nrm", "_n"], ["orm", "_m"]]: m.set_shader_parameter(q[0], load("res://art/skins/clown%s.res" % q[1]))
+		elif part in ["teeth", "tongue"]: m.shader = load("res://shaders/clown_in.gdshader")
+		else:
+			m.shader = load("res://shaders/clown_eye.gdshader"); m.set_shader_parameter("side", 1.0 if part == "eyeL" else -1.0); m.set_shader_parameter("paint", Color("6a35d9") if part == "eyeL" else Color("14b3ae"))
+		_m.append(m); _mesh.set_surface_override_material(s, m)
 	add_child(horror); horror.scale = Vector3.ONE * 1.12; horror.position.y = -0.05; horror.visible = false
-	light = OmniLight3D.new(); light.position = Vector3(0, 0.7, -0.5); light.omni_range = 7.0; light.light_energy = 1.6; light.light_cull_mask = 3; light.light_color = Color("6dffa0"); add_child(light)
+	light.position = Vector3(0, 0.7, -0.5); light.omni_range = 7.0; light.light_cull_mask = 3; add_child(light)
+	var face := OmniLight3D.new(); face.position = Vector3(0.35, 1.25, -0.95); face.light_color = Color("ffe6c4"); face.light_energy = 1.4; face.omni_range = 2.6; face.light_cull_mask = 4; skel.add_child(face)   # тёплый свет на лицо, чтобы была видна мимика
 	for i in 3:
-		var b := MeshInstance3D.new()
-		b.mesh = SphereMesh.new()
-		b.mesh.radius = 0.06
-		b.mesh.height = 0.12
-		var bm := StandardMaterial3D.new()
-		bm.albedo_color = [Color("ff3f5a"), Color("ffd23a"), Color("4fe08a")][i]
-		bm.emission_enabled = true
-		bm.emission = bm.albedo_color
-		bm.emission_energy_multiplier = 0.8
-		b.material_override = bm
-		b.visible = false
-		add_child(b)
-		_balls.append(b)
+		var b := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.06; sm.height = 0.12; b.mesh = sm
+		var bm := StandardMaterial3D.new(); bm.albedo_color = [Color("ff3f5a"), Color("ffd23a"), Color("4fe08a")][i]; bm.roughness = 0.25; bm.emission_enabled = true; bm.emission = bm.albedo_color; bm.emission_energy_multiplier = 0.5
+		b.material_override = bm; b.visible = false; add_child(b); _balls.append(b)
+	_wisp = Gfx.sparks(34, 1.6, Vector3(0.10, 0.12, 0.10), Vector3(0, -1, 0.3), 0.35, 0.05, Color(0.35, 1.0, 0.62, 0.9) * 1.6); _wisp.position = Vector3(0, 0.0, 0.08); _wisp.local_coords = false; _wisp.preprocess = 0.0; add_child(_wisp)   # след из огоньков
+	_last = global_position
+
+func voice(l: Dictionary, t: float) -> void:   # речь: l из lines.json, t секунд от начала
+	var x := t / float(l.get("step", 0.05)); var i := int(x); var e: Array = l.env; var s: Array = l.get("shape", [])
+	talk = lerpf(e[i], e[mini(i + 1, e.size() - 1)], x - i) if i < e.size() else 0.0
+	vow = lerpf(s[i], s[mini(i + 1, s.size() - 1)], x - i) if i < s.size() else 0.0
+
+func _arm(n: String, sd: float, target: Vector3, d: float) -> Basis:   # рука тянется к точке: плечо и локоть считаются сами, ничего не отрывается
+	var a: int = _b["arm" + n]; var f: int = _b["fore" + n]; var h: int = _b["hand" + n]; var sp := skel.get_bone_global_pose(_b.spine); var S := sp * (_at[a] - _at[_b.spine]); var u := _at[f] - _at[a]; var v := _at[h] - _at[f]
+	var l1 := u.length(); var l2 := v.length(); var to := target - S; var len := clampf(to.length(), absf(l1 - l2) + 0.02, (l1 + l2) * 0.985); var dir := to.normalized(); var x := (l1 * l1 - l2 * l2 + len * len) / (2.0 * len)
+	var pole := Vector3(sd * 0.7, -0.8, 0.45); pole = (pole - dir * pole.dot(dir)).normalized(); var E := S + dir * x + pole * sqrt(maxf(0.0, l1 * l1 - x * x)); var H := S + dir * len
+	var ga := Basis(Quaternion(u.normalized(), (E - S).normalized())); var gf := Basis(Quaternion(v.normalized(), (H - E).normalized())); var k := 1.0 - exp(-30.0 * d)
+	skel.set_bone_pose_rotation(a, skel.get_bone_pose_rotation(a).slerp((sp.basis.inverse() * ga).get_rotation_quaternion(), k)); skel.set_bone_pose_rotation(f, skel.get_bone_pose_rotation(f).slerp((ga.inverse() * gf).get_rotation_quaternion(), k)); return gf
 
 func _process(d: float) -> void:
-	_t += d
-	evil = lerpf(evil, target_evil, 1.0 - exp(-6.0 * d))
-	var p: Array[Vector3] = []
-	p.resize(16)
-	p.fill(Vector3.ZERO)
-	var hl := Vector3.ZERO
-	var hr := Vector3.ZERO
-	var s := sin(_t * 1.7)
-	var k := 9.0
-	var off := Vector3(0, s * 0.045, 0)
-	var to := look_at_pos - global_position; var yaw := 0.0
-	if look_at_pos != Vector3.ZERO: yaw = clampf(wrapf(atan2(-to.x, -to.z) - global_rotation.y, -PI, PI), -0.9, 0.9)
-	p[2] = Vector3(-0.05, yaw * 0.7, sin(_t * 1.1) * 0.05)
-	p[1].y = yaw * 0.25
-	p[14] = Vector3(sin(_t * 2.2) * 0.18, 0, sin(_t * 1.6) * 0.15)
-	p[15] = Vector3(sin(_t * 2.2 - 1.0) * 0.4 + 0.2, 0, sin(_t * 1.6 - 1.0) * 0.35)
-	p[5].z = sin(_t * 1.9) * 0.06
-	hl = Vector3(0.02, sin(_t * 1.9) * 0.03, 0); hr = Vector3(-0.02, sin(_t * 1.9 + 1.4) * 0.03, 0)
-	match pose:
-		"talk":
-			hl = Vector3(-0.04, 0.10 + 0.07 * sin(_t * 3.7), -0.16)
-			hr = Vector3(0.04, 0.10 + 0.07 * sin(_t * 3.1 + 2.0), -0.16)
-			p[7].z = 0.5 + 0.3 * sin(_t * 3.7)
-			p[9].z = -0.5 - 0.3 * sin(_t * 3.1 + 2.0)
-			p[2].z += 0.10 * sin(_t * 2.3)
-		"laugh": var j := absf(sin(_t * 11.0)); off.y += j * 0.05; p[1].x = 0.18; p[2].x = 0.30 + 0.10 * j; hl = Vector3(-0.12, 0.02, -0.14); hr = Vector3(0.12, 0.02, -0.14); k = 16.0
-		"bow": p[1].x = -0.75; p[2].x = -0.35; hl = Vector3(-0.30, 0.0, -0.20); hr = Vector3(-0.10, 0.18, 0.05)
-		"point_l": hl = Vector3(0.24, 0.20, -0.06); p[7].z = 0.25; p[1].y += 0.25
-		"point_r": hr = Vector3(-0.24, 0.20, -0.06); p[9].z = -0.25; p[1].y -= 0.25
-		"scare":
-			hl = Vector3(0.02, 0.42, -0.30)
-			hr = Vector3(-0.02, 0.42, -0.30)
-			p[7] = Vector3(0.9, 0.3, 0.9)
-			p[9] = Vector3(0.9, -0.3, -0.9)
-			p[1].x = -0.22
-			p[2].x = 0.05
-			off += Vector3(sin(_t * 45.0) * 0.008, 0, -0.08)
-			k = 20.0
-		"juggle": hl = Vector3(-0.06, 0.03 + 0.06 * sin(_t * 9.0), -0.18); hr = Vector3(0.06, 0.03 - 0.06 * sin(_t * 9.0), -0.18); p[7].x = 0.9; p[9].x = 0.9
-	for i in 3:
-		_balls[i].visible = pose == "juggle" and show > 0.5
-		var u := fposmod(_t * 0.85 + i / 3.0, 1.0)
-		var sd := 1.0 if int(floor(_t * 0.85 + i / 3.0)) % 2 == 0 else -1.0
-		_balls[i].position = Vector3(lerpf(-0.38, 0.38, u) * sd, 0.50 + 4.0 * u * (1.0 - u) * 0.75, -0.26)
-	var e := 1.0 - exp(-k * d)
-	for i in 16: _p[i] = _p[i].lerp(p[i], e); skel.set_bone_pose_rotation(i, Basis.from_euler(_p[i]).get_rotation_quaternion())
-	_hand[0] = _hand[0].lerp(hl, e)
-	_hand[1] = _hand[1].lerp(hr, e)
-	skel.set_bone_pose_position(7, _rest[7] + _hand[0])
-	skel.set_bone_pose_position(9, _rest[9] + _hand[1])
-	skel.position = skel.position.lerp(off, 1.0 - exp(-14.0 * d))
-	skel.set_bone_pose_scale(2, Vector3.ONE * (1.0 + 0.10 * evil))
-	_bl -= d
-	if _bl < -0.12: _bl = randf_range(1.5, 4.0)
-	for m in _m:
-		m.set_shader_parameter("show", show)
-		m.set_shader_parameter("evil", evil)
-		m.set_shader_parameter("blink", 1.0 if _bl < 0.0 else 0.0)
-		m.set_shader_parameter("look", Vector2(-yaw * 0.6, 0.1))
-		m.set_shader_parameter("aura", Color("4dff8f").lerp(Color("ff3a4a"), evil))
-	_mouth.set_shader_parameter("open", lerpf(0.12, 1.0, clampf(talk + (0.7 if pose == "laugh" else 0.55 if pose == "scare" else 0.0), 0, 1)))
-	light.light_color = Color("6dffa0").lerp(Color("ff4a3a"), evil)
-	light.light_energy = 1.6 * show
+	_t += d; evil = lerpf(evil, target_evil, 1.0 - exp(-6.0 * d)); d = maxf(d, 0.0001)
 	var bad := target_evil > 0.5   # облик меняется рывками, как плохой контакт
 	if bad != _was:
 		_was = bad; _flip = 0.55
 		if show > 0.3 and has_node("/root/Snd"): get_node("/root/Snd").at("zap", self, -4.0, 0.7)
-	_flip = maxf(0.0, _flip - d)
-	var scary := bad if _flip <= 0.0 else (fmod(_flip * 11.0, 1.0) < 0.5) != bad
-	horror.visible = scary and show > 0.01; skel.visible = not scary; horror.talk = talk; horror.rage = rage; horror.show = show; horror.yaw = yaw
+	_flip = maxf(0.0, _flip - d); var scary := bad if _flip <= 0.0 else (fmod(_flip * 11.0, 1.0) < 0.5) != bad
+	var to := look_at_pos - global_position; var yaw := 0.0
+	if look_at_pos != Vector3.ZERO: yaw = clampf(wrapf(atan2(-to.x, -to.z) - global_rotation.y, -PI, PI), -0.9, 0.9)
+	_yaw = lerpf(_yaw, yaw, 1.0 - exp(-5.0 * d)); horror.visible = scary and show > 0.01; skel.visible = not scary; horror.talk = talk; horror.rage = rage; horror.show = show; horror.yaw = _yaw
+	light.light_color = Color("7dffb0").lerp(Color("ff4a3a"), evil); light.light_energy = 1.5 * show * (1.0 + 0.10 * sin(_t * 9.0) * sin(_t * 5.3))
+	for i in 3:
+		var bt := _t * 0.85 + i / 3.0; var fr := fposmod(bt, 1.0); var sd := 1.0 if int(floor(bt)) % 2 == 0 else -1.0
+		_balls[i].visible = pose == "juggle" and show > 0.5 and not scary; _balls[i].position = Vector3(lerpf(-0.40, 0.40, fr) * sd, 0.42 + 4.0 * fr * (1.0 - fr) * 0.26, -0.42)
+	_wisp.emitting = show > 0.4 and not scary
+	if scary: return
+	# речь: ударный слог даёт кивок, вскинутую бровь и новый жест
+	var rise := talk - _env; _env = lerpf(_env, talk, 1.0 - exp(-9.0 * d)); _gt -= d
+	if rise > 0.35 and _beat < 0.25: _beat = 1.0; _brow = maxf(_brow, randf_range(0.4, 1.0))
+	if pose == "talk" and _gt < 0.0 and rise > 0.2: _gest = (_gest + 1 + randi() % 5) % 6; _gt = randf_range(0.8, 1.7)
+	_beat *= exp(-7.0 * d); _brow *= exp(-2.4 * d)
+	var p := {}; for n: String in _b: p[n] = Vector3.ZERO
+	var hl := Vector3(0.37 + 0.02 * sin(_t * 1.3), 0.27 + 0.03 * sin(_t * 1.9), -0.17); var hr := Vector3(-0.37 - 0.02 * sin(_t * 1.5), 0.27 + 0.03 * sin(_t * 1.9 + 1.4), -0.17); var k := 9.0; var off := Vector3(0, sin(_t * 1.7) * 0.04, 0); var happy := 0.15; var mouth := 0.0; var smile := 0.55; var wl := Vector3(0, 0.25, 0.2); var wr := Vector3(0, -0.25, -0.2); var curl := 0.25 + 0.08 * sin(_t * 2.0)
+	p.head = Vector3(-0.03 - _beat * 0.10, _yaw * 0.75, sin(_t * 1.1) * 0.05); p.spine = Vector3(0.03 * sin(_t * 1.7), _yaw * 0.25, 0.03 * sin(_t * 0.8))
+	match pose:
+		"talk":
+			var s2 := 0.02 * sin(_t * 5.0) + 0.05 * _beat; k = 11.0; curl = 0.05
+			match _gest:
+				0: hl = Vector3(0.42, 0.44 + s2, -0.26); hr = Vector3(-0.42, 0.44 + s2, -0.26); wl = Vector3(0.9, 0.3, 0.3); wr = Vector3(0.9, -0.3, -0.3)          # ладони вверх
+				1: hr = Vector3(-0.33, 0.74 + s2, -0.24); wr = Vector3(0, 0, -0.9); p.head.z += 0.10                                                  # рука вверх
+				2: hl = Vector3(0.10, 0.44 + s2, -0.27); wl = Vector3(0, 1.0, 0); p.head.z -= 0.12; p.head.x += 0.06                                 # к груди
+				3: hl = Vector3(0.52, 0.56 + s2, -0.10); hr = Vector3(-0.52, 0.56 + s2, -0.10); wl = Vector3(0.2, 0, 0.5); wr = Vector3(0.2, 0, -0.5); p.spine.x += 0.10   # широко
+				4: hl = Vector3(0.26, 0.60 + s2, -0.32); wl = Vector3(0, 0.9, 0.6); p.spine.y += 0.18; p.head.z += 0.06                               # к зрителю
+				5: hl = Vector3(0.17, 0.42 + s2, -0.33); hr = Vector3(-0.17, 0.42 - s2, -0.33); curl = 0.7; wl = Vector3(0, 0.6, 0); wr = Vector3(0, -0.6, 0); p.spine.x -= 0.08; p.head.x += 0.10   # заговорщик
+			p.head.z += 0.05 * sin(_t * 2.3)
+		"laugh":
+			var j := absf(sin(_t * 11.0)); off.y += j * 0.045; p.spine.x = 0.12 - 0.10 * j; p.head.x = 0.22 + 0.08 * j; p.head.z += 0.08 * sin(_t * 2.7); hl = Vector3(0.13, 0.34 + 0.02 * j, -0.24); hr = Vector3(-0.13, 0.31 - 0.02 * j, -0.25); wl = Vector3(0, 0.9, 0); wr = Vector3(0, -0.9, 0); k = 16.0; happy = 0.95; mouth = 0.62 + 0.30 * j; smile = 1.0; _brow = 0.7
+		"bow": p.spine.x = -0.55; p.head.x = -0.10; hl = Vector3(0.12, 0.25, -0.26); hr = Vector3(-0.50, 0.52, 0.02); wl = Vector3(0, 0.9, 0); happy = 0.7; smile = 0.8
+		"point_l": hl = Vector3(0.62, 0.62, -0.14); wl = Vector3.ZERO; curl = 0.0; p.spine.y += 0.22; p.head.z -= 0.06
+		"point_r": hr = Vector3(-0.62, 0.62, -0.14); wr = Vector3.ZERO; curl = 0.0; p.spine.y -= 0.22; p.head.z += 0.06
+		"scare": hl = Vector3(0.36, 0.78, -0.28); hr = Vector3(-0.36, 0.78, -0.28); wl = Vector3(0, 0, 0.9); wr = Vector3(0, 0, -0.9); mouth = 0.9; smile = 0.2; _brow = 1.0
+		"juggle": hl = Vector3(0.30, 0.38 + 0.05 * sin(_t * 9.0), -0.30); hr = Vector3(-0.30, 0.38 - 0.05 * sin(_t * 9.0), -0.30); wl = Vector3(1.2, 0, 0.2); wr = Vector3(1.2, 0, -0.2); p.head.x += 0.16; p.head.y += 0.12 * sin(_t * 5.3); happy = 0.4; smile = 0.9
+	# колпак, волосы и хвост отстают от движения
+	var v := (global_position - _last) / d; _last = global_position; if v.length() > 12.0: v = Vector3.ZERO
+	_drag = _drag.lerp(global_basis.orthonormalized().inverse() * v, 1.0 - exp(-4.0 * d)); var lag := _drag.limit_length(3.0)
+	p.hat.z = sin(_t * 1.9) * 0.05 + lag.x * 0.06; p.hat2 = Vector3(lag.z * 0.10, 0, sin(_t * 1.9 - 0.8) * 0.12 + lag.x * 0.12 + (0.14 * sin(_t * 22.0) if pose == "laugh" else 0.0))
+	p.hairL.z = -0.03 + 0.03 * sin(_t * 2.6) - _beat * 0.05; p.hairR.z = 0.03 - 0.03 * sin(_t * 2.6 + 0.6) + _beat * 0.05
+	for q: Array in [["tail1", 0.0, 0.10], ["tail2", 0.9, 0.20], ["tail3", 1.8, 0.34]]: p[q[0]] = Vector3(sin(_t * 2.1 - q[1]) * q[2] - lag.z * q[2] * 0.9, 0, sin(_t * 1.6 - q[1]) * q[2] - lag.x * q[2] * 0.9)
+	p.finL.z = curl; p.finR.z = -curl; var e := 1.0 - exp(-k * d)
+	for n: String in ["hips", "spine", "head", "hat", "hat2", "hairL", "hairR", "tail1", "tail2", "tail3", "finL", "finR"]: _rot[n] = _rot[n].lerp(p[n], e); skel.set_bone_pose_rotation(_b[n], Basis.from_euler(_rot[n]).get_rotation_quaternion())
+	_hand[0] = _hand[0].lerp(hl, e); _hand[1] = _hand[1].lerp(hr, e); _arm("L", 1.0, _hand[0], d); _arm("R", -1.0, _hand[1], d)
+	_rot.handL = _rot.handL.lerp(wl, e); _rot.handR = _rot.handR.lerp(wr, e); skel.set_bone_pose_rotation(_b.handL, Basis.from_euler(_rot.handL).get_rotation_quaternion()); skel.set_bone_pose_rotation(_b.handR, Basis.from_euler(_rot.handR).get_rotation_quaternion())
+	for q: Array in [["browL", 1.0], ["browR", -1.0]]:
+		var i: int = _b[q[0]]; skel.set_bone_pose_position(i, skel.get_bone_rest(i).origin + Vector3(0, 0.022 * _brow - 0.006 * happy, 0.004 * _brow)); skel.set_bone_pose_rotation(i, Quaternion(Vector3(0, 0, 1), q[1] * (0.10 * _brow + (0.16 * sin(_t * 0.7) if pose == "talk" else 0.0))))
+	_off = _off.lerp(off, 1.0 - exp(-14.0 * d)); skel.position = _off
+	# рот: сомкнут в улыбке, открывается от громкости, губы вытягиваются или растягиваются по звуку
+	mouth = maxf(mouth, clampf(talk * 1.05, 0.0, 1.0)); var sp := clampf(talk * 3.0, 0.0, 1.0); var want := [clampf((mouth - 0.30) / 0.70, 0, 1), clampf(1.0 - mouth / 0.30, 0, 1), lerpf(smile, maxf(vow, 0.0) * 0.8 + 0.15, sp), clampf(-vow, 0, 1) * sp * 0.9]
+	for i in 4: _w[i] = lerpf(_w[i], want[i], 1.0 - exp(-(26.0 if i < 2 else 15.0) * d)); _mesh.set_blend_shape_value(_mesh.find_blend_shape_by_name(SHAPES[i]), _w[i])
+	_bl -= d
+	if _bl < -0.12: _bl = randf_range(1.2, 3.8)
+	for m in _m:
+		m.set_shader_parameter("show", show); m.set_shader_parameter("aura", Color("5dffa0").lerp(Color("ff3a4a"), evil)); m.set_shader_parameter("blink", 1.0 if _bl < 0.0 else 0.0); m.set_shader_parameter("happy", happy); m.set_shader_parameter("wide", _brow)
+		m.set_shader_parameter("look", Vector2(-(yaw - _yaw * 0.6) * 0.9, 0.12 if pose != "juggle" else -0.6 + 0.3 * sin(_t * 9.0)))

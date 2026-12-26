@@ -64,6 +64,10 @@ mood={
 "type": "float",
 "value": 0.0
 }
+flash={
+"type": "float",
+"value": 0.0
+}
 power={
 "type": "float",
 "value": 1.0

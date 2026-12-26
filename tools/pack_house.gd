@@ -4,7 +4,8 @@ func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	if "tex" in a:
 		var jobs: Array[String] = []; var done: Array[Image] = []
-		for f in DirAccess.get_files_at("res://art_src/tex"): jobs.append(f); done.append(null)
+		for f in DirAccess.get_files_at("res://art_src/tex"):
+			if not f.begins_with("_"): jobs.append(f); done.append(null)
 		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(func(i: int) -> void:
 			var im := Image.load_from_file("res://art_src/tex/" + jobs[i]); var n := jobs[i].get_basename(); var nor := n.ends_with("_n"); im.generate_mipmaps(nor)
 			im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if nor else Image.COMPRESS_SOURCE_GENERIC if n.ends_with("_m") else Image.COMPRESS_SOURCE_SRGB); done[i] = im, jobs.size()))

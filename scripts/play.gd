@@ -19,6 +19,9 @@ var _flash: ColorRect
 var _line := []
 var _clown_t := 0.0
 var _hands := {}
+var _chat := 25.0
+var _said := 0
+var _talks := 0
 var _caught := {}
 var _door: Dictionary
 var _void: Node3D
@@ -196,16 +199,19 @@ func _show_vote() -> void:
 	else: speak("nogo", "laugh", 0.0)
 func speak(n: String, pose: String, evil: float) -> void:
 	var l: Dictionary = Snd.lines[n]
-	_line = [l.env, 0.0]
+	_line = [l, 0.0]; _talks += 1; var my := _talks
 	clown.pose = pose
 	clown.target_evil = evil
 	_sub.add_theme_color_override("font_color", Color("ff8a80") if evil > 0.5 else Color("a8ffc4"))
 	_sub.text = String(l.text)
 	Snd.play("v_" + n, 1.0)
 	await get_tree().create_timer(float(l.len) + 0.5).timeout
+	if my != _talks: return   # уже говорит другое
 	_sub.text = ""
 	clown.pose = "float"
 	clown.target_evil = 0.0
+@rpc("authority", "call_local", "reliable") func _idle(n: String) -> void:
+	if _line.is_empty() and not busy: speak(n, "talk", 1.0 if n == "i5" else 0.0)
 func _take(d: String) -> void:   # дверь открывается, руки вылетают за каждым
 	busy = true
 	_caught = {}
@@ -225,6 +231,7 @@ func _take(d: String) -> void:   # дверь открывается, руки �
 	_portal.position = p + b * Vector3(0, 1.15 * k, 0.03)
 	_portal.rotation.y = _door.yaw
 	add_child(_portal)
+	var sw := Gfx.sparks(70, 1.4, Vector3(0.55, 1.0, 0.05) * k, Vector3(0, 0.3, 1), 1.6, 0.06, Color(0.35, 1.0, 0.62) * 2.0, Vector3(0, 0.6, 0)); sw.preprocess = 0.0; _portal.add_child(sw); hall.fx.strike(0.05)
 	var pl := OmniLight3D.new()
 	pl.light_color = Color("5dff95")
 	pl.light_energy = 3.0
@@ -349,7 +356,12 @@ func _process(d: float) -> void:
 			clown.look_at_pos = me().position + Vector3(0, 1, 0)
 			var g := me().position - clown.position
 			clown.rotation.y = lerp_angle(clown.rotation.y, atan2(-g.x, -g.z), 1.0 - exp(-2.0 * d))
-	if _line.size(): _line[1] += d; var i := int(_line[1] / 0.05); clown.talk = _line[0][i] if i < _line[0].size() else 0.0
+	if multiplayer.is_server() and vote.is_empty() and not busy and _line.is_empty():   # хозяин дома сам вставляет словечко
+		_chat -= d
+		if _chat < 0.0: _chat = randf_range(45.0, 80.0); var q: String = ["i1", "i2", "i3", "i4", "i5"][(randi() % 4 + _said + 1) % 5]; _said = int(q[1]) - 1; _idle.rpc(q)
+	if _line.size():
+		_line[1] += d; clown.voice(_line[0], _line[1])
+		if _line[1] > float(_line[0].len) + 0.5: _line = []
 	elif clown.pose == "float" and fmod(_clown_t, 22.0) > 16.0: clown.pose = "juggle"
 	elif clown.pose == "juggle" and fmod(_clown_t, 22.0) < 16.0: clown.pose = "float"
 	var nd := near_door() if vote.is_empty() and not busy else {}

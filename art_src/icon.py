@@ -1,0 +1,4 @@
+"""icon.py : снимок клоуна в круглый квадрат -> ../art/icon.png, icon.ico"""
+import os
+from PIL import Image, ImageDraw
+H = os.path.dirname(os.path.abspath(__file__)); a = Image.open(H + '/tex/_icon.png').convert('RGB'); k = min(a.size); a = a.crop(((a.width - k) // 2, (a.height - k) // 2, (a.width + k) // 2, (a.height + k) // 2)).resize((512, 512), Image.LANCZOS); m = Image.new('L', (1024, 1024), 0); ImageDraw.Draw(m).rounded_rectangle((8, 8, 1015, 1015), 210, fill=255); o = a.convert('RGBA'); f = Image.new('L', (1024, 1024), 0); ImageDraw.Draw(f).rounded_rectangle((8, 8, 1015, 1015), 210, outline=255, width=26); o.paste((255, 205, 90, 255), (0, 0), f.resize((512, 512), Image.LANCZOS)); o.putalpha(m.resize((512, 512), Image.LANCZOS)); o.save(H + '/../art/icon.png'); o.save(H + '/../art/icon.ico', sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])

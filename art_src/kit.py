@@ -4,8 +4,8 @@ R3 = lambda yaw=0., pitch=0., roll=0.: (lambda cy, sy, cp, sp, cr, sr: np.array(
 class Kit:
     def __init__(s, scale=None): s.g = {}; s.col = []; s.sc = scale or {}; s.M = np.eye(3); s.T = np.zeros(3); s.S = np.ones(3)
     def at(s, pos=(0, 0, 0), yaw=0., pitch=0., roll=0., scale=1.): s.M = R3(yaw, pitch, roll); s.T = np.array(pos, float); s.S = np.ones(3) * scale; return s
-    def put(s, grp, mat, V, F, smooth=False, uv=None, ref=None):
-        V = np.asarray(V, float); L = V * s.S; W = L @ s.M.T + s.T; s.g.setdefault(grp, []).append((mat, W, L, F, smooth, uv, ref)); return s
+    def put(s, grp, mat, V, F, smooth=False, uv=None, ref=None, along=None):
+        V = np.asarray(V, float); L = V * s.S; W = L @ s.M.T + s.T; s.g.setdefault(grp, []).append((mat, W, L, F, smooth, uv, ref, along)); return s
     def box(s, grp, mat, c, z, bv=.02, col=False, smooth=False):   # коробка с фаской
         c = np.array(c, float); h = np.array(z, float) / 2; b = min(bv, h.min() * .49)
         if col: s.solid(c, z)
@@ -20,31 +20,40 @@ class Kit:
             for p in (0, 1):
                 for r in (0, 1): k = p << u | r << w; F.append([idx[k, u], idx[k | 1 << a, u], idx[k | 1 << a, w], idx[k, w]])
         for i in range(8): F.append([idx[i, 0], idx[i, 1], idx[i, 2]])
-        return s.put(grp, mat, V, F, smooth)
+        return s.put(grp, mat, V, F, smooth, along=int(np.argmax(h)))
     def solid(s, c, z):
         h = np.array(z, float) / 2; V = np.array([[(i >> k & 1) * 2 - 1 for k in range(3)] for i in range(8)]) * h + np.array(c, float); s.col.append((V * s.S @ s.M.T + s.T, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])); return s
     def lathe(s, grp, mat, c, prof, n=16, smooth=True, squash=1., arc=1.):   # тело вращения вокруг Y: [(радиус, высота)]
         a = np.arange(n + (arc < 1)) / n * 2 * np.pi * arc; m = len(a); V = [(c[0] + r * np.cos(t), c[1] + y, c[2] + r * np.sin(t) * squash) for r, y in prof for t in a]; F = [[i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j] for i in range(len(prof) - 1) for j in range(n if arc >= 1 else m - 1)]
         if arc >= 1: F += [list(range(m)), list(range((len(prof) - 1) * m, len(prof) * m))]
-        return s.put(grp, mat, V, F, smooth)
-    def ball(s, grp, mat, c, r, n=14, sm=True): r = np.ones(3) * r; k = max(5, n // 2 + 1); t = np.linspace(.02, np.pi - .02, k); a = np.arange(n) / n * 2 * np.pi; V = [(c[0] + r[0] * np.sin(i) * np.cos(j), c[1] - r[1] * np.cos(i), c[2] + r[2] * np.sin(i) * np.sin(j)) for i in t for j in a]; F = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(k - 1) for j in range(n)] + [list(range(n)), list(range((k - 1) * n, k * n))]; return s.put(grp, mat, V, F, sm)
+        rr = max(p[0] for p in prof); C_ = max(1, round(2 * np.pi * rr * .8 / s.sc.get(mat, 1.))) if s.sc.get(mat, 1.) < 2 * np.pi * rr else 2 * np.pi * rr / s.sc.get(mat, 1.); vl = np.r_[0, np.cumsum([np.hypot(b[0] - a_[0], b[1] - a_[1]) for a_, b in zip(prof[:-1], prof[1:])])] / s.sc.get(mat, 1.); G = [[(j / n * C_, vl[i]), ((j + 1) / n * C_, vl[i]), ((j + 1) / n * C_, vl[i + 1]), (j / n * C_, vl[i + 1])] for i in range(len(prof) - 1) for j in range(n if arc >= 1 else m - 1)]
+        return s.put(grp, mat, V, F, smooth, along=G)
+    def ball(s, grp, mat, c, r, n=14, sm=True): r = np.ones(3) * r; k = max(5, n // 2 + 1); t = np.linspace(.02, np.pi - .02, k); a = np.arange(n) / n * 2 * np.pi; V = [(c[0] + r[0] * np.sin(i) * np.cos(j), c[1] - r[1] * np.cos(i), c[2] + r[2] * np.sin(i) * np.sin(j)) for i in t for j in a]; F = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(k - 1) for j in range(n)] + [list(range(n)), list(range((k - 1) * n, k * n))]; q = np.pi * r.mean() / s.sc.get(mat, 1.); G = [[(j / n * 2 * q, i / (k - 1) * q), ((j + 1) / n * 2 * q, i / (k - 1) * q), ((j + 1) / n * 2 * q, (i + 1) / (k - 1) * q), (j / n * 2 * q, (i + 1) / (k - 1) * q)] for i in range(k - 1) for j in range(n)]; return s.put(grp, mat, V, F, sm, along=G)
     def tube(s, grp, mat, P, r, n=8, smooth=True):   # трубка по точкам, r число или список
-        P = np.array(P, float); r = np.ones(len(P)) * r; V = []; up = np.array([.13, 1, .21])
+        P = np.array(P, float); r = np.ones(len(P)) * r; V = []
+        if smooth and 3 <= len(P) <= 7:   # мало точек: плавная кривая через них
+            Q = np.r_[[2 * P[0] - P[1]], P, [2 * P[-1] - P[-2]]]; t = np.linspace(0, 1, 4)[:-1, None]; N_ = [.5 * (2 * Q[i] + (Q[i + 1] - Q[i - 1]) * t + (2 * Q[i - 1] - 5 * Q[i] + 4 * Q[i + 1] - Q[i + 2]) * t ** 2 + (-Q[i - 1] + 3 * Q[i] - 3 * Q[i + 1] + Q[i + 2]) * t ** 3) for i in range(1, len(P))]; r = np.interp(np.r_[np.arange(0, len(P) - 1, 1 / 3)[:3 * (len(P) - 1)], len(P) - 1], np.arange(len(P)), r); P = np.r_[np.concatenate(N_), [P[-1]]]
+        up = np.array([.13, 1, .21])
         for i, p in enumerate(P): d = P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]; d /= np.linalg.norm(d) + 1e-9; a = np.cross(d, up); a /= np.linalg.norm(a) + 1e-9; b = np.cross(d, a); V += [p + r[i] * (np.cos(t) * a + np.sin(t) * b) for t in np.arange(n) / n * 2 * np.pi]
-        return s.put(grp, mat, V, [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(len(P) - 1) for j in range(n)] + [list(range(n)), list(range((len(P) - 1) * n, len(P) * n))], smooth)
+        k_ = s.sc.get(mat, 1.); L_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))] / k_
+        return s.put(grp, mat, V, [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(len(P) - 1) for j in range(n)] + [list(range(n)), list(range((len(P) - 1) * n, len(P) * n))], smooth, along=[[(j / n * 2 * np.pi * r[i] / k_, L_[i]), ((j + 1) / n * 2 * np.pi * r[i] / k_, L_[i]), ((j + 1) / n * 2 * np.pi * r[i] / k_, L_[i + 1]), (j / n * 2 * np.pi * r[i] / k_, L_[i + 1])] for i in range(len(P) - 1) for j in range(n)])
     def slab(s, grp, mat, poly, z0, z1, bv=.0, smooth=False):   # контур в плоскости XY, вытянутый по Z, с фаской спереди (z1)
         P = np.array(poly, float); n = len(P); q = np.roll(P, -1, 0) - np.roll(P, 1, 0); nr = np.stack([q[:, 1], -q[:, 0]], 1); nr /= np.linalg.norm(nr, axis=1, keepdims=True) + 1e-9; area = (P[:, 0] * np.roll(P[:, 1], -1) - np.roll(P[:, 0], -1) * P[:, 1]).sum(); nr *= np.sign(area); sg = np.sign(z1 - z0)
         R = [(P, z0), (P, z1 - bv * sg)] + ([(P - nr * bv, z1)] if bv else []); V = [(a, b, z) for p, z in R for a, b in p]; F = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(len(R) - 1) for j in range(n)] + [list(range(n)), list(range((len(R) - 1) * n, len(R) * n))]; return s.put(grp, mat, V, F, smooth)
     def quad(s, grp, mat, a, b, c, d, uv=None, ref=(0, 5, 6)): return s.put(grp, mat, [a, b, c, d], [[0, 1, 2, 3]], False, uv, ref)   # ref: точка, к которой обращена лицевая сторона
     def mesh(s, grp):   # -> объект Blender, UV0 по материалу
         V, F, MI, SM, UV, mats = [], [], [], [], [], []; o = 0; RF = {}
-        for mat, W, L, Fs, sm, uv, ref in s.g[grp]:
+        for mat, W, L, Fs, sm, uv, ref, al in s.g[grp]:
             if mat not in mats: mats.append(mat)
             k = s.sc.get(mat, 1.)
             if ref is not None: RF[len(F)] = np.array(ref, float)
-            for f in Fs:
+            for fi, f in enumerate(Fs):
                 p = L[f]; nr = sum((np.cross(p[i] - p[0], p[(i + 1) % len(f)] - p[0]) for i in range(1, len(f) - 1)), np.zeros(3)); a = np.abs(nr).argmax(); F.append([o + i for i in f]); MI.append(mats.index(mat)); SM.append(sm)
                 if uv is not None: UV += [uv[i] for i in f]
+                elif isinstance(al, list):
+                    if fi < len(al): UV += al[fi]
+                    else: UV += [(p_[0] / k, p_[2] / k) for p_ in p]   # крышка
+                elif al is not None and al != a: UV += [(p_[3 - a - al], p_[al]) / np.float64(k) for p_ in p]   # волокна вдоль длинной стороны
                 else: UV += [((p_[2], p_[1]) if a == 0 else (p_[0], p_[2]) if a == 1 else (p_[0], p_[1])) / np.float64(k) for p_ in p]
             V.append(W); o += len(W)
         V = np.concatenate(V); B = np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1); me = bpy.data.meshes.new(grp); me.from_pydata(B.tolist(), [], F); me.polygons.foreach_set('material_index', MI); me.polygons.foreach_set('use_smooth', SM); u = me.uv_layers.new(name='UV0'); u.data.foreach_set('uv', np.array(UV, float).ravel())

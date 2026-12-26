@@ -6,6 +6,10 @@ var env: Environment
 var leaves: Array[Node3D] = []
 var chand: OmniLight3D
 var moon: Array[SpotLight3D] = []
+var key: DirectionalLight3D
+var back: DirectionalLight3D
+var fx: HallFx
+var _amb := 1.0
 var _probe: ReflectionProbe
 var game_doors := {}   # id -> петля створки
 func _ready() -> void:
@@ -60,11 +64,13 @@ func _ready() -> void:
 	env.adjustment_saturation = 1.12
 	env.adjustment_contrast = 1.04
 	chand = OmniLight3D.new(); chand.position = Vector3(0, 6.2, 2); chand.omni_range = 26; chand.omni_attenuation = 0.7; chand.light_cull_mask = 2; chand.shadow_enabled = false; add_child(chand)
+	key = DirectionalLight3D.new(); key.rotation = Vector3(-0.75, 0.5, 0); key.light_cull_mask = 2; key.light_specular = 0.4; add_child(key)   # мягкий рисующий свет только для персонажей
+	back = DirectionalLight3D.new(); back.rotation = Vector3(-0.35, PI - 0.6, 0); back.light_cull_mask = 6; add_child(back)   # контровой: край шерсти и колпака светится
 	for d: Dictionary in info.doors:
 		var l := Label3D.new()
 		l.text = NAMES[d.id]
 		l.font_size = 64
-		l.pixel_size = 0.0030 if l.text.length() < 14 else 0.0021
+		l.font = load("res://fonts/Inter.woff2"); l.pixel_size = minf(0.0034, 1.30 / l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)   # надпись всегда помещается на табличку
 		l.outline_size = 0
 		l.modulate = Color("3a2030")
 		l.shaded = false
@@ -84,14 +90,18 @@ func _ready() -> void:
 	_probe.position.z = 0
 	add_child(_probe)
 	mood(0.0)
+	fx = HallFx.new(); fx.hall = self; add_child(fx)
+func spark(f: float) -> void:   # вспышка молнии на персонажах
+	key.light_energy = _amb + f * 2.2
 func mood(v: float, pw := 1.0) -> void:
 	RenderingServer.global_shader_parameter_set("mood", v)
 	RenderingServer.global_shader_parameter_set("power", pw)
-	chand.light_color = Color("ffc07a").lerp(Color("7ad8ff"), v)
+	chand.light_color = Color("ffc58a").lerp(Color("b8d4f0"), v)
+	key.light_color = Color("ffd9ac").lerp(Color("cfe0ff"), v); _amb = lerpf(0.75 * pw, 0.85, v); key.light_energy = _amb; back.light_color = Color("ff9a5a").lerp(Color("5affb0"), v); back.light_energy = lerpf(0.7 * pw, 0.9, v)
 	chand.light_energy = lerpf(2.6 * pw, 1.7, v)
 	env.fog_light_color = Color("4a3a50").lerp(Color("2a3a80"), v)
 	env.fog_density = lerpf(0.004, 0.012, v)
-	env.ambient_light_color = Color("5a4a70").lerp(Color("3a4a90"), v)
+	env.ambient_light_color = Color("6a5a70").lerp(Color("4a5480"), v)
 func open_front(v: float) -> void:
 	leaves[0].rotation.y = 1.75 * v
 	leaves[1].rotation.y = -1.75 * v

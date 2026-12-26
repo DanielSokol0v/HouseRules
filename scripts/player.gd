@@ -31,7 +31,6 @@ var _talk := 0.0
 var _manner := 1
 var _shape: CollisionShape3D
 var _sh := 0
-var _blob: MeshInstance3D
 static func make(i: int, k: String, n: String) -> Player:
 	var p := Player.new()
 	p.id = i
@@ -59,25 +58,7 @@ func _ready() -> void:
 	rotation = Vector3.ZERO
 	_net_pos = position
 	_net_yaw = yaw
-	body.stepped.connect(func() -> void: _sh += 1; Snd.at("step%d" % (_sh % 2 + 1), self, -9.0 if mine else -5.0, randf_range(0.9, 1.1)))
-	_blob = MeshInstance3D.new()
-	var q := PlaneMesh.new()
-	q.size = Vector2(0.95, 0.95)
-	_blob.mesh = q
-	var bm := StandardMaterial3D.new()
-	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var gt := GradientTexture2D.new()
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(1.0, 0.5)
-	var gr := Gradient.new()
-	gr.set_color(0, Color(0, 0, 0.02, 0.62))
-	gr.set_color(1, Color(0, 0, 0.02, 0))
-	gt.gradient = gr
-	bm.albedo_texture = gt
-	_blob.material_override = bm
-	add_child(_blob)
+	body.stepped.connect(func() -> void: _sh += 1; Snd.at("%s%d" % [_floor(), _sh % 2 + 1], self, -9.0 if mine else -5.0, randf_range(0.9, 1.1)))
 	_tag = Label3D.new()
 	_tag.text = nick
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -102,6 +83,11 @@ func _ready() -> void:
 		_arm.add_child(cam)
 	else: collision_layer = 2; collision_mask = 0; Voice.attach(id, self)
 	Voice.heard.connect(func(i: int, lv: float, mn: int) -> void: if i == id: _talk = lv; _manner = mn)
+func _floor() -> String:   # звук шага зависит от того, что под ногами
+	var p := position
+	if p.y > 3.0 and (absf(absf(p.x) - 8.5) < 0.8 or p.z < -11.0): return "soft"   # дорожки на балконе
+	if p.y > 0.12: return "soft" if absf(p.x) < 1.35 else "wood"
+	return "soft" if absf(p.x) < 1.6 or (p.x > -8.4 and p.x < -3.0 and p.z > 7.0 and p.z < 13.0) else "step"
 func set_first(v: bool) -> void:
 	first = v
 func emote(e: String) -> void:
@@ -157,10 +143,6 @@ func _process(d: float) -> void:
 	body.talk = _talk
 	body.manner = _manner
 	body.look = Vector2(clampf(wrapf(yaw - body.rotation.y, -PI, PI), -0.9, 0.9), clampf(pitch * 0.6, -0.5, 0.5))
-	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), global_position + Vector3(0, -6, 0), 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-	_blob.visible = not hit.is_empty() and body.visible
-	if hit: _blob.global_position = hit.position + Vector3(0, 0.015, 0); _blob.scale = Vector3.ONE * clampf(1.0 - (global_position.y - hit.position.y) * 0.25, 0.4, 1.0)
 	if not mine: return
 	if grabbed:   # смотрим со стороны, как нас тащат
 		if not cam.top_level: cam.top_level = true; body.first_person = false

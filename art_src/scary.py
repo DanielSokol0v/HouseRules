@@ -1,28 +1,11 @@
 # blender -b --factory-startup -P scary.py -- F:/FunHouse/art_src : страшный облик клоуна (horror.bin, bones_horror.json). Лепка та же, что у зверей, плюс вырезы: глазницы, пасть
 import sys, os
-HERE = os.path.dirname(os.path.abspath(__file__)); src = open(HERE + '/animals.py', encoding='utf8').read(); exec(src[:src.index("bone = [dict(")])
+HERE = os.path.dirname(os.path.abspath(__file__)); src = open(HERE + '/animals.py', encoding='utf8').read(); exec(src[:src.index('bone = [dict(')])
 VX = .0078
 BONES = [('hips', None, (0, .30, 0)), ('spine', 'hips', (0, .36, 0)), ('neck', 'spine', (0, .60, 0)), ('head', 'neck', (0, .90, -.01)), ('jaw', 'head', (0, 1.0, .0)), ('hat', 'head', (-.06, 1.27, 0)), ('hairL', 'head', (.17, 1.12, .03)), ('hairR', 'head', (-.17, 1.12, .03)),
  ('armL', 'spine', (.15, .58, 0)), ('foreL', 'armL', (.40, .50, .02)), ('handL', 'foreL', (.60, .34, -.08)), ('armR', 'spine', (-.15, .58, 0)), ('foreR', 'armR', (-.40, .50, .02)), ('handR', 'foreR', (-.60, .34, -.08)), ('tail1', 'hips', (0, .18, .02)), ('tail2', 'tail1', (0, .0, .06))]
 BI = {b[0]: i for i, b in enumerate(BONES)}; GLOSS += ['e6d9a8', '14090c', '8a0d14', '5e0710', '9c1420']; rng = np.random.default_rng(7)
-class Evil(Body):
-    def __init__(s): super().__init__(); s.CUT = {}
-    def cut(s, f, color, k): s.CUT[len(s.P)] = 1; s.P.append((f, hexc(color), 'head', k)); s.K.append((0., .5)); return s
-    def dist(s, p):
-        d = None
-        for i, (f, _, _, k) in enumerate(s.P):
-            e = f(p)
-            if d is None: d = e
-            elif i in s.CUT: h = np.clip(.5 - .5 * (d + e) / k, 0, 1); d = d * (1 - h) - e * h + k * h * (1 - h)
-            else: h = np.clip(.5 + .5 * (e - d) / k, 0, 1); d = d * h + e * (1 - h) - k * h * (1 - h)
-        return d
-    def paint(s, p):
-        D = np.stack([f(p) for f, *_ in s.P], -1); cut = sorted(s.CUT); U = D.copy(); U[:, cut] = 9.; m = U.min(-1, keepdims=True); wc = np.exp(-(U - m) / .0035); wb = np.exp(-(U - m) / .014)
-        C = np.stack([np.broadcast_to(c(p) if callable(c) else c, p.shape) for _, c, _, _ in s.P], -2); col = (C * wc[..., None]).sum(-2) / wc.sum(-1, keepdims=True); first = U.argmin(-1)
-        for i in cut: t = np.clip((.020 - np.abs(D[:, i])) / .012, 0, 1) * (first < i); col = col * (1 - t[:, None]) + s.P[i][1] * t[:, None]
-        W = np.zeros((len(p), len(BONES)))
-        for i, (_, _, b, _) in enumerate(s.P): W[:, BI[b]] += wb[:, i]
-        return np.clip(col, 0, 1), W / W.sum(1, keepdims=True), (np.array(s.K)[None] * wc[..., None]).sum(1) / wc.sum(1, keepdims=True)
+Evil = Carved
 def wob(p, f, o=0.): return np.sin(p[..., 0] * f + 2.1 * np.sin(p[..., 1] * f * .63 + o) + o) * np.sin(p[..., 1] * f * 1.1 + 1.7 * np.sin(p[..., 2] * f * .8 + o)) 
 def skin(p):   # облезлый грим: трещины, грязь по краям, потёки из глаз, размазанная помада
     x, y, z = p[..., 0], p[..., 1], p[..., 2]; ax = np.abs(x); c = np.broadcast_to(hexc('d9d3c2'), p.shape).copy(); g = np.clip(.5 + .5 * wob(p, 23., 1.) + .35 * wob(p, 51., 3.), 0, 1); mix = lambda c, h, t: c + (hexc(h) - c) * np.clip(t, 0, 1)[..., None]

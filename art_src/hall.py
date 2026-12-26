@@ -1,14 +1,14 @@
 # blender -b --factory-startup -P hall.py -- ПАПКА [размер карты света] [проб] : холл дома, свет в двух настроениях (warm уютный, dark страшный)
 import sys, os, json, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); A = sys.argv[sys.argv.index('--') + 1:]
 import numpy as np, bpy; from kit import Kit, write, write_col
-OUT = A[0]; SZ = int(A[1]) if len(A) > 1 else 1024; SPP = int(A[2]) if len(A) > 2 else 16; HERE = os.path.dirname(os.path.abspath(__file__)); MATS = json.load(open(HERE + '/mats.json')); T0 = time.time()
+OUT = os.path.abspath(A[0]).replace(chr(92), "/"); SZ = int(A[1]) if len(A) > 1 else 1024; SPP = int(A[2]) if len(A) > 2 else 16; HERE = os.path.dirname(os.path.abspath(__file__)); MATS = json.load(open(HERE + '/mats.json')); T0 = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True); K = Kit({k: v['scale'] for k, v in MATS.items()}); R, P = 'room', 'props'; pi = np.pi; W, BK, FR, H, G = 10., -14., 14., 10., 4.2; INFO = dict(doors=[], flames=[], fires=[]); LIGHTS = []
 rgb = lambda h: tuple((int(h[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4))
 def ring(c, r, t, n=20, ax='z', a0=0, a1=2 * pi): return [(c[0] + r * np.cos(a), c[1] + r * np.sin(a), c[2]) if ax == 'z' else (c[0] + r * np.cos(a), c[1], c[2] + r * np.sin(a)) for a in np.linspace(a0, a1, n)]
 def carpet(a, b, w, up=.012):   # дорожка от a к b (точки центра), ширина w
     a, b = np.array(a, float), np.array(b, float); d = b - a; L = np.linalg.norm(d); s = np.array([w / 2, 0, 0]); u = np.array([0, up, 0]); K.quad(R, 'carpet', a - s + u, a + s + u, b + s + u, b - s + u, [(0, 0), (1, 0), (1, L / w), (0, L / w)])
 # пол, потолок, стены
-K.quad(R, 'marble', (-W, 0, BK), (W, 0, BK), (W, 0, FR), (-W, 0, FR)); K.solid((0, -.5, 0), (24, 1, 32)); K.quad(R, 'plaster', (-W, H, BK), (W, H, BK), (W, H, FR), (-W, H, FR)); K.solid((0, H + .5, 0), (24, 1, 32))
+K.quad(R, 'marble', (-W, 0, BK), (W, 0, BK), (W, 0, FR), (-W, 0, FR)); K.solid((0, -.5, 0), (24, 1, 32)); K.quad(R, 'ceil', (-W, H, BK), (W, H, BK), (W, H, FR), (-W, H, FR)); K.solid((0, H + .5, 0), (24, 1, 32))
 for x in (-W, W): K.quad(R, 'wallpaper', (x, 0, BK), (x, 0, FR), (x, G, FR), (x, G, BK)); K.quad(R, 'wallpaper2', (x, G, BK), (x, G, FR), (x, H, FR), (x, H, BK)); K.solid((x * 1.05, H / 2, 0), (1, H, 30))
 K.quad(R, 'wallpaper', (-W, 0, BK), (W, 0, BK), (W, G, BK), (-W, G, BK)); K.quad(R, 'wallpaper2', (-W, G, BK), (W, G, BK), (W, H, BK), (-W, H, BK)); K.solid((0, H / 2, BK - .5), (22, H, 1))
 DW, DH = 1.75, 4.1   # проём входа
@@ -25,7 +25,7 @@ DZ = (-7.5, -2., 3.5)
 for s in (-1, 1):
     e = [BK] + [v for z in DZ for v in (z - 1.15, z + 1.15)] + [FR]
     for a, b in zip(e[::2], e[1::2]): wainscot(a, b, (-s, s * W), 'z')
-    for a, b in ((-W, -7.65), (-5.35, -3.0)) : wainscot(*((a, b) if s < 0 else (-b, -a)), (1, BK), 'x')
+    for a, b in ((-W, -7.65), (-5.35, -.0)) : wainscot(*((a, b) if s < 0 else (-b, -a)), (1, BK), 'x')
     wainscot(*((-W, -DW - .35) if s < 0 else (DW + .35, W)), (-1, FR), 'x')
     K.box(R, 'wood', (s * (W - .10), G - .06, 10.), (.2, .30, 8.), .04).box(R, 'wood', (s * (W - .16), H - .2, 0), (.32, .4, 28), .08).box(R, 'gold', (s * (W - .05), H - .48, 0), (.10, .08, 28), .02)
 for z, s in ((BK, 1), (FR, -1)): K.box(R, 'wood', (0, H - .2, z + s * .16), (20, .4, .32), .08).box(R, 'gold', (0, H - .48, z + s * .05), (20, .08, .10), .02)
@@ -44,7 +44,7 @@ for s in (-1, 1): V = np.array([(s * 3.0, 0, Z0), (s * 3.0, 0, Z1), (s * 3.0, G,
 K.col.append((np.array([(-3, 0, Z0 + .35), (3, 0, Z0 + .35), (3, G, Z1), (-3, G, Z1)], float), [(0, 1, 2, 3)]))
 carpet((0, 0, FR - .4), (0, 0, Z0 + .05), cw); t = .30
 for x0, x1, z0, z1 in ((-W, -7, Z1, 6.), (7, W, Z1, 6.), (-W, W, BK, Z1)):
-    c = ((x0 + x1) / 2, G - t / 2, (z0 + z1) / 2); K.quad(R, 'floorwood', (x0, G, z0), (x1, G, z0), (x1, G, z1), (x0, G, z1)).quad(R, 'plaster', (x0, G - t, z0), (x1, G - t, z0), (x1, G - t, z1), (x0, G - t, z1), ref=((x0 + x1) / 2, 0, (z0 + z1) / 2)).solid(c, (x1 - x0, t, z1 - z0))
+    c = ((x0 + x1) / 2, G - t / 2, (z0 + z1) / 2); K.quad(R, 'floorwood', (x0, G, z0), (x1, G, z0), (x1, G, z1), (x0, G, z1)).quad(R, 'ceil', (x0, G - t, z0), (x1, G - t, z0), (x1, G - t, z1), (x0, G - t, z1), ref=((x0 + x1) / 2, 0, (z0 + z1) / 2)).solid(c, (x1 - x0, t, z1 - z0))
 for s in (-1, 1):
     K.box(R, 'wood', (s * 7, G - .17, (Z1 + 6) / 2), (.16, .42, 6 - Z1 + .1), .04).box(R, 'gold', (s * 6.91, G - .17, (Z1 + 6) / 2), (.04, .07, 6 - Z1), .01).box(R, 'wood', (s * 8.5, G - .17, 6), (3.1, .42, .16), .04).box(R, 'wood', (s * 5, G - .17, Z1), (4, .42, .16), .04)
     a, b = (-8.5 if s < 0 else 8.5), 0; carpet((a, G, 5.6), (a, G, Z1 - 1.7), 1.5)
@@ -60,7 +60,7 @@ for s in (-1, 1):
     rail((s * 7, G, 6), (s * 7, G, -2.3), (1, 1)); rail((s * 7, G, -2.3), (s * 7, G, Z1), (0, 1)); rail((s * 7, G, 6), (s * 9.95, G, 6), (0, 0)); rail((s * 7, G, Z1), (s * 3, G, Z1), (0, 1)); rail((s * 3, .1, Z0 - .15), (s * 3, G, Z1), (1, 0))
 COLM = [(0, 0), (.34, 0), (.34, .16), (.27, .22), (.30, .32), (.23, .42), (.20, 1.2), (.215, 2.0), (.19, 3.2), (.27, 3.42), (.24, 3.5), (.36, 3.72), (.36, 3.82), (0, 3.82)]
 for s in (-1, 1):
-    for z in (-7.4, -2.3, 2.0, 5.95): K.lathe(P, 'cream', (s * 7, 0, z), COLM, 14).lathe(P, 'gold', (s * 7, 0, z), [(.31, .20), (.335, .24), (.335, .30), (.31, .34)], 14).lathe(P, 'gold', (s * 7, 0, z), [(.24, 3.36), (.29, 3.42), (.24, 3.48)], 14).solid((s * 7, 2, z), (.42, 4, .42))
+    for z in (-7.4, -2.3, 2.0, 5.95): K.lathe(P, 'marblew', (s * 7, 0, z), COLM, 20).lathe(P, 'gold', (s * 7, 0, z), [(.31, .20), (.335, .24), (.335, .30), (.31, .34)], 14).lathe(P, 'gold', (s * 7, 0, z), [(.24, 3.36), (.29, 3.42), (.24, 3.48)], 14).solid((s * 7, 2, z), (.42, 4, .42))
 # двери игр
 def star(n, r0, r1, c=(0, 0), a0=pi / 2): return [(c[0] + (r0 if i % 2 == 0 else r1) * np.cos(a0 + i * pi / n), c[1] + (r0 if i % 2 == 0 else r1) * np.sin(a0 + i * pi / n)) for i in range(n * 2)]
 circ = lambda r, n=24, c=(0, 0), sy=1.: [(c[0] + r * np.cos(a), c[1] + r * sy * np.sin(a)) for a in np.arange(n) / n * 2 * pi]
@@ -82,7 +82,7 @@ def door(k, pos, yaw, big=1., glow='ffffff'):
     D = f'dl_{k}'; K.slab(P, 'dark', i, .0, .012).slab(D, f'd_{k}', i, .03, .10); [K.box(D, f'd_{k}', (x, y, .10), (.46, hh, .08), .035) for x in (-.30, .30) for y, hh in ((.52, .70), (1.35, .72))]; K.slab(P, 'gold', circ(.40), .10, .24, .04) if 0 else None
     for y in (.95, 1.80): K.box(D, 'iron', (0, y, .115), (w, .07, .04), .012)
     K.ball(D, 'gold', (.52, 1.06, .20), .065, 12).lathe(D, 'gold', (.52, 1.06, .12), [(.03, 0), (.03, .02)], 8); K.slab(P, 'wood', circ(.50, 28, (0, 3.02)), 0, .10, .04).slab(P, 'cream' if k != 'horror' else 'dark', circ(.42, 28, (0, 3.02)), .10, .12)
-    K.at(np.array(pos) + K.M @ np.array([0, 3.02, .09]) * big, yaw, scale=big * .92); emblem(k); K.at(pos, yaw, scale=big); K.box(P, 'gold', (0, 2.56, .26), (1.55, .36, .05), .02).box(P, 'cream', (0, 2.56, .28), (1.46, .28, .05), .015); K.box(P, 'cream', (0, .015, .50), (1.4, .03, .62), .01)
+    K.at(np.array(pos) + K.M @ np.array([0, 3.02, .09]) * big, yaw, scale=big * .92); emblem(k); K.at(pos, yaw, scale=big); K.box(P, 'gold', (0, 2.56, .26), (1.55, .36, .05), .02).box(P, 'cream', (0, 2.56, .28), (1.46, .28, .05), .015); K.box(P, 'coir', (0, .015, .50), (1.4, .03, .62), .01)
     f = K.M @ np.array([0, 0, 1.]); INFO['doors'].append(dict(id=k, pos=list(map(float, pos)), yaw=float(yaw), big=big, color=glow)); LIGHTS.append(('door', np.array(pos) + f * 1.0 * big + [0, 3.0 * big, 0], glow, 1.)); K.at()
 for s, L in ((-1, (('hide', '8a6bff'), ('king', 'ffd23a'), ('shoot', 'ff4a3a'))), (1, (('race', '3ab4ff'), ('logic', '4fe08a'), ('last', 'ff9a3a')))):
     for (k, g), z in zip(L, DZ[::-1]): door(k, (s * W, 0, z), -s * pi / 2, 1., g)
@@ -111,47 +111,56 @@ window((0, 5.7, FR), pi, 3.2, 3.4)
 def flame(p, k=1.): K.lathe(P, 'flame', p, [(.0, 0), (.030 * k, .035 * k), (.036 * k, .07 * k), (.018 * k, .13 * k), (0, .19 * k)], 8); INFO['flames'].append([float(v) for v in np.array(K.M @ (np.array(p) * K.S) + K.T)] + [k])
 def sconce(pos, yaw):
     K.at(pos, yaw).slab(P, 'gold', circ(.15, 16, sy=1.35), 0, .05, .02)
-    for s in (-1, 1): K.tube(P, 'gold', [(0, -.05, .04), (s * .07, -.14, .16), (s * .18, -.08, .22), (s * .20, .03, .22)], .020, 6).lathe(P, 'gold', (s * .20, .03, .22), [(.02, 0), (.07, .03), (.06, .05), (0, .05)], 9).lathe(P, 'cream', (s * .20, .08, .22), [(.032, 0), (.032, .17), (0, .175)], 8); flame((s * .20, .26, .22), 1.1)
+    for s in (-1, 1): K.tube(P, 'gold', [(0, -.05, .04), (s * .07, -.14, .16), (s * .18, -.08, .22), (s * .20, .03, .22)], .020, 6).lathe(P, 'gold', (s * .20, .03, .22), [(.02, 0), (.07, .03), (.06, .05), (0, .05)], 9).lathe(P, 'wax', (s * .20, .08, .22), [(.032, 0), (.032, .17), (0, .175)], 8); flame((s * .20, .26, .22), 1.1)
     LIGHTS.append(('sconce', np.array(pos) + K.M @ np.array([0, .38, .34]), 0, 1.)); K.at()
 for s in (-1, 1):
     for z in (-10.8, -4.75, .75, 7.4, 12.6): sconce((s * W, 2.25, z), -s * pi / 2)
     for z in (-5.55, -.25, 5.2): sconce((s * W, 6.3, z), -s * pi / 2)
     sconce((s * 3.0, 6.4, BK), 0); sconce((s * 2.75, 2.35, FR), pi)
-    K.at((s * 3, 1.13, Z0 - .15)); K.lathe(P, 'gold', (0, .18, 0), [(.03, 0), (.04, .35), (.10, .40), (.10, .43), (0, .43)], 10).lathe(P, 'cream', (0, .61, 0), [(.05, 0), (.05, .20), (0, .205)], 9); flame((0, .82, 0), 1.7); LIGHTS.append(('sconce', K.T + [0, 1.1, 0], 0, 1.)); K.at()
-K.at((0, 0, 2)); K.tube(P, 'iron', [(0, 9.7, 0), (0, 7.4, 0)], .035, 6).lathe(P, 'gold', (0, 5.9, 0), [(0, 0), (.10, .03), (.06, .12), (.24, .30), (.28, .48), (.10, .72), (.07, 1.1), (.18, 1.3), (.05, 1.5), (0, 1.55)], 16)
+    K.at((s * 3, 1.13, Z0 - .15)); K.lathe(P, 'gold', (0, .18, 0), [(.03, 0), (.04, .35), (.10, .40), (.10, .43), (0, .43)], 10).lathe(P, 'wax', (0, .61, 0), [(.05, 0), (.05, .20), (0, .205)], 9); flame((0, .82, 0), 1.7); LIGHTS.append(('sconce', K.T + [0, 1.1, 0], 0, 1.)); K.at()
+K.at((0, 0, 2)); K.tube(P, 'iron', [(0, 9.7, 0), (0, 7.4, 0)], .035, 6).lathe(P, 'gold', (0, 5.9, 0), [(0, 0), (.06, .02), (.10, .06), (.06, .12), (.14, .18), (.24, .30), (.29, .40), (.27, .50), (.16, .62), (.10, .72), (.07, .85), (.07, 1.1), (.15, 1.22), (.18, 1.3), (.13, 1.40), (.05, 1.5), (0, 1.55)], 28)
 for r, y, n, k in ((1.75, 6.25, 12, 1.5), (1.0, 7.0, 8, 1.3)):
     K.tube(P, 'gold', ring((0, y, 0), r, 0, 37, 'y'), .045, 8)
     for a in np.arange(n) / n * 2 * pi:
-        c, s = np.cos(a), np.sin(a); K.tube(P, 'gold', [(c * .15, y - .05, s * .15), (c * r * .5, y - .28, s * r * .5), (c * r, y, s * r), (c * r, y + .12, s * r)], .028, 6).lathe(P, 'gold', (c * r, y + .12, s * r), [(.03, 0), (.11, .04), (.10, .07), (0, .07)], 9).lathe(P, 'cream', (c * r, y + .19, s * r), [(.045, 0), (.045, .24), (0, .245)], 8); flame((c * r, y + .44, s * r), k); K.ball(P, 'window', (c * r, y - .16, s * r), (.045, .09, .045), 8)
+        c, s = np.cos(a), np.sin(a); K.tube(P, 'gold', [(c * .15, y - .05, s * .15), (c * r * .5, y - .28, s * r * .5), (c * r, y, s * r), (c * r, y + .12, s * r)], .028, 6).lathe(P, 'gold', (c * r, y + .12, s * r), [(.03, 0), (.11, .04), (.10, .07), (0, .07)], 9).lathe(P, 'wax', (c * r, y + .19, s * r), [(.045, 0), (.045, .24), (0, .245)], 8); flame((c * r, y + .44, s * r), k); K.ball(P, 'crystal', (c * r, y - .16, s * r), (.045, .09, .045), 8)
 K.at(); LIGHTS.append(('chand', np.array([0, 5.5, 2.]), 0, 1.)); LIGHTS.append(('chand', np.array([0, 7.9, 2.]), 0, .5))
 # камин, диваны, книжный шкаф, часы, рояль, доспехи, цветы, картины, чемоданы
+def canvas(k, x, y, z, w, h):   # картина k с общего листа 4 на 2, лишнее по короткой стороне срезается
+    m = max(w, h); u, v = .5 * w / m * .96, .5 * h / m * .96; c = ((k % 4) + .5, (1 - k // 4) + .5); K.put(P, 'canvas', [(x - w / 2, y - h / 2, z), (x + w / 2, y - h / 2, z), (x + w / 2, y + h / 2, z), (x - w / 2, y + h / 2, z)], [[0, 1, 2, 3]], False, [((c[0] + a * u) / 4, (c[1] + b * v) / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], K.M @ np.array([x, y, z + 5.]) + K.T)
+def book(w, h, y, k):   # обложка: корешок закруглён, по краям картон
+    a = np.linspace(-1, 1, 7); X = np.r_[-1, a, 1] * w / 2; Z = np.r_[-.11, .108 + .018 * np.sqrt(np.clip(1 - a * a, 0, 1)), -.11]; U = np.r_[.02, .5 + a * .46, .98]; n = len(X); V = [(x, yy, z) for yy in (y, y + h) for x, z in zip(X, Z)]; K.put(P, 'books', V, [[i, i + 1, n + i + 1, n + i] for i in range(n - 1)], True, [((k + u) / 16, v) for v in (.02, .98) for u in U])
 K.at((-W, 0, 10), pi / 2); [K.box(P, 'stone', (s * 1.15, .85, .32), (.5, 1.7, .64), .06, True) for s in (-1, 1)]; K.box(P, 'stone', (0, 1.55, .32), (1.9, .34, .60), .05).box(P, 'wood', (0, 1.84, .40), (3.1, .20, .86), .05, True).box(P, 'dark', (0, .75, .06), (1.85, 1.5, .10), .01).box(P, 'stone', (0, .05, .75), (2.9, .10, 1.0), .03).solid((0, .8, .3), (2, 1.6, .5)); [K.tube(P, 'bark', [(-.5, .16 + .12 * i, .34 + .06 * (i % 2)), (.5, .20 + .10 * i, .30 + .08 * (i % 3))], .075, 8) for i in range(3)]
-for x, h, w in ((-.32, .55, .15), (0, .80, .20), (.30, .60, .16), (.12, .45, .13)): K.lathe(P, 'fire', (x, .30, .36), [(w * .6, 0), (w, h * .25), (w * .55, h * .6), (0, h)], 9, squash=.6)
-INFO['fires'].append([-W + .5, .7, 10.]); LIGHTS.append(('fire', np.array([-W + 1.05, .75, 10.]), pi / 2, 1.)); K.box(P, 'gold', (0, 3.05, .06), (1.7, 1.7, .10), .05).box(P, 'canvas', (0, 3.05, .10), (1.42, 1.42, .06), .01); [K.lathe(P, 'gold', (s * 1.2, 1.94, .42), [(.10, 0), (.05, .06), (.13, .22), (.09, .36), (.11, .42), (0, .42)], 12) for s in (-1, 1)]
+INFO['fires'].append([-W + .5, .7, 10.]); LIGHTS.append(('fire', np.array([-W + 1.05, .75, 10.]), pi / 2, 1.)); K.box(P, 'gold', (0, 3.05, .06), (1.7, 1.7, .10), .05).box(P, 'dark', (0, 3.05, .10), (1.42, 1.42, .06), .01); canvas(0, 0, 3.05, .134, 1.42, 1.42); [K.lathe(P, 'gold', (s * 1.2, 1.94, .42), [(.10, 0), (.05, .06), (.13, .22), (.09, .36), (.11, .42), (0, .42)], 12) for s in (-1, 1)]
 def sofa(pos, yaw, w, m='green'):
-    K.at(pos, yaw).box(P, m, (0, .28, 0), (w, .30, .85), .09, True).box(P, m, (0, .66, -.36), (w, .75, .26), .12, True).box(P, 'cream', (0, .46, .06), (w - .5, .14, .68), .06); [K.box(P, m, (s * (w / 2 - .06), .46, .02), (.26, .52, .86), .12, True) for s in (-1, 1)]; [K.lathe(P, 'gold', (x, 0, z), [(.03, 0), (.05, .14)], 8) for x in (-w / 2 + .1, w / 2 - .1) for z in (-.36, .34)]; K.at()
-sofa((-5.2, 0, 12.2), pi, 2.2); sofa((-5.2, 0, 7.8), 0, 2.2); sofa((-3.6, 0, 10), -pi / 2, 1.15, 'red'); K.lathe(P, 'woodlight', (-6.2, 0, 10), [(.32, 0), (.28, .05), (.07, .12), (.08, .40), (.62, .46), (.62, .53), (0, .53)], 20).solid((-6.2, .27, 10), (.9, .54, .9)); K.quad(R, 'teal', (-8.4, .014, 7.0), (-3.0, .014, 7.0), (-3.0, .014, 13.0), (-8.4, .014, 13.0))
+    K.at(pos, yaw).box(P, m, (0, .28, 0), (w, .30, .85), .09, True).box(P, m, (0, .66, -.36), (w, .75, .26), .12, True).box(P, 'sofa', (0, .46, .06), (w - .5, .14, .68), .06); [K.box(P, m, (s * (w / 2 - .06), .46, .02), (.26, .52, .86), .12, True) for s in (-1, 1)]; [K.lathe(P, 'gold', (x, 0, z), [(.03, 0), (.05, .14)], 8) for x in (-w / 2 + .1, w / 2 - .1) for z in (-.36, .34)]; K.at()
+sofa((-5.2, 0, 12.2), pi, 2.2); sofa((-5.2, 0, 7.8), 0, 2.2); sofa((-3.6, 0, 10), -pi / 2, 1.15, 'red'); K.lathe(P, 'woodlight', (-6.2, 0, 10), [(.32, 0), (.28, .05), (.07, .12), (.08, .40), (.62, .46), (.62, .53), (0, .53)], 20).solid((-6.2, .27, 10), (.9, .54, .9)); K.quad(R, 'rug', (-8.4, .014, 7.0), (-3.0, .014, 7.0), (-3.0, .014, 13.0), (-8.4, .014, 13.0), [(0, 0), (1, 0), (1, 1), (0, 1)])
 K.at((-6.2, .53, 10)); K.lathe(P, 'cream', (.15, 0, .1), [(.04, 0), (.13, .02), (.15, .16), (.10, .24), (.03, .26), (0, .29)], 12); [K.lathe(P, 'cream', (np.cos(a) * .36, 0, np.sin(a) * .36), [(.03, 0), (.06, .09), (.055, .09)], 10) for a in (.6, 2.2, 4.0, 5.2)]; K.at((W, 0, 10), -pi / 2)
 K.box(P, 'wood', (0, 1.7, .24), (3.0, 3.4, .48), .04, True); [K.box(P, 'dark', (0, .62 + i * .64, .42), (2.7, .54, .16), .01) for i in range(4)]; g = np.random.default_rng(4); K.box(P, 'wood', (0, 3.46, .27), (3.2, .16, .60), .04)
 for i in range(4):
     x = -1.28
     while x < 1.22:
-        w = g.uniform(.07, .14); h = g.uniform(.34, .49); K.at(np.array([W, 0, 10]) + [-.46, 0, x + w / 2], -pi / 2, 0, g.normal(0, .035)).box(P, ['red', 'teal', 'green', 'cream', 'd_king', 'd_hide'][g.integers(6)], (0, .36 + i * .64 + h / 2, 0), (w * .92, h, .24), .015); x += w + (g.random() < .12) * .15
+        w = g.uniform(.07, .14); h = g.uniform(.34, .49); K.at(np.array([W, 0, 10]) + [-.46, 0, x + w / 2], -pi / 2, 0, g.normal(0, .035)).box(P, 'page', (0, .36 + i * .64 + h / 2, -.012), (w * .88, h - .02, .21), .004); book(w * .92, h, .36 + i * .64, g.integers(16)); x += w + (g.random() < .12) * .15
 K.at((W, 0, 12.9 - .3 - 5.9), -pi / 2)
 K.at((W - .32, 0, 13.3), -pi / 2); K.box(P, 'wood', (0, .35, 0), (.80, .70, .52), .05, True).box(P, 'wood', (0, 1.35, 0), (.56, 1.4, .42), .04, True).box(P, 'wood', (0, 2.38, 0), (.78, .76, .50), .06).slab(P, 'wood', [(-.42, 2.74), (.42, 2.74), (0, 3.10)], -.22, .24, .03).slab(P, 'cream', circ(.28, 24, (0, 2.38)), .24, .27).tube(P, 'gold', ring((0, 2.38, .27), .29, 0, 25), .025, 6).box(P, 'dark', (0, 2.46, .285), (.025, .20, .02), .004).box(P, 'dark', (.07, 2.36, .285), (.16, .025, .02), .004).box(P, 'dark', (0, 1.35, .20), (.38, 1.15, .04), .01).tube(P, 'gold', [(0, 1.85, .23), (.05, 1.15, .23)], .012, 5).ball(P, 'gold', (.05, 1.08, .24), (.09, .09, .03)).at()
-def armor(pos, yaw):
-    K.at(pos, yaw).lathe(P, 'stone', (0, 0, 0), [(.42, 0), (.42, .14), (.36, .18), (0, .18)], 12).solid((0, .8, 0), (.6, 1.6, .5)); [K.lathe(P, 'steel', (s * .13, .18, 0), [(.12, 0), (.09, .10), (.10, .34), (.11, .55)], 10).ball(P, 'steel', (s * .13, .22, .09), (.09, .07, .16)).ball(P, 'steel', (s * .32, 1.08, 0), (.13, .11, .13)).tube(P, 'steel', [(s * .33, 1.04, 0), (s * .38, .82, .05), (s * .30, .66, .18)], [.07, .065, .07], 8) for s in (-1, 1)]
-    K.lathe(P, 'steel', (0, .70, 0), [(.20, 0), (.17, .12), (.26, .32), (.24, .46), (.08, .52)], 14).ball(P, 'steel', (0, 1.42, 0), (.20, .24, .21), 16).box(P, 'dark', (0, 1.43, .19), (.26, .045, .06), .01).tube(P, 'red', [(0, 1.62, -.02), (0, 1.86, -.06), (0, 1.86, -.24), (0, 1.60, -.36)], [.03, .08, .09, .03], 9).tube(P, 'woodlight', [(.30, .18, .22), (.30, 2.05, .22)], .024, 7).slab(P, 'steel', [(.30, 2.42), (.38, 2.10), (.30, 2.0), (.22, 2.10)], .20, .24).at()
+def armor(pos, yaw):   # доспехи
+    K.at(pos, yaw).lathe(P, 'stone', (0, 0, 0), [(.42, 0), (.42, .14), (.36, .18), (0, .18)], 12).solid((0, .8, 0), (.6, 1.6, .5)); [K.lathe(P, 'steel', (s * .13, .18, 0), [(.12, 0), (.09, .10), (.075, .20), (.10, .26), (.115, .30), (.085, .36), (.11, .55)], 16).ball(P, 'steel', (s * .13, .22, .09), (.09, .07, .16)).ball(P, 'steel', (s * .32, 1.08, 0), (.145, .11, .14), 18).ball(P, 'steel', (s * .30, .64, .18), (.07, .065, .07), 14).tube(P, 'steel', [(s * .33, 1.04, 0), (s * .38, .82, .05), (s * .30, .66, .18)], [.07, .065, .07], 8) for s in (-1, 1)]
+    K.lathe(P, 'steel', (0, .70, 0), [(.24, -.06), (.21, .0), (.165, .10), (.17, .13), (.25, .27), (.275, .34), (.25, .45), (.10, .52), (.10, .60)], 22).ball(P, 'steel', (0, 1.42, 0), (.20, .24, .21), 24).box(P, 'steel', (0, 1.50, .195), (.05, .26, .07), .02).box(P, 'gold', (0, 1.27, .0), (.30, .035, .32), .015).box(P, 'dark', (0, 1.43, .19), (.26, .045, .06), .01).tube(P, 'red', [(0, 1.62, -.02), (0, 1.86, -.06), (0, 1.86, -.24), (0, 1.60, -.36)], [.03, .08, .09, .03], 9).tube(P, 'woodlight', [(.30, .18, .22), (.30, 2.05, .22)], .024, 7).slab(P, 'steel', [(.30, 2.42), (.38, 2.10), (.30, 2.0), (.22, 2.10)], .20, .24).at()
 armor((-4.0, 0, -2.6), .25); armor((4.0, 0, -2.6), -.25); armor((-2.9, 0, 13.3), 2.9); armor((2.9, 0, 13.3), -2.9)
 def plant(p, k=1.):
     K.at(p, g.uniform(0, 6), scale=k).lathe(P, 'pot', (0, 0, 0), [(.20, 0), (.26, .28), (.31, .40), (.31, .46), (.25, .46), (.24, .40), (0, .40)], 12).solid((0, .4, 0), (.45, .8, .45))
-    for i in range(11): a = i * 2.4; r = .22 + .03 * (i % 4); h = .75 + .11 * (i % 5); K.tube(P, 'leaf', [(0, .40, 0), (np.cos(a) * r * .5, .40 + h * .75, np.sin(a) * r * .5), (np.cos(a) * r * 1.5, .40 + h, np.sin(a) * r * 1.5), (np.cos(a) * r * 2.3, .30 + h * .8, np.sin(a) * r * 2.3)], [.02, .055, .065, .008], 5)
+    K.lathe(P, 'bark', (0, .40, 0), [(0, 0), (.24, .0), (.23, .015), (0, .03)], 12)
+    for i in range(15):   # широкие листья с прожилками: стебель, изгиб, сложены по жилке, видны с двух сторон
+        a = i * 2.4; hh = .55 + .13 * (i % 5); L = .42 + .05 * (i % 4); wd = .115 + .015 * (i % 3); d = np.array([np.cos(a), 0, np.sin(a)]); sd = np.array([-np.sin(a), 0, np.cos(a)]); b0 = np.array([0, .42, 0]) + d * .05; b1 = b0 + d * .10 + (0, hh * .62, 0); K.tube(P, 'pine', [b0, (b0 + b1) / 2 + d * .01, b1], [.012, .010, .007], 5); V, U = [], []
+        for q in range(8): t = q / 7; c = b1 + d * L * t + np.array((0, .34 * L * np.sin(t * 2.2) - .75 * L * t * t, 0)); w_ = wd * np.sin(np.pi * min(1, .06 + t * .94)) ** .75 * (1 - .25 * t) + .002; V += [c - sd * w_ + (0, w_ * .35, 0), c, c + sd * w_ + (0, w_ * .35, 0)]; U += [(.5 - .48 * w_ / wd, t), (.5, t), (.5 + .48 * w_ / wd, t)]
+        F_ = [[q * 3 + j, q * 3 + j + 1, q * 3 + j + 4, q * 3 + j + 3] for q in range(7) for j in (0, 1)]; V = np.array(V); up = np.array([0, .004, 0]); K.put(P, 'leaf', np.r_[V, V - up], F_ + [[24 + i_ for i_ in f[::-1]] for f in F_] + [[q * 3 + s_, q * 3 + 3 + s_, 24 + q * 3 + 3 + s_, 24 + q * 3 + s_][::(1 if s_ else -1)] for q in range(7) for s_ in (0, 2)], True, U + U)
     K.at()
 for p in ((-9.2, 0, -12.9), (9.2, 0, -12.9), (-9.2, 0, 6.6), (9.2, 0, 7.2), (9.3, G, 5.3), (-9.3, G, 5.3), (4.2, 0, -13.2), (-4.2, 0, -13.2)): plant(p, 1.1)
-def picture(p, yaw, w, h, roll=0.): K.at(p, yaw, 0, roll).box(P, 'gold', (0, 0, .05), (w + .24, h + .24, .10), .045).box(P, 'canvas', (0, 0, .09), (w, h, .05), .008).at()
-for s in (-1, 1): picture((s * 5.3, 6.9, BK), 0, 1.3, 1.6, .03 * s); picture((s * 8.4, 6.8, BK), 0, 1., 1.25, -.05); picture((s * 6.4, 6.9, FR), pi, 1.7, 1.3, .04 * s)
+def picture(p, yaw, w, h, roll, k):
+    K.at(p, yaw, 0, roll).box(P, 'gold', (0, 0, .05), (w + .24, h + .24, .10), .045).box(P, 'gold', (0, 0, .085), (w + .10, h + .10, .08), .03).box(P, 'dark', (0, 0, .10), (w, h, .06), .008); canvas(k, 0, 0, .134, w, h); [K.ball(P, 'gold', (sx * (w / 2 + .10), sy * (h / 2 + .10), .10), (.07, .07, .04), 8) for sx in (-1, 1) for sy in (-1, 1)]; K.at()
+for i, s in enumerate((-1, 1)): picture((s * 5.3, 6.9, BK), 0, 1.45, 1.6, .03 * s, 1 + i); picture((s * 8.4, 6.8, BK), 0, 1.15, 1.35, -.05, 3 + i); picture((s * 6.4, 6.9, FR), pi, 1.6, 1.6, .04 * s, 5 + i)
 K.at((5.6, 0, 11.4), pi + .35); K.box(P, 'dark', (0, .62, -.2), (1.7, 1.1, .5), .06, True).box(P, 'dark', (0, .70, .18), (1.7, .16, .40), .04).box(P, 'cream', (0, .785, .20), (1.5, .03, .26), .008); [K.box(P, 'dark', (-.66 + i * .107, .81, .14), (.05, .035, .15), .008) for i in range(13) if i % 7 not in (2, 6)]; [K.box(P, 'dark', (s * .78, .32, .28), (.10, .64, .10), .02) for s in (-1, 1)]; K.box(P, 'red', (0, .42, .85), (.85, .12, .38), .05).solid((0, .25, .85), (.85, .5, .38)); [K.box(P, 'wood', (x, .18, .85 + z), (.06, .36, .06), .01) for x in (-.35, .35) for z in (-.13, .13)]; K.at()
 for i, (x, z, a, m, s) in enumerate(((2.9, 11.0, .3, 'teal', (.75, .52, .26)), (3.35, 11.55, 1.2, 'red', (.65, .48, .24)), (2.95, 11.02, .5, 'woodlight', (.62, .30, .24)))): y = s[1] / 2 + (.52 if i == 2 else 0) + .02; K.at((x, y, z), a).box(P, m, (0, 0, 0), s, .05, i < 2).tube(P, 'gold', [(-.10, s[1] / 2, 0), (-.08, s[1] / 2 + .07, 0), (.08, s[1] / 2 + .07, 0), (.10, s[1] / 2, 0)], .014, 5); [K.box(P, 'gold', (q * s[0] * .33, 0, 0), (.05, s[1] + .02, s[2] + .02), .008) for q in (-1, 1)]; K.at()
+INFO['windows'] = [[*map(float, p), float(a), *map(float, b)] for k, p, a, b in LIGHTS if k == 'window']
 # сборка и расчёт света
 dls = [K.mesh(q) for q in sorted(K.g) if q[:3] == 'dl_']; room, props = K.mesh(R), K.mesh(P); leaf = Lf.mesh(L1); write_col(OUT + '/hall_col.bin', K); json.dump(INFO, open(HERE + '/../art/hall.json', 'w')); print('СЦЕНА', round(time.time() - T0, 1), 'с')
 if SZ:

@@ -7,7 +7,6 @@ const TINT := {"rat": "9aa3b5", "ox": "8a5a3c", "tiger": "f59a3c", "rabbit": "f7
 const FUR := {"rat": "9aa3b5", "ox": "8a5a3c", "tiger": "f59a3c", "rabbit": "fbf3ee", "dragon": "3fae7a", "snake": "8fcf4e", "horse": "c98a52", "goat": "f1ece2", "monkey": "f3cfa6", "rooster": "fff8ec", "dog": "e7b36a", "pig": "f7a9b4"}
 const IRIS := {"rat": "3a2418", "ox": "3a2418", "tiger": "4f8a2f", "rabbit": "a8324a", "dragon": "c8791a", "snake": "d8a015", "horse": "3a2418", "goat": "b8862c", "monkey": "3a2418", "rooster": "6b3a18", "dog": "3a2418", "pig": "2f4f8a"}
 enum {HIPS, SPINE, HEAD, EARL, EARR, JAW, ARML, FOREL, ARMR, FORER, LEGL, FOOTL, LEGR, FOOTR, TAIL1, TAIL2}
-static var _fuzz: Texture2D
 static var _bones: Array
 
 var kind := "rat"
@@ -25,6 +24,9 @@ var _hush := 0.0
 var first_person := false: set = _set_first
 var skel: Skeleton3D
 var mesh: MeshInstance3D
+var fur: MeshInstance3D
+var _blob: MeshInstance3D
+static var fluffy := true   # ворс: выключается в настройках графики
 var _eyes: Array[ShaderMaterial] = []
 var _mouth: ShaderMaterial
 var _pose: Array[Vector3] = []
@@ -45,9 +47,7 @@ static func make(k: String) -> Animal:
 	var a := Animal.new(); a.kind = k; return a
 
 func _ready() -> void:
-	if _fuzz == null:
-		var n := FastNoiseLite.new(); n.frequency = 0.09; n.fractal_octaves = 3; var im := n.get_seamless_image(256, 256); im.generate_mipmaps(); _fuzz = ImageTexture.create_from_image(im)
-		_bones = JSON.parse_string(FileAccess.get_file_as_string("res://art/bones.json"))
+	if _bones.is_empty(): _bones = JSON.parse_string(FileAccess.get_file_as_string("res://art/bones.json"))
 	skel = Skeleton3D.new(); add_child(skel); var at: Array[Vector3] = []
 	for i in _bones.size():
 		var b: Dictionary = _bones[i]; skel.add_bone(b.name); at.append(Vector3(b.at[0], b.at[1], b.at[2])); var par := -1
@@ -58,7 +58,7 @@ func _ready() -> void:
 	mesh.skin = sk; mesh.custom_aabb = AABB(Vector3(-0.8, -0.2, -0.9), Vector3(1.6, 1.8, 1.8))
 	for s in mesh.mesh.get_surface_count():
 		var m := ShaderMaterial.new(); var part: String = mesh.mesh.surface_get_name(s)
-		if part == "body": m.shader = load("res://shaders/plush.gdshader"); m.set_shader_parameter("fuzz", _fuzz)
+		if part == "body": _coat(m, "plush")
 		elif part.begins_with("eye"):
 			m.shader = load("res://shaders/eye.gdshader")
 			m.set_shader_parameter("iris", Color(IRIS[kind]))
@@ -68,9 +68,16 @@ func _ready() -> void:
 			m.set_shader_parameter("side", 1.0 if part == "eyeL" else -1.0)
 			_eyes.append(m)
 		elif part == "mouth": m.shader = load("res://shaders/mouth.gdshader"); _mouth = m
-		else: m.shader = load("res://shaders/cheek.gdshader")
 		mesh.set_surface_override_material(s, m)
+	if ResourceLoader.exists("res://art/%s_fur.res" % kind):   # ворс отдельной сеткой: вдали и на слабых настройках не рисуется
+		fur = MeshInstance3D.new(); fur.mesh = load("res://art/%s_fur.res" % kind); skel.add_child(fur); fur.skeleton = NodePath(".."); fur.skin = sk; fur.custom_aabb = mesh.custom_aabb; fur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fm := ShaderMaterial.new(); _coat(fm, "fur"); fm.set_shader_parameter("dots", load("res://art/skins/dots.res")); fur.set_surface_override_material(0, fm); fur.visibility_range_end = 11.0
+	_blob = MeshInstance3D.new(); var bq := QuadMesh.new(); bq.size = Vector2(0.85, 0.85); _blob.mesh = bq; _blob.rotation.x = -PI / 2; _blob.position.y = 0.02; _blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/blob.gdshader"); _blob.material_override = bm; add_child(_blob)
 	_t = randf() * 10.0
+
+func _coat(m: ShaderMaterial, sh: String) -> void:
+	m.shader = load("res://shaders/%s.gdshader" % sh)
+	for q: Array in [["tex", ""], ["nrm", "_n"], ["orm", "_m"]]: m.set_shader_parameter(q[0], load("res://art/skins/%s%s.res" % [kind, q[1]]))
 
 func _set_first(v: bool) -> void:
 	first_person = v
@@ -80,6 +87,11 @@ func head_height() -> float:
 	return 0.80
 
 func _process(d: float) -> void:
+	if fur: fur.layers = mesh.layers; fur.visible = fluffy and not first_person
+	if _blob:   # тень остаётся на полу, когда зверь прыгает
+		var gap := 0.0
+		if in_air: var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), global_position - Vector3(0, 6, 0), 1); var hit := get_world_3d().direct_space_state.intersect_ray(q); gap = global_position.y - hit.position.y if hit else 6.0
+		_blob.position.y = 0.02 - gap; (_blob.material_override as ShaderMaterial).set_shader_parameter("power", 0.75 / (1.0 + gap * 1.5)); _blob.visible = mood != "sit" and gap < 5.0
 	_t += d; var p: Array[Vector3] = []; p.resize(16); p.fill(Vector3.ZERO); var off := Vector3.ZERO; var br := sin(_t * 2.1); var k := 12.0
 	var run := clampf(speed / 5.0, 0.0, 1.0); var mv := clampf(speed / 1.2, 0.0, 1.0)
 	p[SPINE].x = br * 0.02; p[ARML].z = -0.45 + br * 0.03; p[ARMR].z = 0.45 - br * 0.03; p[HEAD] = Vector3(look.y, look.x, 0) * 0.8; p[SPINE].y = look.x * 0.2

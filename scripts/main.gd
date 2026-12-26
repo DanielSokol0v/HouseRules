@@ -15,6 +15,7 @@ var _skip_l: Label
 var _pause: Control
 var _in_room := false
 func _ready() -> void:
+	Gfx.start()
 	RenderingServer.set_default_clear_color(Color("04040c"))
 	_layer.layer = 10
 	add_child(_layer)
@@ -91,7 +92,11 @@ func menu() -> void:
 	_field(ip)
 	h.add_child(ip)
 	h.add_child(UI.button("Войти", func() -> void: if Net.join(ip.text.strip_edges() if ip.text.strip_edges() != "" else "127.0.0.1"): say("Подключаюсь...")))
+	v.add_child(_gfx())
 	v.add_child(UI.button("Выход", func() -> void: get_tree().quit(), Color("6a3050")))
+func _gfx() -> Button:   # переключатель графики для слабых компьютеров
+	var b := UI.button("", func() -> void: pass, Color("3a4a80"), 17); var t := func() -> void: b.text = "Графика: красиво" if Gfx.high else "Графика: быстро"
+	t.call(); b.pressed.connect(func() -> void: Gfx.toggle(); t.call()); return b
 func _field(e: LineEdit) -> void:
 	e.add_theme_font_override("font", UI.bold(600))
 	e.add_theme_font_size_override("font_size", 20)
@@ -185,6 +190,7 @@ func _menu_in() -> void:
 	v.add_child(UI.label("Пауза", 40, UI.GOLD, 850))
 	v.add_child(UI.button("Продолжить", _menu_in, Color("2c9a58")))
 	if Net.lobby: v.add_child(UI.button("Позвать друзей", Net.invite))
+	v.add_child(_gfx())
 	v.add_child(UI.button("Покинуть дом", menu, Color("6a3050")))
 func _unhandled_input(e: InputEvent) -> void:
 	if intro and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE: _skip.rpc()

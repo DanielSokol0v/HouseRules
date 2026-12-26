@@ -6,3 +6,6 @@ __pycache__/
 *.exr
 art_src/tex/
 addons/godotsteam/
+plans/
+art_src/skins/*
+!art_src/skins/dots.png

@@ -1,6 +1,6 @@
-"""sound.py : музыка, звуки и голоса «Дома развлечений» -> ../audio"""
+"""sound.py : музыка и звуки (голос призрака в voice.py) -> ../audio"""
 import sys, os, wave, json, numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = HERE + '/../audio'; sys.path.insert(0, HERE); import dsp
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = HERE + '/../audio'; 
 SR = 44100; T = 2 * np.pi; g = np.random.default_rng(1); tt = lambda d: np.arange(int(d * SR)) / SR; hz = lambda n: 440 * 2 ** ((n - 69) / 12)
 def fil(x, lo=0, hi=1e9, o=2): X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); return np.fft.irfft(X / np.sqrt(1 + (f / hi) ** (2 * o)) / np.sqrt(1 + (lo / np.maximum(f, 1e-3)) ** (2 * o)), len(x))
 nz = lambda d: g.normal(0, 1, int(d * SR)); env = lambda t, a, r: np.minimum(1, t / a) * np.exp(-t * r)
@@ -67,16 +67,29 @@ def fx():
     for i in range(8):   # звериный лепет: слоги с формантами, высоту каждому зверю даёт игра
         d = .13 + .05 * (i % 3); t = tt(d); f = 210 * (1 + .25 * np.sin(np.pi * t / d + i)); ph = np.cumsum(f) / SR; s = sum(np.sin(T * ph * k) / k for k in range(1, 26)); F1, F2 = ((760, 1250), (480, 1900), (320, 2300), (520, 950), (660, 1700), (350, 800), (600, 1400), (420, 2100))[i]; y = fil(s, F1 * .85, F1 * 1.15) + .7 * fil(s, F2 * .9, F2 * 1.1) + .15 * fil(s, 2600, 3400); save(f'talk{i}', y * np.sin(np.pi * t / d) ** .6, .6)
     t = tt(.7); f = np.interp(t, (0, .1, .7), (380, 720, 430)); s = sum(np.sin(T * np.cumsum(f) / SR * k + 2 * np.sin(T * 9 * t)) / k for k in range(1, 16)); save('gasp', (fil(s, 600, 2200) + .1 * nz(.7)) * np.sin(np.pi * t / .7) ** .5, .6)
-LINES = [('c1', 'evil', 'Ну наконец-то... Гости.'), ('c2', 'merry', 'Да шучу я, шучу! Добро пожаловать в Дом Развлечений!'), ('c3', 'merry', 'Я Хохот+ун. Хозяин этого дома. Я же его и проклял. Скучно было!'), ('c4', 'merry', 'За каждой дверью своя игра. Прятки, гонки, загадки, перестрелки. Выбирайте!'), ('c5', 'evil', 'А в подвале... В подвале живёт то, чего боюсь даже я.'), ('c6', 'merry', 'Открыли дверь, проголосовали, и мои руки вас проводят. Бежать можно. Убежать нельзя!'), ('c7', 'merry', 'Выход? Будет вам выход! Как только мне станет весело.'),
- ('laugh', 'merry', 'Ха-ха-ха-ха-ха!'), ('laugh2', 'evil', 'Ха. Ха. Ха. Ха.'), ('go', 'merry', 'Решено! Руки, взять их!'), ('nogo', 'merry', 'Струсили? Ну и ладно!'), ('soon', 'merry', 'Ой! Эта комната ещё не готова. Я тут не прибрался. Кыш обратно!'), ('soon_horror', 'evil', 'Рано. Оно ещё не проголодалось. Приходите позже.'), ('exit', 'merry', 'Куда собрались? Веселье только начинается!')]
-def voices():
-    P = {'merry': ('+18%', '+10%'), 'evil': ('-22%', '-20%')}; L = {}
-    vs = dsp.say([(t.replace('+у', 'у'), 1.12 if k == 'merry' else .86, 1.12 if k == 'merry' else .86) for _, k, t in LINES])
-    for (n, k, t), v in zip(LINES, vs):
-        a = dsp.resample(v, 1.12 if k == 'merry' else .74)[:, 0]
-        if k == 'merry': tm = np.arange(len(a)) / dsp.SR; y = dsp.norm(dsp.filt(a, 170, 11000), .15); y = y * (1 + .10 * np.sin(T * 6 * tm)); x = dsp.hall(y, 1.3, .18, 6000)
-        else: y = dsp.soft(dsp.norm(dsp.filt(a, 60, 8000), .22) * 2.2) * .5; b = dsp.resample(a, .5 ** (1 / 12 * 1))[:, 0][:len(a)]; y[:len(b)] += .5 * dsp.norm(dsp.filt(b, 60, 5000), .15); x = dsp.hall(y, 2.8, .32, 3000)
-        x = dsp.resample(x, dsp.SR / SR); x = x / np.abs(x).max(); e = np.abs(a) > .02 * np.abs(a).max(); dur = np.nonzero(e)[0][-1] / dsp.SR; save('v_' + n, x, .92); h = int(SR * .05); m = np.abs(x.mean(1))[:int(dur * SR)]; L[n] = dict(text=t.replace('+', ''), len=round(float(dur), 2), kind=k, env=[round(float(min(1, m[i:i + h].mean() * 4.5)), 2) for i in range(0, len(m), h)])
-    json.dump(L, open(OUT + '/lines.json', 'w', encoding='utf8'), ensure_ascii=False); print({k: v['len'] for k, v in L.items()})
+def house():   # окружение: дождь, ветер, камин, часы, скрипы, шёпот, стук, капли, шаги по ковру и дереву
+    def loop(x, k=.5): n = int(k * SR); w = np.linspace(0, 1, n); y = x[:-n].copy(); y[:n] = y[:n] * np.sqrt(w) + x[-n:] * np.sqrt(1 - w); return y   # склейка без щелчка
+    d = 9.5; x = fil(nz(d), 700, 6500) * .5 + fil(nz(d), 100, 500) * .5; r = np.random.default_rng(8)
+    for i in range(420): t0 = r.uniform(0, d - .06); q = tt(.03); i0 = int(t0 * SR); x[i0:i0 + len(q)] += np.sin(T * r.uniform(900, 3800) * q) * np.exp(-q * r.uniform(120, 320)) * r.uniform(.2, 1.1)
+    save('rain', loop(x), .5, loop=True)
+    d = 14.5; t = tt(d); x = np.zeros(len(t)); n = 14
+    for i, f in enumerate(np.geomspace(140, 900, n)): x += fil(nz(d), f * .93, f * 1.07, 3) * np.exp(-((.5 + .32 * np.sin(T * t / 7. + .6) + .15 * np.sin(T * t / 2.8) - i / n) * 5) ** 2)
+    save('wind', loop(x + fil(nz(d), 40, 160) * .4, .5), .6, loop=True)
+    d = 7.5; x = fil(nz(d), 60, 420) * (.5 + .5 * np.abs(fil(nz(d), 0, 6)) * 40); r = np.random.default_rng(9)
+    for i in range(95): q = tt(r.uniform(.004, .03)); i0 = int(r.uniform(0, d - .05) * SR); x[i0:i0 + len(q)] += r.normal(0, 1, len(q)) * np.exp(-q * 300) * r.uniform(.5, 5) ** 1.2
+    save('fire', loop(fil(x, 60, 7000)), .7, loop=True)
+    b = np.zeros(int(2 * SR)); tk = lambda f: np.sin(T * f * tt(.09)) * np.exp(-tt(.09) * 70) + .5 * np.sin(T * f * 2.7 * tt(.09)) * np.exp(-tt(.09) * 120) + .3 * fil(nz(.09), 1500, 6000) * np.exp(-tt(.09) * 200)
+    for t0, f in ((.05, 820), (1.05, 640)): i0 = int(t0 * SR); y = tk(f); b[i0:i0 + len(y)] += y
+    save('clock', b, .5, loop=True)
+    for k in range(3):
+        d = (1.6, 2.3, 1.1)[k]; t = tt(d); r = np.random.default_rng(20 + k); ph = np.cumsum(np.interp(t, np.linspace(0, d, 7), r.uniform(12, 46, 7))) / SR; y = ((ph % 1) < .10).astype(float) - .10; y = sum(fil(y, f * .9, f * 1.1, 3) for f in (310, 720, 1300)); save(f'groan{k}', rev(np.stack([y * np.sin(np.pi * t / d) ** .7] * 2, 1), .4, 1.8), .6)
+    d = 2.6; t = tt(d); r = np.random.default_rng(31); x = np.zeros(len(t))
+    for i in range(11): q = tt(r.uniform(.12, .24)); i0 = int((.1 + i * .2) * SR); f1, f2 = r.uniform(500, 900), r.uniform(1500, 2600); s = r.normal(0, 1, len(q)); y = (fil(s, f1 * .8, f1 * 1.2) + fil(s, f2 * .85, f2 * 1.15) + .35 * fil(s, 4500, 8000) * (i % 3 == 0)) * np.sin(np.pi * np.arange(len(q)) / len(q)); x[i0:i0 + len(q)] += y[:len(x) - i0]
+    save('whisper', rev(np.stack([x, x], 1), .7, 2.4), .5)
+    b = np.zeros((int(1.9 * SR), 2)); kn = np.sin(T * 165 * tt(.2)) * np.exp(-tt(.2) * 38) + .6 * fil(nz(.2), 200, 1100) * np.exp(-tt(.2) * 60); [add(b, t0, kn, v) for t0, v in ((.02, .8), (.34, .7), (.66, 1.))]; save('knock', rev(b, .45, 1.6), .6)
+    b = np.zeros((int(2.2 * SR), 2)); [add(b, t0, np.sin(T * np.cumsum(f + 900 * tt(.09) / .09) / SR) * np.exp(-tt(.09) * 45), v) for t0, f, v in ((.02, 900, .8), (.95, 1050, .5))]; save('drip', rev(b, .6, 1.8), .4)
+    for i in (1, 2):
+        q = tt(.13); save(f'soft{i}', fil(nz(.13), 70, 420 + 90 * i) * np.exp(-q * 34) * np.minimum(1, q / .008) + .4 * np.sin(T * (78 + 8 * i) * q) * np.exp(-q * 45), .45)
+        q = tt(.18); save(f'wood{i}', np.sin(T * (185 + 24 * i) * q) * np.exp(-q * 36) + .5 * np.sin(T * (430 + 40 * i) * q) * np.exp(-q * 55) + .5 * fil(nz(.18), 200, 1600) * np.exp(-q * 70), .5)
 if __name__ == '__main__':
-    for f in (sys.argv[1:] or ['road', 'hall0', 'hall1', 'creepy', 'fx', 'voices']): {'road': road, 'hall0': lambda: hall(False), 'hall1': lambda: hall(True), 'creepy': creepy, 'fx': fx, 'voices': voices}[f]()
+    for f in (sys.argv[1:] or ['road', 'hall0', 'hall1', 'creepy', 'fx', 'house']): {'road': road, 'hall0': lambda: hall(False), 'hall1': lambda: hall(True), 'creepy': creepy, 'fx': fx, 'house': house}[f]()
