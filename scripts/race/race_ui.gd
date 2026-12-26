@@ -61,7 +61,8 @@ func _garage() -> void:
 		var b := UI.button("", func() -> void: r.set_opt(q[0], q[3][(q[3].find(r.opt[q[0]]) + 1) % q[3].size()]), Color("3a4a80"), 17); m.add_child(b); _opt[q[0]] = [b, q]
 	var hh := HBoxContainer.new(); hh.add_theme_constant_override("separation", 8); m.add_child(hh); _go = UI.button("ПОЕХАЛИ!", func() -> void: r.begin(), Color("c8401c"), 24); _go.size_flags_horizontal = SIZE_EXPAND_FILL; hh.add_child(_go); var bk := UI.button("В холл", func() -> void: r.play.move_all("hall"), Color("6a3050"), 17); hh.add_child(bk); _opt.back = bk
 	_who = UI.label("", 17, Color("d8d0ff"), 600); UI.pin(_who, "b", Vector2(0, 46)); _who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _g.add_child(_who); _hint = UI.label("", 15, Color(1, 1, 1, 0.7), 500); UI.pin(_hint, "b", Vector2(0, 14)); _hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _g.add_child(_hint)
-func _turn(i: int, s: int) -> void: var p: Array = r.picked.duplicate(); p[i] = posmod(p[i] + s, Parts.ALL[i].size()); _rd = false; r.pick(p, false); r.repick(); Snd.play("r_bump", -12.0, 1.4); refresh()
+func _turn(i: int, s: int) -> void: var p: Array = r.picked.duplicate(); p[i] = posmod(p[i] + s, Parts.ALL[i].size()); if i == 0 and Parts.BODY[p[0]][0] == "melon": p[1] = 6
+	 _rd = false; r.pick(p, false); r.repick(); Snd.play("r_bump", -12.0, 1.4); refresh()
 func _hud() -> void:
 	_speed = ColorRect.new(); _speed.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _speed.mouse_filter = MOUSE_FILTER_IGNORE; _speed.material = Gfx.mat("speed"); _h.add_child(_speed); _webs = WebView.new(); _webs.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _webs.mouse_filter = MOUSE_FILTER_IGNORE; _h.add_child(_webs)
 	_place = UI.label("1", 104, UI.GOLD, 900); UI.pin(_place, "br", Vector2(74, 8)); _place.add_theme_constant_override("outline_size", 22); _h.add_child(_place); _suf = UI.label("место", 20, Color.WHITE, 800); UI.pin(_suf, "br", Vector2(18, 30)); _h.add_child(_suf)
@@ -142,9 +143,14 @@ class MiniMap extends Control:
 		if _id != pl.map:
 			_id = pl.map; var a := Vector2(1e9, 1e9); var b := -a; for q in pl.track.ways[0].P: a = a.min(Vector2(q.x, q.z)); b = b.max(Vector2(q.x, q.z))
 			_o = (a + b) / 2; _k = 205.0 / maxf(b.x - a.x, b.y - a.y); _p.clear()
-			for w in pl.track.ways: var l := PackedVector2Array(); for i in range(0, w.n, 3): l.append(f(w.P[i])); if w.closed: l.append(l[0]); _p.append(l)
-		for i in range(_p.size() - 1, -1, -1): draw_polyline(_p[i], Color(0.04, 0.02, 0.1, 0.85), 11.0 if i == 0 else 8.0, true)
-		for i in range(_p.size() - 1, -1, -1): draw_polyline(_p[i], Color(1, 1, 1, 0.92) if i == 0 else Color(0.6, 1.0, 0.75, 0.8), 6.0 if i == 0 else 3.5, true)
+			for w in pl.track.ways:
+				var l := PackedVector2Array()
+				for i in range(0, w.n, 3):
+					if l.is_empty() or l[-1].distance_to(f(w.P[i])) > 3.5: l.append(f(w.P[i]))
+				if w.closed: l.append(l[0])
+				_p.append(l)
+		for i in range(_p.size() - 1, -1, -1): draw_polyline(_p[i], Color(0.04, 0.02, 0.1, 0.85), 11.0 if i == 0 else 8.0)
+		for i in range(_p.size() - 1, -1, -1): draw_polyline(_p[i], Color(1, 1, 1, 0.92) if i == 0 else Color(0.6, 1.0, 0.75, 0.8), 6.0 if i == 0 else 3.5)
 		var st := pl.track.spot(0, 0.0); draw_line(f(st.p + st.r * 9.0), f(st.p - st.r * 9.0), Color("ff4a5a"), 4.0)
 		var o := ui.r.order(); o.reverse()
 		for k: Kart in o: var me := k == ui.r.my; draw_circle(f(k.position), 9.0 if me else 6.0, UI.INK); draw_circle(f(k.position), 7.0 if me else 4.5, UI.GOLD if me else Color(Animal.TINT[k.kind]))

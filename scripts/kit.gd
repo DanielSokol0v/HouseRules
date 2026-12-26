@@ -9,6 +9,7 @@ static func mat(n: String, mapped := false, baked := true, lm := "") -> Material
 	var d: Dictionary = _defs[n]; var m := ShaderMaterial.new(); var kind: String = d.get("kind", "")
 	if kind == "flame": m.shader = load("res://shaders/flame.gdshader"); m.set_shader_parameter("gain", d.emit)
 	elif kind == "glow": var g := StandardMaterial3D.new(); g.albedo_color = Color.BLACK; g.emission_enabled = true; g.emission = Color(d.color); g.emission_energy_multiplier = d.emit; g.disable_fog = true; g.disable_receive_shadows = true; _m[key] = g; return g
+	elif kind == "phantom": return kart_mat(n)
 	elif kind == "glass": m.shader = load("res://shaders/glass.gdshader")
 	elif kind == "lamp": m.shader = load("res://shaders/lamp.gdshader")
 	elif kind == "pane": m.shader = load("res://shaders/pane.gdshader")
@@ -27,6 +28,27 @@ static func mat(n: String, mapped := false, baked := true, lm := "") -> Material
 		m.set_shader_parameter("baked", baked)
 		m.set_shader_parameter("over", lm != "")
 		if mapped: var q := lm + "_" if lm != "" else ""; m.set_shader_parameter("lm_warm", load("res://art/lm_%swarm.res" % q)); m.set_shader_parameter("lm_dark", load("res://art/lm_%sdark.res" % q))
+	_m[key] = m; return m
+static func kart(n: String) -> MeshInstance3D:   # деталь машины: лак, запечённые тени, качание
+	var o := MeshInstance3D.new(); o.mesh = load("res://art/%s.res" % n); o.name = n
+	for i in o.mesh.get_surface_count(): o.set_surface_override_material(i, kart_mat(o.mesh.surface_get_name(i).get_slice("|", 1)))
+	return o
+static func phantom(c: Color, gain := 1.0, tex := "res://art/tex/wood.res", key := "phantom#g") -> ShaderMaterial:
+	if key in _m: return _m[key]
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/phantom.gdshader"); m.set_shader_parameter("tint", c); m.set_shader_parameter("gain", gain); m.set_shader_parameter("tex", load(tex)); m.set_shader_parameter("grime", Gfx.noise()); _m[key] = m; return m
+static var _env := {}
+static func surround(a: Color, b: Color, moon: Vector3) -> void:   # что отражают лаковые вещи на этой карте
+	_env = {"sky_a": a, "sky_b": b, "moon": moon}; for k: String in _m: if "#" in k and _m[k] is ShaderMaterial: for q: String in _env: _m[k].set_shader_parameter(q, _env[q])
+static func kart_mat(n: String, wind := false) -> Material:
+	var key := n + ("#w" if wind else "#k"); if key in _m: return _m[key]
+	if _defs.is_empty(): _defs = JSON.parse_string(FileAccess.get_file_as_string("res://art/mats.json"))
+	var d: Dictionary = _defs[n]; var kind: String = d.get("kind", ""); if kind == "glass": return mat(n, false, false)
+	if kind == "phantom": return phantom(Color(d.color), d.emit, "res://art/tex/%s.res" % d.tex, key)
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/kart.gdshader"); var c := Color(d.get("avg" if kind == "flame" else "color", "ffffff")); var en: bool = d.tex == "enamel"
+	for q: Array in [["tex", ""], ["nrm", "_n"], ["orm", "_m"]]: m.set_shader_parameter(q[0], load("res://art/tex/%s%s.res" % [d.tex, q[1]]))
+	for q: Array in [["tint", c], ["rough", d.get("rough", 0.6)], ["metal", d.get("metal", 0.0)], ["bump", d.get("bump", 1.0)], ["grime", Gfx.noise()], ["age", d.get("age", 0.4)], ["blink", float(d.get("blink", 0.0))]]: m.set_shader_parameter(q[0], q[1])
+	m.set_shader_parameter("coat", 1.0 if en and float(d.get("rough", 0.6)) < 0.45 and float(d.get("metal", 0.0)) < 0.5 and kind == "" else 0.35 if d.tex in ["wood", "woodlight"] and kind == "" else 0.0)
+	m.set_shader_parameter("emit", float(d.get("emit", 0.0)) if kind in ["glow", "flame"] else 1.6 if kind == "lamp" else 0.0); m.set_shader_parameter("soul", float(d.get("emit", 0.0)) if kind == "soul" else 0.0); m.set_shader_parameter("wind", float(wind)); m.set_shader_parameter("melon", 2.0 if n == "flesh" else float(n == "melon")); for q: String in _env: m.set_shader_parameter(q, _env[q])
 	_m[key] = m; return m
 static func model(n: String, mapped := false, baked := true, lm := "") -> MeshInstance3D:
 	var o := MeshInstance3D.new(); o.mesh = load("res://art/%s.res" % n); o.name = n

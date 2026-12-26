@@ -2,10 +2,11 @@
 import numpy as np, bpy, struct
 R3 = lambda yaw=0., pitch=0., roll=0.: (lambda cy, sy, cp, sp, cr, sr: np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]]) @ np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]]))(np.cos(yaw), np.sin(yaw), np.cos(pitch), np.sin(pitch), np.cos(roll), np.sin(roll))
 class Kit:
-    def __init__(s, scale=None): s.g = {}; s.col = []; s.sc = scale or {}; s.M = np.eye(3); s.T = np.zeros(3); s.S = np.ones(3)
+    def __init__(s, scale=None): s.g = {}; s.col = []; s.sc = scale or {}; s.M = np.eye(3); s.T = np.zeros(3); s.S = np.ones(3); s.sw = None
     def at(s, pos=(0, 0, 0), yaw=0., pitch=0., roll=0., scale=1.): s.M = R3(yaw, pitch, roll); s.T = np.array(pos, float); s.S = np.ones(3) * scale; return s
+    def sway(s, w=0., pivot=None, ph=0., pw=1.5): s.sw = (w, np.array(pivot, float), ph, pw) if w else None; return s   # всё, что добавят дальше, качается вокруг точки
     def put(s, grp, mat, V, F, smooth=False, uv=None, ref=None, along=None):
-        V = np.asarray(V, float); L = V * s.S; W = L @ s.M.T + s.T; s.g.setdefault(grp, []).append((mat, W, L, F, smooth, uv, ref, along)); return s
+        V = np.asarray(V, float); L = V * s.S; W = L @ s.M.T + s.T; s.g.setdefault(grp, []).append((mat, W, L, F, smooth, uv, ref, along, s.sw)); return s
     def box(s, grp, mat, c, z, bv=.02, col=False, smooth=False):   # коробка с фаской
         c = np.array(c, float); h = np.array(z, float) / 2; b = min(bv, h.min() * .49)
         if col: s.solid(c, z)
@@ -42,26 +43,42 @@ class Kit:
         R = [(P, z0), (P, z1 - bv * sg)] + ([(P - nr * bv, z1)] if bv else []); V = [(a, b, z) for p, z in R for a, b in p]; F = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(len(R) - 1) for j in range(n)] + [list(range(n)), list(range((len(R) - 1) * n, len(R) * n))]; return s.put(grp, mat, V, F, smooth)
     def quad(s, grp, mat, a, b, c, d, uv=None, ref=(0, 5, 6)): return s.put(grp, mat, [a, b, c, d], [[0, 1, 2, 3]], False, uv, ref)   # ref: точка, к которой обращена лицевая сторона
     def mesh(s, grp):   # -> объект Blender, UV0 по материалу
-        V, F, MI, SM, UV, mats = [], [], [], [], [], []; o = 0; RF = {}
-        for mat, W, L, Fs, sm, uv, ref, al in s.g[grp]:
-            if mat not in mats: mats.append(mat)
-            k = s.sc.get(mat, 1.)
+        V, F, MI, SM, UV, mats, SW = [], [], [], [], [], [], []; o = 0; RF = {}
+        for mat, W, L, Fs, sm, uv, ref, al, sw in s.g[grp]:
+            ml = mat if isinstance(mat, list) else None   # материал на каждую грань
+            for m_ in (dict.fromkeys(ml) if ml else [mat]): (mats.append(m_) if m_ not in mats else None)
+            mat = ml[0] if ml else mat; k = s.sc.get(mat, 1.)
             if ref is not None: RF[len(F)] = np.array(ref, float)
             for fi, f in enumerate(Fs):
-                p = L[f]; nr = sum((np.cross(p[i] - p[0], p[(i + 1) % len(f)] - p[0]) for i in range(1, len(f) - 1)), np.zeros(3)); a = np.abs(nr).argmax(); F.append([o + i for i in f]); MI.append(mats.index(mat)); SM.append(sm)
+                p = L[f]; nr = sum((np.cross(p[i] - p[0], p[(i + 1) % len(f)] - p[0]) for i in range(1, len(f) - 1)), np.zeros(3)); a = np.abs(nr).argmax(); F.append([o + i for i in f]); MI.append(mats.index(ml[fi] if ml else mat)); SM.append(sm)
                 if uv is not None: UV += [uv[i] for i in f]
                 elif isinstance(al, list):
                     if fi < len(al): UV += al[fi]
                     else: UV += [(p_[0] / k, p_[2] / k) for p_ in p]   # крышка
                 elif al is not None and al != a: UV += [(p_[3 - a - al], p_[al]) / np.float64(k) for p_ in p]   # волокна вдоль длинной стороны
                 else: UV += [((p_[2], p_[1]) if a == 0 else (p_[0], p_[2]) if a == 1 else (p_[0], p_[1])) / np.float64(k) for p_ in p]
-            V.append(W); o += len(W)
+            V.append(W); o += len(W); q = np.zeros((len(W), 4)); (q.__setitem__((slice(None), 0), sw[0] * np.linalg.norm(W - sw[1], axis=1) ** sw[3]), q.__setitem__((slice(None), 1), sw[2])) if sw else None; SW.append(q)
         V = np.concatenate(V); B = np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1); me = bpy.data.meshes.new(grp); me.from_pydata(B.tolist(), [], F); me.polygons.foreach_set('material_index', MI); me.polygons.foreach_set('use_smooth', SM); u = me.uv_layers.new(name='UV0'); u.data.foreach_set('uv', np.array(UV, float).ravel())
         for m in mats: me.materials.append(bpy.data.materials.get(m) or bpy.data.materials.new(m))
+        wa = me.color_attributes.new('warm', 'FLOAT_COLOR', 'CORNER'); vi = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', vi); wa.data.foreach_set('color', np.concatenate(SW)[vi].ravel())
         ob = bpy.data.objects.new(grp, me); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
         for i, r in RF.items(): q = me.polygons[i]; c, n = np.array(q.center), np.array(q.normal); (q.flip() if (np.array([r[0], -r[2], r[1]]) - c) @ n < 0 else None)
         me.update(); me.set_sharp_from_angle(angle=.9); ob.select_set(False); return ob
+def bake(ob, far=.45, k=18):   # затенение в стыках и под навесами: лучи из каждой вершины
+    from mathutils.bvhtree import BVHTree; from mathutils import Vector
+    me = ob.data; me.calc_loop_triangles(); co = [v.co[:] for v in me.vertices]; T = BVHTree.FromPolygons(co, [tuple(t.vertices) for t in me.loop_triangles]); nl = len(me.loops); nn = np.empty(nl * 3); me.corner_normals.foreach_get('vector', nn); nn = nn.reshape(-1, 3); vi = np.empty(nl, int); me.loops.foreach_get('vertex_index', vi)
+    i = np.arange(k) + .5; z = 1 - i / k * .92; r = np.sqrt(1 - z * z); a = i * 2.399963; D = np.stack([r * np.cos(a), r * np.sin(a), z], 1); key = {}; A = np.ones((nl, 4)); ws = z / z.sum()
+    for l in range(nl):
+        n = nn[l]; q = (vi[l], round(n[0], 1), round(n[1], 1), round(n[2], 1))
+        if q not in key:
+            t = np.array((0, 0, 1.) if abs(n[2]) < .9 else (1., 0, 0)); u = np.cross(t, n); u /= np.linalg.norm(u) + 1e-9; w = np.cross(n, u); d = D @ np.stack([u, w, n]); p = Vector(np.array(co[vi[l]]) + n * .006); o = 0.
+            for j in range(k):
+                h = T.ray_cast(p, Vector(d[j]), far)[3]
+                if h is not None: o += ws[j] * (1 - h / far) ** .6
+            key[q] = 1 - min(1., o * 1.15)
+        A[l, 0] = key[q]
+    c = me.color_attributes.new('dark', 'FLOAT_COLOR', 'CORNER'); c.data.foreach_set('color', A.ravel())
 def write(path, obs, uv2=False, light=()):   # light: имена цветовых слоёв
     out = []
     for ob in obs:

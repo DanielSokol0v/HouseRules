@@ -1,8 +1,10 @@
 # blender -b --factory-startup -P props.py -- ПАПКА [имена] : вещи вдоль гоночных трасс
 import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); A_ = sys.argv[sys.argv.index('--') + 1:]; OUT = A_[0]
-import numpy as np, bpy; from kit import Kit, write
+import numpy as np, bpy; from kit import Kit, write, bake
 HERE = os.path.dirname(os.path.abspath(__file__)); bpy.ops.wm.read_factory_settings(use_empty=True); SC = {k: v['scale'] for k, v in json.load(open(HERE + '/mats.json', encoding='utf8')).items()}; pi = np.pi; sin, cos = np.sin, np.cos; L = {}
 def prop(f): L[f.__name__] = f; return f
+class Kit(Kit):   # большие круглые вещи без видимых граней
+    def lathe(s, g, m, c, prof, n=16, *a, **k): R = max(p[0] for p in prof); return super().lathe(g, m, c, prof, max(n, 32) if R > 1.4 and n >= 12 and k.get('smooth', True) else n, *a, **k)
 circ = lambda r, n=20, c=(0, 0), sy=1.: [(c[0] + r * cos(a), c[1] + r * sy * sin(a)) for a in np.arange(n) / n * 2 * pi]
 arch = lambda w, h, n=12: [(-w / 2, 0)] + [(w / 2 * cos(a), h - w / 2 + w / 2 * sin(a)) for a in np.linspace(pi, 0, n)] + [(w / 2, 0)]
 def ring(c, r, ax='z', n=25): return [(c[0] + r * cos(a), c[1] + r * sin(a), c[2]) if ax == 'z' else (c[0] + r * cos(a), c[1], c[2] + r * sin(a)) for a in np.linspace(0, 2 * pi, n)]
@@ -26,17 +28,17 @@ def lamp(K):
     K.lathe('p', 'iron', (0, 0, 0), [(.28, 0), (.28, .12), (.12, .3), (.08, .5), (.07, 3.4), (.12, 3.5), (0, 3.5)], 10).tube('p', 'iron', [(0, 3.4, 0), (0, 4.0, .1), (0, 4.15, .6), (0, 3.9, .95)], .05, 7).tube('p', 'iron', [(0, 3.3, .05), (0, 3.55, .40), (0, 3.75, .32)], .03, 6); lantern(K, 0, 3.25, .95, 1.25)
 # --- погост
 @prop
-def tomb0(K): K.slab('p', 'grey', arch(1.0, 1.35), -.14, .14, .05).box('p', 'grey', (0, .08, 0), (1.3, .2, .5), .04).slab('p', 'stone', [(x * .72, y * .72 + .28) for x, y in arch(1., 1.2)], .13, .16); [K.box('p', 'black', (0, y, .165), (w, .035, .01), .002) for y, w in ((.95, .4), (.82, .5), (.69, .36))]; K.ball('p', 'moss', (-.45, .12, .12), (.22, .10, .2), 8)
+def tomb0(K): K.slab('p', 'tombs', arch(1.0, 1.35), -.14, .14, .05).box('p', 'tombs', (0, .08, 0), (1.3, .2, .5), .04).slab('p', 'tombs', [(x * .72, y * .72 + .28) for x, y in arch(1., 1.2)], .13, .16); [K.box('p', 'black', (0, y, .165), (w, .035, .01), .002) for y, w in ((.95, .4), (.82, .5), (.69, .36))]; K.ball('p', 'moss', (-.45, .12, .12), (.22, .10, .2), 8)
 @prop
-def tomb1(K): K.box('p', 'grey', (0, .15, 0), (.9, .3, .6), .05).box('p', 'grey', (0, 1.0, 0), (.24, 1.5, .2), .04).box('p', 'grey', (0, 1.25, 0), (.95, .24, .2), .04).tube('p', 'grey', ring((0, 1.25, 0), .32, n=17), .05, 6)
+def tomb1(K): K.box('p', 'tombs', (0, .15, 0), (.9, .3, .6), .05).box('p', 'tombs', (0, 1.0, 0), (.24, 1.5, .2), .04).box('p', 'tombs', (0, 1.25, 0), (.95, .24, .2), .04).tube('p', 'tombs', ring((0, 1.25, 0), .32, n=17), .05, 6)
 @prop
-def tomb2(K): K.box('p', 'grey', (0, .2, 0), (1.1, .4, 1.1), .06).box('p', 'stone', (0, .55, 0), (.8, .35, .8), .05).put('p', 'grey', [(x * .30, .7, z * .30) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [(x * .17, 2.7, z * .17) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [(0, 3.0, 0)], [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 8], [5, 6, 8], [6, 7, 8], [7, 4, 8], [0, 1, 2, 3]])
+def tomb2(K): K.box('p', 'tombs', (0, .2, 0), (1.1, .4, 1.1), .06).box('p', 'tombs', (0, .55, 0), (.8, .35, .8), .05).put('p', 'tombs', [(x * .30, .7, z * .30) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [(x * .17, 2.7, z * .17) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [(0, 3.0, 0)], [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 8], [5, 6, 8], [6, 7, 8], [7, 4, 8], [0, 1, 2, 3]])
 @prop
-def tomb3(K): K.at((0, 0, 0), 0, 0, .16).slab('p', 'stone', [(-.45, 0), (.45, 0), (.45, .7), (.2, .85), (.05, .7), (-.15, 1.0), (-.45, .9)], -.13, .13, .04); K.at((.55, .06, .4), .5, pi / 2 - .1).slab('p', 'stone', [(-.3, 0), (.2, -.05), (.3, .3), (-.1, .4)], -.12, .12, .03); K.at()
+def tomb3(K): K.at((0, 0, 0), 0, 0, .16).slab('p', 'tombs', [(-.45, 0), (.45, 0), (.45, .7), (.2, .85), (.05, .7), (-.15, 1.0), (-.45, .9)], -.13, .13, .04); K.at((.55, .06, .4), .5, pi / 2 - .1).slab('p', 'tombs', [(-.3, 0), (.2, -.05), (.3, .3), (-.1, .4)], -.12, .12, .03); K.at()
 @prop
 def angel(K):   # плачущий страж на тумбе
-    K.box('p', 'stone', (0, .35, 0), (1.2, .7, 1.2), .07).box('p', 'grey', (0, .78, 0), (.95, .16, .95), .04).lathe('p', 'grey', (0, .85, 0), [(.42, 0), (.36, .3), (.24, .9), (.27, 1.2), (.16, 1.42), (0, 1.45)], 14).ball('p', 'grey', (0, 2.42, .05), (.19, .23, .2), 12).tube('p', 'grey', [(-.24, 1.95, 0), (-.30, 1.7, .22), (-.05, 1.95, .28)], [.09, .08, .06], 7).tube('p', 'grey', [(.24, 1.95, 0), (.30, 1.7, .22), (.05, 1.95, .28)], [.09, .08, .06], 7)
-    for s in (-1, 1): [K.tube('p', 'grey', [(s * .10, 2.0 - i * .1, -.18), (s * (.55 + .1 * i), 2.75 - i * .32, -.32), (s * (.75 - .08 * i), 2.0 - i * .30, -.26)], [.09, .10, .03], 6) for i in range(4)]
+    K.box('p', 'tombs', (0, .35, 0), (1.2, .7, 1.2), .07).box('p', 'tombs', (0, .78, 0), (.95, .16, .95), .04).lathe('p', 'tombs', (0, .85, 0), [(.42, 0), (.36, .3), (.24, .9), (.27, 1.2), (.16, 1.42), (0, 1.45)], 14).ball('p', 'tombs', (0, 2.42, .05), (.19, .23, .2), 12).tube('p', 'tombs', [(-.24, 1.95, 0), (-.30, 1.7, .22), (-.05, 1.95, .28)], [.09, .08, .06], 7).tube('p', 'tombs', [(.24, 1.95, 0), (.30, 1.7, .22), (.05, 1.95, .28)], [.09, .08, .06], 7)
+    for s in (-1, 1): [K.tube('p', 'tombs', [(s * .10, 2.0 - i * .1, -.18), (s * (.55 + .1 * i), 2.75 - i * .32, -.32), (s * (.75 - .08 * i), 2.0 - i * .30, -.26)], [.09, .10, .03], 6) for i in range(4)]
 @prop
 def crypt(K):   # склеп-тоннель вдоль Z: проезд шириной 9
     w, h, d = 9.2, 5.6, 9.; a = [(x, y) for x, y in arch(w, h, 14)]
@@ -250,5 +252,9 @@ def tuft(K):   # пучок травы: девять изогнутых лист
 def pad(K):   # плита ускорения
     K.box('p', 'iron', (0, .03, 0), (3.8, .06, 6.2), .02)
 W = [a for a in A_[1:] if a in L] or list(L)
-for n in W: K = Kit(SC); L[n](K); obs = [K.mesh(k) for k in K.g]; write(f'{OUT}/{"h" if n[0] == "_" else "p_"}{n}.bin', obs); [bpy.data.objects.remove(o) for o in obs]
+# что качается на ветру: высота, на сколько метров уводит верхушку
+WIND = dict(deadtree=(6, .10), mangrove=(6, .07), reeds=(1.5, .16), tuft=(.5, .10), shroom=(1.5, .05), balloons=(3, .40), pole=(3, .05), lily=(1, .04), hut=(6, .06), bulbpole=(5, .05), cloud=(3, .3), crystal=(3, .0), popcorn=(2, .0))
+for n in W:
+    K = Kit(SC); h = WIND.get(n); (K.sway(h[1] / .1 / h[0] ** 1.5, (0, 0, 0)) if h and h[1] else None); L[n](K); obs = [K.mesh(k) for k in K.g]; z = max(max(o.dimensions) for o in obs); [bake(o, max(.35, z * .13), 14) for o in obs]; write(f'{OUT}/{"h" if n[0] == "_" else "p_"}{n}.bin', obs, False, ('warm', 'dark'));
+    [bpy.data.objects.remove(o) for o in obs]
 print('ИМЕНА', ' '.join('p_' + n for n in W))

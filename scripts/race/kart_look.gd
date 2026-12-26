@@ -1,8 +1,10 @@
 class_name KartLook extends Node3D
 # вид машины: кузов, колёса, крыло, зверь за рулём, искры и огонь
-const SEAT := {"coffin": Vector3(0, 0.46, 0.10), "tub": Vector3(0, 0.54, 0.10), "chair": Vector3(0, 0.50, 0.08), "bus": Vector3(0, 0.47, 0.10), "van": Vector3(0, 0.47, 0.10), "hunt": Vector3(0, 0.47, 0.10), "ship": Vector3(0, 0.47, 0.10), "clown": Vector3(0, 0.47, 0.10)}
-const RIM := {"coffin": Vector3(0, 0.80, -0.30), "tub": Vector3(0, 0.88, -0.32), "chair": Vector3(0, 0.84, -0.34), "bus": Vector3(0, 0.86, -0.32), "van": Vector3(0, 0.88, -0.33), "hunt": Vector3(0, 0.86, -0.34), "ship": Vector3(0, 0.86, -0.32), "clown": Vector3(0, 0.88, -0.34)}
-const R := {"cart": 0.29, "pump": 0.26, "spool": 0.25, "tire": 0.28, "helm": 0.29, "ball": 0.27}
+const SEAT := {"coffin": Vector3(0, 0.46, 0.10), "tub": Vector3(0, 0.54, 0.10), "chair": Vector3(0, 0.50, 0.08), "bus": Vector3(0, 0.47, 0.10), "van": Vector3(0, 0.47, 0.10), "hunt": Vector3(0, 0.47, 0.10), "ship": Vector3(0, 0.47, 0.10), "clown": Vector3(0, 0.47, 0.10), "melon": Vector3(0, 0.48, 0.10)}
+const RIM := {"coffin": Vector3(0, 0.80, -0.30), "tub": Vector3(0, 0.88, -0.32), "chair": Vector3(0, 0.84, -0.34), "bus": Vector3(0, 0.86, -0.32), "van": Vector3(0, 0.88, -0.33), "hunt": Vector3(0, 0.86, -0.34), "ship": Vector3(0, 0.86, -0.32), "clown": Vector3(0, 0.88, -0.32), "melon": Vector3(0, 0.88, -0.34)}
+const R := {"cart": 0.29, "pump": 0.26, "spool": 0.25, "tire": 0.28, "helm": 0.29, "ball": 0.27, "melon": 0.285}
+const HALF := {"cart": 0.10, "pump": 0.13, "spool": 0.13, "tire": 0.085, "helm": 0.08, "ball": 0.20, "melon": 0.09}   # половина толщины колеса
+const WIDE := {"coffin": 0.49, "tub": 0.55, "chair": 0.50, "bus": 0.54, "van": 0.54, "hunt": 0.52, "ship": 0.52, "clown": 0.51, "melon": 0.61}   # полуширина кузова у колёс
 const SPARKS := [Color(0.35, 1.0, 0.6), Color(1.0, 0.75, 0.2), Color(0.85, 0.35, 1.0)]
 static var _soul: ShaderMaterial
 var parts := [0, 0, 0]
@@ -15,7 +17,12 @@ var lean := 0.0
 var spin := 0.0
 var yawn := 0.0              # на сколько корпус повёрнут в заносе
 var _pivots: Array[Node3D] = []
+const EXTRA := {"clown": ["ka_key", Vector3(0, 0.55, 1.16)], "hunt": ["ka_dish", Vector3(0.05, 0.93, 0.84)]}   # то, что крутится само
 var rim := Node3D.new()
+var _sway: Array[MeshInstance3D] = []
+var _turn: MeshInstance3D
+var _pl := Vector3.ZERO       # куда тянет висячее, пружина
+var _pv := Vector3.ZERO
 var _bob := 0.0
 var _w := 0.0
 var sparks: Array[GPUParticles3D] = []
@@ -28,15 +35,24 @@ func _ready() -> void:
 func _seat() -> void: rider.position = SEAT[Parts.BODY[parts[0]][0]]; rider.scale = Vector3.ONE * 0.92
 func dress(p: Array) -> void:
 	parts = p; for c in car.get_children(): if c != rider: c.queue_free()
-	wheels.clear(); _pivots.clear(); sparks.clear(); flames.clear(); var b: String = Parts.BODY[p[0]][0]; var wn: String = Parts.WHEEL[p[1]][0]; car.add_child(Kit.model("kb_" + b, false, false)); rim = Node3D.new(); rim.position = RIM[b]; rim.rotation.x = -0.55; var rm := Kit.model("kb_helm" if b == "ship" else "kb_rim", false, false); rm.rotation.x = 0.0; rim.add_child(rm); car.add_child(rim)
+	wheels.clear(); _pivots.clear(); sparks.clear(); flames.clear(); var b: String = Parts.BODY[p[0]][0]; var wn: String = Parts.WHEEL[p[1]][0]; _sway.clear(); _turn = null; var bm := Kit.kart("kb_" + b); car.add_child(bm); _sway.append(bm)
+	if b in EXTRA: _turn = Kit.kart(EXTRA[b][0]); _turn.position = EXTRA[b][1]; car.add_child(_turn)
+	rim = Node3D.new(); rim.position = RIM[b]; rim.rotation.x = -0.55; var rm := Kit.kart("kb_helm" if b == "ship" else "kb_rim"); rm.rotation.x = 0.0; rim.add_child(rm); if b == "ship": _ghost(rm)
+	car.add_child(rim)
+	var gh := b == "ship"
 	for z in [-0.55, 0.55]:
+		var wx: float = WIDE[b] + HALF[wn] + (0.02 if z > 0 else 0.02 + R[wn] * 0.36)   # спереди запас на поворот
+		var ax := Kit.kart("ka_axle"); ax.scale.x = wx; ax.position = Vector3(0, R[wn], z); car.add_child(ax); if gh: _ghost(ax)
+		for x in [-1, 1]: var br := Kit.kart("ka_brk"); br.position = Vector3(x * 0.40, R[wn], z); car.add_child(br); if gh: _ghost(br)
 		for x in [-1, 1]:
-			var pv := Node3D.new(); pv.position = Vector3(x * 0.58, R[wn], z); car.add_child(pv); var sp := Node3D.new(); pv.add_child(sp); var m := Kit.model("kw_" + wn, false, false); m.rotation.y = 0.0 if x > 0 else PI; sp.add_child(m); wheels.append(sp); if z < 0: _pivots.append(pv)
-	wing = Node3D.new(); wing.position = Vector3(0, 1.15, 0.62); wing.add_child(Kit.model("kg_" + Parts.WING[p[2]][0], false, false)); wing.scale = Vector3.ONE * 0.01; wing.visible = false; car.add_child(wing)
+			var pv := Node3D.new(); pv.position = Vector3(x * wx, R[wn], z); car.add_child(pv); var sp := Node3D.new(); pv.add_child(sp); var m := Kit.kart("kw_" + wn); m.rotation.y = 0.0 if x > 0 else PI; sp.add_child(m); wheels.append(sp); if gh: _ghost(m)
+			if z < 0: _pivots.append(pv)
+	wing = Node3D.new(); wing.position = Vector3(0, 1.15, 0.62); var wm := Kit.kart("kg_" + Parts.WING[p[2]][0]); wing.add_child(wm); _sway.append(wm); wing.scale = Vector3.ONE * 0.01; wing.visible = false; car.add_child(wing)
 	for x in [-1, 1]:
 		var g := Gfx.sparks(26, 0.32, Vector3(0.05, 0.02, 0.05), Vector3(x * 0.6, 0.7, 1.0), 4.5, 0.17, Color.WHITE, Vector3(0, -7, 0)); g.position = Vector3(x * 0.62, 0.07, 0.66); g.emitting = false; g.preprocess = 0.0; car.add_child(g); sparks.append(g)
 		var f := Gfx.sparks(26, 0.20, Vector3(0.03, 0.03, 0.03), Vector3(0, 0.25, 1.0), 5.0, 0.30, Color(1.0, 0.55, 0.15) * 1.6); f.position = Vector3(x * 0.26, 0.55, 1.10); f.emitting = false; f.preprocess = 0.0; car.add_child(f); flames.append(f)
 	if rider: _seat()
+static func _ghost(m: MeshInstance3D) -> void: for i in m.mesh.get_surface_count(): m.set_surface_override_material(i, Kit.phantom(Color("38ff9a"), 1.5))
 func tint(l: int) -> void:   # цвет искр
 	if l == _sig: return
 	_sig = l; for g in sparks: g.emitting = l > 0; (g.process_material as ParticleProcessMaterial).color = SPARKS[clampi(l - 1, 0, 2)] * 1.3
@@ -60,10 +76,12 @@ func bounce(v: float) -> void: _popv -= v
 func drive(d: float, speed: float, steer: float, drift: int, k: Dictionary) -> void:
 	_w += speed * d / 0.27; for w in wheels: w.rotation.x = -_w
 	var st: float = clampf(steer, -1, 1)
-	for p in _pivots: p.rotation.y = lerp_angle(p.rotation.y, -st * 0.42 if drift == 0 else drift * 0.35 - st * 0.2, 1.0 - exp(-14.0 * d))
+	for p in _pivots: p.rotation.y = lerp_angle(p.rotation.y, -st * 0.36 if drift == 0 else clampf(drift * 0.3 - st * 0.16, -0.36, 0.36), 1.0 - exp(-14.0 * d))
 	rim.rotation.z = lerpf(rim.rotation.z, -(st * 1.5 + drift * 0.5), 1.0 - exp(-12.0 * d))
 	# перегрузка: ускорение машины в её осях, водитель на пружине
 	var v: Vector3 = k.get("vel", Vector3.ZERO); var a := (v - _vel) / maxf(d, 0.004); _vel = v; var la := global_basis.inverse() * a if is_inside_tree() else a; var tg := Vector2(clampf(la.x / 26.0 * -1.0, -1.2, 1.2), clampf(la.z / 22.0 * -1.0, -1.2, 1.2)); _gv += ((tg - _g) * 150.0 - _gv * 15.0) * minf(d, 0.03); _g += _gv * minf(d, 0.03); _g = _g.clamp(Vector2(-1.3, -1.3), Vector2(1.3, 1.3))
+	var pt := Vector3(clampf(-la.x / 20.0, -1.3, 1.3), clampf(-la.y / 40.0, -0.6, 0.6), clampf(-la.z / 20.0, -1.3, 1.3) + clampf(speed / 24.0, -0.4, 1.4) * 0.55); _pv += ((pt - _pl) * 70.0 - _pv * 3.6) * minf(d, 0.03); _pl = (_pl + _pv * minf(d, 0.03)).limit_length(2.0); for w in _sway: w.set_instance_shader_parameter("pull", _pl)
+	if _turn: _turn.rotate_object_local(Vector3.BACK if _turn.name == "ka_key" else Vector3.UP, d * (2.0 + absf(speed) * 0.35 if _turn.name == "ka_key" else 2.2))
 	_lf = lerpf(_lf, clampf(-v.y / 9.0, -0.5, 1.0) if k.get("air", false) else 0.0, 1.0 - exp(-10.0 * d)); _popv += (-_pop * 320.0 - _popv * 17.0) * minf(d, 0.03); _pop = clampf(_pop + _popv * minf(d, 0.03), -0.35, 0.3)
 	yawn = lerpf(yawn, -drift * (0.42 + 0.14 * st * drift), 1.0 - exp(-9.0 * d)); lean = lerpf(lean, clampf(st * speed / 24.0, -1, 1) * 0.07 + drift * 0.06, 1.0 - exp(-8.0 * d)); _bob += d * speed * 1.3
 	car.rotation = Vector3(_g.y * 0.07, yawn + spin, lean); var shake: float = (0.022 if k.get("off", false) else 0.004) * clampf(speed / 10.0, 0.0, 1.0); car.position.y = absf(sin(_bob)) * shake; if k.get("off", false): car.rotation.z += sin(_bob * 0.7) * 0.02

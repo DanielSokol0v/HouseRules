@@ -201,7 +201,7 @@ func _count(d: float) -> void:
 	if c != _beep and c in [1, 2, 3]: Snd.play("r_beep", -3.0)
 	_beep = c; if my: _hold = _hold + d if _gas() > 0.5 else 0.0; my.look.rider.g.y = sin(_t * 30.0) * 0.1 if _hold > 0.0 else 0.0
 func _gas() -> float:
-	if _bot: return 1.0
+	if _bot: return 1.0 if left < 1.3 or phase == "run" else 0.0
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return 0.0
 	return clampf(Input.get_action_strength("fwd") - Input.get_action_strength("back") + _pad(JOY_BUTTON_A) - _pad(JOY_BUTTON_B), -1.0, 1.0)
 static func _pad(b: int) -> float: return 1.0 if Input.is_joy_button_pressed(0, b) else 0.0
@@ -411,10 +411,10 @@ func _judge(d: float) -> void:
 		elif _lt > _line.len + 1.0: _line = {}
 	var s := tr.spot(0, 0.0)
 	match phase:
-		"garage", "off": s = tr.spot(0, 14.0); p = s.p - s.r * 3.2 + Vector3(0, 0.6 + 0.2 * sin(_t * 1.3), 0); ref.pose = "juggle"
+		"garage", "off": s = tr.spot(0, 8.5); p = s.p - s.r * 2.3 + Vector3(0, 0.6 + 0.2 * sin(_t * 1.3), 0); ref.pose = "juggle"
 		"load", "intro": s = tr.spot(0, 16.0); p = s.p + Vector3(0, 1.0, 0)
 		"count":
-			s = tr.spot(0, k.prog + tr.length + 9.0 if k else 14.0); var u := clampf((4.0 - left) / 0.8, 0.0, 1.0); p = s.p + s.r * 1.5 + Vector3(0, 1.3 + (1.0 - u) * 5.0 + 0.1 * sin(_t * 2.0), 0); ref.pose = "point_l" if left < 1.0 else "talk"; if left < 3.6: _once("start", "r%d" % (1 + int(pub.get("n", 0) + pub.get("grid", [[0]])[0][0]) % 3))
+			s = tr.spot(0, k.prog + tr.length + 7.5 if k else 14.0); var u := clampf((4.0 - left) / 0.8, 0.0, 1.0); p = s.p - s.r * 2.6 + Vector3(0, 1.5 + (1.0 - u) * 5.0 + 0.1 * sin(_t * 2.0), 0); ref.pose = "point_l" if left < 1.0 else "talk"; if left < 3.6: _once("start", "r%d" % (1 + int(pub.get("n", 0) + pub.get("grid", [[0]])[0][0]) % 3))
 		_:
 			if k and k.lost > 0.0: p = k.position + Vector3(0, 1.75, 0) + k.fwd() * -0.2; ref.pose = "scare"; sp = 14.0; _once("f%d" % k.lap, "r5" if randf() < 0.6 else "r6")
 			elif phase == "run" and clock < 2.5: p = _rp + Vector3(0, 9.0 * d * clock, 0); sp = 30.0; ref.pose = "scare"

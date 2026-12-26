@@ -206,8 +206,8 @@ func _wear(d: float) -> void:   # предмет позади и черепа в
 	if w != _held_id:
 		_held_id = w; if _held: _held.queue_free(); _held = null
 		if id == "skull3":
-			_held = Node3D.new(); look.add_child(_held); for i in n: var m := Kit.model("it_skull", false, false); m.scale = Vector3.ONE * 1.1; m.position = Vector3(sin(i * TAU / 3), 0.25, cos(i * TAU / 3)) * 1.75; _held.add_child(m)
-		elif id != "": _held = Kit.model(RaceItems.DB[id][1], false, false); look.add_child(_held); _held.position = Vector3(0, 0.05, 1.75)
+			_held = Node3D.new(); look.add_child(_held); for i in n: var m := Kit.kart("it_skull"); m.scale = Vector3.ONE * 1.1; m.position = Vector3(sin(i * TAU / 3), 0.25, cos(i * TAU / 3)) * 1.75; _held.add_child(m)
+		elif id != "": _held = Kit.kart(RaceItems.DB[id][1]); look.add_child(_held); _held.position = Vector3(0, 0.05, 1.75)
 	_orb += d * 4.0; if _held and id == "skull3": _held.rotation.y = _orb
 func _sound() -> void:
 	if _eng == null: _eng = Snd.at("r_engine", look, -9.0 if mine and not auto else -8.0, 1.0, true); _eng.bus = "Fx"; _eng.max_distance = 45.0; _skid = Snd.at("r_skid", look, -60.0, 1.0, true); _skid.bus = "Fx"; _skid.max_distance = 35.0

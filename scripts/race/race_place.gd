@@ -49,7 +49,7 @@ func load_map(m: String) -> void:
 	map = m; track = Track.read(m); if _world: remove_child(_world); _world.queue_free()
 	_world = Node3D.new(); add_child(_world); hz.clear(); boxes.clear(); wisps.clear(); _spin.clear(); _bm.clear(); clock = 0.0; var L: Dictionary = LOOK[m]; var s: Array = L.sky; var sm: ShaderMaterial = _sky.sky_material
 	for i in 4: sm.set_shader_parameter(["top", "low", "mid", "moon"][i], Color(s[i]))
-	sm.set_shader_parameter("moon_dir", s[4]); for i in 4: sm.set_shader_parameter(["size", "stars", "clouds", "milky"][i], s[5 + i])
+	Kit.surround(Color(s[1]).lightened(0.15), Color(s[2]), s[4]); sm.set_shader_parameter("moon_dir", s[4]); for i in 4: sm.set_shader_parameter(["size", "stars", "clouds", "milky"][i], s[5 + i])
 	env.fog_light_color = Color(L.fog[0]); env.fog_density = L.fog[1]; env.ambient_light_color = Color(L.amb[0]); env.ambient_light_energy = L.amb[1]; _sun.light_color = Color(L.sun[0]); _sun.light_energy = L.sun[1]; _sun.rotation = L.sun[2]; _rim.light_color = Color(L.back[0]); _rim.light_energy = L.back[1]; _rim.rotation = Vector3(-0.35, L.sun[2].y + PI, 0)
 	var g := MeshInstance3D.new(); g.mesh = load("res://art/trk_%s.res" % m); _world.add_child(g)
 	for i in g.mesh.get_surface_count(): g.set_surface_override_material(i, tmat(m, g.mesh.surface_get_name(i).get_slice("|", 1)))
@@ -68,7 +68,7 @@ func _swarm(n: String, c: int) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _mesh(n); mm.instance_count = c; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800)); _world.add_child(o); return mm
 static func _mesh(n: String) -> Mesh:
 	var m: Mesh = load("res://art/%s.res" % n)
-	for i in m.get_surface_count(): if m.surface_get_material(i) == null: m.surface_set_material(i, Kit.mat(m.surface_get_name(i).get_slice("|", 1), false, false))
+	for i in m.get_surface_count(): if m.surface_get_material(i) == null: m.surface_set_material(i, Kit.kart_mat(m.surface_get_name(i).get_slice("|", 1), not n.begins_with("it_")))
 	return m
 static func _tr(q: Array) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * float(q[4])), Vector3(q[0], q[1], q[2]))
 func _deco(n: String, l: Array) -> void:
@@ -109,7 +109,7 @@ func _ramp(r: Array) -> void:   # клин точно по физике трам
 	for q: int in [0, 1, 2, 0, 2, 3]: st.set_uv(Vector2(0, 0)); st.set_smooth_group(5); st.add_vertex(v[n * 4 + q])
 	st.generate_normals(); var m := MeshInstance3D.new(); m.mesh = st.commit(); var a := Gfx.mat("arrows", {"color": Color("ffb030"), "rep": 2.0, "speed": 1.2}); m.material_override = a; _world.add_child(m)
 func _pad(r: Array) -> void:
-	var o := track.spot(0, r[0]); var h := Node3D.new(); h.transform = Transform3D(Basis(o.r, o.u, -o.t), o.p + o.r * float(r[1])); _world.add_child(h); h.add_child(Kit.model("p_pad", false, false)); var q := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 6.0); q.mesh = pm; q.position.y = 0.07; q.material_override = Gfx.mat("arrows", {"color": Color("40ff90"), "rep": 2.0, "speed": -1.8}); h.add_child(q); h.set_meta("z", 1)
+	var o := track.spot(0, r[0]); var h := Node3D.new(); h.transform = Transform3D(Basis(o.r, o.u, -o.t), o.p + o.r * float(r[1])); _world.add_child(h); h.add_child(Kit.kart("p_pad")); var q := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 6.0); q.mesh = pm; q.position.y = 0.07; q.material_override = Gfx.mat("arrows", {"color": Color("40ff90"), "rep": 2.0, "speed": -1.8}); h.add_child(q); h.set_meta("z", 1)
 func _hazard(h: Array) -> void:
 	var n := Node3D.new(); _world.add_child(n); var o := track.spot(0, h[2]); var m: Node3D; var sc := float(h[8])
 	if h[1] == "hand": m = MeshInstance3D.new(); m.mesh = load("res://art/hand_open.res"); m.material_override = GhostHand.skin(); m.scale = Vector3.ONE * 5.0; m.rotation = Vector3(PI / 2, PI, 0)
