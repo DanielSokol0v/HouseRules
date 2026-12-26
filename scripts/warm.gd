@@ -39,3 +39,39 @@ static func show(host: Node3D, what: String) -> void:   # what: hall, theatre
 	for b in box.get_children():
 		if b is Animal: b.mesh.material_override = null   # иначе движок ругается при удалении
 	await tr.process_frame; if is_instance_valid(box): box.queue_free()
+static func _id() -> String: return Net.VER + " " + RenderingServer.get_video_adapter_name() + " " + RenderingServer.get_video_adapter_api_version()
+static func need() -> bool: return DisplayServer.get_name() != "headless" and (Settings.v.ready != _id() or "--warm" in OS.get_cmdline_user_args())
+static func first(main: Node) -> void:   # первый запуск: видеокарта один раз готовит материалы всех комнат, чтобы потом игра не замирала
+	var tr := main.get_tree(); var l := CanvasLayer.new(); l.layer = 90; main.add_child(l); var bg := ColorRect.new(); bg.color = Color("08060f"); bg.set_anchors_preset(Control.PRESET_FULL_RECT); l.add_child(bg)
+	var big := UI.label("Дом просыпается", 44, UI.GOLD, 900); UI.pin(big, "c"); l.add_child(big); var t := UI.label("Это только при первом запуске. Дальше сразу в игру", 18, Color(1, 1, 1, 0.7), 500); UI.pin(t, "c"); t.offset_top += 56; t.offset_bottom += 56; l.add_child(t)
+	var n := UI.label("0%", 26, Color("8dffb0"), 800); UI.pin(n, "c"); n.offset_top += 100; n.offset_bottom += 100; l.add_child(n)
+	AudioServer.set_bus_mute(0, true); var steps := ["hall", "cellar", "theatre", "grave", "swamp", "kitchen", "carnival", "moon", "mad", "out"]
+	for i in steps.size():
+		n.text = "%d%%" % (i * 100 / steps.size()); for q in 2: await tr.process_frame
+		var s: String = steps[i]; var box := Node3D.new(); main.add_child(box); var cam := Camera3D.new(); cam.far = 700.0; cam.fov = 75.0; var we := WorldEnvironment.new(); cam.position = Vector3(0, 1.7, 6)
+		if s == "hall": var h := Hall.new(); box.add_child(h); cam.position = Vector3(0, 2.2, 9)
+		elif s == "out": var o := Outside.new(); box.add_child(o); cam.position = Vector3(0, 2.0, 24)
+		elif s in ["cellar", "theatre"]: var p := Place.make(s); box.add_child(p); we.environment = p.env; cam.position = Vector3(0, 1.6, 5)
+		else: var r := RacePlace.create(); box.add_child(r); r.load_map(s); we.environment = r.env; var a := r.track.spot(0, 2.0); cam.position = a.p + Vector3(0, 3, 0); cam.rotation.y = atan2(-a.t.x, -a.t.z)
+		if we.environment: box.add_child(we)
+		box.add_child(cam); cam.current = true; await tr.process_frame
+		if s == "hall": await show(box, "hall")
+		elif s == "theatre": await show(box, "theatre")
+		elif s == "grave" or s == "mad": await _race(cam)
+		for q in 4: cam.rotation.y += PI / 2; for f in 2: await tr.process_frame
+		box.queue_free(); await tr.process_frame
+	n.text = "100%"; _done.clear(); Settings.put("ready", _id()); await tr.process_frame; AudioServer.set_bus_mute(0, false); Settings.apply(); l.queue_free()
+static func _race(cam: Camera3D) -> void:   # все машины, предметы, вспышки и искажения гонки
+	var tr := cam.get_tree(); var box := Node3D.new(); cam.add_child(box); box.position = Vector3(0, 0, -7); var l := CanvasLayer.new(); l.layer = 1; box.add_child(l)
+	for k: String in ["mad", "speed"]: var c := ColorRect.new(); c.material = Gfx.mat(k); c.set_anchors_preset(Control.PRESET_FULL_RECT); l.add_child(c)
+	for i in Parts.BODY.size():
+		var a := KartLook.make(Animal.KINDS[i % Animal.KINDS.size()], [i, i % Parts.WHEEL.size(), i % Parts.WING.size()]); box.add_child(a); a.position = Vector3(i % 3 - 1, i / 3 - 1, 0) * 2.2; a.wing.visible = true; a.wing.scale = Vector3.ONE; a.skin(i % 4); for g in a.sparks + a.flames: g.emitting = true
+	var j := 0
+	for f in ResourceLoader.list_directory("res://art"):
+		if f.begins_with("it_") and f.ends_with(".res"): var m := Kit.kart(f.get_basename()); box.add_child(m); m.position = Vector3(j % 6 - 2.5, j / 6 - 1, 2.0); j += 1
+	for ad in [true, false]:
+		var o := MeshInstance3D.new(); o.mesh = TorusMesh.new() if ad else CylinderMesh.new(); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_color = Color(1, 0, 0, 0.3); o.material_override = mt; box.add_child(o)
+		if ad: mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var cl := Clown.new(); box.add_child(cl); cl.show = 1.0; cl.evil = 1.0; cl.target_evil = 1.0
+	for i in 6: await tr.process_frame
+	box.queue_free()

@@ -31,8 +31,10 @@ func _ready() -> void:
 		if _stage and _in_room:
 			var a: Animal = _stage.get_node_or_null("A%d" % i)
 			if a: a.talk = lv; a.manner = mn)
-	Net.changed.connect(_room); Net.failed.connect(func(w: String) -> void: menu(); say(w)); Net.ended.connect(func(w: String) -> void: menu(); say(w)); Net.begin.connect(_begin); menu()
-	if FileAccess.file_exists("res://tests/auto.gd") and "--auto" in OS.get_cmdline_user_args(): var a := Node.new(); a.set_script(load("res://tests/auto.gd")); a.name = "Auto"; add_child(a)
+	Net.changed.connect(_room); Net.failed.connect(func(w: String) -> void: menu(); say(w)); Net.ended.connect(func(w: String) -> void: menu(); say(w)); Net.begin.connect(_begin)
+	if Warm.need(): await Warm.first(self)
+	menu()
+	if ResourceLoader.exists("res://tests/auto.gd") and "--auto" in OS.get_cmdline_user_args(): var a := Node.new(); a.set_script(load("res://tests/auto.gd")); a.name = "Auto"; add_child(a)
 func say(t: String) -> void:
 	_msg.text = t
 	await get_tree().create_timer(6.0).timeout
