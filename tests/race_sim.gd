@@ -2,6 +2,7 @@ extends SceneTree
 # без сети и картинки: куклы проезжают все трассы. карта кругов -> время кругов, падения, застревания
 class R extends Node3D:
 	var n := {}
+	var mad = null
 	func fx(k: Node, t: String) -> void: n[t] = n.get(t, 0) + 1
 func _init() -> void: run.call_deferred()
 func run() -> void:

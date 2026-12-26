@@ -128,17 +128,22 @@ def make(n):
             for i in range(p.n):
                 for q, sg in ((0, -1), (1, 1)):
                     e = p.P[i] + p.R[i] * sg * ow[q][i]; j = int(np.argmin(((o.P - e) ** 2).sum(1))); v = e - o.P[j]
-                    if abs(v[1]) < 2 and abs(v @ o.R[j]) < o.hw[j] + (1.5 if pi_ == 0 else ow[q][i] * 0 + .2) and abs(v @ o.T[j]) < 3: opn[q][i] = True
+                    if abs(v[1]) < 2 and abs(v @ o.R[j]) < ((o.hw[j] - .2 if pi_ == 0 else o.hw[j] + .9) if 'halls' in D else o.hw[j] + (1.5 if pi_ == 0 else .2)) and abs(v @ o.T[j]) < 3: opn[q][i] = True
                 if pi_: j = int(np.argmin(((o.P - p.P[i]) ** 2).sum(1))); inside[i] |= np.linalg.norm(p.P[i] - o.P[j]) < o.hw[j] - p.hw[i] + .3
-        for q in (0, 1): opn[q] = np.convolve(np.r_[opn[q][-2:], opn[q], opn[q][:2]] if p.closed else np.pad(opn[q], 2), np.ones(5), 'valid') > 0
+        for q in (0, 1): opn[q] = np.convolve(np.r_[opn[q][-2:], opn[q], opn[q][:2]] if p.closed else np.pad(opn[q], 2), np.ones(5), 'valid') > (2 if 'halls' in D else 0)
+        if 'halls' in D and pi_ == 0: ow = [ow[q] + np.convolve(np.pad(opn[q].astype(float), 2, 'wrap'), np.ones(5) / 5, 'valid') * 1.6 for q in (0, 1)]; p.ow = ow; p.opn = opn   # у развилки пол шире, без щелей
         rl = np.full(p.n, bool(D['rail']) or (pi_ > 0 and not meta[pi_ - 1][2].get('bare'))) | (main.mask(D.get('railed', [])) if pi_ == 0 else False); rails = [rl & ~gp & ~opn[0], rl & ~gp & ~opn[1]]
         if pi_ == 0 and 'bare' in D: b_ = main.mask(D['bare']); rails = [x & ~b_ for x in rails]
         s = np.arange(p.n) * p.ds; up = p.U; pt = lambda x, h=0.: p.P + p.R * np.broadcast_to(x, p.n)[:, None] + up * np.broadcast_to(h, p.n)[:, None]; row = lambda xs, hs=None: np.stack([pt(x, 0 if hs is None else hs[i]) for i, x in enumerate(xs)], 1)
         xs = [p.hw * k for k in np.linspace(-1, 1, 9)]; uv = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.linspace(-1, 1, 9)], 1); M.strip('road_deck', row(xs), uv, p.closed, gp | ~dk); zb = main.mask(D.get('zebra', [])) if pi_ == 0 else np.zeros(p.n, bool); hl = main.mask(D.get('halls', [])) if pi_ == 0 else np.full(p.n, 'halls' in D)
         if zb.any(): M.strip('road_z', row(xs), uv, p.closed, gp | ~zb)
-        M.strip('road', row(xs), uv, p.closed, gp | (zb & np.roll(zb, 1) & np.roll(zb, -1)) | (dk & np.roll(dk, 1) & np.roll(dk, -1)) | (inside & np.roll(inside, 1) & np.roll(inside, -1)))
+        if pi_ and 'halls' in D:   # ветка не рисует пол там, где уже лежит главный
+            A = row(xs)
+            for k in range(8):
+                c_ = (A[:, k] + A[:, k + 1]) / 2; j_ = ((main.P[None] - c_[:, None]) ** 2).sum(2).argmin(1); v_ = c_ - main.P[j_]; in_ = (abs((v_ * main.R[j_]).sum(1)) < main.hw[j_] - .1) & (abs(v_[:, 1]) < 1.6); M.strip('road', A[:, k:k + 2], uv[:, k:k + 2], p.closed, in_)
+        else: M.strip('road', row(xs), uv, p.closed, gp | (zb & np.roll(zb, 1) & np.roll(zb, -1)) | (dk & np.roll(dk, 1) & np.roll(dk, -1)) | (inside & np.roll(inside, 1) & np.roll(inside, -1)))
         for q, sg in ((0, -1), (1, 1)):   # обочина, бордюр, торец моста
-            f = [p.hw, p.hw + (ow[q] - p.hw) * .5, ow[q]]; hs = [-.0, -.06 + .05 * np.sin(s * .7), -.03]; A = row([sg * x for x in f], hs); no = gp | (ow[q] - p.hw < .15); U = np.stack([np.stack([x * sg / 4, s / 4], 1) for x in f], 1); M.strip('side', A, U, p.closed, no, flip=sg < 0)
+            f = [p.hw, p.hw + (ow[q] - p.hw) * .5, ow[q]]; oq = opn[q] * (.45 if 'halls' in D else 0.); hs = [-.0, -.06 + .05 * np.sin(s * .7) - oq * .7, -.03 - oq]; A = row([sg * x for x in f], hs); no = gp | (ow[q] - p.hw < .15) | (inside if 'halls' in D else False); U = np.stack([np.stack([x * sg / 4, s / 4], 1) for x in f], 1); M.strip('side', A, U, p.closed, no, flip=sg < 0)
             c = [p.hw - .42, p.hw - .36, p.hw + .04, p.hw + .10]; A = row([sg * x for x in c], [0, .05, .05, -.02]); U = np.stack([np.stack([np.full(p.n, k / 3), s], 1) for k in range(4)], 1); M.strip('curb', A, U, p.closed, gp | inside | opn[q], flip=sg < 0)
             hang = br | dk | (n in ('moon', 'kitchen')); e = ow[q]; th = np.where(br | (n == 'moon'), 1.0, .3); A = row([sg * e, sg * (e + .25), sg * (e + .25), sg * (e - .6)], [0, -.1, -th, -th - .5]); U = np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0, .15, .6, 1.)], 1); M.strip('edge', A, U, p.closed, gp | ~hang | inside, flip=sg < 0)
             r = np.array([(0, 0), (0, .55), (.10, .72), (.34, .72), (.42, .55), (.42, -.3)]); A = np.stack([pt(sg * (e + .1 + a), b) for a, b in r], 1); U = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]], 1); M.strip('rail', A, U, p.closed, ~rails[q] | (hl if 'halls' in D else False), flip=sg < 0)

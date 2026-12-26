@@ -13,7 +13,7 @@ func arg(k: String, d := "") -> String:
 	return d
 func has(k: String) -> bool: return "--" + k in a or arg(k) != ""
 func _ready() -> void:
-	a = OS.get_cmdline_user_args(); Net.my_name = arg("name", "Бот"); Net.solo = has("solo")
+	a = OS.get_cmdline_user_args(); Net.my_name = arg("name", "Бот"); Net.solo = has("solo"); Madness.skip = float(arg("mad", "0"))
 	Voice.heard.connect(func(id: int, lv: float, m: int) -> void:
 		if id != Net.me() and lv > 0.0: log_in["%d/%d" % [id, m]] = log_in.get("%d/%d" % [id, m], 0) + 1)
 	await get_tree().create_timer(0.5).timeout

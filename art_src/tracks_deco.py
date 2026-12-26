@@ -51,6 +51,7 @@ def place(n, tr, near, sc, main, paths, S):
             i = int(d_ / main.ds); u = main.u[i]
             if W(7.0, 11.7, u) or main.gp[i]: continue
             for sd in (-1, 1):
+                if main.opn[0 if sd < 0 else 1][[(i + z) % main.n for z in range(-3, 4)]].any(): continue
                 p = main.P[i] + main.R[i] * sd * (main.ow[0 if sd < 0 else 1][i] + 1.2)
                 if min(np.hypot(o.P[:, 0] - p[0], o.P[:, 2] - p[2]).min() - o.hw.min() for o in paths[1:]) < 5.5: continue
                 t = (k * 5 + (sd > 0) * 2) % 7; k += 1

@@ -102,7 +102,7 @@ func step(d: float) -> void:   # один шаг физики
 	mad = maxf(0.0, mad - d * 0.025)
 	if lost > 0.0: _carry(d); return
 	if pull > 0.0: _towed(d); return
-	var st := clampf(steer, -1, 1) if stun <= 0.0 else 0.0; if fury > 0.0: st = clampf(st + 0.38 * sin(fury * 4.2), -1, 1)
+	var st := clampf(steer, -1, 1) if stun <= 0.0 else 0.0; if fury > 0.0 and grounded and not (at and at.flag & 3): st = clampf(st + 0.34 * sin(fury * 4.2), -1, 1)
 	var g := gas if stun <= 0.0 else 0.0; var mx := top()
 	at = track.find(position, at.w, at.s, at, maxf(6.0, vel.length() * d * 3.0)); at = track.fork(at, position); var base := track.bump(at); var off := absf(at.x) > at.hw + 0.3 and grounded
 	_off = off; var f := fwd()

@@ -2,6 +2,7 @@ class_name Madness extends Node3D
 # карта «Безумие»: Хохотун закручивает, тянет и гнёт мир. Всё считается от времени заезда, поэтому у всех одинаково. Формула та же, что в shaders/warp.gdshaderinc
 const WAVE := 11.0
 const FROM := 21.0
+static var skip := 0.0        # для проверок: начать с этой секунды
 # закрутка, изгиб вбок, изгиб вверх, растяжение, волна, дыхание
 const HOW := [[1.5, 0.0, 0.10, 0.10, 0.2, 0.05], [0.5, 0.34, 0.05, 0.0, 0.5, 0.05], [0.3, 0.0, 0.42, 0.25, 0.3, 0.10], [-1.9, -0.12, 0.0, 0.0, 0.4, 0.08], [0.4, -0.36, -0.10, 0.45, 0.8, 0.04], [2.6, 0.15, 0.22, 0.2, 0.3, 0.16], [-0.8, 0.0, -0.22, 0.6, 1.2, 0.10]]
 const WORDS := ["СТЕНЫ ДЫШАТ", "ПРЯМО - ЭТО КУДА?", "ДОРОГА СМОТРИТ НА ВАС", "ХА-ХА-ХА-ХА", "ЭТОГО ПОВОРОТА НЕ БЫЛО", "НЕ МОРГАЙТЕ", "ВЫ ТУТ УЖЕ ПРОЕЗЖАЛИ"]
@@ -28,16 +29,16 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	off(); if is_instance_valid(_ov): _ov.queue_free()
 static func off() -> void: for n: String in ["mad_c", "mad_f", "mad_b", "mad_t"]: RenderingServer.global_shader_parameter_set(n, Vector4.ZERO)
-static func level(t: float) -> float: return 0.0 if t < 17.0 else smoothstep(17.0, FROM, t) * lerpf(0.45, 1.0, clampf((t - FROM) / 99.0, 0.0, 1.0))
+static func level(t: float) -> float: return 0.0 if t < 17.0 else smoothstep(17.0, FROM, t) * lerpf(0.6, 1.0, clampf((t - FROM) / 70.0, 0.0, 1.0))
 func warp(p: Vector3) -> Vector4:   # новое место и угол закрутки
-	var r := f.cross(Vector3.UP).normalized(); var u := r.cross(f); var d := p - c; var z := d.dot(f); var x := d.dot(r); var y := d.dot(u); var q := maxf(0.0, absf(z) - 9.0); var a := tw * q * q / (40.0 * (q + 40.0)); var t := race.clock
+	var r := f.cross(Vector3.UP).normalized(); var u := r.cross(f); var d := p - c; var z := d.dot(f); var x := d.dot(r); var y := d.dot(u); var q := maxf(0.0, absf(z) - 9.0); var a := tw * q * q / (24.0 * (q + 30.0)); var t := race.clock
 	var g := 1.0 + br * sin(z * 0.16 - t * 3.0) * minf(q / 20.0, 1.0); var vx := (x * cos(a) - y * sin(a)) * g; var vy := (x * sin(a) + y * cos(a)) * g; var k := q * q / (q + 50.0)
 	vx += bd.x * k; vy += bd.y * k + bd.w * sin(z * 0.09 - t * 2.2) * minf(q / 25.0, 1.0) * 3.0; z += signf(z) * q * bd.z; var o := c + r * vx + u * vy + f * z; return Vector4(o.x, o.y, o.z, a)
 func shift(n: Node3D) -> void:   # поставить вещь туда, куда уехала дорога
 	if lv <= 0.0: return
 	var w := warp(n.global_position); n.global_position = Vector3(w.x, w.y, w.z); if absf(w.w) > 0.001: n.global_basis = Basis(f, w.w) * n.global_basis
 func tick(d: float) -> void:
-	var t := race.clock if race.phase in ["run", "end"] else 0.0; lv = level(t); if race.phase == "end": lv *= 0.35
+	var t := race.clock + skip if race.phase in ["run", "end"] else 0.0; lv = level(t); if race.phase == "end": lv *= 0.35
 	var k: Kart = race.my if race.my else (race.order()[0] if race.karts.size() else null); if k == null: return
 	c = k.position; var o := race.place.track.spot(k.at.w, k.at.s + 3.0); f = f.lerp(o.t, 1.0 - exp(-5.0 * d)).normalized() if f.dot(o.t) > -0.5 else o.t
 	var h: Array = [0, 0, 0, 0, 0, 0]
