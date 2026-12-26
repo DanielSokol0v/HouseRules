@@ -339,5 +339,20 @@
 "avg": "cfe2ff",
 "rough": 0.06,
 "metal": 0.5
+},
+"pane": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "ffffff",
+"avg": "8090a0",
+"kind": "pane"
+},
+"statue": {
+"tex": "enamel",
+"scale": 0.6,
+"color": "7d84a6",
+"avg": "7d84a6",
+"rough": 0.85,
+"bump": 1
 }
 }

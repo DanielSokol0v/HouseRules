@@ -26,6 +26,9 @@ var _caught := {}
 var _door: Dictionary
 var _void: Node3D
 var _mic: Label
+var _keys: Label
+var wheel: Wheel
+var _btxt := ["Идём!", "Не хочу"]
 var _portal: MeshInstance3D
 signal menu
 func me() -> Player:
@@ -80,7 +83,7 @@ func _ui() -> void:
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	r.add_child(_sub)
-	var k := UI.label("V вид    1–5 эмоции    M микрофон    Esc меню", 15, Color(1, 1, 1, 0.65), 500)
+	var k := UI.label("", 15, Color(1, 1, 1, 0.65), 500); _keys = k
 	k.position = Vector2(20, 14)
 	r.add_child(k)
 	_mic = UI.label("", 17)
@@ -122,12 +125,13 @@ func _ui() -> void:
 		f.add_theme_constant_override("v_separation", 0)
 		c.add_child(f)
 		_rows.append(f)
-		var b := UI.label(["Y  Идём!", "N  Не хочу"][q], 20, Color.WHITE, 800)
+		var b := UI.label(_btxt[q], 20, Color.WHITE, 800)
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.add_theme_stylebox_override("normal", UI.box([Color("2c9a58"), Color("b8323f")][q], 13, 0, Color.WHITE, 11))
 		c.add_child(b)
 		_btn.append(b)
 	_left = UI.label("", 15, Color(1, 1, 1, 0.75), 600); _left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(_left)
+	wheel = Wheel.new(); r.add_child(wheel)
 	_flash = ColorRect.new(); _flash.color = Color.BLACK; _flash.set_anchors_preset(Control.PRESET_FULL_RECT); _flash.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(_flash)
 func near_door() -> Dictionary:
 	if me() == null: return {}
@@ -136,17 +140,15 @@ func near_door() -> Dictionary:
 		if me().position.distance_to(p) < 2.3: return d
 	return {}
 func _unhandled_input(e: InputEvent) -> void:
-	if not e is InputEventKey or not e.pressed or e.echo: return
-	match e.physical_keycode:
-		KEY_E:
-			if vote.is_empty() and not busy:
-				var d := near_door()
-				if d: ask(d.id)
-				elif me() and me().position.z > 11.8 and absf(me().position.x) < 2.2: speak("exit", "laugh", 0.0)
-		KEY_Y: cast(true)
-		KEY_N: cast(false)
-		KEY_M: Voice.on = not Voice.on
-		KEY_ESCAPE: menu.emit()
+	if not (e is InputEventKey or e is InputEventMouseButton) or not e.pressed or e.is_echo(): return
+	if e is InputEventKey and e.physical_keycode == KEY_ESCAPE: menu.emit(); return
+	if e.is_action("use") and vote.is_empty() and not busy:
+		var d := near_door()
+		if d: ask(d.id)
+		elif me() and me().position.z > 11.8 and absf(me().position.x) < 2.2: speak("exit", "laugh", 0.0)
+	elif e.is_action("yes"): cast(true)
+	elif e.is_action("no"): cast(false)
+	elif e.is_action("mic"): Voice.on = not Voice.on
 func ask(door: String) -> void:
 	_ask.rpc_id(1, door)
 func cast(v: bool) -> void:
@@ -190,6 +192,7 @@ func _show_vote() -> void:
 			if c.who == str(id): had = true
 		if not had: row.add_child(UI.Soul.new(vote.votes[id], str(id)))
 	var done: bool = Net.me() in vote.votes
+	for q in 2: _btn[q].text = Settings.key(["yes", "no"][q]) + "  " + _btxt[q]
 	for b in _btn: b.modulate.a = 0.45 if done else 1.0
 @rpc("authority", "call_local", "reliable") func _end(yes: bool) -> void:
 	var d: String = vote.get("door", ""); vote = {}; await get_tree().create_timer(0.9).timeout; _panel.visible = false
@@ -365,6 +368,14 @@ func _process(d: float) -> void:
 	elif clown.pose == "float" and fmod(_clown_t, 22.0) > 16.0: clown.pose = "juggle"
 	elif clown.pose == "juggle" and fmod(_clown_t, 22.0) < 16.0: clown.pose = "float"
 	var nd := near_door() if vote.is_empty() and not busy else {}
-	_hint.text = "E  открыть дверь «%s»" % hall.NAMES[nd.id].capitalize() if nd else "E  выйти из дома" if me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""
-	_mic.text = "Микрофон выключен (M)" if not Voice.on else "Микрофон включён" + ("" if Voice.level < 0.05 else ": " + ["шёпот", "говорите", "КРИК"][Voice.manner])
+	_hint.text = Settings.key("use") + "  открыть дверь «%s»" % hall.NAMES[nd.id].capitalize() if nd else Settings.key("use") + "  выйти из дома" if me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""
+	_keys.text = "%s вид    %s эмоции    %s микрофон    Esc меню" % [Settings.key("view"), Settings.key("wheel"), Settings.key("mic")]
+	_mic.text = "Микрофон выключен (%s)" % Settings.key("mic") if not Voice.on else "Зажмите %s, чтобы говорить" % Settings.key("talk") if Settings.v.ptt and not Voice.pressed() else "Микрофон включён" + ("" if Voice.level < 0.05 else ": " + ["шёпот", "говорите", "КРИК"][Voice.manner])
+	var m := me()
+	if m and not m.bot:
+		var can: bool = not m.frozen and not m.grabbed and not busy and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		if can and Input.is_action_just_pressed("wheel"): wheel.open(); m.wheel = wheel
+		elif wheel.visible and (not can or not Input.is_action_pressed("wheel")):
+			var q := wheel.shut(); m.wheel = null
+			if q != "" and can: m.emote(q)
 	_mic.modulate = Color(1, 1, 1, 0.6) if not Voice.on else Color("8dffb0")

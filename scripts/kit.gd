@@ -10,6 +10,7 @@ static func mat(n: String, mapped := false, baked := true) -> Material:
 	if kind == "flame": m.shader = load("res://shaders/flame.gdshader"); m.set_shader_parameter("gain", d.emit)
 	elif kind == "glass": m.shader = load("res://shaders/glass.gdshader")
 	elif kind == "lamp": m.shader = load("res://shaders/lamp.gdshader")
+	elif kind == "pane": m.shader = load("res://shaders/pane.gdshader")
 	elif kind == "window": m.shader = load("res://shaders/window.gdshader")
 	else:
 		m.shader = load("res://shaders/house.gdshader")

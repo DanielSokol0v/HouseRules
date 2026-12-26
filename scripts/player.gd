@@ -2,7 +2,7 @@ class_name Player extends CharacterBody3D
 # Игрок: свой управляется клавишами и мышью, чужие плавно идут за данными по сети. V меняет вид.
 const WALK := 3.4
 const RUN := 6.2
-const EMOTES := ["wave", "dance", "cheer", "cower", "point"]
+const EMOTES := ["wave", "dance", "cheer", "cower", "point", "sit"]
 var id := 1
 var kind := "rat"
 var nick := ""
@@ -15,6 +15,7 @@ var first := false
 var yaw := 0.0
 var pitch := -0.15
 var cam: Camera3D
+var wheel: Wheel = null     # открыто колесо эмоций: мышь выбирает, а не крутит камеру
 var bot := false             # для проверок
 var wish := Vector2.ZERO
 var _arm: SpringArm3D
@@ -94,17 +95,18 @@ func emote(e: String) -> void:
 	_emote = "" if e == _emote else e
 func _unhandled_input(e: InputEvent) -> void:
 	if not mine or frozen or bot: return
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: yaw = wrapf(yaw - e.relative.x * 0.0026, -PI, PI); pitch = clampf(pitch - e.relative.y * 0.0024, -1.25, 1.0)
+	if e is InputEventMouseMotion and wheel: wheel.move(e.relative)
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: var sn: float = Settings.v.sens; yaw = wrapf(yaw - e.relative.x * 0.0026 * sn, -PI, PI); pitch = clampf(pitch - e.relative.y * 0.0024 * sn * (-1.0 if Settings.v.invert else 1.0), -1.25, 1.0)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom = maxf(1.8, _zoom - 0.4)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom = minf(6.0, _zoom + 0.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if e.physical_keycode == KEY_V: first = not first
-		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_5: emote(EMOTES[e.physical_keycode - KEY_1])
+		if e.is_action("view"): first = not first
+		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_6: emote(EMOTES[e.physical_keycode - KEY_1])
 func _physics_process(d: float) -> void:
 	if grabbed: velocity = Vector3.ZERO
 	elif mine:
 		var w := wish
-		if not bot and not frozen: w = Vector2(Input.get_axis("left", "right"), Input.get_axis("fwd", "back"))
+		if not bot and not frozen and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: w = Vector2(Input.get_axis("left", "right"), Input.get_axis("fwd", "back"))
 		if frozen: w = Vector2.ZERO
 		var dir := Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y)
 		if dir.length() > 1.0: dir = dir.normalized()
@@ -142,6 +144,7 @@ func _process(d: float) -> void:
 	body.mood = "startle" if grabbed else _emote if _emote != "" else "idle"
 	body.talk = _talk
 	body.manner = _manner
+	body.position.y = lerpf(body.position.y, -0.22 if body.mood == "sit" else 0.0, 1.0 - exp(-12.0 * d))   # сидит на полу
 	body.look = Vector2(clampf(wrapf(yaw - body.rotation.y, -PI, PI), -0.9, 0.9), clampf(pitch * 0.6, -0.5, 0.5))
 	if not mine: return
 	if grabbed:   # смотрим со стороны, как нас тащат

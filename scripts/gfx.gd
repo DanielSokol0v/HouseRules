@@ -1,16 +1,12 @@
 class_name Gfx
-# настройка графики: 1 красиво, 0 быстро. Хранится в user://gfx.cfg
+# графика: high красиво, иначе быстро; сами настройки в settings.gd
 static var high := true
 static var _read := false
 static func start() -> void:
 	if _read: return
-	_read = true; var c := ConfigFile.new()
-	if c.load("user://gfx.cfg") == OK: high = c.get_value("gfx", "high", true)
-	apply()
-static func toggle() -> void:
-	high = not high; var c := ConfigFile.new(); c.set_value("gfx", "high", high); c.save("user://gfx.cfg"); apply()
+	_read = true; Settings.start(); Settings.apply()
 static func apply() -> void:
-	Animal.fluffy = high; var r: Window = (Engine.get_main_loop() as SceneTree).root; r.scaling_3d_scale = 1.0 if high else 0.75; r.msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED; r.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if high else Viewport.SCREEN_SPACE_AA_FXAA
+	Animal.fluffy = high; var r: Window = (Engine.get_main_loop() as SceneTree).root; r.msaa_3d = Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED; r.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if high else Viewport.SCREEN_SPACE_AA_FXAA
 static func noise() -> Texture2D:   # общий бесшовный шум для огня, лучей и тумана
 	if _n: return _n
 	var f := FastNoiseLite.new(); f.frequency = 0.018; f.fractal_octaves = 4; var im := f.get_seamless_image(256, 256); im.generate_mipmaps(); _n = ImageTexture.create_from_image(im); return _n

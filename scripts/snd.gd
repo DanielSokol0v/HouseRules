@@ -5,7 +5,8 @@ var _mus: AudioStreamPlayer
 var _name := ""
 var _c := {}
 func _ready() -> void:
-	AudioServer.add_bus(); var b := AudioServer.bus_count - 1; AudioServer.set_bus_name(b, "Hall"); AudioServer.set_bus_send(b, "Master")   # эхо большого зала
+	Settings.start(); Settings.apply("fx"); Settings.apply("music"); Settings.apply("master")
+	AudioServer.add_bus(); var b := AudioServer.bus_count - 1; AudioServer.set_bus_name(b, "Hall"); AudioServer.set_bus_send(b, "Fx")   # эхо большого зала
 	var rv := AudioEffectReverb.new(); rv.room_size = 0.72; rv.damping = 0.55; rv.wet = 0.20; rv.dry = 1.0; rv.hipass = 0.15; AudioServer.add_bus_effect(b, rv)
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	lines = JSON.parse_string(FileAccess.get_file_as_string("res://audio/lines.json"))
@@ -16,7 +17,7 @@ func get_s(n: String, loop := false) -> AudioStream:
 	_c[n] = s; return s
 func play(n: String, db := 0.0, pitch := 1.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	p.stream = get_s(n)
+	p.stream = get_s(n); p.bus = "Fx"
 	p.volume_db = db
 	p.pitch_scale = pitch
 	add_child(p)
@@ -28,13 +29,13 @@ func at(n: String, node: Node3D, db := 0.0, pitch := 1.0, loop := false) -> Audi
 	if not loop: p.finished.connect(p.queue_free)
 	return p
 func bed(n: String, db: float, under: Node) -> AudioStreamPlayer:   # ровный фон, живёт вместе со сценой
-	var p := AudioStreamPlayer.new(); p.stream = get_s(n, true); p.volume_db = -50.0; under.add_child(p); p.play(); p.create_tween().tween_property(p, "volume_db", db, 2.0); return p
+	var p := AudioStreamPlayer.new(); p.stream = get_s(n, true); p.bus = "Fx"; p.volume_db = -50.0; under.add_child(p); p.play(); p.create_tween().tween_property(p, "volume_db", db, 2.0); return p
 func music(n: String, db := -10.0, fade := 1.5) -> void:
 	if n == _name: return
 	_name = n
 	if _mus: var o := _mus; var t := create_tween(); t.tween_property(o, "volume_db", -50.0, fade); t.tween_callback(o.queue_free); _mus = null
 	if n == "": return
-	_mus = AudioStreamPlayer.new(); _mus.stream = get_s(n, n != "m_arrive"); _mus.volume_db = -40.0; add_child(_mus); _mus.play(); create_tween().tween_property(_mus, "volume_db", db, fade)
+	_mus = AudioStreamPlayer.new(); _mus.bus = "Music"; _mus.stream = get_s(n, n != "m_arrive"); _mus.volume_db = -40.0; add_child(_mus); _mus.play(); create_tween().tween_property(_mus, "volume_db", db, fade)
 func duck(v: bool) -> void:
 	if _mus: create_tween().tween_property(_mus, "volume_db", -22.0 if v else -10.0, 0.4)
 func babble(node: Node3D, kind: String, syl: int) -> void:   # лепет зверя

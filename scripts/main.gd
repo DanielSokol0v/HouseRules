@@ -14,8 +14,10 @@ var _skips := {}
 var _skip_l: Label
 var _pause: Control
 var _in_room := false
+var _opts: SettingsUI
+var _fps: Label
 func _ready() -> void:
-	Gfx.start()
+	Gfx.start(); _fps = UI.label("", 16, Color("8dffb0")); _fps.position = Vector2(1190, 694); var fl := CanvasLayer.new(); fl.layer = 20; add_child(fl); fl.add_child(_fps)
 	RenderingServer.set_default_clear_color(Color("04040c"))
 	_layer.layer = 10
 	add_child(_layer)
@@ -35,9 +37,9 @@ func say(t: String) -> void:
 	await get_tree().create_timer(6.0).timeout
 	if _msg.text == t: _msg.text = ""
 func _clear() -> void:
-	for n in [ui, intro, play, _stage, _pause, _skip_l]:
+	for n in [_opts, ui, intro, play, _stage, _pause, _skip_l]:
 		if n and is_instance_valid(n): n.queue_free()
-	ui = null; intro = null; play = null; _stage = null; _pause = null; _skip_l = null
+	_opts = null; ui = null; intro = null; play = null; _stage = null; _pause = null; _skip_l = null
 func _yard() -> void:
 	_stage = Node3D.new()
 	add_child(_stage)
@@ -49,7 +51,7 @@ func _yard() -> void:
 	_stage.add_child(_cam)
 	_cam.current = true
 	var b := Kit.model("bus", false, false)
-	b.position = Vector3(6.4, 0, 17.5)
+	b.position = Vector3(8.6, 0, 13.5)
 	b.rotation.y = 0.55
 	_stage.add_child(b)
 	var sp := SpotLight3D.new()
@@ -71,32 +73,33 @@ func menu() -> void:
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_layer.add_child(ui)
 	var v := VBoxContainer.new()
-	v.position = Vector2(70, 90)
+	v.position = Vector2(70, 34)
 	v.custom_minimum_size.x = 400
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 7)
 	ui.add_child(v)
 	v.add_child(UI.label("HOUSE", 74, UI.GOLD, 900))
 	var t2 := UI.label("RULES", 74, Color("a8ffc4"), 900)
 	v.add_child(t2)
 	var sp := Control.new()
-	sp.custom_minimum_size.y = 14
+	sp.custom_minimum_size.y = 2
 	v.add_child(sp)
-	var nm := LineEdit.new(); nm.text = Net.my_name; nm.placeholder_text = "Ваше имя"; nm.max_length = 16; _field(nm); nm.text_changed.connect(func(s: String) -> void: Net.my_name = s); v.add_child(nm)
-	if Net.steam_ok: v.add_child(UI.button("Играть с друзьями в Steam", func() -> void: say("Создаю комнату..."); Net.host_steam(), Color("2c9a58")))
-	v.add_child(UI.button("Создать комнату по сети", func() -> void: Net.host()))
-	var h := HBoxContainer.new()
-	v.add_child(h)
-	var ip := LineEdit.new()
-	ip.placeholder_text = "Адрес друга"
-	ip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_field(ip)
-	h.add_child(ip)
-	h.add_child(UI.button("Войти", func() -> void: if Net.join(ip.text.strip_edges() if ip.text.strip_edges() != "" else "127.0.0.1"): say("Подключаюсь...")))
-	v.add_child(_gfx())
-	v.add_child(UI.button("Выход", func() -> void: get_tree().quit(), Color("6a3050")))
-func _gfx() -> Button:   # переключатель графики для слабых компьютеров
-	var b := UI.button("", func() -> void: pass, Color("3a4a80"), 17); var t := func() -> void: b.text = "Графика: красиво" if Gfx.high else "Графика: быстро"
-	t.call(); b.pressed.connect(func() -> void: Gfx.toggle(); t.call()); return b
+	v.add_child(UI.label("Ваше имя", 15, Color(1, 1, 1, 0.75), 600)); var nm := LineEdit.new(); nm.text = Net.my_name; nm.placeholder_text = "Ваше имя"; nm.max_length = 16; _field(nm); nm.text_changed.connect(func(q: String) -> void: Net.my_name = q; Settings.v.name = q.strip_edges(); Settings.store()); v.add_child(nm)
+	v.add_child(UI.label("Название комнаты: латиница и цифры", 15, Color(1, 1, 1, 0.75), 600)); var rm := LineEdit.new(); rm.text = Settings.v.room if Settings.v.room != "" else Net.fresh(); rm.placeholder_text = "Например, GHOST13"; rm.max_length = 15; _field(rm); rm.add_theme_font_size_override("font_size", 26); v.add_child(rm)
+	rm.text_changed.connect(func(q: String) -> void:
+		if q.count(".") == 0: var at := rm.caret_column; rm.text = Net.clean(q); rm.caret_column = mini(at, rm.text.length())
+		Settings.v.room = rm.text)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h)
+	var mk := UI.button("Создать", func() -> void: Settings.store(); say("Создаю комнату %s..." % Net.clean(rm.text)); Net.create(rm.text), Color("2c9a58")); mk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(mk)
+	var en := UI.button("Войти к другу", func() -> void: Settings.store(); say("Ищу комнату %s..." % rm.text); Net.enter(rm.text)); en.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(en); rm.text_submitted.connect(func(_q: String) -> void: en.pressed.emit())
+	if Net.steam_ok:
+		var via := UI.button("", func() -> void: pass, Color("3a4a80"), 16); var paint := func() -> void: via.text = "Связь: домашняя сеть" if Settings.v.lan else "Связь: Steam, через интернет"
+		paint.call(); via.pressed.connect(func() -> void: Settings.put("lan", not Settings.v.lan); paint.call()); v.add_child(via)
+	else: var no := UI.label("Steam не запущен, поэтому играть можно только в домашней сети. Для игры через интернет запустите Steam, потом игру.", 14, Color("ffc9a0"), 550); no.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(no)
+	v.add_child(UI.button("Настройки", _settings, Color("3a4a80"), 19))
+	v.add_child(UI.button("Выход", func() -> void: get_tree().quit(), Color("6a3050"), 17))
+func _settings() -> void:
+	if _opts and is_instance_valid(_opts): return
+	_opts = SettingsUI.new(); _layer.add_child(_opts)
 func _field(e: LineEdit) -> void:
 	e.add_theme_font_override("font", UI.bold(600))
 	e.add_theme_font_size_override("font_size", 20)
@@ -114,12 +117,13 @@ func _room() -> void:   # список игроков поменялся
 	v.custom_minimum_size.x = 330
 	v.add_theme_constant_override("separation", 10)
 	ui.add_child(v)
+	v.add_child(UI.label("Название комнаты", 16, Color(1, 1, 1, 0.75), 600)); v.add_child(UI.label(Net.room, 46, Color("a8ffc4"), 900)); v.add_child(UI.label("Скажите его друзьям" + (": они входят через Steam" if Net.lobby else ", которые с вами в одной сети"), 15, Color("d8d0ff"), 550))
 	v.add_child(UI.label("Компания: %d из %d" % [n, Net.MAX], 34, UI.GOLD, 850)); var ids: Array = Net.players.keys(); ids.sort()
 	if Net.lobby: v.add_child(UI.button("Позвать друзей", Net.invite, Color("2c9a58")))
-	elif Net.is_host(): v.add_child(UI.label("Адрес для друзей:\n" + "\n".join(Net.addresses()), 17, Color("d8d0ff"), 500))
 	var mic := UI.button("Микрофон: включён" if Voice.on else "Микрофон: выключен", func() -> void: Voice.on = not Voice.on; _room(), Color("3a6fb0") if Voice.on else Color("4a4460")); v.add_child(mic)
-	if Net.is_host(): var b := UI.button("Поехали!" if n >= Net.MIN or Net.solo else "Нужен ещё хотя бы один", Net.start, Color("e0772a"), 26); b.disabled = not Net.can_start(); v.add_child(b)
+	if Net.is_host(): var b := UI.button("Поехали!" if n > 1 else "Попробовать одному", Net.start, Color("e0772a"), 26); b.disabled = not Net.can_start(); v.add_child(b)
 	else: v.add_child(UI.label("Ждём, когда хозяин нажмёт «Поехали!»", 18, Color("d8d0ff"), 550))
+	v.add_child(UI.button("Настройки", _settings, Color("3a4a80"), 17))
 	v.add_child(UI.button("Выйти", menu, Color("6a3050"), 17))
 	for c in _stage.get_children():
 		if c is Animal: c.queue_free()
@@ -172,6 +176,7 @@ func _hall() -> void:
 	if _skip_l: _skip_l.queue_free(); _skip_l = null
 	play = PlayHall.new(); play.name = "Play"; play.hall = hall; add_child(play); play.menu.connect(_menu_in)
 func _menu_in() -> void:
+	if _opts and is_instance_valid(_opts): return
 	if _pause: _pause.queue_free(); _pause = null; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_pause = Control.new()
@@ -190,7 +195,7 @@ func _menu_in() -> void:
 	v.add_child(UI.label("Пауза", 40, UI.GOLD, 850))
 	v.add_child(UI.button("Продолжить", _menu_in, Color("2c9a58")))
 	if Net.lobby: v.add_child(UI.button("Позвать друзей", Net.invite))
-	v.add_child(_gfx())
+	v.add_child(UI.button("Настройки", _settings, Color("3a4a80")))
 	v.add_child(UI.button("Покинуть дом", menu, Color("6a3050")))
 func _unhandled_input(e: InputEvent) -> void:
 	if intro and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE: _skip.rpc()
@@ -201,8 +206,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if _skip_l: _skip_l.text = "Пропустить: %d из %d" % [_skips.size(), Net.players.size()]
 	if intro and _skips.size() >= Net.players.size(): intro.skip = true
 func _process(d: float) -> void:
+	_fps.visible = Settings.v.fps
+	if Settings.v.fps: _fps.text = "%d к/с" % Engine.get_frames_per_second()
 	_t += d
 	if _stage and _cam:
-		var f := Vector3(sin(_t * 0.12) * 1.6 + (1.0 if _in_room else 0.0), 1.7 if _in_room else 2.6 + sin(_t * 0.2) * 0.4, 18.6 if _in_room else 29.0)
+		var f := Vector3(sin(_t * 0.12) * 1.6 + (-0.4 if _in_room else 0.0), 1.7 if _in_room else 2.6 + sin(_t * 0.2) * 0.4, 18.6 if _in_room else 29.0)
 		_cam.position = f
-		_cam.look_at(Vector3(0.2 if _in_room else -5.0, 1.35 if _in_room else 5.2, 10.0 if _in_room else 0.0))
+		_cam.look_at(Vector3(-1.2 if _in_room else -5.0, 1.35 if _in_room else 5.2, 10.0 if _in_room else 0.0))

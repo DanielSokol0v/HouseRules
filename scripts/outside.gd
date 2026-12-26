@@ -63,9 +63,7 @@ func _ready() -> void:
 		var p := Node3D.new()
 		p.position = Vector3(q * 1.74, 1.0, 1.35)
 		add_child(p)
-		var l := Kit.model("out_leaf", false, false)
-		l.rotation.y = 0.0 if q < 0 else PI
-		l.position.z = 0.0
+		var l := Kit.model("out_leaf" if q < 0 else "out_leaf2", false, false)   # правая створка зеркальная, обе лицом к гостям
 		p.add_child(l)
 		doors.append(p)
 		var g := Node3D.new(); g.position = Vector3(q * 3.35, 0, 34); add_child(g); var gl := Kit.model("gate_leaf", false, false); gl.rotation.y = 0.0 if q < 0 else PI; g.add_child(gl); gates.append(g)
