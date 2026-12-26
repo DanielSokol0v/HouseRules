@@ -37,7 +37,7 @@ class MapView extends Control:
 		var m := d.play.me(); var o := m.position - pl.position; var at := c + Vector2(o.x, o.z) * k; var v := Vector2(-sin(m.yaw), -cos(m.yaw)); draw_colored_polygon(PackedVector2Array([at + v * 14, at + v.rotated(2.4) * 10, at + v.rotated(-2.4) * 10]), Color("8dffb0"))
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; _hud = _layer(); _big = _layer(); _red = ColorRect.new(); _red.color = Color(0.5, 0, 0, 0); _red.set_anchors_preset(Control.PRESET_FULL_RECT); _red.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_red)
-	_list = VBoxContainer.new(); _list.position = Vector2(20, 74); _list.add_theme_constant_override("separation", 4); _hud.add_child(_list)
+	_list = VBoxContainer.new(); _list.position = Vector2(20, 74); _list.add_theme_constant_override("separation", 4); _hud.add_child(_list); _list.draw.connect(func() -> void: _list.draw_style_box(UI.box(Color(0.05, 0.03, 0.1, 0.55), 12, 0, Color.WHITE, 0), Rect2(Vector2(-10, -6), _list.size + Vector2(22, 14))))
 	_top = Control.new(); UI.pin(_top, "t", Vector2(0, 14)); _top.custom_minimum_size = Vector2(420, 40); _top.mouse_filter = Control.MOUSE_FILTER_IGNORE; _top.draw.connect(_bar); _hud.add_child(_top)
 	_alert = UI.label("", 26, Color("ff7a70"), 850); UI.pin(_alert, "t", Vector2(0, 66)); _alert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hud.add_child(_alert)
 	_act = VBoxContainer.new(); UI.pin(_act, "br", Vector2(24, 40)); _act.alignment = BoxContainer.ALIGNMENT_END; _act.add_theme_constant_override("separation", 8); _hud.add_child(_act)

@@ -30,9 +30,12 @@ static func show(host: Node3D, what: String) -> void:   # what: hall, theatre
 		var q := MeshInstance3D.new(); q.mesh = QuadMesh.new(); q.material_override = Gfx.mat("portal"); box.add_child(q)
 		var sp := Gfx.sparks(8, 0.5, Vector3.ONE, Vector3.UP, 1.0, 0.1, Color.GREEN); box.add_child(sp); box.add_child(Horror.new()); var t := Torch.new(); t.mine = true; t.lit = true; box.add_child(t); var b := Animal.make("dog"); b.mood = "startle"; box.add_child(b)
 	elif what == "theatre":
-		var b := Animal.make("tiger"); box.add_child(b); var g := ShaderMaterial.new(); g.shader = load("res://shaders/ghost.gdshader"); _keep["g"] = g; b.mesh.material_override = g; Rip.start(box, b)
+		var b := Animal.make("tiger"); box.add_child(b); b.fluff = false; b.mesh.material_override = GhostHand.skin(); Rip.start(box, b)
 		for k: String in ["wires", "lights", "mirror", "decor"]:
 			var u := TaskUI.make(k); u.quiet = true; u.visible = false; var l := CanvasLayer.new(); l.visible = false; l.add_child(u); box.add_child(l)
 			await tr.process_frame; await tr.process_frame; if is_instance_valid(l): l.queue_free()
 	for i in 4: await tr.process_frame
-	if is_instance_valid(box): box.queue_free()
+	if not is_instance_valid(box): return
+	for b in box.get_children():
+		if b is Animal: b.mesh.material_override = null   # иначе движок ругается при удалении
+	await tr.process_frame; if is_instance_valid(box): box.queue_free()

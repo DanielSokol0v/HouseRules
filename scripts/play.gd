@@ -92,7 +92,7 @@ func _ui() -> void:
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	r.add_child(_sub)
 	var k := UI.label("", 15, Color(1, 1, 1, 0.65), 500); _keys = k
-	k.position = Vector2(20, 14)
+	UI.pin(k, "bl", Vector2(20, 12))
 	r.add_child(k)
 	_mic = UI.label("", 17)
 	_mic.position = Vector2(20, 38)
