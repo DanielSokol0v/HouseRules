@@ -9,6 +9,7 @@ var nick := ""
 var body: Animal
 var mine := false
 var frozen := false
+var gust := Vector3.ZERO     # ветер из открытой двери
 var grabbed := false
 var drag := Vector3.BACK    # наружу от двери
 var first := false
@@ -55,7 +56,7 @@ func _ready() -> void:
 	mine = id == multiplayer.get_unique_id()
 	_shape = CollisionShape3D.new()
 	var c := CapsuleShape3D.new()
-	c.radius = 0.24
+	c.radius = 0.31
 	c.height = 1.05
 	_shape.shape = c
 	_shape.position.y = 0.53
@@ -137,6 +138,7 @@ func _physics_process(d: float) -> void:
 		var sp := RUN if (Input.is_action_pressed("run") and not bot) else WALK
 		var ac := 14.0 if is_on_floor() else 5.0
 		var hv := Vector3(velocity.x, 0, velocity.z).lerp(dir * sp, 1.0 - exp(-ac * d))
+		if gust != Vector3.ZERO: hv = gust; gust = gust.move_toward(Vector3.ZERO, 26.0 * d)
 		velocity.x = hv.x
 		velocity.z = hv.z
 		if not is_on_floor(): velocity.y -= (15.0 if velocity.y > 0 else 21.0) * d

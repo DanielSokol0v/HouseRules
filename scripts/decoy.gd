@@ -140,7 +140,7 @@ func _count() -> void:
 	if tie or not best in pub.alive: best = 0
 	pub.verdict = {"who": best, "evil": int(S.roles.get(best, false)) if opt.show and best else -1, "tally": tally}
 	if best: S.exiled += 1
-	phase = "verdict"; _push(8.0)
+	phase = "verdict"; _push(11.5 if best else 8.0)
 func _after() -> void:
 	pub.alive.erase(pub.verdict.who); pub.voted = []; pub.meet = {}
 	if _check(): return
@@ -251,15 +251,11 @@ func _ring(ids: Array) -> void:   # все вокруг круглого сто�
 	for i in n:
 		if not ids[i] in play.players: continue
 		var a := i * TAU / n; play.players[ids[i]].place(c + Vector3(sin(a), 0, cos(a)) * 2.5 + Vector3(0, 0.05, 0), a); play.players[ids[i]].pitch = -0.08
-func _throw(p: Player) -> void:   # изгнанного уносит призрачная рука
-	await play.get_tree().create_timer(2.6).timeout
-	if not is_instance_valid(p) or phase != "verdict": return
-	var h := GhostHand.new(); h.home = p.position + Vector3(0, 7, 0); h.position = h.home; play.add_child(h); var t := 0.0; Snd.at("ghost", p, 0.0)
-	while t < 1.0 and is_instance_valid(p): t += play.get_process_delta_time() * 1.8; h.position = h.home.lerp(p.position + Vector3(0, 0.75, 0), t); h.rotation = Vector3(-PI / 2, 0, 0); await play.get_tree().process_frame
-	if is_instance_valid(p): p.grabbed = true; p.drag = (play.place.position + Vector3(0, 0, 20) - p.position).normalized(); h.closed = true; Snd.at("grab", p, 2.0); Snd.at("gasp", p, 0.0)
-	while t < 2.6 and is_instance_valid(p): var d := play.get_process_delta_time(); t += d; p.position.y += d * lerpf(0.4, 5.0, (t - 1.0) / 1.6); h.position = p.position + Vector3(0, 0.75, 0); await play.get_tree().process_frame
-	h.queue_free()
-	if is_instance_valid(p): p.grabbed = false; p.place(play.place.position + Vector3(0, 0.1, 17), 0.0)
+func _throw(p: Player) -> void:   # изгнанного разбирают на вату призрачные руки
+	var r := Rip.start(play, p.body); await play.get_tree().create_timer(2.6).timeout
+	if not is_instance_valid(p) or phase != "verdict": r.queue_free(); return
+	r.global_transform = Transform3D(p.body.global_basis.orthonormalized(), p.body.global_position); p.grabbed = true; p.drag = (play.place.position + Vector3(0, 0, 20) - p.position).normalized(); await r.play_all()
+	if is_instance_valid(p): p.body.visible = true; p.grabbed = false; p.place(play.place.position + Vector3(0, 0.1, 17), 0.0)
 func _dress(_o: String, old: Dictionary) -> void:   # привести мир в соответствие с тем, что сказал хозяин
 	var pl := play.place; var im := me_alive(); var dead: Array = []
 	for id: int in play.players: if not alive(id): dead.append(id)

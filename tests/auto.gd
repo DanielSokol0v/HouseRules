@@ -28,6 +28,33 @@ func _ready() -> void:
 		while get_parent().intro == null and get_parent().play == null: await get_tree().process_frame
 		await get_tree().create_timer(0.7).timeout
 		if get_parent().intro: get_parent()._skip.rpc()
+	if has("rip"): await _rip()
+	if has("dtest"): await _dtest()
+var _hold_ := false
+func _dtest() -> void:   # дверь твёрдая? не прижимает ли к ней? не входим ли в стены?
+	while get_parent().play == null: await get_tree().process_frame
+	_hold_ = true; await get_tree().create_timer(2.5).timeout; var p: PlayHall = get_parent().play; var m := p.me(); m.bot = true
+	for d: Dictionary in p.doors():
+		if d.pos[1] > 1.0: continue
+		var b := Basis(Vector3.UP, d.yaw); var at := Vector3(d.pos[0], d.pos[1], d.pos[2]); m.place(at + b * Vector3(0.1, 0.05, 1.2), d.yaw); m.yaw = d.yaw; m.wish = Vector2(0, -1); await get_tree().create_timer(0.9).timeout; var z := (b.inverse() * (m.global_position - at)).z; print("ДВЕРЬ ", d.id, " упёрся в ", snappedf(z, 0.01), " м от створки ", "ПЛОХО" if z < 0.2 else "")
+	var mn := 9.0; var sp := m.get_world_3d().direct_space_state; var hit := 0
+	for i in 40:   # бежим куда попало и меряем до ближайшей стены
+		m.yaw = i * 2.4; m.wish = Vector2(0.4, -1); await get_tree().create_timer(0.18).timeout
+		for k in 16: var q := PhysicsRayQueryParameters3D.create(m.global_position + Vector3(0, 0.8, 0), m.global_position + Vector3(cos(k * TAU / 16), 0.8 / 1.0 * 0.0, sin(k * TAU / 16)) + Vector3(0, 0.8, 0), 1); var r := sp.intersect_ray(q); if r: mn = minf(mn, (r.position as Vector3).distance_to(q.from)); hit += 1
+	print("СТЕНЫ ближе всего ", snappedf(mn, 0.01), " замеров ", hit)
+	var d: Dictionary; for q: Dictionary in p.doors(): if q.id == "horror": d = q
+	var b := Basis(Vector3.UP, d.yaw); var at := Vector3(d.pos[0], d.pos[1], d.pos[2]); m.place(at + b * Vector3(0.1, 0.05, 0.6), d.yaw); m.yaw = d.yaw; m.wish = Vector2(0, -1); p.ask("horror"); var t0 := 0.0; var s := ""; var lz := 0.0
+	while p.place == null and t0 < 20.0:
+		await get_tree().create_timer(0.25).timeout; t0 += 0.25; var z := (b.inverse() * (m.global_position - at)).z; if absf(z - lz) > 0.15: s += "%.2f:%.2f%s " % [t0, z, "*" if m.grabbed else ""]; lz = z
+	print("У ДВЕРИ ", s); get_tree().quit()
+func _rip() -> void:   # изгнание крупным планом: --rip=зверь
+	while get_parent().play == null: await get_tree().process_frame
+	await get_tree().create_timer(2.0).timeout; var p: PlayHall = get_parent().play; var n := Animal.make(arg("rip", "tiger")); n.position = Vector3(0, 0, 4.0); n.rotation.y = PI; p.add_child(n); n.mood = "startle"; n.mesh.layers = 2; var c := Camera3D.new(); c.fov = 55; p.add_child(c); c.position = Vector3(0.8, 1.7, 8.0); c.look_at(Vector3(0, 0.75, 4.0)); c.current = true; p.hud.visible = false
+	var r := Rip.start(p, n); await get_tree().create_timer(1.0).timeout; var go := [true]; (func() -> void: await r.play_all(); go[0] = false).call(); var i := 0; var t0 := Time.get_ticks_msec(); var mx := 0
+	while go[0]:
+		if i % 14 == 0: get_viewport().get_texture().get_image().save_jpg("%s/rip_%03d.jpg" % [arg("shots"), i / 14], 0.9)
+		i += 1; var q := Time.get_ticks_msec(); await get_tree().process_frame; mx = maxi(mx, Time.get_ticks_msec() - q)
+	print("RIP мс ", Time.get_ticks_msec() - t0, " худший кадр ", mx); get_tree().quit()
 func shot(n: String) -> void:
 	if arg("shots") != "": get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [arg("shots"), arg("tag"), n])
 var _ns := 0.0
@@ -57,6 +84,7 @@ func _process(d: float) -> void:
 	th += d; fps.append(d); var m := p.me(); m.bot = not _live or has("film")
 	if _live: pass
 	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
+	elif _hold_: pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
 	m.first = has("first") or p.place != null; m.lit = m.lit if _live else has("torch")

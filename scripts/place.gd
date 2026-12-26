@@ -23,7 +23,7 @@ func _ready() -> void:
 		d.pos = [d.pos[0] + position.x, d.pos[1] + position.y, d.pos[2] + position.z]   # дальше все считают в общих координатах
 		if not ResourceLoader.exists("res://art/%s_dl_%s.res" % [id, d.id]): continue
 		var h := Node3D.new(); var bs := Basis(Vector3.UP, d.yaw); h.transform = Transform3D(bs, Vector3(d.pos[0], d.pos[1], d.pos[2]) - position) * Transform3D(Basis(), Vector3(-0.675, 0, 0.05)); add_child(h)
-		var m := Kit.model("%s_dl_%s" % [id, d.id], false, true, id); m.transform = h.transform.affine_inverse(); h.add_child(m); game_doors[d.id] = h
+		var m := Kit.model("%s_dl_%s" % [id, d.id], false, true, id); m.transform = h.transform.affine_inverse(); h.add_child(m); game_doors[d.id] = h; hard(h, 1.0)
 	for g: Array in info.gates:
 		var n := AnimatableBody3D.new(); n.sync_to_physics = false; n.position = Vector3(g[0], 2.5, g[1]); n.rotation.y = 0.0 if g[2] == 1.0 else PI / 2; n.add_child(Kit.model(id + "_gate", false, true, id)); var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(1.7, 2.5, 0.2); c.shape = x; c.position.y = 1.25; c.disabled = true; n.add_child(c); n.collision_layer = 8; n.visible = false; add_child(n); gates.append(n)
 	for s: Dictionary in info.signs:
@@ -45,6 +45,9 @@ func _ready() -> void:
 	if not th:
 		for i in (3 if Gfx.high else 1): var q := QuadMesh.new(); q.size = Vector2(13, 19); var o := MeshInstance3D.new(); o.mesh = q; o.material_override = Gfx.mat("mist", {"amount": 0.42}); o.position = Vector3(0, 0.12 + i * 0.16, -1.5); o.rotation.x = -PI / 2; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
 	Snd.bed("wind", -26.0 if th else -20.0, self); _apply()
+static func hard(h: Node3D, k: float) -> void:   # створка твёрдая и ходит вместе с петлёй
+	var b := AnimatableBody3D.new(); b.sync_to_physics = false; b.name = "Hard"; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(1.36, 2.3, 0.14) * Vector3(k, k, 1); c.shape = x; c.position = Vector3(0.675 * k, 1.15 * k, 0.0); b.add_child(c); h.add_child(b)
+static func leaf(h: Node3D, on: bool) -> void: (h.get_node("Hard").get_child(0) as CollisionShape3D).set_deferred("disabled", not on)
 func gate(i: int, shut: bool) -> void:   # решётка падает или уходит вверх
 	var g := gates[i]; g.visible = true; (g.get_child(1) as CollisionShape3D).disabled = not shut; var t := create_tween(); t.tween_property(g, "position:y", 0.0 if shut else 2.5, 0.22 if shut else 0.9).set_trans(Tween.TRANS_BOUNCE if shut else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if shut: Snd.at("slam", g, 0.0, 1.2)

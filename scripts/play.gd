@@ -259,6 +259,7 @@ func _take(d: String) -> void:   # дверь открывается, руки �
 	_portal.add_child(pl)
 	Snd.at("creak", _portal, 2.0, 1.4)
 	Snd.at("hands", _portal, 2.0, 1.0, true)
+	_wind(1.0); Place.leaf(hinge(d), false)   # порыв ветра отодвигает всех от двери, и створке, и рукам хватает места
 	create_tween().tween_property(hinge(d), "rotation:y", _door.yaw - 1.75, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await get_tree().create_timer(0.7).timeout; var i := 0
 	for id: int in players:
@@ -270,7 +271,7 @@ func _take(d: String) -> void:   # дверь открывается, руки �
 		i += 1
 	Snd.play("ghost", -3.0); var t := 0.0
 	while _hands.size() > 0:
-		await get_tree().physics_frame; var dt := get_physics_process_delta_time(); t += dt; var gate := p + b * Vector3(0, 0.3, 0.3)
+		await get_tree().physics_frame; var dt := get_physics_process_delta_time(); t += dt; var gate := p + b * Vector3(0, 0.3, 0.3); _wind(1.0 if t < 14.0 else 0.0)
 		for id: int in _hands.keys():
 			var h: GhostHand = _hands[id]; var pl2: Player = players.get(id)
 			if pl2 == null: h.queue_free(); _hands.erase(id); continue
@@ -287,7 +288,12 @@ func _take(d: String) -> void:   # дверь открывается, руки �
 				h.global_position = pl2.global_position + Vector3(0, 0.62, 0)
 				h.aim(-g / maxf(l, 0.001))
 				if l < 0.7: pl2.visible = false; h.queue_free(); _hands.erase(id); Snd.at("grab", _portal, 0.0, 0.7)
-	create_tween().tween_property(hinge(d), "rotation:y", _door.yaw, 0.14); await get_tree().create_timer(0.14).timeout; Snd.play("slam", 2.0); _portal.queue_free(); await _go(d)
+	_wind(0.0); create_tween().tween_property(hinge(d), "rotation:y", _door.yaw, 0.14); await get_tree().create_timer(0.14).timeout; Snd.play("slam", 2.0); Place.leaf(hinge(d), true); _portal.queue_free(); await _go(d)
+func _wind(k: float) -> void:   # не подпускает к открытой двери тех, кого ещё не схватили
+	var m := me(); if m == null: return
+	m.gust = Vector3.ZERO; if k <= 0.0 or m.id in _caught: return
+	var q := Basis(Vector3.UP, _door.yaw).inverse() * (m.global_position - Vector3(_door.pos[0], _door.pos[1], _door.pos[2])); var far := 2.4 * float(_door.get("big", 1.0))
+	if q.z < far and q.z > -1.0 and absf(q.x) < 1.9 and absf(q.y) < 1.5: m.gust = Basis(Vector3.UP, _door.yaw) * Vector3(0, 0, 1) * 7.0 * clampf((far - q.z) / 0.8, 0.15, 1.0)
 @rpc("any_peer", "call_local", "reliable") func _catch(id: int) -> void:
 	var s := multiplayer.get_remote_sender_id()
 	if s != id and s != 1: return

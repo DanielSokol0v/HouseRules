@@ -30,7 +30,7 @@ func _ready() -> void:
 			if nm.get_slice("|", 0) == "dl_" + d.id:
 				part.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dm.surface_get_arrays(i), [], {}, fl)
 				part.surface_set_material(part.get_surface_count() - 1, Kit.mat(nm.get_slice("|", 1)))
-		mi.mesh = part; mi.transform = hinge.transform.affine_inverse(); hinge.add_child(mi); game_doors[d.id] = hinge
+		mi.mesh = part; mi.transform = hinge.transform.affine_inverse(); hinge.add_child(mi); game_doors[d.id] = hinge; Place.hard(hinge, d.big)
 	for s in [-1, 1]:
 		var p := Node3D.new()
 		p.position = Vector3(s * 1.75, 0, 14.0)
