@@ -28,9 +28,18 @@ var _net_yaw := 0.0
 var _net_vel := Vector3.ZERO
 var _air := false
 var _tag: Label3D
+var _dip := 0.0
 var _talk := 0.0
 var _manner := 1
 var _shape: CollisionShape3D
+var torch: Torch
+var lit := false: set = _set_lit
+var low := -8.0             # ниже этого пола нет
+var home := Vector3(0, 0.5, 10)
+var indoors := true         # холл: не подпускать глаза к входной двери
+var floor_kind := Callable()
+var lock_first := false     # режим только от первого лица
+var box := AABB(Vector3(-9.5, 0, -13.5), Vector3(19, 9, 27))
 var _sh := 0
 static func make(i: int, k: String, n: String) -> Player:
 	var p := Player.new()
@@ -81,10 +90,17 @@ func _ready() -> void:
 		cam = Camera3D.new()
 		cam.fov = 72
 		cam.near = 0.04
-		_arm.add_child(cam)
+		_arm.add_child(cam); torch = Torch.new(); torch.mine = true; cam.add_child(torch)
 	else: collision_layer = 2; collision_mask = 0; Voice.attach(id, self)
+	if not mine: torch = Torch.new(); var ba := BoneAttachment3D.new(); body.skel.add_child(ba); ba.bone_name = body.skel.get_bone_name(Animal.FORER); ba.add_child(torch); torch.position = Vector3(0.13, 0, -0.03); torch.rotation.y = -PI / 2
+	lit = false
 	Voice.heard.connect(func(i: int, lv: float, mn: int) -> void: if i == id: _talk = lv; _manner = mn)
+func _set_lit(v: bool) -> void:
+	lit = v
+	if torch: torch.lit = v
+	if body: body.torch = v
 func _floor() -> String:   # звук шага зависит от того, что под ногами
+	if floor_kind.is_valid(): return floor_kind.call(position)
 	var p := position
 	if p.y > 3.0 and (absf(absf(p.x) - 8.5) < 0.8 or p.z < -11.0): return "soft"   # дорожки на балконе
 	if p.y > 0.12: return "soft" if absf(p.x) < 1.35 else "wood"
@@ -103,6 +119,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom = minf(6.0, _zoom + 0.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.is_action("view"): first = not first
+		elif e.is_action("torch"): lit = not lit; Snd.play("click", -10.0, 1.6 if lit else 1.2)
 		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_8: emote(EMOTES[e.physical_keycode - KEY_1])
 func _physics_process(d: float) -> void:
 	if grabbed: velocity = Vector3.ZERO
@@ -123,16 +140,16 @@ func _physics_process(d: float) -> void:
 		var was := is_on_floor()
 		var vy := velocity.y
 		move_and_slide()
-		if absf(position.x) < 2.4: position.z = minf(position.z, 13.5)   # чтобы глаза не проходили сквозь входную дверь
-		if is_on_floor() and not was and vy < -3.0: Snd.at("land", self, -8.0)
-		if position.y < -8.0: position = Vector3(0, 0.5, 10); velocity = Vector3.ZERO
+		if indoors and absf(position.x) < 2.4: position.z = minf(position.z, 13.5)   # чтобы глаза не проходили сквозь входную дверь
+		if is_on_floor() and not was and vy < -3.0: Snd.at("land", self, -8.0); _dip = 0.09
+		if position.y < low: position = home; velocity = Vector3.ZERO
 		_air = not is_on_floor(); var flat := Vector3(velocity.x, 0, velocity.z)
 		if first or bot: body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-14.0 * d))
 		elif flat.length() > 0.4: body.rotation.y = lerp_angle(body.rotation.y, atan2(-flat.x, -flat.z), 1.0 - exp(-12.0 * d))
 		_send -= d
 		if _send <= 0.0 and Net.players.size() > 1:
 			_send = 0.05
-			for o: int in Net.here: if o != id: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, EMOTES.find(_emote))
+			for o: int in Net.here: if o != id: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, EMOTES.find(_emote), lit)
 	else:
 		_net_pos += _net_vel * d * 0.8
 		var g := _net_pos - position
@@ -151,19 +168,25 @@ func _process(d: float) -> void:
 	if not mine: return
 	if grabbed:   # смотрим со стороны, как нас тащат
 		if not cam.top_level: cam.top_level = true; body.first_person = false
-		var want := global_position + drag * 3.2 + Vector3(0, 1.7, 0); want.x = clampf(want.x, -9.5, 9.5); want.z = clampf(want.z, -13.5, 13.5)
+		var want := global_position + drag * 3.2 + Vector3(0, 1.7, 0); want.x = clampf(want.x, box.position.x, box.end.x); want.z = clampf(want.z, box.position.z, box.end.z)
 		cam.global_position = cam.global_position.lerp(want, 1.0 - exp(-4.0 * d)); var at := global_position + Vector3(0, 0.6, 0)
 		if cam.global_position.distance_to(at) > 0.2: cam.global_basis = cam.global_basis.slerp(Basis.looking_at(at - cam.global_position), 1.0 - exp(-9.0 * d)).orthonormalized()
 		return
 	if cam.top_level: cam.top_level = false; cam.transform = Transform3D.IDENTITY
+	if lock_first: first = true
 	_dist = lerpf(_dist, 0.0 if first else _zoom, 1.0 - exp(-10.0 * d))
 	var near := _dist < 0.45
 	body.first_person = (near and first) or (not first and _arm.get_hit_length() < 0.95)
 	_arm.position = Vector3(0, lerpf(1.12, 0.86, clampf(1.0 - _dist / 1.5, 0, 1)), 0)
-	_arm.rotation = Vector3(pitch, yaw, 0)
+	_arm.rotation = Vector3(pitch, yaw, 0); var fp := clampf(1.0 - _dist, 0.0, 1.0) * clampf(body.speed / 4.0, 0.0, 1.0) * float(is_on_floor()); var st := body._step   # походка: взгляд покачивается, на шаге чуть проседает
+	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, 0.0); cam.rotation.z = sin(st) * 0.006 * fp
+	torch.sway(d, Vector2(yaw, pitch), st, body.speed)
+	if _dist > 0.45: torch.position = Vector3(0.0, 0.0, -_dist + 0.25)   # со стороны луч идёт от зверя
+	torch._b.visible = lit and near
 	_arm.spring_length = _dist
 	cam.fov = lerpf(cam.fov, (80.0 if first else 70.0) + body.speed * 0.8, 1.0 - exp(-8.0 * d))
-@rpc("authority", "call_remote", "unreliable_ordered", 1) func _state(p: Vector3, by: float, lk: Vector2, v: Vector3, air: bool, em: int) -> void:
+@rpc("authority", "call_remote", "unreliable_ordered", 1) func _state(p: Vector3, by: float, lk: Vector2, v: Vector3, air: bool, em: int, li := false) -> void:
+	if li != lit: lit = li
 	_net_pos = p
 	_net_yaw = by
 	yaw = lk.x

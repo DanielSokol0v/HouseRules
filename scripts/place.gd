@@ -30,9 +30,9 @@ func _ready() -> void:
 		var l := Label3D.new(); l.text = s.t; l.font = UI.bold(750); l.font_size = 64; l.pixel_size = minf(0.0036, (s.w - 0.12) / l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x); l.outline_size = 0; l.modulate = Color("3a2030"); l.position = Vector3(s.pos[0], s.pos[1], s.pos[2]) + Vector3(sin(s.yaw), 0, cos(s.yaw)) * 0.068; l.rotation.y = s.yaw; add_child(l)
 	env.background_mode = Environment.BG_COLOR; env.background_color = Color("04040a"); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.2; env.glow_enabled = true; env.glow_intensity = 0.6; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.1
 	env.ssao_enabled = Gfx.high; env.ssao_radius = 0.6; env.ssao_intensity = 1.7; env.fog_enabled = true; env.fog_sky_affect = 0.0; env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.05
-	Gfx.air(env, 0.045 if id == "cellar" else 0.026)
+	Gfx.air(env, 0.034 if id == "cellar" else 0.017)
 	for q: Array in info.lamps:
-		if q[1] < 5.0 and q[3] > 15.0: var h := Gfx.haze(Vector3(q[0], q[1], q[2]), Color("ffb060"), clampf(q[3] / 26.0, 0.8, 3.0), clampf(q[3] / 16.0, 2.2, 4.5)); _haze.append(h); add_child(h)
+		if q[1] < 5.0 and q[3] > 15.0: var h := Gfx.haze(Vector3(q[0], q[1], q[2]), Color("ffb060"), clampf(q[3] / 40.0, 0.5, 2.0), clampf(q[3] / 26.0, 1.4, 3.2)); _haze.append(h); add_child(h)
 	_key = DirectionalLight3D.new(); _key.rotation = Vector3(-0.85, 0.5, 0); _key.light_cull_mask = 2; _key.light_specular = 0.4; add_child(_key); _back = DirectionalLight3D.new(); _back.rotation = Vector3(-0.35, PI - 0.6, 0); _back.light_cull_mask = 6; add_child(_back)
 	for f: Array in info.get("fires", []): _fire = OmniLight3D.new(); _fire.light_color = Color("ff8a3a"); _fire.omni_range = 6.0; _fire.light_cull_mask = 2; _fire.position = Vector3(f[0], f[1], f[2]); add_child(_fire); Snd.at("fire", _fire, -5.0, 0.85, true).max_distance = 12.0
 	for s: Array in info.get("spots", []):   # лучи софитов
@@ -59,7 +59,7 @@ func _apply() -> void:
 	RenderingServer.global_shader_parameter_set("power", pw); var cel := id == "cellar"; var k := lerpf(1.0, 0.16, _mood) * pw * (0.62 if cel else 1.0)
 	for h in _haze: h.light_energy = pw * (1.0 - _mood) + 0.02
 	_key.light_color = Color("ffd9ac").lerp(Color("90b0ff"), _mood); _key.light_energy = 0.85 * k; _back.light_color = Color("ff9a5a").lerp(Color("5affb0"), _mood); _back.light_energy = 0.7 * k + 0.05
-	env.ambient_light_color = Color("5a5068") * (0.3 + 0.7 * k); env.fog_light_color = (Color("2a2030") if cel else Color("3a2c40")).lerp(Color("060a18"), _mood); env.fog_density = lerpf(0.022 if cel else 0.010, 0.13, _mood)
+	env.ambient_light_color = Color("5a5068") * (0.3 + 0.7 * k); env.fog_light_color = (Color("2a2030") if cel else Color("3a2c40")).lerp(Color("060a18"), _mood); env.fog_density = lerpf(0.012 if cel else 0.004, 0.05, _mood)
 func _process(d: float) -> void:
 	_t += d; _mood = move_toward(_mood, dark, d * 1.6); _flick = maxf(0.0, _flick - d); _apply()
 	if _fire: _fire.light_energy = 1.7 + 0.4 * sin(_t * 11.0) * sin(_t * 4.3)

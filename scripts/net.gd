@@ -20,7 +20,7 @@ var steam_ok := false
 var lobby := 0
 var room := ""             # название комнаты: латиница и цифры
 var busy := false          # идёт поиск или создание комнаты
-const VER := "2"
+const VER := "3"
 var _ear: PacketPeerUDP    # хозяин слушает, не ищут ли его комнату в домашней сети
 var _ask: PacketPeerUDP    # гость ищет
 var _seen := {}            # что нашлось: steam -> лобби, lan -> адрес

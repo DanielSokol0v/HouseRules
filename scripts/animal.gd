@@ -21,6 +21,7 @@ var manner := 1             # как говорит: 0 шёпот, 1 обычн�
 var _tk := 0.0
 var _shout := 0.0
 var _hush := 0.0
+var torch := false          # лапа с фонариком вытянута вперёд
 var solo := false           # для картинок: без тени и ворса
 var _fx: Node3D             # слёзы, храп, пар
 var _fxm := ""
@@ -176,6 +177,7 @@ func _process(d: float) -> void:
 		"angry": var u := maxf(0.0, sin(_t * 8.0)); p[HIPS].x = -0.10; p[HEAD].x = -0.12; p[HEAD].z = sin(_t * 36.0) * 0.02; p[ARML] = Vector3(-0.35, 0, -0.55); p[ARMR] = Vector3(-0.35, 0, 0.55); p[FOREL].y = 0.6; p[FORER].y = -0.6; p[LEGR].x = 0.65 * u; p[FOOTR].x = -0.4 * u; p[EARL] = Vector3(-0.5, 0, 0.1); p[EARR] = Vector3(-0.5, 0, -0.1); p[TAIL1].y = sin(_t * 12.0) * 0.4
 		"fear": p[HEAD].z += sin(_t * 40.0) * 0.02; p[EARL].x = -0.5; p[EARR].x = -0.5
 		"startle": off.y = 0.02; p[ARML] = Vector3(0, 0, 0.75 + sin(_t * 50.0) * 0.05); p[ARMR] = -p[ARML]; p[HIPS].x = 0.12; p[HEAD].x += 0.12; p[EARL].z = 0.35; p[EARR].z = -0.35; k = 26.0
+	if torch and mood in ["idle", "fear"]: p[ARMR] = Vector3(0.05 + look.y * 0.5, -1.30, 0.30 + absf(sin(_step)) * 0.05); p[FORER] = Vector3(0, -0.1, 0)
 	_tk = lerpf(_tk, talk, 1.0 - exp(-(30.0 if talk > _tk else 14.0) * d))
 	_shout = lerpf(_shout, 1.0 if talk > 0.05 and manner == 2 else 0.0, 1.0 - exp(-(16.0 if manner == 2 else 5.0) * d))
 	_hush = lerpf(_hush, 1.0 if talk > 0.02 and manner == 0 else 0.0, 1.0 - exp(-7.0 * d))

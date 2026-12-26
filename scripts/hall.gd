@@ -108,7 +108,7 @@ func mood(v: float, pw := 1.0) -> void:
 	for h in _haze: h.light_color = Color("ffa850").lerp(Color("40ffb0"), v); h.light_energy = lerpf(pw, 0.55, v)
 	chand.light_energy = lerpf(2.6 * pw, 1.7, v)
 	env.fog_light_color = Color("4a3a50").lerp(Color("2a3a80"), v)
-	env.fog_density = lerpf(0.004, 0.012, v)
+	env.fog_density = lerpf(0.003, 0.006, v)
 	env.ambient_light_color = Color("6a5a70").lerp(Color("4a5480"), v)
 func open_front(v: float) -> void:
 	leaves[0].rotation.y = 1.75 * v

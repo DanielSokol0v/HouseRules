@@ -28,6 +28,7 @@ var _void: Node3D
 var _mic: Label
 var _keys: Label
 var wheel: Wheel
+var seer: Visions
 var _btxt := ["Идём!", "Не хочу"]
 var _portal: MeshInstance3D
 signal menu
@@ -42,6 +43,7 @@ func _ready() -> void:
 	clown.position = Vector3(0, 3.2, -1)
 	clown.rotation.y = PI
 	_ui()
+	seer = Visions.new(); seer.play = self; add_child(seer); seer.clear([Vector3(-8.5, 4.2, -8.0), Vector3(8.5, 4.2, -8.0), Vector3(-8.5, 4.2, 3.0), Vector3(8.5, 4.2, 3.0), Vector3(0, 4.2, -12.6), Vector3(-9.0, 0, -9.8), Vector3(9.0, 0, -9.8), Vector3(5.0, 4.2, -12.4)])
 	Net.changed.connect(_sync); Net.arrive()
 	_sync()
 	Snd.music("m_hall", -13.0)
@@ -133,6 +135,8 @@ func _ui() -> void:
 	_left = UI.label("", 15, Color(1, 1, 1, 0.75), 600); _left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(_left)
 	wheel = Wheel.new(); r.add_child(wheel)
 	_flash = ColorRect.new(); _flash.color = Color.BLACK; _flash.set_anchors_preset(Control.PRESET_FULL_RECT); _flash.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(_flash)
+func blink() -> void:   # свет моргнул
+	hall.fx.strike(0.9)
 func near_door() -> Dictionary:
 	if me() == null: return {}
 	for d: Dictionary in hall.info.doors:
@@ -369,7 +373,7 @@ func _process(d: float) -> void:
 	elif clown.pose == "juggle" and fmod(_clown_t, 22.0) < 16.0: clown.pose = "float"
 	var nd := near_door() if vote.is_empty() and not busy else {}
 	_hint.text = Settings.key("use") + "  открыть дверь «%s»" % hall.NAMES[nd.id].capitalize() if nd else Settings.key("use") + "  выйти из дома" if me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""
-	_keys.text = "%s вид    %s эмоции    %s микрофон    Esc меню" % [Settings.key("view"), Settings.key("wheel"), Settings.key("mic")]
+	_keys.text = "%s вид    %s фонарик    %s эмоции    %s микрофон    Esc меню" % [Settings.key("view"), Settings.key("torch"), Settings.key("wheel"), Settings.key("mic")]
 	_mic.text = "Микрофон выключен (%s)" % Settings.key("mic") if not Voice.on else "Зажмите %s, чтобы говорить" % Settings.key("talk") if Settings.v.ptt and not Voice.pressed() else "Микрофон включён" + ("" if Voice.level < 0.05 else ": " + ["шёпот", "говорите", "КРИК"][Voice.manner])
 	var m := me()
 	if m and not m.bot:

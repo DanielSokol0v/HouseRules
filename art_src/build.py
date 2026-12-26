@@ -51,6 +51,38 @@ class Build:
         K = s.K; w, h, d = z; K.at(p, yaw).box(P, m, (0, h - .03, 0), (w, .06, d), .02).solid((0, h / 2, 0), z); [K.box(P, leg, (sx * (w / 2 - .06), (h - .06) / 2, sz * (d / 2 - .06)), (.07, h - .06, .07), .015) for sx in (-1, 1) for sz in (-1, 1)]; K.box(P, leg, (0, h - .12, 0), (w - .12, .12, d - .12), .01).at(); return s
     def chair(s, p, yaw, m='red'):
         K = s.K; K.at(p, yaw).box(P, m, (0, .38, 0), (.42, .08, .40), .03).box(P, 'wood', (0, .32, 0), (.40, .06, .38), .01).box(P, m, (0, .68, -.18), (.36, .34, .05), .02).solid((0, .35, 0), (.4, .7, .4)); [K.box(P, 'wood', (sx * .17, .16 if z > 0 else .43, z), (.05, .32 if z > 0 else .86, .05), .01) for sx in (-1, 1) for z in (.16, -.18)]; K.at(); return s
+    def beams(s, x0, x1, z0, z1, h, ax, n, m='wood', z=.26):   # балки под потолком
+        for i in range(n):
+            u = (i + .5) / n
+            if ax == 'x': s.K.box(R, m, ((x0 + x1) / 2, h - z / 2, z0 + (z1 - z0) * u), (x1 - x0, z, .20), .03)
+            else: s.K.box(R, m, (x0 + (x1 - x0) * u, h - z / 2, (z0 + z1) / 2), (.20, z, z1 - z0), .03)
+        return s
+    def panels(s, ax, c, a, b, side, holes=(), h=1.10, m='wood'):   # деревянные панели понизу; side: в какую сторону смотрят
+        e = a
+        for h0, h1 in sorted([(q[0] - .06, q[1] + .06) for q in holes]) + [(b, b)]:
+            L = h0 - e
+            if L > .3:
+                n = max(1, round(L / 1.1)); w = L / n; bx = lambda u, y, du, dy, d, bv: s.K.box(R, m, (u, y, c + side * d / 2) if ax == 'x' else (c + side * d / 2, y, u), (du, dy, d) if ax == 'x' else (d, dy, du), bv); bx(e + L / 2, h / 2, L, h, .03, .005)
+                for i in range(n): bx(e + w * (i + .5), h * .54, w - .20, h * .62, .06, .025)
+            e = h1
+        return s
+    def picture(s, p, yaw, w, h, roll, k):   # портрет с общего листа 4 на 2
+        K = s.K; K.at(p, yaw, 0, roll).box(P, 'gold', (0, 0, .05), (w + .22, h + .22, .09), .04).box(P, 'dark', (0, 0, .09), (w, h, .05), .008)
+        c, r = k % 4, 1 - k // 4; a = w / h; du, dv = (.25 * min(1, a), .5 * min(1, 1 / a)); u0, v0 = c * .25 + (.25 - du) / 2, r * .5 + (.5 - dv) / 2
+        K.quad(P, 'canvas', (-w / 2, -h / 2, .118), (w / 2, -h / 2, .118), (w / 2, h / 2, .118), (-w / 2, h / 2, .118), [(u0, v0), (u0 + du, v0), (u0 + du, v0 + dv), (u0, v0 + dv)], ref=tuple(K.M @ np.array([0, 0, 9.]) + K.T)).at(); return s
+    def drape(s, p, yaw, w, h, m='seat', side=1):   # подхваченная портьера
+        K = s.K; K.at(p, yaw); t = np.linspace(0, 1, 15); Y = np.linspace(0, 1, 8); V = []
+        for y in Y: k = .40 + .60 * abs(y - .33) ** .8 / .67 ** .8; V += [(side * w * (1 - k * u), h * y, .07 + .045 * np.sin(u * 22) * k) for u in t]
+        K.put(P, m, V, [[r_ * 15 + i, r_ * 15 + i + 1, r_ * 15 + i + 16, r_ * 15 + i + 15] for r_ in range(7) for i in range(14)], True); K.put(P, m, [(v[0], v[1], v[2] - .02) for v in V], [[r_ * 15 + i + 15, r_ * 15 + i + 16, r_ * 15 + i + 1, r_ * 15 + i] for r_ in range(7) for i in range(14)], True); K.tube(P, 'gold', [(side * w, h * .34, .02), (side * w * .8, h * .325, .14), (side * w * .58, h * .34, .06)], .03, 6).at(); return s
+    def bust(s, p, yaw, m='cream'):   # манекен на стойке
+        K = s.K; K.at(p, yaw).lathe(P, m, (0, .55, 0), [(.03, 0), (.17, .05), (.13, .24), (.19, .46), (.15, .58), (.05, .64), (.05, .72), (0, .73)], 16).ball(P, m, (0, 1.40, 0), (.115, .14, .125), 14).lathe(P, 'wood', (0, 0, 0), [(0, 0), (.22, 0), (.22, .03), (.03, .06), (.03, .56)], 12).solid((0, .7, 0), (.4, 1.5, .4)).at(); return s
+    def trunk(s, p, z, yaw=0., m='teal'):   # чемодан
+        K = s.K; w, h, d = z; K.at(p, yaw).box(P, m, (0, h / 2 + .01, 0), z, .05, True).tube(P, 'gold', [(-.10, h, 0), (-.08, h + .07, 0), (.08, h + .07, 0), (.10, h, 0)], .014, 5); [K.box(P, 'gold', (q * w * .33, h / 2 + .01, 0), (.05, h + .02, d + .02), .008) for q in (-1, 1)]; K.at(); return s
+    def rope(s, x, y, z, h, bag=True):   # верёвка с мешком под потолком сцены
+        K = s.K; K.tube(P, 'coir', [(x, h, z), (x, y + .35, z)], .016, 5)
+        if bag: K.lathe(P, 'coir', (x, y, z), [(0, 0), (.13, .03), (.17, .16), (.12, .30), (.04, .36), (.06, .42), (0, .43)], 12)
+        return s
+    def column(s, x, z, h, m='marblew'): s.K.lathe(P, m, (x, 0, z), [(0, 0), (.36, 0), (.36, .12), (.28, .22), (.24, .30), (.215, h - .5), (.24, h - .42), (.34, h - .22), (.36, h - .1), (.36, h)], 22).lathe(P, 'gold', (x, .22, z), [(.27, 0), (.31, .03), (.27, .07)], 22).lathe(P, 'gold', (x, h - .52, z), [(.225, 0), (.27, .03), (.225, .07)], 22).solid((x, h / 2, z), (.5, h, .5)); return s
     def station(s, id, p, yaw, room=''): s.I['stations'][id] = dict(pos=[float(v) for v in p], yaw=float(yaw), room=room); return s
     def sign(s, t, p, yaw, w=1.5):
         s.K.at(p, yaw).box(P, 'gold', (0, 0, .02), (w + .08, .36, .05), .02).box(P, 'cream', (0, 0, .045), (w, .28, .03), .012).at(); s.I['signs'].append(dict(t=t, pos=[float(v) for v in p], yaw=float(yaw), w=w)); return s
