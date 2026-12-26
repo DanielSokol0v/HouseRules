@@ -16,6 +16,7 @@ var mates: Array = []
 var tasks: Array = []        # мои задания: {k, done, n, set}
 var cool := 0.0              # до следующего нападения и саботажа
 var sab_cool := 0.0
+var bell_cool := 0.0
 var game: TaskUI
 var _use := {}               # что под рукой: {do, k, text}
 var _what := ""
@@ -236,7 +237,7 @@ func _enter(ph: String) -> void:
 			_ring(pub.cast)
 			if pub.evils: play.speak("m1b" if pub.evils > 1 else "m1", "scare", 1.0)
 			Snd.play("gate", -6.0); play.place.flicker(1.2)
-		"play": Snd.play("ask", -8.0, 0.8)
+		"play": Snd.play("ask", -8.0, 0.8); bell_cool = 15.0
 		"meet": _ring(pub.alive); Snd.play("thunder", -6.0); play.place.flicker(0.8); play.speak("m2" if pub.meet.body else "m3", "talk", 1.0 if pub.meet.body else 0.0)
 		"verdict":
 			var w: int = pub.verdict.who; play.speak("m4" if w else "m5", "talk", 0.0)
@@ -305,6 +306,7 @@ func _hear(id: int, p: Node, mn: int) -> bool:   # как слышно чужо�
 func _process(d: float) -> void:
 	if not on(): return
 	left = maxf(0.0, left - d); cool = maxf(0.0, cool - d) if phase == "play" else cool; sab_cool = maxf(0.0, sab_cool - d) if phase == "play" else sab_cool
+	bell_cool = maxf(0.0, bell_cool - d)
 	if multiplayer.is_server(): _serve(d)
 	if play.place == null or play.place.id != "theatre" or play.me() == null: return
 	var m := play.me(); m.frozen = _still() or m.grabbed; _look(); _light(); var sb: String = pub.get("sab", "")
@@ -327,7 +329,7 @@ func _look() -> void:   # что можно сделать прямо здесь
 		if sb: for k: String in SABS[sb][2]: if not k in pub.get("turned", []): var l := m.position.distance_to(spot(k)); if l < best: best = l; _use = {"do": "fix", "k": k, "text": "чинить: " + TaskUI.INFO["valve" if k.begins_with("valve") else k][0].to_lower()}
 		if _use: return
 		var bl := m.position.distance_to(spot("bell"))
-		if bl < 2.0 and pub.bells > 0: best = bl; _use = {"do": "bell", "k": "", "text": "созвать собрание (осталось %d)" % pub.bells if sb != "crit" else "сначала спасите котёл"}
+		if bl < 2.0 and pub.bells > 0: best = bl; _use = {"do": "bell", "k": "", "text": "сначала спасите котёл" if sb == "crit" else "звонок заработает через %d с" % ceili(bell_cool) if bell_cool > 0.0 else "созвать собрание (осталось %d)" % pub.bells}
 	for q: Dictionary in tasks:
 		if q.done: continue
 		if q.k == "posters":

@@ -40,7 +40,7 @@ func _process(d: float) -> void:
 		for k in 3: await get_tree().create_timer(1.1).timeout; shot("i_%s_%d" % [last, k])
 	if i and fmod(t, 3.0) < d: print("INTRO ", snappedf(t, 0.1), " ", i.part, " ", i.skip, " ", get_parent()._skips)
 	if p == null or p.me() == null: return
-	th += d; fps.append(d); var m := p.me(); m.bot = true
+	th += d; fps.append(d); var m := p.me(); m.bot = not _live
 	if p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
@@ -70,6 +70,8 @@ func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подм
 	if c.phase != _last_ph: _last_ph = c.phase; print("DEC ", arg("tag"), arg("name"), " t=", snappedf(t, 0.1), " ", c.phase, " живых ", c.pub.get("alive", []).size(), " сделано ", c.pub.get("done"), "/", c.pub.get("total"), " я подменыш ", c.evil, " ", c.pub.get("result", {}).get("why", ""), c.pub.get("verdict", {}) if c.phase == "verdict" else ""); _dt = 0.0
 	_dt += d; var sb: String = c.pub.get("sab", "")
 	if sb != _last_sab: print("DEC ", arg("name"), " t=", snappedf(t, 0.1), " саботаж ", sb if sb else "снят"); _last_sab = sb
+	if has("keys") and has("host") and c.phase == "play" and not _live: _keys(p, c); return
+	if _live: return
 	if has("tour") and c.phase == "play": _show(p, c); return
 	match c.phase:
 		"over":
@@ -127,6 +129,31 @@ func _gpu(p: PlayHall) -> void:   # сколько видеокарта трат
 	var k := int(_gt / 2.0); _gt += get_process_delta_time(); var q: Array = [[0, 14, 0.0], [0, 6, 0.0], [-10, 12, 0.0], [-14, 11, 0.6], [16, -4, 0.7], [0, -11, 3.1]][k % 6]; p.me().place(Place3(q[0], 0.7 if q[1] < -0.0 and q[0] == 0 else 0.05, q[1]), q[2]); p.me().lit = true; p.place.dark = float(k / 6 % 2)
 	if fmod(_gt, 2.0) > 0.6: _gs.append(RenderingServer.viewport_get_measured_render_time_gpu(v))
 	if int(_gt / 2.0) != k: _gs.sort(); print("DEC GPU место ", k % 6, " темно ", k / 6 % 2, " ", snappedf(_gs[_gs.size() / 2], 0.01), " мс"); _gs.clear()
+var _live := false
+func _tap(code: int) -> void:   # настоящее нажатие: клавиша или (меньше нуля) кнопка мыши
+	for d in [true, false]:
+		var e: InputEvent
+		if code < 0: e = InputEventMouseButton.new(); e.button_index = -code; e.position = get_viewport().get_visible_rect().size / 2
+		else: e = InputEventKey.new(); e.physical_keycode = code; e.keycode = code
+		e.pressed = d; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
+func _is(n: String, v: bool) -> void: print("DEC КЛАВИШИ ", n, ": ", "да" if v else "НЕТ")
+func _keys(p: PlayHall, c: Decoy) -> void:
+	_live = true; var me := p.me(); var o: int = c.pub.cast.filter(func(i: int) -> bool: return i != 1)[0]
+	for i: int in c.S.roles: c.S.roles[i] = i == 1
+	c.evil = true; c.mates = [1]; c.cool = 0.0; c.sab_cool = 0.0; c.S.sabcd = 0.0; c.S.cd[1] = 0.0; await get_tree().create_timer(0.5).timeout
+	await _tap(KEY_TAB); await get_tree().create_timer(0.2).timeout; _is("план открылся", c.ui._view.visible); await _tap(KEY_TAB)
+	await _tap(KEY_Q); _is("список саботажей", c.ui.menu); await _tap(KEY_1); await get_tree().create_timer(0.3).timeout; _is("свет погас", c.pub.sab == "dark")
+	me.place(c.spot("fuses") + Vector3(0, 0.1, 0), 0.0); await get_tree().create_timer(0.3).timeout; await _tap(KEY_E); _is("открылся ремонт", c.game != null); await _tap(KEY_ESCAPE); _is("Esc закрыл", c.game == null and not p.stopped())
+	await _tap(KEY_E); await get_tree().create_timer(1.2).timeout; if c.game: c.game._win()
+	await get_tree().create_timer(1.2).timeout; _is("свет починен", c.pub.sab == "")
+	me.place(p.players[o].position + Vector3(0, 0, 1.2), 0.0); await get_tree().create_timer(0.4).timeout; _is("вижу жертву", c.victim() == o); c.S.cd[1] = 0.0; c.cool = 0.0; await _tap(-1); await get_tree().create_timer(0.4).timeout; _is("нападение", not o in c.pub.alive and o in c.pub.bodies)
+	await _tap(KEY_R); await get_tree().create_timer(0.5).timeout; _is("собрание", c.phase == "meet"); await get_tree().create_timer(1.0).timeout
+	for b in c.ui.find_children("*", "Button", true, false):
+		if b.text != "Воздержаться": continue
+		for d in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = d; e.position = b.get_global_rect().get_center(); e.global_position = e.position; get_viewport().push_input(e); await get_tree().process_frame
+	await get_tree().create_timer(0.5).timeout; _is("голос мышью", 1 in c.pub.voted or c.phase == "verdict")
+	await get_tree().create_timer(19.0).timeout; me.place(c.spot("bell") + Vector3(0, 0.1, 0), PI); await get_tree().create_timer(6.0).timeout; if c.phase == "play": await _tap(KEY_E); await get_tree().create_timer(0.5).timeout; _is("звонок", c.phase == "meet")
+	else: print("DEC КЛАВИШИ звонок не проверен, фаза ", c.phase)
 func Place3(x: float, y: float, z: float) -> Vector3: return Vector3(400 + x, y, z)
 func _to(p: PlayHall, at: Vector3, k: String) -> void:
 	var y: float = p.place.info.stations[k].yaw if k in p.place.info.stations else 0.0; p.me().place(at + Vector3(randf_range(-0.2, 0.2), 0.05, 0), y + PI if absf(at.x - 400.0) > 12.0 else y)
