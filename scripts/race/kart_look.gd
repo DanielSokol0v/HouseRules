@@ -1,10 +1,10 @@
 class_name KartLook extends Node3D
 # вид машины: кузов, колёса, крыло, зверь за рулём, искры и огонь
-const SEAT := {"coffin": Vector3(0, 0.46, 0.10), "tub": Vector3(0, 0.54, 0.10), "chair": Vector3(0, 0.50, 0.08), "bus": Vector3(0, 0.47, 0.10), "van": Vector3(0, 0.47, 0.10), "hunt": Vector3(0, 0.47, 0.10), "ship": Vector3(0, 0.47, 0.10), "clown": Vector3(0, 0.47, 0.10), "melon": Vector3(0, 0.48, 0.10)}
+const SEAT := {"coffin": Vector3(0, 0.46, 0.10), "tub": Vector3(0, 0.54, 0.10), "chair": Vector3(0, 0.50, 0.08), "bus": Vector3(0, 0.525, 0.10), "van": Vector3(0, 0.47, 0.10), "hunt": Vector3(0, 0.47, 0.10), "ship": Vector3(0, 0.47, 0.10), "clown": Vector3(0, 0.47, 0.10), "melon": Vector3(0, 0.48, 0.10)}
 const RIM := {"coffin": Vector3(0, 0.80, -0.30), "tub": Vector3(0, 0.88, -0.32), "chair": Vector3(0, 0.84, -0.34), "bus": Vector3(0, 0.86, -0.32), "van": Vector3(0, 0.88, -0.33), "hunt": Vector3(0, 0.86, -0.34), "ship": Vector3(0, 0.86, -0.32), "clown": Vector3(0, 0.88, -0.32), "melon": Vector3(0, 0.88, -0.34)}
 const R := {"cart": 0.29, "pump": 0.26, "spool": 0.25, "tire": 0.28, "helm": 0.29, "ball": 0.27, "melon": 0.285}
 const HALF := {"cart": 0.10, "pump": 0.13, "spool": 0.13, "tire": 0.085, "helm": 0.08, "ball": 0.20, "melon": 0.09}   # половина толщины колеса
-const WIDE := {"coffin": 0.49, "tub": 0.55, "chair": 0.50, "bus": 0.54, "van": 0.54, "hunt": 0.52, "ship": 0.52, "clown": 0.51, "melon": 0.61}   # полуширина кузова у колёс
+const TURN := 0.24   # наибольший поворот передних колёс
 const SPARKS := [Color(0.35, 1.0, 0.6), Color(1.0, 0.75, 0.2), Color(0.85, 0.35, 1.0)]
 static var _soul: ShaderMaterial
 var parts := [0, 0, 0]
@@ -41,9 +41,9 @@ func dress(p: Array) -> void:
 	car.add_child(rim)
 	var gh := b == "ship"
 	for z in [-0.55, 0.55]:
-		var wx: float = WIDE[b] + HALF[wn] + (0.02 if z > 0 else 0.02 + R[wn] * 0.36)   # спереди запас на поворот
+		var wx: float = KartFit.X[b][wn][0 if z < 0 else 1]   # вплотную к кузову, числа считает tests/kart_fit.gd
 		var ax := Kit.kart("ka_axle"); ax.scale.x = wx; ax.position = Vector3(0, R[wn], z); car.add_child(ax); if gh: _ghost(ax)
-		for x in [-1, 1]: var br := Kit.kart("ka_brk"); br.position = Vector3(x * 0.40, R[wn], z); car.add_child(br); if gh: _ghost(br)
+		for x in [-1, 1]: var br := Kit.kart("ka_brk"); br.position = Vector3(x * minf(0.40, wx - HALF[wn] - 0.06), R[wn], z); car.add_child(br); if gh: _ghost(br)
 		for x in [-1, 1]:
 			var pv := Node3D.new(); pv.position = Vector3(x * wx, R[wn], z); car.add_child(pv); var sp := Node3D.new(); pv.add_child(sp); var m := Kit.kart("kw_" + wn); m.rotation.y = 0.0 if x > 0 else PI; sp.add_child(m); wheels.append(sp); if gh: _ghost(m)
 			if z < 0: _pivots.append(pv)
@@ -76,7 +76,7 @@ func bounce(v: float) -> void: _popv -= v
 func drive(d: float, speed: float, steer: float, drift: int, k: Dictionary) -> void:
 	_w += speed * d / 0.27; for w in wheels: w.rotation.x = -_w
 	var st: float = clampf(steer, -1, 1)
-	for p in _pivots: p.rotation.y = lerp_angle(p.rotation.y, -st * 0.36 if drift == 0 else clampf(drift * 0.3 - st * 0.16, -0.36, 0.36), 1.0 - exp(-14.0 * d))
+	for p in _pivots: p.rotation.y = lerp_angle(p.rotation.y, -st * TURN if drift == 0 else clampf(drift * 0.3 - st * 0.16, -TURN, TURN), 1.0 - exp(-14.0 * d))
 	rim.rotation.z = lerpf(rim.rotation.z, -(st * 1.5 + drift * 0.5), 1.0 - exp(-12.0 * d))
 	# перегрузка: ускорение машины в её осях, водитель на пружине
 	var v: Vector3 = k.get("vel", Vector3.ZERO); var a := (v - _vel) / maxf(d, 0.004); _vel = v; var la := global_basis.inverse() * a if is_inside_tree() else a; var tg := Vector2(clampf(la.x / 26.0 * -1.0, -1.2, 1.2), clampf(la.z / 22.0 * -1.0, -1.2, 1.2)); _gv += ((tg - _g) * 150.0 - _gv * 15.0) * minf(d, 0.03); _g += _gv * minf(d, 0.03); _g = _g.clamp(Vector2(-1.3, -1.3), Vector2(1.3, 1.3))

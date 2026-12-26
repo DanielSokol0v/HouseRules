@@ -272,12 +272,12 @@
 "rough": 1.0
 },
 "bus": {
-"tex": "enamel",
-"scale": 0.5,
+"tex": "carpaint",
+"scale": 0.8,
 "color": "ffb52e",
 "avg": "ff9a3a",
 "rough": 0.22,
-"bump": 0.6,
+"bump": 1.0,
 "age": 0.35
 },
 "lamp": {
@@ -749,21 +749,21 @@
 "bump": 0.3
 },
 "van1": {
-"tex": "enamel",
-"scale": 1.0,
+"tex": "carpaint",
+"scale": 0.8,
 "color": "2f9fc4",
 "avg": "2f9fc4",
 "rough": 0.3,
-"bump": 0.5,
+"bump": 1.0,
 "age": 0.25
 },
 "van2": {
-"tex": "enamel",
-"scale": 1.0,
+"tex": "carpaint",
+"scale": 0.8,
 "color": "a4d63a",
 "avg": "a4d63a",
 "rough": 0.3,
-"bump": 0.5,
+"bump": 1.0,
 "age": 0.25
 },
 "crystal2": {
@@ -799,12 +799,12 @@
 "age": 0.1
 },
 "white": {
-"tex": "enamel",
-"scale": 1.0,
+"tex": "carpaint",
+"scale": 0.8,
 "color": "f4f2ea",
 "avg": "f4f2ea",
 "rough": 0.18,
-"bump": 0.5,
+"bump": 1.0,
 "age": 0.25
 },
 "ship1": {
@@ -871,12 +871,12 @@
 "age": 0.0
 },
 "flesh": {
-"tex": "enamel",
-"scale": 1.0,
+"tex": "pulp",
+"scale": 0.35,
 "color": "f0323f",
 "avg": "f0323f",
 "rough": 0.22,
-"bump": 1.4,
+"bump": 1.2,
 "age": 0.0,
 "melon": 2
 },
@@ -927,12 +927,12 @@
 "age": 0.0
 },
 "fleshf": {
-"tex": "enamel",
-"scale": 1.0,
+"tex": "pulp",
+"scale": 0.35,
 "color": "ee2f3c",
 "avg": "ee2f3c",
 "rough": 0.22,
-"bump": 1.4,
+"bump": 1.2,
 "age": 0.0
 },
 "tombs": {
@@ -951,5 +951,77 @@
 "avg": "1f6a34",
 "rough": 0.22,
 "bump": 0.5
+},
+"face": {
+"tex": "grease",
+"scale": 0.55,
+"color": "f8f0e6",
+"avg": "f8f0e6",
+"rough": 0.42,
+"bump": 1.0,
+"age": 0.12
+},
+"facer": {
+"tex": "grease",
+"scale": 0.4,
+"color": "e0303a",
+"avg": "e0303a",
+"rough": 0.35,
+"bump": 1.0,
+"age": 0.1
+},
+"faceb": {
+"tex": "grease",
+"scale": 0.4,
+"color": "2f78d8",
+"avg": "2f78d8",
+"rough": 0.38,
+"bump": 1.0,
+"age": 0.1
+},
+"tooth": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "f2e2b4",
+"avg": "f2e2b4",
+"rough": 0.16,
+"bump": 1.0,
+"age": 0.2
+},
+"seaty": {
+"tex": "leather",
+"scale": 0.5,
+"color": "e8a82c",
+"avg": "e8a82c",
+"rough": 0.4,
+"bump": 1.0,
+"age": 0.3
+},
+"seato": {
+"tex": "leather",
+"scale": 0.5,
+"color": "e0702a",
+"avg": "e0702a",
+"rough": 0.4,
+"bump": 1.0,
+"age": 0.3
+},
+"seatd": {
+"tex": "leather",
+"scale": 0.5,
+"color": "2a2838",
+"avg": "2a2838",
+"rough": 0.4,
+"bump": 1.0,
+"age": 0.2
+},
+"rubber": {
+"tex": "rubber",
+"scale": 0.5,
+"color": "26242c",
+"avg": "26242c",
+"rough": 0.75,
+"bump": 1.0,
+"age": 0.5
 }
 }
