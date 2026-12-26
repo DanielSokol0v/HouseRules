@@ -3,13 +3,15 @@
 "tex": "wallpaper",
 "scale": 1.5,
 "avg": "58478a",
-"rough": 0.8
+"rough": 0.8,
+"color": "c9bcc4"
 },
 "wallpaper2": {
 "tex": "wallpaper2",
 "scale": 1.5,
 "avg": "3a6c80",
-"rough": 0.8
+"rough": 0.8,
+"color": "c4c4bc"
 },
 "wood": {
 "tex": "wood",
@@ -27,19 +29,22 @@
 "tex": "floorwood",
 "scale": 1.6,
 "avg": "6c4240",
-"rough": 0.4
+"rough": 0.4,
+"color": "c8b4a8"
 },
 "marble": {
 "tex": "marble",
 "scale": 4.0,
 "avg": "7f8488",
-"rough": 0.16
+"rough": 0.12,
+"color": "b0a296"
 },
 "carpet": {
 "tex": "carpet",
 "scale": 1.0,
 "avg": "8c2c3e",
-"rough": 0.95
+"rough": 0.95,
+"color": "d0b0a8"
 },
 "plaster": {
 "tex": "plaster",
@@ -112,7 +117,8 @@
 "color": "f3e6cc",
 "avg": "f3e6cc",
 "rough": 0.35,
-"bump": 1
+"bump": 1,
+"age": 0.6
 },
 "dark": {
 "tex": "enamel",
@@ -271,7 +277,8 @@
 "color": "ffb52e",
 "avg": "ff9a3a",
 "rough": 0.22,
-"bump": 0.6
+"bump": 0.6,
+"age": 0.35
 },
 "lamp": {
 "tex": "enamel",
@@ -285,13 +292,15 @@
 "tex": "marblew",
 "scale": 2.2,
 "avg": "e6ddd0",
-"rough": 0.22
+"rough": 0.18,
+"color": "a99c94"
 },
 "rug": {
 "tex": "rug",
 "scale": 1.0,
 "avg": "40565c",
-"rough": 0.95
+"rough": 0.95,
+"color": "d0c0b8"
 },
 "coir": {
 "tex": "coir",
@@ -380,21 +389,21 @@
 "wallred": {
 "tex": "wallpaper",
 "scale": 1.5,
-"color": "ff6a70",
+"color": "d8565c",
 "avg": "6a2a40",
 "rough": 0.8
 },
 "wallgr": {
 "tex": "wallpaper2",
 "scale": 1.3,
-"color": "c8d8b0",
+"color": "a8b498",
 "avg": "34584a",
 "rough": 0.8
 },
 "seat": {
 "tex": "velvet",
 "scale": 1.0,
-"color": "a02038",
+"color": "8a1c30",
 "avg": "a02038",
 "rough": 0.8
 },
@@ -408,14 +417,14 @@
 "blue": {
 "tex": "velvet",
 "scale": 1.0,
-"color": "3a5ac8",
+"color": "2c4488",
 "avg": "3a5ac8",
 "rough": 0.8
 },
 "yellow": {
 "tex": "velvet",
 "scale": 1.0,
-"color": "e8b030",
+"color": "c89430",
 "avg": "e8b030",
 "rough": 0.8
 },

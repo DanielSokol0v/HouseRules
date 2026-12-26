@@ -21,6 +21,7 @@ static func mat(n: String, mapped := false, baked := true, lm := "") -> Material
 		m.set_shader_parameter("rough", d.get("rough", 0.6))
 		m.set_shader_parameter("metal", d.get("metal", 0.0))
 		m.set_shader_parameter("bump", d.get("bump", 1.0))
+		m.set_shader_parameter("grime", Gfx.noise()); m.set_shader_parameter("age", d.get("age", 1.0))
 		m.set_shader_parameter("mapped", mapped)
 		m.set_shader_parameter("baked", baked)
 		m.set_shader_parameter("over", lm != "")

@@ -9,6 +9,7 @@ var moon: Array[SpotLight3D] = []
 var key: DirectionalLight3D
 var back: DirectionalLight3D
 var fx: HallFx
+var _haze: Array[OmniLight3D] = []
 var _amb := 1.0
 var _probe: ReflectionProbe
 var game_doors := {}   # id -> петля створки
@@ -89,6 +90,12 @@ func _ready() -> void:
 	_probe.max_distance = 60
 	_probe.position.z = 0
 	add_child(_probe)
+	Gfx.air(env, 0.022)
+	_haze.append(Gfx.haze(Vector3(0, 6.2, 2), Color("ffb060"), 5.0, 8.0))
+	for d: Dictionary in info.doors: add_child(Gfx.haze(Vector3(d.pos[0], d.pos[1] + 1.0, d.pos[2]) + Basis(Vector3.UP, d.yaw) * Vector3(0, 0, 0.7), Color(d.color), 1.6, 2.6))
+	for f: Array in info.flames: if absf(f[0]) > 8.0: _haze.append(Gfx.haze(Vector3(f[0] - signf(f[0]) * 0.3, f[1], f[2]), Color("ffa050"), 1.3, 2.4))
+	for f: Array in info.fires: _haze.append(Gfx.haze(Vector3(f[0] + 1.0, 0.8, f[2]), Color("ff8030"), 4.0, 3.5))
+	for h in _haze: add_child(h)
 	mood(0.0)
 	fx = HallFx.new(); fx.hall = self; add_child(fx)
 func spark(f: float) -> void:   # вспышка молнии на персонажах
@@ -98,6 +105,7 @@ func mood(v: float, pw := 1.0) -> void:
 	RenderingServer.global_shader_parameter_set("power", pw)
 	chand.light_color = Color("ffc58a").lerp(Color("b8d4f0"), v)
 	key.light_color = Color("ffd9ac").lerp(Color("cfe0ff"), v); _amb = lerpf(0.75 * pw, 0.85, v); key.light_energy = _amb; back.light_color = Color("ff9a5a").lerp(Color("5affb0"), v); back.light_energy = lerpf(0.7 * pw, 0.9, v)
+	for h in _haze: h.light_color = Color("ffa850").lerp(Color("40ffb0"), v); h.light_energy = lerpf(pw, 0.55, v)
 	chand.light_energy = lerpf(2.6 * pw, 1.7, v)
 	env.fog_light_color = Color("4a3a50").lerp(Color("2a3a80"), v)
 	env.fog_density = lerpf(0.004, 0.012, v)
