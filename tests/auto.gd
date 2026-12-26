@@ -23,7 +23,7 @@ func _ready() -> void:
 		Net.join("127.0.0.1", int(arg("port", "27016")))
 	if has("host"):
 		while Net.players.size() < int(arg("n", "1")): await get_tree().process_frame
-		await get_tree().create_timer(1.0).timeout; shot("room"); print("ROOM ", Net.players.values().map(func(p: Dictionary) -> String: return p.kind)); await get_tree().create_timer(0.2).timeout; Net.start()
+		await get_tree().create_timer(1.0).timeout; shot("room"); print("ROOM ", snappedf(t, 0.1), " ", Net.players.values().map(func(p: Dictionary) -> String: return p.kind)); await get_tree().create_timer(0.2).timeout; Net.start()
 	if has("skip"):
 		while get_parent().intro == null and get_parent().play == null: await get_tree().process_frame
 		await get_tree().create_timer(0.7).timeout
@@ -38,6 +38,7 @@ func _process(d: float) -> void:
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
 		for k in 3: await get_tree().create_timer(1.1).timeout; shot("i_%s_%d" % [last, k])
+	if i and fmod(t, 3.0) < d: print("INTRO ", snappedf(t, 0.1), " ", i.part, " ", i.skip, " ", get_parent()._skips)
 	if p == null or p.me() == null: return
 	th += d; fps.append(d); var m := p.me(); m.bot = true
 	if fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)

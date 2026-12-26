@@ -42,7 +42,7 @@ func _ready() -> void:
 				for z in [k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1]: st.add_index(z)
 		o.mesh = st.commit(); o.material_override = Gfx.mat("web", {"seed": float(c)}); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); c += 1
 	for d: Dictionary in hall.info.doors:   # из-под дверей сочится свет своего цвета
-		var b := Basis(Vector3.UP, d.yaw); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_texture = Gfx.dot(); m.albedo_color = Color(d.color) * Color(1, 1, 1, 0.30)
+		var b := Basis(Vector3.UP, d.yaw); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_texture = Gfx.dot(); m.disable_fog = true; m.albedo_color = Color(d.color) * Color(1, 1, 1, 0.30)
 		var o := _quad(Vector2(2.2, 1.9) * d.big, m, Vector3(d.pos[0], d.pos[1] + 0.035, d.pos[2]) + b * Vector3(0, 0, 0.35), Vector3(-PI / 2, d.yaw, 0)); o.name = "glow_" + d.id
 		if Gfx.high: var g := Gfx.sparks(7, 3.5, Vector3(0.6, 0.1, 0.1) * d.big, Vector3.UP, 0.45, 0.035, Color(d.color) * 2.0); g.position = Vector3(d.pos[0], d.pos[1] + 0.25, d.pos[2]) + b * Vector3(0, 0, 0.28); g.rotation.y = d.yaw; add_child(g)
 func strike(far := 0.6) -> void:   # молния, гром приходит позже

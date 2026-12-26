@@ -1,6 +1,6 @@
 shader_type spatial;
 // огонь: два слоя шума бегут вверх, форма языками, цвет от белого к красному; mood делает его зелёным
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap; uniform float seed = 0.0; uniform float gain = 3.0; global uniform float mood;
 void fragment() {
 	vec2 u = UV; float y = 1.0 - u.y; float n = texture(noise, vec2(u.x * 0.55 + seed, u.y * 0.45 + TIME * 0.62)).r * 0.65 + texture(noise, vec2(u.x * 1.2 - seed, u.y * 0.9 + TIME * 1.05)).r * 0.35;

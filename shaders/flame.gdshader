@@ -1,6 +1,6 @@
 shader_type spatial;
 // язычок свечи: яркая середина, прозрачный край, синеватый низ, дрожит на сквозняке
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
 global uniform float mood; global uniform float power; uniform float gain = 5.0; varying float ph;
 void vertex() { vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; ph = floor(w.x * 3.0) * 1.7 + floor(w.z * 3.0) * 2.3; float hh = clamp(1.0 - UV.y, 0.0, 0.2); float k = hh * hh * 14.0; VERTEX.x += (sin(TIME * 5.0 + ph) + 0.6 * sin(TIME * 13.0 + ph * 2.0)) * 0.012 * k; VERTEX.z += sin(TIME * 6.1 + ph * 1.3) * 0.010 * k; }
 void fragment() {

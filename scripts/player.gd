@@ -182,7 +182,8 @@ func _process(d: float) -> void:
 	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, 0.0); cam.rotation.z = sin(st) * 0.006 * fp
 	torch.sway(d, Vector2(yaw, pitch), st, body.speed)
 	if _dist > 0.45: torch.position = Vector3(0.0, 0.0, -_dist + 0.25)   # со стороны луч идёт от зверя
-	torch._b.visible = lit and near
+	torch._b.visible = lit and near; body.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if body.first_person and not lit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lit and not body.first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	body.mesh.visible = not (body.first_person and lit)
 	_arm.spring_length = _dist
 	cam.fov = lerpf(cam.fov, (80.0 if first else 70.0) + body.speed * 0.8, 1.0 - exp(-8.0 * d))
 @rpc("authority", "call_remote", "unreliable_ordered", 1) func _state(p: Vector3, by: float, lk: Vector2, v: Vector3, air: bool, em: int, li := false) -> void:
