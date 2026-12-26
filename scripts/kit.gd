@@ -8,6 +8,7 @@ static func mat(n: String, mapped := false, baked := true, lm := "") -> Material
 	if _defs.is_empty(): _defs = JSON.parse_string(FileAccess.get_file_as_string("res://art/mats.json"))
 	var d: Dictionary = _defs[n]; var m := ShaderMaterial.new(); var kind: String = d.get("kind", "")
 	if kind == "flame": m.shader = load("res://shaders/flame.gdshader"); m.set_shader_parameter("gain", d.emit)
+	elif kind == "glow": var g := StandardMaterial3D.new(); g.albedo_color = Color.BLACK; g.emission_enabled = true; g.emission = Color(d.color); g.emission_energy_multiplier = d.emit; g.disable_fog = true; g.disable_receive_shadows = true; _m[key] = g; return g
 	elif kind == "glass": m.shader = load("res://shaders/glass.gdshader")
 	elif kind == "lamp": m.shader = load("res://shaders/lamp.gdshader")
 	elif kind == "pane": m.shader = load("res://shaders/pane.gdshader")

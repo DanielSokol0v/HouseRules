@@ -1,0 +1,178 @@
+class_name Kart extends Node3D
+# машина. Свою (и кукол у хозяина) считаем здесь, чужие плавно идут за данными по сети
+const TOP := 23.0
+const SPARK := [0.75, 1.65, 2.8]      # сколько держать занос до искр
+const KICK := [0.7, 1.25, 2.0]
+var key := 1                 # у людей номер игрока, у кукол от 1001
+var kind := "rat"
+var nick := ""
+var parts := [0, 0, 0]
+var mine := false
+var auto := false            # едет сам
+var track: Track
+var race: Node
+# управление
+var gas := 0.0
+var steer := 0.0
+var hop := false             # удерживают прыжок
+var hop_now := false
+# состояние
+var at: Track.Spot
+var yaw := 0.0
+var vel := Vector3.ZERO
+var speed := 0.0
+var lap := 0
+var prog := 0.0              # пройдено с учётом кругов
+var air := 0.0               # сколько в воздухе
+var grounded := true
+var drift := 0
+var charge := 0.0
+var boost := 0.0
+var power := 1.0
+var stun := 0.0
+var star := 0.0
+var small := 0.0
+var ghost := 0.0
+var pull := 0.0              # тянет призрачная рука
+var glide := false
+var trick := 0.0
+var safe := 0.0              # после удара недолго не трогают
+var wisps := 0
+var draft := 0.0
+var lost := 0.0              # упал, несёт рука
+var done := false
+var wrong := 0.0
+var level := 0               # цвет искр
+var turbo := 1.0             # класс заезда
+var s_top := TOP
+var s_acc := 1.0
+var s_wgt := 1.0
+var s_turn := 1.0
+var s_drift := 1.0
+var s_off := 1.0
+var _hopv := 0.0
+var _trick_ready := false
+var _back_s := 0.0
+var _back_x := 0.0
+var _off := false
+var _net := Vector3.ZERO
+var _nvel := Vector3.ZERO
+var _nyaw := 0.0
+var _age := 0.0
+var look: KartLook
+signal landed(v: float)
+signal boosted(k: int)
+signal fell
+signal tricked
+func setup() -> void:
+	var s := Parts.stats(parts); s_top = TOP * (1.0 + (s[0] - 3.0) * 0.035); s_acc = 1.0 + (s[1] - 3.0) * 0.16; s_wgt = 1.0 + (s[2] - 3.0) * 0.16; s_turn = 1.0 + (s[3] - 3.0) * 0.08; s_drift = 1.0 + (s[4] - 3.0) * 0.13; s_off = 1.0 + (s[5] - 3.0) * 0.18
+func put(p: Vector3, y: float) -> void:
+	position = p; yaw = y; vel = Vector3.ZERO; speed = 0.0; at = track.whole(p); _net = p; _nyaw = y; _nvel = Vector3.ZERO; grounded = true; _back_s = at.s; prog = at.s - track.length if at.s > track.length * 0.5 else at.s; lap = 0
+func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
+func give(sec: float, k := 1.0) -> void: boost = maxf(boost, sec); power = maxf(power if boost > 0.05 else 0.0, k)
+func top() -> float:
+	var v := s_top * turbo * (1.0 + wisps * 0.011)
+	if small > 0.0: v *= 0.72
+	if star > 0.0: v *= 1.22
+	return v
+func hurt(kind_: String) -> bool:   # попали; true если подействовало
+	if star > 0.0 or safe > 0.0 or pull > 0.0 or lost > 0.0 or ghost > 0.0: return false
+	stun = {"spin": 1.1, "blast": 1.7, "crush": 2.0}.get(kind_, 1.1); safe = stun + 1.6; drift = 0; charge = 0.0; boost = 0.0; glide = false; level = 0
+	if kind_ != "spin" and grounded: _hopv = 7.0; grounded = false; air = 0.0; vel.y = 7.0
+	vel *= Vector3(0.35, 1.0, 0.35); speed *= 0.35; return true
+func step(d: float) -> void:   # один шаг физики
+	for q in ["boost", "stun", "star", "small", "ghost", "safe", "pull", "trick"]: set(q, maxf(0.0, get(q) - d))
+	if lost > 0.0: _carry(d); return
+	if pull > 0.0: _towed(d); return
+	var st := clampf(steer, -1, 1) if stun <= 0.0 else 0.0; var g := gas if stun <= 0.0 else 0.0; var mx := top()
+	at = track.find(position, at.w, at.s, at, maxf(6.0, vel.length() * d * 3.0)); at = track.fork(at, position); var base := track.bump(at); var off := absf(at.x) > at.hw + 0.3 and grounded
+	_off = off; var f := fwd()
+	if grounded:
+		var flat := f - at.u * f.dot(at.u); flat = flat.normalized(); speed = vel.dot(flat)
+		var want := mx * g if g >= 0.0 else -8.0
+		if boost > 0.0: want = mx * (1.0 + 0.30 * power)
+		elif off and star <= 0.0: want *= clampf(0.52 * s_off, 0.35, 0.92)
+		var ac := 0.0
+		if boost > 0.0: ac = 60.0
+		elif g > 0.0: ac = lerpf(17.0, 4.2, clampf(speed / maxf(mx, 1.0), 0.0, 1.0)) * s_acc
+		elif g < 0.0: ac = 34.0 if speed > 0.5 else 12.0
+		else: ac = 9.0
+		if speed > want: ac = maxf(ac if g < 0.0 else 0.0, 9.0 if not off else 26.0)
+		speed = move_toward(speed, want, ac * d); var grip := 1.0 - exp(-(7.0 if stun <= 0.0 else 1.5) * d)
+		if stun > 0.0: speed = move_toward(speed, 0.0, 14.0 * d)
+		# поворот
+		var u := clampf(absf(speed) / 9.0, 0.0, 1.0); var rate := lerpf(2.3, 1.45, clampf(speed / TOP, 0.0, 1.0)) * s_turn * u * signf(speed if absf(speed) > 0.3 else 1.0)
+		if drift:
+			var q := st * drift; yaw -= drift * (1.05 + 0.72 * q) * s_turn * d * clampf(speed / 14.0, 0.0, 1.15); charge += d * (1.0 + 0.45 * maxf(q, 0.0)) * s_drift
+			var lv := 0
+			for z in 3: if charge > SPARK[z]: lv = z + 1
+			level = lv
+			if not hop or speed < 9.0 or g <= 0.0 and boost <= 0.0:
+				if lv and speed >= 7.0: give(KICK[lv - 1] * (0.8 + 0.2 * s_drift), 0.9 + 0.12 * lv); boosted.emit(lv)
+				drift = 0; charge = 0.0; level = 0
+		else: yaw -= st * rate * d
+		f = fwd(); flat = (f - at.u * f.dot(at.u)).normalized(); var side := flat.cross(at.u); var sv := vel.dot(side); var tgt := -drift * speed * 0.16 if drift else 0.0
+		vel = flat * speed + side * lerpf(sv, tgt, grip)
+		if hop_now and stun <= 0.0 and not track.on_ramp(at): grounded = false; vel += Vector3.UP * 3.6; _hopv = 1.0; air = 0.0; race.fx(self, "hop")
+		elif hop_now and track.on_ramp(at): _trick_ready = true
+	else:
+		air += d; var gr := 20.0
+		if glide:
+			var sink := -2.6 + Parts.FLY[parts[2]] + clampf(-g, 0.0, 1.0) * 1.2; gr = 0.0; vel.y = lerpf(vel.y, sink if g > 0.1 or auto else sink - 1.0, 1.0 - exp(-2.2 * d)); yaw -= st * 1.25 * s_turn * d; var hv := Vector3(vel.x, 0, vel.z); var sp := lerpf(hv.length(), mx * (1.05 if boost <= 0.0 else 1.3), 1.0 - exp(-1.4 * d)); hv = hv.lerp(fwd() * sp, 1.0 - exp(-3.0 * d)); vel.x = hv.x; vel.z = hv.z
+		else:
+			vel.y -= gr * d; yaw -= st * 0.9 * d; var hv := Vector3(vel.x, 0, vel.z); hv = hv.lerp(fwd() * hv.length(), 1.0 - exp(-1.2 * d)); vel.x = hv.x; vel.z = hv.z
+			if at.flag & 2 and air > 0.22 and _hopv <= 0.0 or (at.flag & 2 and at.flag & 1): glide = true; race.fx(self, "wing")
+		if hop_now and air < 0.35 and _hopv <= 0.0 and trick <= 0.0 and stun <= 0.0: _trick_ready = true
+		if _trick_ready and trick <= 0.0 and air > 0.05: _trick_ready = false; trick = 0.7; _hopv = 0.0; set_meta("tr", true); tricked.emit(); race.fx(self, "trick")
+		speed = Vector2(vel.x, vel.z).length()
+	position += vel * d
+	at = track.find(position, at.w, at.s, at, maxf(6.0, vel.length() * d * 3.0)); base = track.bump(at); _walls()
+	var h := at.h - base; var over := at.ground and at.x > -at.wl - 0.5 and at.x < at.wr + 0.5
+	if grounded:
+		if not over: grounded = false; air = 0.0; _hopv = 0.0
+		elif h > 0.30 + maxf(0.0, -vel.y) * d: grounded = false; air = 0.0; _hopv = 0.0; vel.y = maxf(vel.y, vel.y + (2.2 if track.bump(track.spot(at.w, at.s - 2.5)) > 0.0 or base > 0.0 else 0.0))
+		else: position -= at.u * h; vel -= at.u * vel.dot(at.u)
+	elif over and h <= 0.0 and h > -2.5 and vel.dot(at.u) <= 0.5:
+		position -= at.u * h; var v := -vel.dot(at.u); grounded = true; glide = false; vel -= at.u * vel.dot(at.u); landed.emit(v)
+		if has_meta("tr"): remove_meta("tr"); give(0.75, 1.0); boosted.emit(1)
+		_trick_ready = false
+		if hop and absf(st) > 0.25 and speed > 11.0 and stun <= 0.0: drift = int(signf(st)); charge = 0.0
+		_hopv = 0.0; air = 0.0
+	if grounded and not track.on_ramp(at) and absf(at.x) < at.hw and not (at.flag & 3): _back_s = track.along(at); _back_x = clampf(at.x, -at.hw + 2.0, at.hw - 2.0)
+	if at.h < -7.0 or position.y < float(track.info.water) - 0.6 or air > 7.0: _fall()
+	if grounded and track.pad(at) and boost < 0.5: give(1.0, 1.15); boosted.emit(1)
+	_progress(d)
+func _progress(d: float) -> void:
+	var a := track.along(at); var w := fposmod(prog, track.length); var df := fposmod(a - w + track.length * 0.5, track.length) - track.length * 0.5
+	if absf(df) < 60.0: prog += df
+	wrong = wrong + d if fwd().dot(at.t) < -0.3 and absf(speed) > 3.0 and grounded else 0.0
+func _walls() -> void:   # ограда: скользим, теряя скорость при ударе в лоб
+	var w := track.ways[at.w]; var i := at.i; var pad := 0.75
+	for q in 2:
+		var sg := -1.0 if q == 0 else 1.0; var lim := (at.wl if q == 0 else at.wr) - pad
+		if (w.rl[i] if q == 0 else w.rr[i]) and at.x * sg > lim and at.x * sg < lim + 3.0 and at.h < 2.2 and at.h > -1.5:
+			var over := at.x * sg - lim; position -= at.r * sg * over; at.x -= sg * over; var vn := vel.dot(at.r) * sg
+			if vn > 0.0:
+				vel -= at.r * sg * vn * (1.25 if vn > 5.0 else 1.0)
+				if vn > 4.0: vel *= clampf(1.0 - vn * 0.018, 0.6, 1.0); race.fx(self, "bump")
+				if vn > 9.0: drift = 0; charge = 0.0; level = 0
+				var along := at.t * signf(vel.dot(at.t) if absf(vel.dot(at.t)) > 0.5 else fwd().dot(at.t)); yaw = lerp_angle(yaw, atan2(-along.x, -along.z), 0.10)
+func _fall() -> void:
+	lost = 2.2; drift = 0; charge = 0.0; level = 0; boost = 0.0; glide = false; stun = 0.0; wisps = maxi(0, wisps - 3); fell.emit(); remove_meta("tr") if has_meta("tr") else null
+func _carry(d: float) -> void:   # рука дома поднимает и ставит на трассу
+	lost -= d; var o := track.spot(0, _back_s); var to := o.p + o.r * _back_x + Vector3.UP * (0.0 if lost < 0.35 else 3.2); vel = Vector3.ZERO; speed = 0.0; grounded = false
+	position = position.lerp(to, 1.0 - exp(-(5.0 if lost < 1.6 else 1.2) * d)) if position.distance_to(to) < 90.0 else to; yaw = lerp_angle(yaw, atan2(-o.t.x, -o.t.z), 1.0 - exp(-5.0 * d))
+	if lost <= 0.0: lost = 0.0; position = o.p + o.r * _back_x; at = track.spot(0, _back_s, at); at.x = _back_x; grounded = true; safe = 1.5; air = 0.0
+func _towed(d: float) -> void:   # «Рука дома» тащит вперёд сама
+	var sp := s_top * turbo * 1.65; if at.w: at = track.find(position, 0, track.along(at), at, 60.0)
+	var o := track.spot(0, at.s + sp * d); var x := lerpf(at.x, 0.0, 1.0 - exp(-2.0 * d)); var to := o.p + o.r * x + o.u * 0.15; vel = o.t * sp; speed = sp; position = to; yaw = lerp_angle(yaw, atan2(-o.t.x, -o.t.z), 1.0 - exp(-10.0 * d)); at = o; at.x = x; grounded = true; glide = false; _progress(d)
+	if not o.ground: pull = maxf(pull, 0.1)
+	if pull <= 0.05: vel = o.t * s_top * turbo; give(0.4)
+func pack() -> Array: return [float(key), position.x, position.y, position.z, vel.x, vel.y, vel.z, yaw, prog, float((1 if grounded else 0) | (2 if glide else 0) | (4 if boost > 0.0 else 0) | (8 if stun > 0.0 else 0) | (16 if star > 0.0 else 0) | (32 if small > 0.0 else 0) | (64 if ghost > 0.0 else 0) | (128 if pull > 0.0 else 0) | (256 if trick > 0.0 else 0) | (512 if lost > 0.0 else 0) | (1024 if done else 0) | level * 2048 | (drift + 1) * 8192 | wisps * 32768), steer]
+func unpack(a: PackedFloat32Array, o: int) -> void:
+	_net = Vector3(a[o + 1], a[o + 2], a[o + 3]); _nvel = Vector3(a[o + 4], a[o + 5], a[o + 6]); _nyaw = a[o + 7]; prog = a[o + 8]; var f := int(a[o + 9]); grounded = f & 1; glide = f & 2; boost = 0.2 if f & 4 else 0.0; stun = maxf(stun, 0.2) if f & 8 else 0.0; star = 0.3 if f & 16 else 0.0; small = 0.3 if f & 32 else 0.0; ghost = 0.3 if f & 64 else 0.0; pull = 0.3 if f & 128 else 0.0
+	if f & 256 and trick <= 0.0: trick = 0.7
+	lost = 0.3 if f & 512 else 0.0; done = done or f & 1024; level = (f >> 11) & 3; drift = ((f >> 13) & 3) - 1; wisps = f >> 15; steer = a[o + 10]; _age = 0.0
+func follow(d: float) -> void:
+	_age += d; trick = maxf(0.0, trick - d); var go := _nvel * d if _age < 0.6 else Vector3.ZERO; _net += go; position += go; var g := _net - position; position = _net if g.length() > 12.0 else position + g * (1.0 - exp(-10.0 * d))
+	yaw = lerp_angle(yaw, _nyaw, 1.0 - exp(-12.0 * d)); vel = _nvel; speed = vel.dot(fwd()); at = track.find(position, at.w, at.s, at, 14.0); at = track.fork(at, position)

@@ -1,0 +1,166 @@
+"""tracks.py : пять трасс для гонок. Кривая по точкам -> полотно, обочины, ограда, земля, расстановка вещей. Без Blender.
+python tracks.py [имена] [--plan ПАПКА]  ->  art_src/trk_*.bin (сетки) и ../art/trk_*.json (кривая и вещи)"""
+import sys, os, json, struct, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); STEP = 1.5; pi = np.pi
+# точка: (x, z, y, полуширина). Старт в точке 0, едем по порядку. rail: участки без ограды; gap: провалы (от, до) в номерах точек
+T = dict(
+ grave=dict(name='Тихий погост', laps=3, side=4.0, bank=.9, rail=1, terrain=dict(hill=5.0, freq=.021, far=60), pts=[
+    (0, 0, 0, 7), (42, 0, 0, 7), (84, -3, 0, 6.5), (113, -22, 0, 6.5), (112, -52, 1, 6), (86, -70, 3, 6), (74, -96, 6, 6), (92, -124, 9, 6), (70, -150, 11, 6.5), (32, -148, 11, 6.5), (6, -124, 8, 6), (-8, -94, 4, 6), (-38, -84, 2, 6), (-70, -100, 1, 6), (-98, -80, 0, 6), (-90, -48, 0, 6), (-104, -20, 0, 6.5), (-78, 0, 0, 7), (-40, 0, 0, 7)],
+    branch=[dict(a=5.25, b=9.75, pts=[(56, -88, 3.6, 3.6), (36, -112, 6.6, 3.6)], side=.8, tag='crypt')],
+    ramps=[(9.9, 0, 6, 5, 1.0), (2.2, -3.2, 3, 4, .8), (13.3, 2.6, 3, 4, .8)], pads=[(11.2, 0), (15.6, -2), (4.4, 3)], boxes=[2.8, 7.6, 12.4, 16.2]),
+ swamp=dict(name='Ведьмино болото', laps=3, side=3.0, bank=.8, rail=1, terrain=dict(hill=2.2, freq=.03, far=45, water=-1.1), pts=[
+    (0, 0, 0, 6.5), (0, -40, 0, 6.5), (-6, -78, .4, 6), (-34, -100, .6, 6), (-66, -88, .4, 5.5), (-84, -112, .8, 5.5), (-72, -146, 2, 5.5), (-34, -158, 5, 5.5), (4, -150, 9, 6), (36, -140, 11, 6.5), (76, -128, 1.5, 7.5), (106, -110, .6, 7), (120, -78, .4, 6), (98, -56, .4, 5.5), (66, -64, .6, 5.5), (50, -36, .5, 5.5), (72, -6, .4, 5.5), (68, 32, .2, 6), (36, 52, 0, 6.5), (6, 36, 0, 6.5)],
+    gap=[(9.12, 9.62)], glide=[(8.6, 10.2)], deck=[(1.6, 3.2), (12.4, 14.4)], branch=[dict(a=3.3, b=6.2, pts=[(-50, -118, .5, 3.4)], side=0, deck=1, tag='pier')],
+    ramps=[(4.5, 2.4, 3, 4, .8), (17.2, -2.5, 3, 4, .8)], pads=[(8.7, 0), (12.8, 0), (16.3, 2)], boxes=[2.6, 7.3, 11.3, 15.6, 18.6]),
+ kitchen=dict(name='Кухня великана', laps=3, side=3, bank=.7, rail=1, bridge=[(6.9, 11.7), (16.2, 21.8)], bare=[(16.6, 21.4)], pts=[
+    (0, 0, 26, 7), (38, 2, 26, 7), (70, -10, 26, 7), (84, -38, 26, 7), (62, -62, 26, 7), (28, -56, 26, 7), (2, -70, 26, 7), (-30, -66, 27.5, 6.5), (-70, -58, 13, 7), (-104, -44, 13, 6.5), (-112, -10, 13, 6), (-104, 28, 9, 6), (-84, 58, 2, 6.5), (-44, 70, 0, 8), (0, 66, 0, 8), (44, 72, 0, 8), (88, 62, 1, 7.5), (126, 40, 6, 6.5), (138, 12, 10.5, 6.5), (126, -12, 15.5, 6.5), (108, 2, 20.5, 6.5), (104, 26, 25, 6.5), (80, 38, 26, 6.5), (36, 34, 26, 6.5), (-22, 32, 26, 6.5), (-52, 27, 26, 6.5), (-62, 13, 26, 6.5), (-52, 0, 26, 6.5), (-28, -1, 26, 7)],
+    gap=[(7.16, 7.62)], glide=[(6.7, 8.2)], ramps=[(13.8, 0, 4, 4, .9), (4.4, -3, 3.5, 4, .8)], pads=[(6.6, 0), (11.4, 0), (15.8, 0), (18.6, 0), (22.6, 0)], boxes=[2.4, 5.5, 9.4, 14.5, 23.5]),
+ carnival=dict(name='Карнавал Хохотуна', laps=3, side=2.2, bank=1.0, rail=1, terrain=dict(hill=1.2, freq=.02, far=70), pts=[
+    (0, 0, 0, 7.5), (48, 0, 0, 7.5), (92, -4, 0, 7), (116, -30, 0, 7), (102, -62, 0, 6.5), (66, -70, 0, 6.5), (30, -74, 0, 7), (-6, -78, 0, 7), (-44, -92, 0, 6.5), (-62, -122, 1.5, 6.5), (-36, -150, 4, 6.5), (4, -148, 7, 6.5), (34, -122, 8.8, 6.5), (36, -84, 9, 6.5), (30, -42, 7.6, 6.5), (4, -28, 4.5, 6.5), (-32, -34, 1.5, 6.5), (-68, -50, 0, 6.5), (-100, -40, 0, 6.5), (-104, -10, 0, 7), (-76, 2, 0, 7.5), (-38, 0, 0, 7.5)],
+    bridge=[(11.7, 14.9)], ramps=[(6.4, 0, 6, 5, 1.1), (20.4, -3, 3.5, 4, .8), (1.5, 3.5, 3.5, 4, .8)], pads=[(10.4, 0), (14.6, 0), (4.6, 2)], boxes=[2.5, 5.4, 9.2, 13.2, 18.1]),
+ moon=dict(name='Лунная дорога', laps=3, side=0, bank=1.1, rail=0, pts=[
+    (0, 0, 40, 7.5), (46, 0, 40, 7.5), (92, -8, 42, 7), (122, -36, 45, 7), (112, -74, 48, 6.5), (74, -88, 50, 6.5), (40, -70, 51, 6.5), (6, -78, 52, 6.5), (-20, -104, 54, 6.5), (-58, -106, 57, 7), (-96, -100, 59, 7), (-136, -76, 43, 8), (-150, -40, 41, 7), (-128, -10, 39, 6.5), (-96, -22, 37, 6.5), (-70, -50, 35, 6.5), (-34, -40, 34, 6.5), (-22, -4, 33.5, 6.5), (-34, 34, 33.5, 6.5), (-68, 46, 35, 6.5), (-98, 42, 36.5, 6.5), (-114, 24, 38, 6.5), (-102, 5, 39.2, 7), (-74, 0, 40, 7.5), (-38, 0, 40, 7.5)],
+    gap=[(10.14, 10.66)], glide=[(9.7, 11.2)], railed=[(3.2, 5.2), (12.4, 14.2), (18.4, 21.2)], ramps=[(6.6, 0, 5, 4, .9), (16.6, 0, 5, 4, .9)], pads=[(2.2, 0), (9.6, 0), (15.4, 0), (23.4, 0)], boxes=[1.7, 5.6, 8.6, 14.6, 18.6]))
+def spline(P, closed, n=60):   # центростремительный Кэтмелл-Ром по всем столбцам
+    P = np.array(P, float); m = len(P); out = []; own = []
+    Q = lambda i: P[i % m] if closed else P[min(max(i, 0), m - 1)] + (0 if 0 <= i < m else (P[0] - P[1] if i < 0 else P[-1] - P[-2]))
+    for i in range(m if closed else m - 1):
+        p = [Q(i + k) for k in (-1, 0, 1, 2)]; t = [0]
+        for a, b in zip(p[:-1], p[1:]): t.append(t[-1] + max(np.linalg.norm((b - a)[:3]), 1e-6) ** .5)
+        u = np.linspace(t[1], t[2], n, endpoint=False)[:, None]; L = lambda a, b, ta, tb: (tb - u) / (tb - ta) * a + (u - ta) / (tb - ta) * b
+        A = [L(p[k], p[k + 1], t[k], t[k + 1]) for k in range(3)]; B = [L(A[0], A[1], t[0], t[2]), L(A[1], A[2], t[1], t[3])]; out.append(L(B[0], B[1], t[1], t[2])); own.append(i + np.arange(n) / n)
+    if not closed: out.append(P[-1:]); own.append([m - 1.])
+    return np.concatenate(out), np.concatenate(own)
+def smooth(x, k, closed):
+    w = np.hanning(2 * k + 3)[1:-1]; w /= w.sum(); q = np.concatenate([x[-k:], x, x[:k]]) if closed else np.concatenate([np.repeat(x[:1], k, 0), x, np.repeat(x[-1:], k, 0)])
+    return np.convolve(q, w, 'valid') if x.ndim == 1 else np.stack([np.convolve(q[:, i], w, 'valid') for i in range(x.shape[1])], 1)
+class Path:
+    def __init__(s, C, own, closed, side, bank):
+        d = np.linalg.norm(np.diff(np.r_[C, C[:1]] if closed else C, axis=0)[:, :3], axis=1); L = np.r_[0, np.cumsum(d)]; s.L = L[-1]; n = int(round(s.L / STEP)); at = np.arange(n + (not closed)) * s.L / n; X = np.r_[C, C[:1]] if closed else C; o = np.r_[own, own[-1] + (own[1] - own[0])] if closed else own
+        F = np.stack([np.interp(at, L, X[:, i]) for i in range(X.shape[1])], 1); s.u = np.interp(at, L, o); s.n = len(F); s.closed = closed; s.ds = s.L / n; F[:, :3] = smooth(F[:, :3], 3, closed) if closed else F[:, :3]; s.P = F[:, :3]; s.hw = F[:, 3]
+        g = lambda x: (np.roll(x, -1, 0) - np.roll(x, 1, 0)) / (2 * s.ds) if closed else np.gradient(x, s.ds, axis=0)
+        t = g(s.P); s.T = t / np.linalg.norm(t, axis=1, keepdims=True); h = np.unwrap(np.arctan2(s.T[:, 0], -s.T[:, 2])) if not closed else None
+        a = np.arctan2(s.T[:, 0], -s.T[:, 2]); da = (np.roll(a, -1) - np.roll(a, 1) + pi) % (2 * pi) - pi; s.k = smooth(da / (2 * s.ds), 4, closed)   # кривизна, + вправо
+        if not closed: s.k[:3] = s.k[-3:] = 0
+        s.b = smooth(np.clip(s.k * 7 * bank, -.30, .30), 8, closed)
+        if not closed: s.b *= np.clip(np.minimum(np.arange(s.n), np.arange(s.n)[::-1]) / 8, 0, 1)
+        up = np.array([0, 1., 0]); r = np.cross(s.T, up); r /= np.linalg.norm(r, axis=1, keepdims=True); u = np.cross(r, s.T); s.R = r * np.cos(s.b)[:, None] - u * np.sin(s.b)[:, None]; s.U = np.cross(s.R, s.T)
+        rad = 1 / np.maximum(np.abs(s.k), 1e-4); s.w = [None, None]
+        for q, sg in ((0, -1), (1, 1)): lim = np.where(np.sign(s.k) == sg, rad - 2.0, 99); s.w[q] = smooth(np.clip(np.minimum(s.hw + side, lim), s.hw, None), 4, closed); s.w[q] = np.maximum(s.w[q], s.hw)
+    def at(s, u): return int(np.argmin(np.abs(s.u - u)))
+    def mask(s, rs): m = np.zeros(s.n, bool); [m.__ior__((s.u >= a) & (s.u <= b)) for a, b in rs]; return m
+class Mesh:
+    def __init__(s): s.p = {}
+    def add(s, mat, V, UV, F, N=None):   # F: треугольники, лицо по правилу правой руки
+        V, UV, F = np.asarray(V, float).reshape(-1, 3), np.asarray(UV, float).reshape(-1, 2), np.asarray(F, int).reshape(-1, 3)
+        if N is None: fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V); [np.add.at(N, F[:, i], fn) for i in range(3)]; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
+        q = s.p.setdefault(mat, [[], [], [], [], 0]); q[0].append(V); q[1].append(N); q[2].append(UV); q[3].append(F + q[4]); q[4] += len(V)
+    def strip(s, mat, A, UV, closed, skip=None, flip=False):   # A[n, k, 3]: ряды точек поперёк
+        n, k = A.shape[:2]; f = []
+        if closed: A = np.r_[A, A[:1]]; e = UV[-1:] * [1, 1]; e[..., 1] += UV[1, 0, 1] - UV[0, 0, 1]; UV = np.r_[UV, e]
+        for i in range(n if closed else n - 1):
+            if skip is not None and (skip[i] or skip[(i + 1) % n]): continue
+            for j in range(k - 1): a, b, c, d = i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j; f += [(a, b, c), (a, c, d)] if not flip else [(a, c, b), (a, d, c)]
+        if f: s.add(mat, A, UV, f)
+    def write(s, name):
+        with open(f'{HERE}/{name}.bin', 'wb') as f:
+            f.write(struct.pack('<i', len(s.p))); tr = 0
+            for m, (V, N, U, F, _) in s.p.items():
+                V, N, U, F = (np.concatenate(x) for x in (V, N, U, F)); K = np.unique(F); mp = np.full(len(V), -1); mp[K] = np.arange(len(K)); V, N, U, F = V[K], N[K], U[K], mp[F][:, ::-1]; tr += len(F); f.write(struct.pack('<48sii', f't|{m}'.encode(), len(V), len(F))); z = np.zeros((len(V), 2), '<f4')
+                for x in (V, N, U): f.write(np.ascontiguousarray(x).astype('<f4').tobytes())
+                f.write(z.tobytes()); f.write(np.zeros((len(V), 4), '<f2').tobytes()); f.write(np.zeros((len(V), 4), '<f2').tobytes()); f.write(np.ascontiguousarray(F).astype('<i4').tobytes())
+            print(name, 'треугольников', tr)
+def noise(x, z, f, seed):   # гладкий шум суммой волн
+    r = np.random.default_rng(seed); h = 0
+    for i in range(7): a = r.uniform(0, 2 * pi); q = f * 1.35 ** i; h = h + np.sin((x * np.cos(a) + z * np.sin(a)) * q * 2 + r.uniform(0, 6)) / (1 + i * .7)
+    return h / 2.6
+def scatter(tr, near, items, seed=3):
+    r = np.random.default_rng(seed); out = {}; used = []; box = tr['box']
+    for m, cnt, d0, d1, s0, s1, rad, *opt in items:
+        k = 0; L = out.setdefault(m, [])
+        for _ in range(cnt * 40):
+            if k >= cnt: break
+            x, z = r.uniform(box[0], box[1]), r.uniform(box[2], box[3]); s = r.uniform(s0, s1); d, _, face = near(x, z)
+            if d < d0 + rad * s or d > d1 or any((x - a) ** 2 + (z - b) ** 2 < (rad * s + c) ** 2 * .7 for a, b, c in used): continue
+            y = tr['ground'](x, z)
+            if y is None or ('dry' in opt and y < tr.get('water', -99) + .1) or ('wet' in opt and y > tr['water'] - .1): continue
+            used.append((x, z, rad * s)); L.append([round(x, 2), round((tr['water'] if 'wet' in opt else y) - .05, 2), round(z, 2), round(face if 'face' in opt else r.uniform(0, 2 * pi), 2), round(s, 2)]); k += 1
+    return out
+def make(n):
+    D = T[n]; C, own = spline(np.array(D['pts'], float)[:, [0, 2, 1, 3]], True); main = Path(C, own, True, D['side'], D['bank']); paths = [main]; meta = []
+    for b in D.get('branch', []):
+        ia, ib = main.at(b['a']), main.at(b['b']); k = 9
+        P0, P1 = main.P[ia], main.P[ib]; e0, e1 = main.P[ia] + main.T[ia] * k, main.P[ib] - main.T[ib] * k; w = b['pts'][0][3]
+        q = np.array(b['pts'], float)[:, [0, 2, 1, 3]]; Cb, ob = spline(np.r_[[[*P0, w]], [[*e0, w]], q, [[*e1, w]], [[*P1, w]]], False); p = Path(Cb, ob, False, b.get('side', 0), D['bank']); p.b *= 0; paths.append(p); meta.append((ia, ib, b))
+    for p in paths[1:]:   # у развилки полотно лежит на высоте главного
+        for i in range(p.n):
+            j = int(np.argmin(((main.P - p.P[i])[:, [0, 2]] ** 2).sum(1))); dd = np.linalg.norm((main.P[j] - p.P[i])[[0, 2]]); w = np.clip((main.hw[j] + 6 - dd) / 6, 0, 1); x = (p.P[i] - main.P[j]) @ np.cross(main.T[j], [0, 1, 0]); p.P[i, 1] = p.P[i, 1] * (1 - w) + (main.P[j, 1] - np.sin(main.b[j]) * x) * w - .02 * (w > 0)
+    M = Mesh(); J = []; gaps = main.mask(D.get('gap', [])); glide = main.mask(D.get('glide', [])); deck = main.mask(D.get('deck', [])); bridge = main.mask(D.get('bridge', [])) | gaps
+    for pi_, p in enumerate(paths):
+        ow = [p.w[0].copy(), p.w[1].copy()]; dk = deck if pi_ == 0 else np.full(p.n, bool(meta[pi_ - 1][2].get('deck'))); br = bridge if pi_ == 0 else np.zeros(p.n, bool); gp = gaps if pi_ == 0 else np.zeros(p.n, bool)
+        flat = smooth((dk | br).astype(float), 3, p.closed)
+        for q in (0, 1): ow[q] = p.hw + (ow[q] - p.hw) * (1 - np.clip(flat * 1.5, 0, 1))
+        opn = [np.zeros(p.n, bool), np.zeros(p.n, bool)]; inside = np.zeros(p.n, bool)
+        for o in paths:
+            if o is p: continue
+            for i in range(p.n):
+                for q, sg in ((0, -1), (1, 1)):
+                    e = p.P[i] + p.R[i] * sg * ow[q][i]; j = int(np.argmin(((o.P - e) ** 2).sum(1))); v = e - o.P[j]
+                    if abs(v[1]) < 2 and abs(v @ o.R[j]) < o.hw[j] + (1.5 if pi_ == 0 else ow[q][i] * 0 + .2) and abs(v @ o.T[j]) < 3: opn[q][i] = True
+                if pi_: j = int(np.argmin(((o.P - p.P[i]) ** 2).sum(1))); inside[i] |= np.linalg.norm(p.P[i] - o.P[j]) < o.hw[j] - p.hw[i] + .3
+        for q in (0, 1): opn[q] = np.convolve(np.r_[opn[q][-2:], opn[q], opn[q][:2]] if p.closed else np.pad(opn[q], 2), np.ones(5), 'valid') > 0
+        rl = np.full(p.n, bool(D['rail']) or pi_ > 0) | (main.mask(D.get('railed', [])) if pi_ == 0 else False); rails = [rl & ~gp & ~opn[0], rl & ~gp & ~opn[1]]
+        if pi_ == 0 and 'bare' in D: b_ = main.mask(D['bare']); rails = [x & ~b_ for x in rails]
+        s = np.arange(p.n) * p.ds; up = p.U; pt = lambda x, h=0.: p.P + p.R * np.broadcast_to(x, p.n)[:, None] + up * np.broadcast_to(h, p.n)[:, None]; row = lambda xs, hs=None: np.stack([pt(x, 0 if hs is None else hs[i]) for i, x in enumerate(xs)], 1)
+        xs = [p.hw * k for k in np.linspace(-1, 1, 9)]; uv = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.linspace(-1, 1, 9)], 1); M.strip('road_deck', row(xs), uv, p.closed, gp | ~dk); M.strip('road', row(xs), uv, p.closed, gp | (dk & np.roll(dk, 1) & np.roll(dk, -1)) | (inside & np.roll(inside, 1) & np.roll(inside, -1)))
+        for q, sg in ((0, -1), (1, 1)):   # обочина, бордюр, торец моста
+            f = [p.hw, p.hw + (ow[q] - p.hw) * .5, ow[q]]; hs = [-.0, -.06 + .05 * np.sin(s * .7), -.03]; A = row([sg * x for x in f], hs); no = gp | (ow[q] - p.hw < .15); U = np.stack([np.stack([x * sg / 4, s / 4], 1) for x in f], 1); M.strip('side', A, U, p.closed, no, flip=sg < 0)
+            c = [p.hw - .42, p.hw - .36, p.hw + .04, p.hw + .10]; A = row([sg * x for x in c], [0, .05, .05, -.02]); U = np.stack([np.stack([np.full(p.n, k / 3), s], 1) for k in range(4)], 1); M.strip('curb', A, U, p.closed, gp | inside | opn[q], flip=sg < 0)
+            hang = br | dk | (n == 'moon'); e = ow[q]; th = 1.0; A = row([sg * e, sg * (e + .25), sg * (e + .25), sg * (e - .6)], [0, -.1, -th, -th - .5]); U = np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0, .15, .6, 1.)], 1); M.strip('edge', A, U, p.closed, gp | ~hang | inside, flip=sg < 0)
+            r = np.array([(0, 0), (0, .55), (.10, .72), (.34, .72), (.42, .55), (.42, -.3)]); A = np.stack([pt(sg * (e + .1 + a), b) for a, b in r], 1); U = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]], 1); M.strip('rail', A, U, p.closed, ~rails[q], flip=sg < 0)
+        hang = br | dk | (n == 'moon'); A = np.stack([pt(-(ow[0] - .6), -1.5), pt(ow[1] - .6, -1.5)], 1); M.strip('edge', A, np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0., 4.)], 1), p.closed, gp | ~hang | inside, flip=True)
+        R3 = lambda a, k=3: np.round(np.asarray(a, float), k).ravel().tolist(); f = gp * 1 + (glide if pi_ == 0 else 0) * 2 + dk * 4 + br * 8
+        J.append(dict(n=p.n, ds=p.ds, len=p.L, closed=p.closed, P=R3(p.P), T=R3(p.T, 4), R=R3(p.R, 4), k=R3(p.k, 4), hw=R3(p.hw, 2), wl=R3(ow[0], 2), wr=R3(ow[1], 2), rl=[int(x) for x in rails[0]], rr=[int(x) for x in rails[1]], f=[int(x) for x in f], a=(0 if pi_ == 0 else meta[pi_ - 1][0]) * main.ds, b=(0 if pi_ == 0 else meta[pi_ - 1][1]) * main.ds, tag='' if pi_ == 0 else meta[pi_ - 1][2]['tag'])); p.ow = ow; p.br = br; p.gp = gp; p.dk = dk
+    S = lambda u: float(main.at(u % len(D['pts'])) * main.ds)
+    AP = np.concatenate([p.P for p in paths]); AW = np.concatenate([np.maximum(*p.ow) for p in paths]); AB = np.concatenate([p.br | p.gp for p in paths]); AR = np.concatenate([p.R for p in paths]); X, Z = AP[:, 0], AP[:, 2]; m = D.get('terrain', {}).get('far', 60); tr = dict(box=(X.min() - m, X.max() + m, Z.min() - m, Z.max() + m))
+    def near(x, z): d = np.hypot(X - x, Z - z); i = int(np.argmin(d - AW)); return d[i] - AW[i], i, float(np.arctan2(X[i] - x, Z[i] - z))
+    if 'terrain' in D:
+        t = D['terrain']; low = ~AB; dkm = np.concatenate([p.dk for p in paths]); water = t.get('water', -99.); tr['water'] = water
+        def height(x, z):
+            x, z = np.atleast_1d(x).astype(float), np.atleast_1d(z).astype(float); d = np.hypot(x[:, None] - X[None], z[:, None] - Z[None]) - AW[None]; dl = np.maximum(d[:, low & ~dkm], .3); w = dl ** -3.; base = (w * AP[low & ~dkm, 1]).sum(1) / w.sum(1); dm = dl.min(1); away = np.clip((dm - 1) / 22, 0, 1) ** 1.5
+            h = base + away * (t['hill'] * (noise(x, z, t['freq'], 5) + .55) * (1 + 1.4 * np.clip((dm - 25) / 40, 0, 1))) + np.clip(dm / 4, 0, 1) * .18 * noise(x, z, .3, 9)
+            if water > -50: h = base * np.exp(-dm / 9) + (1 - np.exp(-dm / 7)) * (water + .1 + t['hill'] * noise(x, z, t['freq'], 5)); h = np.where(dm > 30, h + (dm - 30) * .12, h)
+            env = (np.where(AB | dkm, AP[:, 1] - 2.2, AP[:, 1] - .10)[None] + .55 * np.maximum(d - .3, 0)).min(1); return np.minimum(h, env)
+        g = 3.0; gx = np.arange(tr['box'][0], tr['box'][1] + g, g); gz = np.arange(tr['box'][2], tr['box'][3] + g, g); XX, ZZ = np.meshgrid(gx, gz); H = np.concatenate([height(a, b) for a, b in zip(np.array_split(XX.ravel(), 12), np.array_split(ZZ.ravel(), 12))]).reshape(XX.shape); nx, nz = len(gx), len(gz)
+        i = np.arange(nx * nz).reshape(nz, nx); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); M.add('land', np.stack([XX, H, ZZ], -1), np.stack([XX, ZZ], -1) / 4, np.r_[np.stack([a, d, c], 1), np.stack([a, c, b], 1)])
+        tr['ground'] = lambda x, z: float(height(x, z)[0])
+    else: tr['ground'] = lambda x, z: 0.
+    import tracks_deco; deco = tracks_deco.place(n, tr, near, lambda it, seed=3: scatter(tr, near, it, seed), main, paths, S)
+    boxes = []
+    for u in D['boxes']:
+        i = main.at(u); k = 5 if main.hw[i] > 6.2 else 4; boxes += [[round(i * main.ds, 1), round(float(x), 2)] for x in np.linspace(-1, 1, k) * (main.hw[i] - 1.6)]
+    wis = []; r = np.random.default_rng(11); u = 1.2; bs = [S(q) for q in D['boxes']]
+    while u < len(D['pts']) - .4:
+        i = main.at(u); s0 = i * main.ds
+        if not any(abs(s0 - q) < 12 for q in bs) and not gaps[max(0, i - 8):i + 16].any(): x0 = r.uniform(-.55, .55) * main.hw[i]; wis += [[round(s0 + k * 3., 1), round(float(np.clip(x0 - main.k[(i + k * 2) % main.n] * 25, -main.hw[i] + 1.2, main.hw[i] - 1.2)), 2)] for k in range(3)]
+        u += r.uniform(.8, 1.25)
+    out = dict(id=n, name=D['name'], laps=D['laps'], paths=J, ramps=[[round(S(a), 1), b, c, d, e] for a, b, c, d, e in D['ramps']], pads=[[round(S(a), 1), b] for a, b in D['pads']], boxes=boxes, wisps=wis, deco=deco, water=tr.get('water', -99), box=[float(q) for q in tr['box']])
+    json.dump(out, open(f'{HERE}/../art/trk_{n}.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); M.write('trk_' + n)
+    rad = 1 / np.abs(main.k).max(); sl = np.degrees(np.arcsin(np.abs(main.T[:, 1]))).max(); cross = [(round(main.u[i], 1), round(main.u[j], 1)) for i in range(0, main.n, 4) for j in range(i + 30, main.n - 30, 4) if np.hypot(*(main.P[i] - main.P[j])[[0, 2]]) < main.ow[0][i] + main.ow[1][j] + 2 and abs(main.P[i, 1] - main.P[j, 1]) < 6]
+    print(f"{n}: длина {main.L:.0f} м, самый крутой поворот {rad:.1f} м (точка {main.u[np.abs(main.k).argmax()]:.1f}), уклон до {sl:.0f} град, провал {gaps.sum() * main.ds:.0f} м, касания {cross[:4]}")
+    if '--plan' in sys.argv: plan(n, paths, out, sys.argv[sys.argv.index('--plan') + 1])
+def plan(n, paths, o, d):
+    from PIL import Image, ImageDraw
+    b = o['box']; k = 640 / max(b[1] - b[0], b[3] - b[2]); im = Image.new('RGB', (640, 640), '#223'); g = ImageDraw.Draw(im); f = lambda x, z: ((x - b[0]) * k, (z - b[2]) * k)
+    for m, L in o['deco'].items():
+        for q in L: x, y = f(q[0], q[2]); g.ellipse([x - 2, y - 2, x + 2, y + 2], fill='#495')
+    for p in paths:
+        for i in np.argsort(p.P[:, 1]):
+            if p.gp[i]: continue
+            c = int(np.clip(110 + p.P[i, 1] * 2.2, 60, 250)); e = [p.P[i] - p.R[i] * p.hw[i], p.P[i] + p.R[i] * p.hw[i]]; g.line([f(e[0][0], e[0][2]), f(e[1][0], e[1][2])], fill=(c, c, 120), width=4)
+    p = paths[0]
+    for u in range(len(T[n]['pts'])): i = p.at(u); g.text(f(p.P[i, 0], p.P[i, 2]), str(u), fill='yellow')
+    im.save(f'{d}/{n}.png')
+if __name__ == '__main__':
+    sys.path.insert(0, HERE)
+    for n in [a for a in sys.argv[1:] if a in T] or T: make(n)

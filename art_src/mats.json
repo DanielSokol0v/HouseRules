@@ -444,5 +444,299 @@
 "avg": "30406a",
 "rough": 0.08,
 "bump": 0.1
+},
+"enam": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "f4f1ea",
+"avg": "f4f1ea",
+"rough": 0.14,
+"age": 0.15,
+"bump": 0.4
+},
+"coffin": {
+"tex": "woodlight",
+"scale": 1.0,
+"color": "5a3a78",
+"avg": "5a3a78",
+"rough": 0.35,
+"age": 0.35
+},
+"velvetp": {
+"tex": "velvet",
+"scale": 1.0,
+"color": "8a3fb0",
+"avg": "8a3fb0",
+"rough": 0.85,
+"age": 0.35
+},
+"velvetr": {
+"tex": "velvet",
+"scale": 1.0,
+"color": "b8283c",
+"avg": "b8283c",
+"rough": 0.85,
+"age": 0.35
+},
+"pumpkin": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "ff8a24",
+"avg": "ff8a24",
+"rough": 0.5,
+"age": 0.35,
+"bump": 0.6
+},
+"stem": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "5f7a34",
+"avg": "5f7a34",
+"rough": 0.8,
+"age": 0.35
+},
+"bone": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "efe4c8",
+"avg": "efe4c8",
+"rough": 0.6,
+"age": 0.35
+},
+"batc": {
+"tex": "velvet",
+"scale": 1.0,
+"color": "4a3a6a",
+"avg": "4a3a6a",
+"rough": 0.7,
+"age": 0.35
+},
+"sheet": {
+"tex": "fabric",
+"scale": 1.0,
+"color": "eef2ff",
+"avg": "eef2ff",
+"rough": 0.9,
+"age": 0.35
+},
+"black": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "16141f",
+"avg": "16141f",
+"rough": 0.12,
+"age": 0.1,
+"bump": 0.3
+},
+"ivory": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "f8f2e0",
+"avg": "f8f2e0",
+"rough": 0.25,
+"age": 0.1
+},
+"thread": {
+"tex": "velvet",
+"scale": 1.0,
+"color": "2fa5b8",
+"avg": "2fa5b8",
+"rough": 0.9,
+"age": 0.35
+},
+"cred": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "d8323a",
+"avg": "d8323a",
+"rough": 0.4,
+"age": 0.35
+},
+"ccream": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "f6e8cc",
+"avg": "f6e8cc",
+"rough": 0.45,
+"age": 0.35
+},
+"cblue": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "2f6fd0",
+"avg": "2f6fd0",
+"rough": 0.4,
+"age": 0.35
+},
+"cyel": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "ffc83a",
+"avg": "ffc83a",
+"rough": 0.4,
+"age": 0.35
+},
+"cgreen": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "38a85a",
+"avg": "38a85a",
+"rough": 0.4,
+"age": 0.35
+},
+"cpink": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "ff6aa8",
+"avg": "ff6aa8",
+"rough": 0.4,
+"age": 0.35
+},
+"grey": {
+"tex": "stone",
+"scale": 1.6,
+"color": "8f93a8",
+"avg": "8f93a8",
+"rough": 0.85,
+"age": 0.35
+},
+"moss": {
+"tex": "ground",
+"scale": 2.0,
+"color": "6f9a4a",
+"avg": "6f9a4a",
+"rough": 1.0,
+"age": 0.35
+},
+"mush": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "c8406a",
+"avg": "c8406a",
+"rough": 0.4,
+"age": 0.35
+},
+"cheese": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "ffc648",
+"avg": "ffc648",
+"rough": 0.45,
+"age": 0.35
+},
+"dough": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "d8a05a",
+"avg": "d8a05a",
+"rough": 0.85,
+"age": 0.35
+},
+"choc": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "5a3222",
+"avg": "5a3222",
+"rough": 0.5,
+"age": 0.35
+},
+"tin": {
+"tex": "metal",
+"scale": 1.0,
+"color": "c8d0e0",
+"avg": "c8d0e0",
+"rough": 0.22,
+"age": 0.35,
+"metal": 0.85
+},
+"china": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "f2f4fa",
+"avg": "f2f4fa",
+"rough": 0.1,
+"age": 0.1,
+"bump": 0.3
+},
+"sky1": {
+"tex": "stone",
+"scale": 2.0,
+"color": "6a5ac8",
+"avg": "6a5ac8",
+"rough": 0.8,
+"age": 0.35
+},
+"cloudm": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "c8c4ee",
+"avg": "c8c4ee",
+"rough": 1.0,
+"age": 0,
+"bump": 0
+},
+"gwarm": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "ffb84a",
+"avg": "ffb84a",
+"kind": "glow",
+"emit": 3.0
+},
+"ggreen": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "5dff95",
+"avg": "5dff95",
+"kind": "glow",
+"emit": 2.4
+},
+"gblue": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "6ab8ff",
+"avg": "6ab8ff",
+"kind": "glow",
+"emit": 2.4
+},
+"gpink": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "ff5ab0",
+"avg": "ff5ab0",
+"kind": "glow",
+"emit": 2.4
+},
+"gred": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "ff4a3a",
+"avg": "ff4a3a",
+"kind": "glow",
+"emit": 2.4
+},
+"gwhite": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "fff4d8",
+"avg": "fff4d8",
+"kind": "glow",
+"emit": 2.6
+},
+"gviolet": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "b06aff",
+"avg": "b06aff",
+"kind": "glow",
+"emit": 2.4
+},
+"gmoon": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "fff0c0",
+"avg": "fff0c0",
+"kind": "glow",
+"emit": 1.3
 }
 }
