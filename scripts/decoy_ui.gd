@@ -110,7 +110,8 @@ func _over() -> void:
 	for id: int in r.roles:
 		var w := _who(id); var b := PanelContainer.new(); b.add_theme_stylebox_override("panel", UI.box(Color("5a1824") if r.roles[id] else Color("1c2c2a"), 12, 2, Color("ff5a62") if r.roles[id] else Color("3a6a54"), 6)); b.custom_minimum_size.x = 188; g.add_child(b); var h := HBoxContainer.new(); b.add_child(h); h.add_child(Face.make(w[1], 70)); var q := VBoxContainer.new(); q.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(q); var n := UI.label(w[0], 16, Color.WHITE, 750); n.clip_text = true; n.custom_minimum_size.x = 96; q.add_child(n); q.add_child(UI.label("подменыш" if r.roles[id] else "заданий: %d" % r.done.get(id, 0), 13, Color(1, 1, 1, 0.7), 600))
 	_line(v, "Изгнано: %d     Время: %d:%02d" % [r.exiled, r.time / 60, r.time % 60], 17, Color("d8d0ff")); var e := HBoxContainer.new(); e.add_theme_constant_override("separation", 10); v.add_child(e)
-	if Net.is_host(): for q: Array in [["Ещё раз", func() -> void: panel = true; d.opening_again(), Color("2c9a58")], ["В холл", func() -> void: d.play.move_all("hall"), Color("4a4460")]]: var b := UI.button(q[0], q[1], q[2], 21); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e.add_child(b)
+	if Net.is_host():
+		for q: Array in [["Ещё раз", func() -> void: panel = true; d.opening_again(), Color("2c9a58")], ["В холл", func() -> void: d.play.move_all("hall"), Color("4a4460")]]: var b := UI.button(q[0], q[1], q[2], 21); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e.add_child(b)
 	else: _line(v, "Хозяин решает, играть ли ещё.", 16, Color(1, 1, 1, 0.7))
 func _process(_d: float) -> void:
 	if not visible or not d.on(): return

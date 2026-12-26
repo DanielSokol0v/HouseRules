@@ -53,21 +53,25 @@ func _win() -> void:
 	if won: return
 	won = true; Snd.play("yes", -4.0); _wait = 0.7
 func _process(d: float) -> void:
-	t += d; m = get_viewport().get_mouse_position() - _o()
+	t += d
 	if won: _wait -= d; if _wait <= 0.0: set_process(false); finished.emit()
 	for k: int in _flash.keys(): _flash[k] -= d; if _flash[k] <= 0.0: _flash.erase(k)
 	if held >= 0 and not won:
 		if pcs: pcs[held].pos = m
-		elif kind == "lights": v[held] = clampf((385.0 - m.y) / 250.0, 0, 1); if v.size() == 4 and range(4).all(func(i: int) -> bool: return absf(v[i] - aim[i]) < 0.045): _win()
-		elif kind == "sound": v[held] = clampf((m.x - 200.0) / 420.0, 0, 1); if absf(v[0] - aim[0]) < 0.035 and absf(v[1] - aim[1]) < 0.03: _win()
+		elif kind == "lights":
+			v[held] = clampf((385.0 - m.y) / 250.0, 0, 1)
+			if v.size() == 4 and range(4).all(func(i: int) -> bool: return absf(v[i] - aim[i]) < 0.045): _win()
+		elif kind == "sound":
+			v[held] = clampf((m.x - 200.0) / 420.0, 0, 1)
+			if absf(v[0] - aim[0]) < 0.035 and absf(v[1] - aim[1]) < 0.03: _win()
 		elif kind in ["curtain", "valve"]:
 			var a := (m - Vector2(380, 290)).angle(); var g := wrapf(a - turn, -PI, PI); turn = a; var was: float = v[0] if v else 0.0; v = [was + absf(minf(g, 0.6))]
 			if int(was) != int(v[0]): Snd.play("creak", -16.0, 1.8)
 			if v[0] > (14.0 if kind == "valve" else 20.0): _win()
 	queue_redraw()
 func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouse: m = e.position - _o()
 	if won or not e is InputEventMouseButton or e.button_index != MOUSE_BUTTON_LEFT: return
-	m = e.position - _o()
 	if e.pressed: _press()
 	else: _drop()
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -96,14 +100,19 @@ func _press() -> void:
 			for i in 8:
 				if Rect2(90 + i % 4 * 150, 165 + i / 4 * 160, 130, 130).has_point(m) and not v[i]: v[i] = 1; Snd.play("knock", -10.0, 1.3); if i == aim[1]: _win()
 		"gen":
-			if absf(_needle()) < 0.22: v[0] += 1; Snd.play("engine", -14.0, 1.0 + v[0] * 0.2); if v[0] >= 3: _win()
+			if absf(_needle()) < 0.22:
+				v[0] += 1
+				Snd.play("engine", -14.0, 1.0 + v[0] * 0.2)
+				if v[0] >= 3: _win()
 			else: v[0] = maxi(0, v[0] - 1); _flash[99] = 0.4; Snd.play("no", -10.0)
 		"noise":
 			if _wait > 0.0 or _seq < 0: return
 			for i in 4:
 				if m.distance_to(_pad(i)) < 62:
 					_tone(i)
-					if aim[_seq] == i: _seq += 1; if _seq == aim.size(): _win()
+					if aim[_seq] == i:
+						_seq += 1
+						if _seq == aim.size(): _win()
 					else: _seq = -1; Snd.play("no", -8.0); _play()
 func _drop() -> void:
 	if held >= 0 and pcs:

@@ -2,7 +2,7 @@ class_name Decoy extends Node
 # режим «Подмена»: правила. Всё решает хозяин комнаты, остальные только просят. Экран рисует decoy_ui.gd
 const POOL := ["lights", "curtain", "gears", "makeup", "mirror", "dress", "boxes", "keys", "gen", "wires", "fuses", "board", "sound", "noise", "decor", "prop", "posters"]
 const STAGE := ["lights", "curtain", "gears"]   # что клинит при поломке сцены
-const SABS := {"dark": ["Погасить свет", "Свет погас! Чините предохранители", ["fuses"], 0.0], "noise": ["Помехи в звуке", "Помехи! Настройте пульт в звуковой", ["noise"], 0.0], "doors": ["Опустить решётки", "Решётки опущены", [], 12.0], "stage": ["Заклинить сцену", "Сцену заклинило! Поднимите рубильники", ["board"], 0.0], "crit": ["Сорвать котёл", "Котёл взорвётся! Два вентиля: кладовая и техническая", ["valve1", "valve2"], 50.0]}
+const SABS := {"dark": ["Погасить свет", "Свет погас! Фонарик и к предохранителям", ["fuses"], 0.0], "noise": ["Помехи в звуке", "Помехи! Настройте пульт в звуковой", ["noise"], 0.0], "doors": ["Опустить решётки", "Решётки опущены", [], 12.0], "stage": ["Заклинить сцену", "Сцену заклинило! Поднимите рубильники", ["board"], 0.0], "crit": ["Сорвать котёл", "Котёл взорвётся! Два вентиля: кладовая и техническая", ["valve1", "valve2"], 50.0]}
 const MAPS := [["theatre", "Театр"], ["hotel", "Отель"], ["manor", "Поместье"], ["hospital", "Больница"], ["museum", "Музей"]]
 const OPTS := [["decoys", "Подменышей", [0, 1, 2, 3]], ["tasks", "Заданий каждому", [2, 3, 4, 5, 6, 7]], ["cool", "Пауза между нападениями", [15, 20, 25, 30, 40]], ["talk", "Обсуждение", [0, 10, 15, 30, 60]], ["vote", "Голосование", [20, 30, 45, 60, 90]], ["bells", "Экстренных собраний", [0, 1, 2, 3, 5]], ["show", "Показывать роль изгнанного", [0, 1]]]
 var play: PlayHall
@@ -173,7 +173,9 @@ func _spent(by: int, k: String, ms: int) -> bool: var o: Array = S.open.get(by, 
 			if not x in q.set or not _near(by, at(play.place.info.posters[x])): return
 			q.set.erase(x); q.n += 1; q.done = q.n >= 3
 		elif k == "prop":
-			if q.n == 0 and _near(by, spot("prop")): q.n = 1; if by in pub.alive: pub.carry.append(by)
+			if q.n == 0 and _near(by, spot("prop")):
+				q.n = 1
+				if by in pub.alive: pub.carry.append(by)
 			elif q.n == 1 and _near(by, spot("stage"), 4.5): q.done = true; pub.carry.erase(by)
 			else: return
 		else:
@@ -291,7 +293,7 @@ func _ghost(p: Player, v: bool) -> void:
 	if v and _gm == null: _gm = ShaderMaterial.new(); _gm.shader = load("res://shaders/ghost.gdshader"); _gm.set_shader_parameter("body", 0.42); _gm.set_shader_parameter("glow", 0.8); _gm.set_shader_parameter("fade_lo", -0.1); _gm.set_shader_parameter("fade_hi", 0.6)
 	p.body.mesh.material_override = _gm if v else null
 func _scare() -> void:   # последнее, что видит жертва
-	var m := play.me(); shut(); Snd.play("scream", 0.0); Gfx.dread(1.0); var h := Horror.new(); m.cam.add_child(h); h.scale = Vector3.ONE * 0.9; h.position = Vector3(0, -0.75, -1.5); h.rotation.y = PI; var t := play.create_tween(); t.tween_property(h, "position", Vector3(0, -0.62, -0.62), 0.28).set_ease(Tween.EASE_IN); t.tween_interval(0.5); t.tween_callback(h.queue_free); ui.flash()
+	var m := play.me(); shut(); Snd.play("scream", 0.0); Gfx.dread(1.0); var h := Horror.new(); m.cam.add_child(h); h.scale = Vector3.ONE * 0.9; h.position = Vector3(0, -0.75, -1.7); h.rotation.y = PI; var hl := OmniLight3D.new(); hl.light_color = Color("ffb090"); hl.light_energy = 2.0; hl.omni_range = 3.0; hl.position = Vector3(0.3, 0.4, 0.1); m.cam.add_child(hl); var t := play.create_tween(); t.tween_property(h, "position", Vector3(0, -0.97, -0.74), 0.22).set_ease(Tween.EASE_IN); t.tween_interval(0.65); t.tween_callback(func() -> void: h.queue_free(); hl.queue_free(); ui.flash())
 func _hear(id: int, p: Node, mn: int) -> bool:   # как слышно чужой голос; false значит не слышно
 	if me_alive() and not alive(id): return false
 	if not p is AudioStreamPlayer3D: return true
@@ -353,7 +355,8 @@ func _light() -> void:   # золотые метки над моими зада�
 	if phase == "play":
 		for q: Dictionary in tasks:
 			if q.done: continue
-			if q.k == "posters": for x: int in q.set: want["p%d" % x] = at(play.place.info.posters[x]) + Vector3(0, 0.62, 0)
+			if q.k == "posters":
+				for x: int in q.set: want["p%d" % x] = at(play.place.info.posters[x]) + Vector3(0, 0.62, 0)
 			else: var k: String = "stage" if q.k == "prop" and q.n else q.k; want[k] = spot(k) + Vector3(0, 1.75, 0)
 		if pub.sab: for k: String in SABS[pub.sab][2]: if not k in pub.get("turned", []): want["!" + k] = spot(k) + Vector3(0, 2.0, 0)
 		if tasks: for i in _posters.size(): _posters[i].visible = not tasks.any(func(q: Dictionary) -> bool: return q.k == "posters" and (q.n > 0 or q.done) and not i in q.set and _torn.has(i))

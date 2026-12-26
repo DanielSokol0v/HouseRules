@@ -66,13 +66,17 @@ func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подм
 	var c := p.decoy; var me := p.me(); var id := Net.me()
 	if p.place.id == "cellar": _cel += d; me.lit = true; if has("host") and _cel > 5.0 and p.vote.is_empty() and not p.busy: _cel = -30.0; p.ask("decoy")
 	if p.place.id != "theatre": return
+	if has("gpu"): _gpu(p)
 	if c.phase != _last_ph: _last_ph = c.phase; print("DEC ", arg("tag"), arg("name"), " t=", snappedf(t, 0.1), " ", c.phase, " живых ", c.pub.get("alive", []).size(), " сделано ", c.pub.get("done"), "/", c.pub.get("total"), " я подменыш ", c.evil, " ", c.pub.get("result", {}).get("why", ""), c.pub.get("verdict", {}) if c.phase == "verdict" else ""); _dt = 0.0
 	_dt += d; var sb: String = c.pub.get("sab", "")
 	if sb != _last_sab: print("DEC ", arg("name"), " t=", snappedf(t, 0.1), " саботаж ", sb if sb else "снят"); _last_sab = sb
 	if has("tour") and c.phase == "play": _show(p, c); return
 	match c.phase:
 		"over":
-			if has("host") and _dt > 4.0: _dt = -60.0; _round += 1; if _round == 1: c.opening_again()
+			if has("host") and _dt > 4.0:
+				_dt = -30.0
+				_round += 1
+				if _round == 1: c.opening_again()
 			elif _round == 2: p.move_all("hall")
 		"wait":
 			if has("host") and c.ready_all() and _dt > 3.0: for q: Array in [["tasks", int(arg("tasks", "4"))], ["talk", 0], ["vote", 20], ["cool", 15]]: c.set_opt(q[0], q[1])
@@ -115,6 +119,14 @@ func _show(p: PlayHall, c: Decoy) -> void:   # по очереди всё, чт�
 		11: me.place(Place3(-15, 0.05, 1), 1.2)
 		12: me.place(Place3(16, 0.05, 9), -1.2)
 		13: me.place(Place3(16, 0.05, 3), -1.2)
+var _gt := -1.0
+var _gs: Array[float] = []
+func _gpu(p: PlayHall) -> void:   # сколько видеокарта тратит на кадр в разных местах театра
+	var v := get_viewport().get_viewport_rid()
+	if _gt < 0.0: RenderingServer.viewport_set_measure_render_time(v, true); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); _gt = 0.0
+	var k := int(_gt / 2.0); _gt += get_process_delta_time(); var q: Array = [[0, 14, 0.0], [0, 6, 0.0], [-10, 12, 0.0], [-14, 11, 0.6], [16, -4, 0.7], [0, -11, 3.1]][k % 6]; p.me().place(Place3(q[0], 0.7 if q[1] < -0.0 and q[0] == 0 else 0.05, q[1]), q[2]); p.me().lit = true; p.place.dark = float(k / 6 % 2)
+	if fmod(_gt, 2.0) > 0.6: _gs.append(RenderingServer.viewport_get_measured_render_time_gpu(v))
+	if int(_gt / 2.0) != k: _gs.sort(); print("DEC GPU место ", k % 6, " темно ", k / 6 % 2, " ", snappedf(_gs[_gs.size() / 2], 0.01), " мс"); _gs.clear()
 func Place3(x: float, y: float, z: float) -> Vector3: return Vector3(400 + x, y, z)
 func _to(p: PlayHall, at: Vector3, k: String) -> void:
 	var y: float = p.place.info.stations[k].yaw if k in p.place.info.stations else 0.0; p.me().place(at + Vector3(randf_range(-0.2, 0.2), 0.05, 0), y + PI if absf(at.x - 400.0) > 12.0 else y)
