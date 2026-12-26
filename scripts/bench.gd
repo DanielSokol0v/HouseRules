@@ -33,9 +33,9 @@ func _init() -> void:
 	add_child(_w); cam.position = Vector3(0, 0, D); _w.add_child(cam); cam.set_frustum(5.0 / D, Vector2.ZERO, 1.0, 40.0); cam.current = true
 	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color("0a0612"); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("7a78b0"); e.ambient_light_energy = 0.75; e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.25; e.glow_enabled = true; e.glow_intensity = 0.5; e.glow_bloom = 0.0; e.glow_hdr_threshold = 1.2; e.adjustment_enabled = true; e.adjustment_saturation = 1.28; e.adjustment_contrast = 1.06
 	var we := WorldEnvironment.new(); we.environment = e; _w.add_child(we)
-	key.position = Vector3(-3.4, 4.6, 7.0); key.light_color = Color("ffe2b8"); key.light_energy = 19.0; key.spot_range = 18.0; key.spot_angle = 34.0; key.spot_angle_attenuation = 0.7; key.light_specular = 0.22; key.shadow_enabled = true; key.shadow_blur = 1.6; key.light_size = 0.25; _w.add_child(key); key.look_at_from_position(key.position, Vector3(0.2, -0.1, 0))
+	key.position = Vector3(-3.4, 4.6, 7.0); key.light_color = Color("ffe2b8"); key.light_energy = 19.0; key.spot_range = 18.0; key.spot_angle = 34.0; key.spot_angle_attenuation = 0.7; key.light_specular = 0.05; key.shadow_enabled = true; key.shadow_blur = 1.6; key.light_size = 0.25; _w.add_child(key); key.look_at_from_position(key.position, Vector3(0.2, -0.1, 0))
 	for q: Array in [[Vector3(5.5, 1.5, 3.0), Color("8a6aff"), 4.0], [Vector3(-5.0, -3.0, 3.0), Color("38c890"), 1.8]]:
-		var l := OmniLight3D.new(); l.position = q[0]; l.light_color = q[1]; l.light_energy = q[2]; l.omni_range = 10.0; l.light_specular = 0.35; _w.add_child(l)
+		var l := OmniLight3D.new(); l.position = q[0]; l.light_color = q[1]; l.light_energy = q[2]; l.omni_range = 10.0; l.light_specular = 0.12; _w.add_child(l)
 func _ready() -> void:
 	add("frame"); var board: String = {"curtain": "stage", "valve": "boiler"}.get(g.kind, g.kind); add("b_" + board)
 	match g.kind:
