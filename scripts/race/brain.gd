@@ -15,6 +15,7 @@ static func make(kart: Kart, sk: float) -> Brain: var b := Brain.new(); b.k = ka
 func think(d: float) -> void:
 	var tr := k.track; var o := k.at; var sp := absf(k.speed); _t -= d; k.hop_now = false; k.gas = 1.0; var w := tr.ways[o.w]
 	if _t < 0.0: _t = randf_range(1.5, 4.0); lane = clampf(lane + randf_range(-0.5, 0.5), -0.65, 0.65)
+	if k.lost > 0.0: _way = 0   # сорвался: дальше по главной
 	if o.w == 0 and tr.ways.size() > 1:
 		for i in range(1, tr.ways.size()):
 			var a := fposmod(tr.ways[i].a - o.s, tr.length)
@@ -46,4 +47,3 @@ func think(d: float) -> void:
 	if k.grounded and tr.on_ramp(o) and tr.bump(tr.spot(0, o.s + 1.0, _spot)) < 0.2 and randf() < 0.3 + 0.6 * skill: k.hop_now = true
 	_stuck = _stuck + d if sp < 2.0 and k.lost <= 0.0 and k.stun <= 0.0 else 0.0
 	if _stuck > 1.2: k.gas = -1.0; k.steer = -k.steer; if _stuck > 2.4: _stuck = 0.0
-	if k.lost > 0.0: _way = 0   # сорвался: дальше по главной
