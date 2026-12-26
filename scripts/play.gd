@@ -374,7 +374,7 @@ func _process(d: float) -> void:
 	var m := me()
 	if m and not m.bot:
 		var can: bool = not m.frozen and not m.grabbed and not busy and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-		if can and Input.is_action_just_pressed("wheel"): wheel.open(); m.wheel = wheel
+		if can and Input.is_action_just_pressed("wheel"): wheel.kind = m.kind; wheel.open(); m.wheel = wheel
 		elif wheel.visible and (not can or not Input.is_action_pressed("wheel")):
 			var q := wheel.shut(); m.wheel = null
 			if q != "" and can: m.emote(q)

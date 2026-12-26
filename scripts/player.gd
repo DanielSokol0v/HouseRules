@@ -2,7 +2,7 @@ class_name Player extends CharacterBody3D
 # Игрок: свой управляется клавишами и мышью, чужие плавно идут за данными по сети. V меняет вид.
 const WALK := 3.4
 const RUN := 6.2
-const EMOTES := ["wave", "dance", "cheer", "cower", "point", "sit"]
+const EMOTES := ["wave", "cheer", "dance", "clap", "point", "laugh", "cower", "sit", "bow", "think", "flex", "robot", "spin", "sleep", "cry", "angry"]
 var id := 1
 var kind := "rat"
 var nick := ""
@@ -96,12 +96,14 @@ func emote(e: String) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not mine or frozen or bot: return
 	if e is InputEventMouseMotion and wheel: wheel.move(e.relative)
+	elif e is InputEventMouseButton and wheel:
+		if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: wheel.flip(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: var sn: float = Settings.v.sens; yaw = wrapf(yaw - e.relative.x * 0.0026 * sn, -PI, PI); pitch = clampf(pitch - e.relative.y * 0.0024 * sn * (-1.0 if Settings.v.invert else 1.0), -1.25, 1.0)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom = maxf(1.8, _zoom - 0.4)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom = minf(6.0, _zoom + 0.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.is_action("view"): first = not first
-		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_6: emote(EMOTES[e.physical_keycode - KEY_1])
+		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_8: emote(EMOTES[e.physical_keycode - KEY_1])
 func _physics_process(d: float) -> void:
 	if grabbed: velocity = Vector3.ZERO
 	elif mine:
@@ -144,7 +146,7 @@ func _process(d: float) -> void:
 	body.mood = "startle" if grabbed else _emote if _emote != "" else "idle"
 	body.talk = _talk
 	body.manner = _manner
-	body.position.y = lerpf(body.position.y, -0.22 if body.mood == "sit" else 0.0, 1.0 - exp(-12.0 * d))   # сидит на полу
+	body.position.y = lerpf(body.position.y, -0.22 if body.mood in ["sit", "sleep"] else 0.0, 1.0 - exp(-12.0 * d))   # сидит на полу
 	body.look = Vector2(clampf(wrapf(yaw - body.rotation.y, -PI, PI), -0.9, 0.9), clampf(pitch * 0.6, -0.5, 0.5))
 	if not mine: return
 	if grabbed:   # смотрим со стороны, как нас тащат

@@ -21,6 +21,9 @@ var manner := 1             # как говорит: 0 шёпот, 1 обычн�
 var _tk := 0.0
 var _shout := 0.0
 var _hush := 0.0
+var solo := false           # для картинок: без тени и ворса
+var _fx: Node3D             # слёзы, храп, пар
+var _fxm := ""
 var first_person := false: set = _set_first
 var skel: Skeleton3D
 var mesh: MeshInstance3D
@@ -74,6 +77,7 @@ func _ready() -> void:
 		var fm := ShaderMaterial.new(); _coat(fm, "fur"); fm.set_shader_parameter("dots", load("res://art/skins/dots.res")); fur.set_surface_override_material(0, fm); fur.visibility_range_end = 11.0
 	_blob = MeshInstance3D.new(); var bq := QuadMesh.new(); bq.size = Vector2(0.85, 0.85); _blob.mesh = bq; _blob.rotation.x = -PI / 2; _blob.position.y = 0.02; _blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/blob.gdshader"); _blob.material_override = bm; add_child(_blob)
 	_t = randf() * 10.0
+	if solo: _blob.queue_free(); _blob = null; if fur: fur.queue_free(); fur = null
 
 func _coat(m: ShaderMaterial, sh: String) -> void:
 	m.shader = load("res://shaders/%s.gdshader" % sh)
@@ -91,7 +95,7 @@ func _process(d: float) -> void:
 	if _blob:   # тень остаётся на полу, когда зверь прыгает
 		var gap := 0.0
 		if in_air: var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), global_position - Vector3(0, 6, 0), 1); var hit := get_world_3d().direct_space_state.intersect_ray(q); gap = global_position.y - hit.position.y if hit else 6.0
-		_blob.position.y = 0.02 - gap; (_blob.material_override as ShaderMaterial).set_shader_parameter("power", 0.75 / (1.0 + gap * 1.5)); _blob.visible = mood != "sit" and gap < 5.0
+		_blob.position.y = 0.02 - gap; (_blob.material_override as ShaderMaterial).set_shader_parameter("power", 0.75 / (1.0 + gap * 1.5)); _blob.visible = not mood in ["sit", "sleep"] and gap < 5.0
 	_t += d; var p: Array[Vector3] = []; p.resize(16); p.fill(Vector3.ZERO); var off := Vector3.ZERO; var br := sin(_t * 2.1); var k := 12.0
 	var run := clampf(speed / 5.0, 0.0, 1.0); var mv := clampf(speed / 1.2, 0.0, 1.0)
 	p[SPINE].x = br * 0.02; p[ARML].z = -0.45 + br * 0.03; p[ARMR].z = 0.45 - br * 0.03; p[HEAD] = Vector3(look.y, look.x, 0) * 0.8; p[SPINE].y = look.x * 0.2
@@ -160,6 +164,16 @@ func _process(d: float) -> void:
 			p[EARL] = Vector3(-0.7, 0, -0.5)
 			p[EARR] = Vector3(-0.7, 0, 0.5)
 			p[TAIL1].x = -0.8
+		"clap": var u := 0.5 + 0.5 * sin(_t * 15.0); k = 30.0; p[ARML] = Vector3(0.2, 1.15 + 0.30 * u, -0.25); p[ARMR] = Vector3(0.2, -1.15 - 0.30 * u, 0.25); p[FOREL].y = 0.75; p[FORER].y = -0.75; off.y = 0.015 * u; p[HEAD].z = sin(_t * 3.6) * 0.12; p[HEAD].x += 0.06
+		"laugh": var u := absf(sin(_t * 9.0)); k = 24.0; p[HIPS].x = 0.16; p[SPINE].x = 0.16 + 0.06 * u; p[HEAD].x = 0.30 + 0.12 * u; p[HEAD].z = sin(_t * 2.2) * 0.12; off.y = 0.022 * u; p[ARML] = Vector3(0.2, 1.1, -0.50); p[ARMR] = Vector3(0.2, -1.1, 0.50); p[FOREL].y = 1.2; p[FORER].y = -1.2; p[EARL].x = -0.25; p[EARR].x = -0.25
+		"bow": var u := smoothstep(0.0, 0.35, fmod(_t, 2.6) / 2.6) * (1.0 - smoothstep(0.62, 0.85, fmod(_t, 2.6) / 2.6)); p[HIPS].x = -0.45 * u; p[SPINE].x = -0.45 * u; p[HEAD].x = -0.25 * u; off.z = 0.05 * u; p[LEGL].x = 0.42 * u; p[LEGR].x = 0.42 * u; p[ARMR] = Vector3(0.1, -1.2 * u, 0.45 - 0.1 * u); p[FORER].y = -1.35 * u; p[ARML] = Vector3(-0.5 * u, -0.4 * u, -0.45 + 0.35 * u)
+		"think": p[ARMR] = Vector3(0.75, -0.85, -0.30); p[FORER].y = -1.55; p[ARML] = Vector3(0.25, 1.0, -0.62); p[FOREL].y = 1.1; p[HEAD] += Vector3(0.16, 0.18 * sin(_t * 0.9), 0.17); p[FOOTL].x = maxf(0.0, sin(_t * 6.0)) * 0.25; p[HIPS].z = 0.05
+		"flex": var u := 0.5 + 0.5 * sin(_t * 4.4); p[ARML] = Vector3(0, 0, 0.18 + 0.08 * u); p[ARMR] = -p[ARML]; p[FOREL].z = 1.25 + 0.35 * u; p[FORER].z = -p[FOREL].z; p[HIPS].y = sin(_t * 1.1) * 0.35; p[SPINE].x = 0.08; p[HEAD].x += 0.08; off.y = 0.012 * u; p[LEGL].z = -0.14; p[LEGR].z = 0.14
+		"robot": var q := floorf(_t * 2.6); var u := fmod(q, 2.0) * 2.0 - 1.0; k = 30.0; p[HIPS].y = 0.35 * u; p[SPINE].y = -0.15 * u; p[HEAD] = Vector3(0, -0.45 * (fmod(q, 4.0) - 1.5) * 0.6, 0); p[ARML] = Vector3(0, 0, 0.0); p[ARMR] = Vector3.ZERO; p[FOREL] = Vector3(0, 0, 1.45 * u); p[FORER] = Vector3(0, 0, 1.45 * u); off.y = -0.012 * maxf(u, 0.0)
+		"spin": k = 30.0; p[HIPS].y = wrapf(_t * 9.0, -PI, PI); p[ARML] = Vector3(0, 0, 0.12); p[ARMR] = Vector3(0, 0, -0.12); p[LEGR].x = 0.55; p[FOOTR].x = -0.9; off.y = 0.02 + 0.015 * sin(_t * 9.0); p[HEAD].z = 0.10; _pose[HIPS].y = p[HIPS].y
+		"sleep": var u := sin(_t * 1.5); off = Vector3(0, -0.02, 0); p[LEGL] = Vector3(1.35, -0.18, 0); p[LEGR] = Vector3(1.35, 0.18, 0); p[SPINE].x = -0.20 + 0.05 * u; p[HEAD] = Vector3(-0.38 + 0.07 * u, 0, 0.22); p[ARML] = Vector3(0.3, 0.35, -1.0); p[ARMR] = Vector3(0.3, -0.35, 1.0); p[EARL].x = -0.4; p[EARR].x = -0.4; k = 5.0
+		"cry": var u := absf(sin(_t * 6.5)); p[HIPS].x = -0.10; p[SPINE].x = -0.16 - 0.05 * u; p[HEAD].x = -0.16 + 0.10 * u; p[ARML] = Vector3(0.95, 1.15, 0.10); p[ARMR] = Vector3(0.95, -1.15, -0.10); p[FOREL].y = 1.25; p[FORER].y = -1.25; p[EARL] = Vector3(-0.6, 0, -0.45); p[EARR] = Vector3(-0.6, 0, 0.45); off.y = -0.01 * u; p[TAIL1].x = -0.7
+		"angry": var u := maxf(0.0, sin(_t * 8.0)); p[HIPS].x = -0.10; p[HEAD].x = -0.12; p[HEAD].z = sin(_t * 36.0) * 0.02; p[ARML] = Vector3(-0.35, 0, -0.55); p[ARMR] = Vector3(-0.35, 0, 0.55); p[FOREL].y = 0.6; p[FORER].y = -0.6; p[LEGR].x = 0.65 * u; p[FOOTR].x = -0.4 * u; p[EARL] = Vector3(-0.5, 0, 0.1); p[EARR] = Vector3(-0.5, 0, -0.1); p[TAIL1].y = sin(_t * 12.0) * 0.4
 		"fear": p[HEAD].z += sin(_t * 40.0) * 0.02; p[EARL].x = -0.5; p[EARR].x = -0.5
 		"startle": off.y = 0.02; p[ARML] = Vector3(0, 0, 0.75 + sin(_t * 50.0) * 0.05); p[ARMR] = -p[ARML]; p[HIPS].x = 0.12; p[HEAD].x += 0.12; p[EARL].z = 0.35; p[EARR].z = -0.35; k = 26.0
 	_tk = lerpf(_tk, talk, 1.0 - exp(-(30.0 if talk > _tk else 14.0) * d))
@@ -176,6 +190,8 @@ func _process(d: float) -> void:
 		p[HEAD].x -= 0.12 * _hush
 		p[SPINE].x -= 0.12 * _hush
 		if mood == "idle" and speed < 0.3: p[ARMR] = p[ARMR].lerp(Vector3(0.9, -0.75, -0.55), _hush); p[FORER].y = -1.5 * _hush
+	if _fxm != mood: _effects()
+	if mood != "spin": _pose[HIPS].y = wrapf(_pose[HIPS].y, -PI, PI)
 	var e := 1.0 - exp(-k * d)
 	for i in 16: _pose[i] = _pose[i].lerp(p[i], e); skel.set_bone_pose_rotation(i, Basis.from_euler(_pose[i]).get_rotation_quaternion())
 	_off = _off.lerp(off, e); skel.set_bone_pose_position(HIPS, skel.get_bone_rest(HIPS).origin + _off)
@@ -189,17 +205,31 @@ func _process(d: float) -> void:
 	if _blink < -0.13: _blink = randf_range(1.4, 4.5)
 	var scared := mood in ["cower", "fear", "startle"]
 	_fear = lerpf(_fear, 1.0 if scared else 0.0, 1.0 - exp(-14.0 * d))
-	_happy = lerpf(_happy, 1.0 if mood in ["cheer", "dance", "wave"] else 0.0, 1.0 - exp(-10.0 * d))
-	_open = lerpf(_open, maxf(clampf(_tk * (1.35 if manner == 2 else 0.85 if manner == 1 else 0.35) * (0.75 + 0.25 * sin(_t * 27.0)), 0, 1), 0.9 if mood in ["cheer", "startle"] else 0.45 if scared else 0.0), 1.0 - exp(-25.0 * d))
+	_happy = lerpf(_happy, 1.0 if mood in ["cheer", "dance", "wave", "clap", "laugh", "flex", "spin", "bow"] else 0.0, 1.0 - exp(-10.0 * d))
+	_open = lerpf(_open, maxf(clampf(_tk * (1.35 if manner == 2 else 0.85 if manner == 1 else 0.35) * (0.75 + 0.25 * sin(_t * 27.0)), 0, 1), 0.9 if mood in ["cheer", "startle", "laugh"] else 0.7 if mood == "cry" else 0.30 + 0.12 * sin(_t * 1.5) if mood == "sleep" else 0.45 if scared else 0.0), 1.0 - exp(-25.0 * d))
 	for m in _eyes:
-		m.set_shader_parameter("blink", 1.0 if _blink < 0.0 and not scared else 0.0)
+		m.set_shader_parameter("blink", 1.0 if mood == "sleep" or (_blink < 0.0 and not scared) else 0.0)
 		m.set_shader_parameter("fear", maxf(_fear, _shout * 0.55))
+		m.set_shader_parameter("angry", maxf(_shout, 1.0 if mood == "angry" else 0.0))
 		m.set_shader_parameter("happy", _happy * 0.8)
 		m.set_shader_parameter("squint", _hush)
-		m.set_shader_parameter("angry", _shout)
 		m.set_shader_parameter("look", Vector2(-look.x, -look.y) * 0.8)
 	if _mouth:
 		_mouth.set_shader_parameter("open", _open)
-		_mouth.set_shader_parameter("smile", 1.0 - 1.8 * maxf(_fear, _shout * 0.6))
+		_mouth.set_shader_parameter("smile", 1.0 - 1.8 * maxf(maxf(_fear, _shout * 0.6), 1.0 if mood in ["cry", "angry"] else 0.0))
 		_mouth.set_shader_parameter("big", _shout)
 		_mouth.set_shader_parameter("hush", _hush)
+
+func _effects() -> void:   # слёзы ручьём, «Zzz» над головой, пар из ушей
+	_fxm = mood
+	if _fx: _fx.queue_free(); _fx = null
+	if not mood in ["cry", "sleep", "angry"] or first_person or (solo and mood != "sleep"): return
+	_fx = Node3D.new(); add_child(_fx)
+	if mood == "sleep":
+		for i in 3:
+			var l := Label3D.new(); l.text = "Z"; l.font = UI.bold(850); l.font_size = 60; l.outline_size = 14; l.pixel_size = 0.0018 + 0.0006 * i; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.modulate = Color("bfe0ff"); l.layers = mesh.layers; _fx.add_child(l)
+			var t := l.create_tween().set_loops(); t.tween_interval(0.01 + 0.55 * i); t.tween_callback(func() -> void: l.position = Vector3(0.18, 0.95, -0.1); l.modulate.a = 1.0); t.tween_property(l, "position", Vector3(0.42, 1.36, -0.1), 1.5); t.parallel().tween_property(l, "modulate:a", 0.0, 1.5).set_ease(Tween.EASE_IN); t.tween_interval(1.1 - 0.55 * i)
+	else:
+		for q in [-1, 1]:
+			var g := Gfx.sparks(16 if mood == "cry" else 12, 0.55 if mood == "cry" else 0.7, Vector3.ONE * 0.012, Vector3(q * 0.9, 0.55, -0.6) if mood == "cry" else Vector3(q, 0.35, 0), 1.1, 0.055 if mood == "cry" else 0.13, Color(0.45, 0.8, 1.0, 0.9) if mood == "cry" else Color(1, 0.9, 0.85, 0.35), Vector3(0, -5.0, 0) if mood == "cry" else Vector3(0, 0.8, 0))
+			g.amount = 16; g.preprocess = 0.0; g.layers = mesh.layers; g.position = Vector3(q * 0.13, 0.80, -0.24) if mood == "cry" else Vector3(q * 0.24, 0.88, 0.0); _fx.add_child(g)
