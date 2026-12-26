@@ -10,7 +10,7 @@ var _arm := MeshInstance3D.new()
 var _mesh := ImmediateMesh.new()
 var _t := randf() * 9.0
 static var _mt: ShaderMaterial
-func _ready() -> void:
+static func skin() -> ShaderMaterial:
 	if _mt == null:
 		_mt = ShaderMaterial.new()
 		_mt.shader = load("res://shaders/ghost.gdshader")
@@ -18,6 +18,9 @@ func _ready() -> void:
 		_mt.set_shader_parameter("fade_hi", -4.0)
 		_mt.set_shader_parameter("body", 0.72)
 		_mt.set_shader_parameter("glow", 0.75)
+	return _mt
+func _ready() -> void:
+	skin()
 	for n in ["hand_open", "hand_grab"]:
 		var m := MeshInstance3D.new()
 		var src: ArrayMesh = load("res://art/%s.res" % n)

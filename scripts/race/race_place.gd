@@ -1,0 +1,144 @@
+class_name RacePlace extends Place
+# карта гонок: полотно, земля, небо, вещи, ящики, огоньки, помехи. Меняется на ходу через load_map
+const MAPS := ["grave", "swamp", "kitchen", "carnival", "moon"]
+const NAMES := {"grave": "Тихий погост", "swamp": "Ведьмино болото", "kitchen": "Кухня великана", "carnival": "Карнавал Хохотуна", "moon": "Лунная дорога"}
+# материал: [вид, текстура, цвет, цвет, цвет, масштаб, шероховатость, рельеф, свечение]
+const LOOK := {
+	"grave": {"road": [2, "stone", "b9b6d0", "8f8fb0", "4f6a3a", 0.30, 0.62, 1.3, 0.0], "side": [1, "ground", "56703c", "3f5a3a", "8a9a4a", 1.0, 0.95, 1.0, 0.0], "land": [1, "ground", "4c6a3a", "33503a", "7f9048", 1.0, 0.97, 1.0, 0.0], "curb": [0, "stone", "e0d8f0", "a8a4c4", "ffffff", 0.5, 0.7, 1.0, 0.0], "rail": [0, "stone", "c4bedc", "8c88ac", "ffffff", 0.55, 0.75, 1.2, 0.0], "edge": [0, "stone", "9a96b8", "6c6a8c", "ffffff", 0.4, 0.8, 1.2, 0.0],
+		"sky": ["0a0a2c", "4a3a78", "1c1a50", "fff0c0", Vector3(0.75, 0.30, -0.6), 0.985, 1.0, 1.0, 0.0], "fog": ["3c3468", 0.0060], "sun": ["b4c4ff", 1.25, Vector3(-0.62, -0.9, 0)], "amb": ["6a6cb8", 0.85], "back": ["ff9a50", 0.30]},
+	"swamp": {"road": [2, "ground", "9a8058", "7a6a48", "3f6a34", 0.22, 0.75, 1.3, 0.0], "road_deck": [8, "wood", "d8a878", "a07850", "4f7a3a", 1.0, 0.7, 1.2, 0.0], "side": [1, "ground", "4a6a34", "3a5a3c", "7a9a40", 1.0, 0.9, 1.0, 0.0], "land": [1, "ground", "3f6436", "2c4a38", "6a9040", 1.0, 0.95, 1.0, 0.0], "curb": [0, "bark", "c8a880", "8a7458", "ffffff", 0.6, 0.8, 1.2, 0.0], "rail": [0, "bark", "d0ac80", "8f7656", "ffffff", 0.7, 0.8, 1.4, 0.0], "edge": [0, "bark", "a08868", "6c5a48", "ffffff", 0.5, 0.85, 1.2, 0.0],
+		"sky": ["04140f", "2f6a50", "0f3a34", "d8ffb0", Vector3(-0.6, 0.34, -0.7), 0.984, 0.7, 1.3, 0.0], "fog": ["1f5444", 0.0095], "sun": ["b0ffd0", 1.05, Vector3(-0.75, 0.7, 0)], "amb": ["4c9a80", 0.85], "back": ["ff9a50", 0.35]},
+	"kitchen": {"road": [3, "fabric", "d8404a", "fff0dc", "ffd860", 1.0, 0.85, 0.7, 0.0], "side": [3, "fabric", "3a6ab0", "e8eefc", "ffd860", 1.0, 0.85, 0.6, 0.0], "curb": [6, "fabric", "ffe9b0", "e0a030", "ffffff", 0.45, 0.6, 0.0, 0.0], "rail": [6, "enamel", "ff5a6a", "fff4e6", "ffffff", 0.38, 0.30, 0.0, 0.0], "edge": [0, "woodlight", "ffd9a0", "d8a468", "ffffff", 0.5, 0.6, 1.0, 0.0], "table": [0, "wood", "c88a58", "a8683c", "ffffff", 0.22, 0.45, 0.8, 0.0], "table_side": [0, "wood", "b87848", "986038", "ffffff", 0.3, 0.5, 0.8, 0.0], "counter": [0, "marblew", "f4eee8", "dcd4dc", "ffffff", 0.16, 0.22, 0.5, 0.0], "counter_side": [7, "enamel", "4aa0a0", "58b0b0", "2a6a70", 0.8, 0.5, 0.0, 0.0], "floor": [7, "enamel", "f0e0c4", "b86848", "6a4a3a", 0.32, 0.30, 0.0, 0.0], "wall": [7, "enamel", "f6dfae", "f0d49c", "c8a470", 0.45, 0.45, 0.0, 0.0],
+		"sky": ["2a1a30", "4a3040", "3a2438", "ffe0a0", Vector3(0.0, 1.0, 0.1), 1.1, 0.0, 0.0, 0.0], "fog": ["b87848", 0.0016], "sun": ["ffd8a0", 1.45, Vector3(-0.95, 0.55, 0)], "amb": ["c89890", 0.85], "back": ["7aa0ff", 0.45]},
+	"carnival": {"road": [4, "wood", "6a3f9a", "7a4cac", "ffd050", 1.0, 0.55, 0.8, 0.0], "side": [1, "ground", "b08a50", "8f7040", "e0c070", 1.0, 0.95, 0.8, 0.0], "land": [1, "ground", "4a6a48", "3a5448", "a08a4c", 1.0, 0.97, 1.0, 0.0], "curb": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.5, 0.4, 0.0, 0.10], "rail": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.33, 0.35, 0.0, 0.08], "edge": [6, "enamel", "3f62d8", "ffd050", "ffffff", 0.25, 0.5, 0.0, 0.05],
+		"sky": ["140a34", "a03c7c", "4a1f6c", "ffe2a0", Vector3(-0.5, 0.30, -0.8), 0.986, 0.8, 1.0, 0.0], "fog": ["6a2c70", 0.0042], "sun": ["ffc8e0", 1.15, Vector3(-0.7, 2.4, 0)], "amb": ["9a6cb8", 0.9], "back": ["ffa040", 0.5]},
+	"moon": {"road": [5, "enamel", "2a2a80", "4a2a90", "ffd878", 1.0, 0.1, 0.0, 1.0], "side": [5, "enamel", "2a2a80", "4a2a90", "ffd878", 1.0, 0.1, 0.0, 1.0], "curb": [6, "enamel", "ffd878", "fff4c8", "ffffff", 0.3, 0.3, 0.0, 0.55], "rail": [6, "enamel", "7ad0ff", "e0a0ff", "ffffff", 0.2, 0.2, 0.0, 0.55], "edge": [6, "enamel", "4a3ab0", "7a4ad0", "ffffff", 0.12, 0.3, 0.0, 0.35],
+		"sky": ["050418", "3a2a78", "14104a", "fff2c8", Vector3(0.35, 0.28, -0.9), 0.955, 1.6, 0.0, 1.3], "fog": ["2c2468", 0.0016], "sun": ["fff0d0", 1.2, Vector3(-0.55, -0.4, 0)], "amb": ["8078d8", 1.0], "back": ["6a90ff", 0.6]}}
+const SPIN := {"p_carousel": Vector3(0, 0.35, 0), "p_gear": Vector3(0, 0, 0.5)}
+const LIT := {"p_lamp": [Vector3(0, 3.4, 1.0), "ffb060"], "p_pole": [Vector3(0, 2.4, 0.9), "ffb060"], "p_bulbpole": [Vector3(0, 5, 0), "ffc070"], "p_cauldron": [Vector3(0, 1.8, 0), "50ff90"], "p_shroom": [Vector3(0, 1.0, 0.6), "50ff90"], "p_bigcandle": [Vector3(0, 11, 0), "ffa850"]}
+var map := ""
+var track: Track
+var clock := 0.0             # время заезда, по нему ходят помехи
+var hz: Array = []           # {type, node, s, x, r, amp, per, ph, k}
+var boxes: Array = []        # [позиция, сколько ещё нет, s, x]
+var wisps: Array = []
+var _world: Node3D
+var _spin: Array = []
+var _bm: Array[MultiMesh] = []
+var _wm: MultiMesh
+var _sky := Sky.new()
+var _sun: DirectionalLight3D
+var _rim: DirectionalLight3D
+static var _mats := {}
+static func create() -> RacePlace: var p := RacePlace.new(); p.id = "race"; return p
+func _ready() -> void:
+	info = {"doors": [], "gates": [], "rooms": []}; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/race_sky.gdshader"); sm.set_shader_parameter("noise", Gfx.noise()); _sky.sky_material = sm; _sky.process_mode = Sky.PROCESS_MODE_QUALITY; _sky.radiance_size = Sky.RADIANCE_SIZE_64
+	env.background_mode = Environment.BG_SKY; env.sky = _sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.35; env.glow_enabled = true; env.glow_intensity = 0.7; env.glow_bloom = 0.05; env.glow_hdr_threshold = 1.05; env.fog_enabled = true; env.fog_aerial_perspective = 0.35; env.fog_sky_affect = 0.0; env.adjustment_enabled = true; env.adjustment_saturation = 1.18; env.adjustment_contrast = 1.06
+	env.ssao_enabled = Gfx.high; env.ssao_radius = 0.8; env.ssao_intensity = 1.5; _sun = DirectionalLight3D.new(); _sun.shadow_enabled = true; _sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if Gfx.high else DirectionalLight3D.SHADOW_ORTHOGONAL; _sun.directional_shadow_max_distance = 80.0 if Gfx.high else 45.0; _sun.shadow_blur = 1.4; add_child(_sun); _rim = DirectionalLight3D.new(); _rim.light_specular = 0.3; add_child(_rim)
+static func tmat(m: String, part: String) -> ShaderMaterial:
+	var key := m + part
+	if key in _mats: return _mats[key]
+	var q: Array = LOOK[m].get(part, LOOK[m].road); var o := ShaderMaterial.new(); o.shader = load("res://shaders/track.gdshader"); o.set_shader_parameter("tex", load("res://art/tex/%s.res" % q[1])); o.set_shader_parameter("nrm", load("res://art/tex/%s_n.res" % q[1])); o.set_shader_parameter("noise", Gfx.noise()); o.set_shader_parameter("style", q[0])
+	for i in 3: o.set_shader_parameter("c%d" % (i + 1), Color(q[2 + i]))
+	for i in 4: o.set_shader_parameter(["scale", "rough", "bump", "glow"][i], q[5 + i])
+	if m == "swamp": o.set_shader_parameter("water", -1.1)
+	_mats[key] = o; return o
+func load_map(m: String) -> void:
+	if m == map: return
+	map = m; track = Track.read(m); if _world: remove_child(_world); _world.queue_free()
+	_world = Node3D.new(); add_child(_world); hz.clear(); boxes.clear(); wisps.clear(); _spin.clear(); _bm.clear(); clock = 0.0; var L: Dictionary = LOOK[m]; var s: Array = L.sky; var sm: ShaderMaterial = _sky.sky_material
+	for i in 4: sm.set_shader_parameter(["top", "low", "mid", "moon"][i], Color(s[i]))
+	sm.set_shader_parameter("moon_dir", s[4]); for i in 4: sm.set_shader_parameter(["size", "stars", "clouds", "milky"][i], s[5 + i])
+	env.fog_light_color = Color(L.fog[0]); env.fog_density = L.fog[1]; env.ambient_light_color = Color(L.amb[0]); env.ambient_light_energy = L.amb[1]; _sun.light_color = Color(L.sun[0]); _sun.light_energy = L.sun[1]; _sun.rotation = L.sun[2]; _rim.light_color = Color(L.back[0]); _rim.light_energy = L.back[1]; _rim.rotation = Vector3(-0.35, L.sun[2].y + PI, 0)
+	var g := MeshInstance3D.new(); g.mesh = load("res://art/trk_%s.res" % m); _world.add_child(g)
+	for i in g.mesh.get_surface_count(): g.set_surface_override_material(i, tmat(m, g.mesh.surface_get_name(i).get_slice("|", 1)))
+	var it: Dictionary = track.info; var bx: Array = it.box
+	if float(it.water) > -50.0: var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(bx[1] - bx[0], bx[3] - bx[2]) * 1.6; w.mesh = pm; w.position = Vector3((bx[0] + bx[1]) / 2, it.water, (bx[2] + bx[3]) / 2); w.material_override = Gfx.mat("water"); w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _world.add_child(w)
+	for n: String in it.deco: _deco(n, it.deco[n])
+	for r: Array in it.ramps: _ramp(r)
+	for r: Array in it.pads: _pad(r)
+	for b: Array in it.boxes: boxes.append([track.place(b[0], b[1], 0.95), 0.0, b[0], b[1]])
+	for b: Array in it.wisps: wisps.append([track.place(b[0], b[1], 0.75), 0.0, b[0], b[1]])
+	_bm = [_swarm("it_box", boxes.size())]; _wm = _swarm("it_wisp", wisps.size())
+	for h: Array in it.hz: _hazard(h)
+	var dust := Gfx.sparks(260, 9.0, Vector3(40, 9, 40), Vector3(1, 0.3, 0.2), 0.5, 0.09, Color({"grave": "8affb0", "swamp": "a0ff70", "kitchen": "ffe0a0", "carnival": "ff90d0", "moon": "c0d8ff"}[m]) * 1.3); dust.name = "Dust"; _world.add_child(dust); dust.local_coords = false
+func dust_at(p: Vector3) -> void: var n := _world.get_node_or_null("Dust") if _world else null; if n: n.position = p + Vector3(0, 5, 0)
+func _swarm(n: String, c: int) -> MultiMesh:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _mesh(n); mm.instance_count = c; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800)); _world.add_child(o); return mm
+static func _mesh(n: String) -> Mesh:
+	var m: Mesh = load("res://art/%s.res" % n)
+	for i in m.get_surface_count(): if m.surface_get_material(i) == null: m.surface_set_material(i, Kit.mat(m.surface_get_name(i).get_slice("|", 1), false, false))
+	return m
+static func _tr(q: Array) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * float(q[4])), Vector3(q[0], q[1], q[2]))
+func _deco(n: String, l: Array) -> void:
+	var m := _mesh(n); var big := m.get_aabb().size.length(); var far := 0.0 if big > 7.0 else clampf(big * 45.0, 60.0, 190.0)
+	if n in SPIN or n == "p_ferris":
+		for q: Array in l:
+			var o := MeshInstance3D.new(); o.mesh = m; o.transform = _tr(q); _world.add_child(o)
+			if n == "p_ferris":
+				var w := MeshInstance3D.new(); w.mesh = _mesh("p_ferrisw"); w.position.y = 15.0; o.add_child(w); _spin.append([w, Vector3(0, 0, 0.12)])
+				for i in 12: var g := MeshInstance3D.new(); g.mesh = _mesh("p_gondola"); g.position = Vector3(cos(i * TAU / 12), sin(i * TAU / 12), 0) * 12.4; w.add_child(g); _spin.append([g, Vector3(0, 0, -0.12)])
+			else: _spin.append([o, SPIN[n]])
+	else:
+		for c: Array in _group(l, 90.0 if l.size() > 12 else 1e5):
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = c.size(); var o := MultiMeshInstance3D.new(); var mid := Vector3.ZERO
+			for q: Array in c: mid += Vector3(q[0], q[1], q[2]) / c.size()
+			for i in c.size(): var t := _tr(c[i]); t.origin -= mid; mm.set_instance_transform(i, t)
+			o.multimesh = mm; o.position = mid; _world.add_child(o); if far > 0.0: o.visibility_range_end = far + 60.0
+			if big < 3.0: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not Gfx.high else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if n in LIT and Gfx.high:
+		var k := 0
+		for q: Array in l:
+			k += 1; if n == "p_shroom" and k % 4: continue
+			var o := OmniLight3D.new(); o.position = _tr(q) * (LIT[n][0] as Vector3); o.light_color = Color(LIT[n][1]); o.light_energy = 2.6; o.omni_range = 9.0 if n != "p_bigcandle" else 26.0; o.omni_attenuation = 1.2; o.light_specular = 0.5; o.distance_fade_enabled = true; o.distance_fade_begin = 45.0; o.distance_fade_length = 15.0; _world.add_child(o)
+static func _group(l: Array, cell: float) -> Array:
+	var d := {}
+	for q: Array in l:
+		var k := Vector2i(floori(q[0] / cell), floori(q[2] / cell)); if not k in d: d[k] = []
+		d[k].append(q)
+	return d.values()
+func _ramp(r: Array) -> void:   # клин точно по физике трамплина
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 8; var v := []
+	for i in n + 1:
+		var u := i / float(n); var o := track.spot(0, float(r[0]) - float(r[3]) * (1.0 - u)); var y := u * float(r[4]) + 0.03
+		for q: Array in [[-1, -0.1], [-1, y], [1, y], [1, -0.1]]: v.append(o.p + o.r * (float(r[1]) + q[0] * minf(float(r[2]), o.hw - 0.1)) + o.u * q[1])
+	for i in n:
+		for j in 3:
+			for q: Array in [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]: st.set_uv(Vector2(j - 1 + q[1] if j == 1 else 0.0, (i + q[0]) / float(n))); st.set_smooth_group(j); st.add_vertex(v[(i + q[0]) * 4 + j + q[1]])
+	for q: int in [0, 1, 2, 0, 2, 3]: st.set_uv(Vector2(0, 0)); st.set_smooth_group(5); st.add_vertex(v[n * 4 + q])
+	st.generate_normals(); var m := MeshInstance3D.new(); m.mesh = st.commit(); var a := Gfx.mat("arrows", {"color": Color("ffb030"), "rep": 2.0, "speed": 1.2}); m.material_override = a; _world.add_child(m)
+func _pad(r: Array) -> void:
+	var o := track.spot(0, r[0]); var h := Node3D.new(); h.transform = Transform3D(Basis(o.r, o.u, -o.t), o.p + o.r * float(r[1])); _world.add_child(h); h.add_child(Kit.model("p_pad", false, false)); var q := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 6.0); q.mesh = pm; q.position.y = 0.07; q.material_override = Gfx.mat("arrows", {"color": Color("40ff90"), "rep": 2.0, "speed": -1.8}); h.add_child(q); h.set_meta("z", 1)
+func _hazard(h: Array) -> void:
+	var n := Node3D.new(); _world.add_child(n); var o := track.spot(0, h[2]); var m: Node3D; var sc := float(h[8])
+	if h[1] == "hand": m = MeshInstance3D.new(); m.mesh = load("res://art/hand_open.res"); m.material_override = GhostHand.skin(); m.scale = Vector3.ONE * 5.0; m.rotation = Vector3(PI / 2, PI, 0)
+	else: m = MeshInstance3D.new(); m.mesh = _mesh(h[1]); m.scale = Vector3.ONE * sc
+	n.add_child(m); n.basis = Basis(o.r, o.u, -o.t); n.position = o.p
+	if h[0] == "swing": var g := MeshInstance3D.new(); g.mesh = _mesh("h_gate"); g.basis = n.basis; g.position = o.p; _world.add_child(g)
+	if h[0] == "fall":
+		var c := MeshInstance3D.new(); var cm := TorusMesh.new(); cm.inner_radius = 1.5; cm.outer_radius = 1.8; c.mesh = cm; c.scale.y = 0.1; c.material_override = Kit.mat("gpink", false, false); n.add_child(c); c.name = "Mark"
+	hz.append({"type": h[0], "node": n, "m": m, "s": float(h[2]), "x": float(h[3]), "r": float(h[4]), "amp": float(h[5]), "per": float(h[6]), "ph": float(h[7]), "k": h[1], "now": [0.0, 0.0, -9.0]})
+func _move_hz(h: Dictionary) -> void:   # где помеха сейчас: s, x, высота центра; -9 значит не мешает
+	var t: float = clock + h.ph; var u := fposmod(t, h.per) / float(h.per); var n: Node3D = h.node; var m: Node3D = h.m
+	match h.type:
+		"cross": var x: float = h.amp * sin(u * TAU); m.position = Vector3(x, h.r, 0); m.rotation.z = -x / h.r; h.now = [h.s, x, h.r]
+		"swing": var a := 0.95 * sin(u * TAU); n.position = track.spot(0, h.s).p; m.position = Vector3(9.5 * sin(a), 9.5 * (1.0 - cos(a)) + 0.15, 0); m.rotation.z = a; h.now = [h.s, 9.5 * sin(a), 1.1 + 9.5 * (1.0 - cos(a))]
+		"pop": var k := smoothstep(0.0, 0.06, u - 0.45) * (1.0 - smoothstep(0.0, 0.08, u - 0.9)); m.position = Vector3(h.x, -3.6 * (1.0 - k) + (1.4 if h.k == "hand" else 0.0) + (0.12 if u > 0.33 and u < 0.45 else 0.0), 0); m.visible = u > 0.3; h.now = [h.s, h.x, 0.8 if k > 0.5 else -9.0]; if h.k == "hand": m.rotation.z = sin(t * 5.0) * 0.18
+		"fall":
+			var c := floori(t / h.per); var x: float = h.amp * sin(c * 2.4 + h.s); var y := lerpf(42.0, 0.9, u / 0.45) if u < 0.45 else 0.9; m.position = Vector3(x, y, 0); m.rotation.y = t * 3.0; m.visible = u < 0.88; m.scale = Vector3.ONE * 1.3 * (1.0 - smoothstep(0.8, 0.88, u)) + Vector3.ONE * 0.01; h.now = [h.s, x, 0.9 if u > 0.40 and u < 0.85 else -9.0]; var mk := n.get_node("Mark"); mk.position = Vector3(x, 0.08, 0); mk.visible = u < 0.45
+		"run": var s: float = h.s - h.amp * (u - 0.5); var o := track.spot(0, s); n.position = o.p; n.basis = Basis(o.r, o.u, -o.t); m.position = Vector3(h.x, 0.0, 0); m.rotation.x = h.amp * u / 0.7; m.position = Vector3(h.x, 0.7, 0) - m.basis * Vector3(0, 1.9, 0); m.visible = u > 0.03 and u < 0.97; h.now = [s, h.x, 0.7 if m.visible else -9.0]
+func hz_hit(o: Track.Spot, y: float) -> bool:   # задела ли помеха машину
+	if o.w: return false
+	for h in hz:
+		if h.now[2] < -1.0: continue
+		var ds := fposmod(o.s - h.now[0] + track.length * 0.5, track.length) - track.length * 0.5; var wd: float = 3.6 if h.type == "run" else h.r + 0.45
+		if absf(ds) < h.r + 0.7 and absf(o.x - h.now[1]) < wd and absf(y + 0.5 - h.now[2]) < h.r + 0.45: return true
+	return false
+func _process(d: float) -> void:
+	_t += d; if _world == null: return
+	clock += d; for h in hz: _move_hz(h)
+	for q: Array in _spin: q[0].rotate_object_local((q[1] as Vector3).normalized(), (q[1] as Vector3).length() * d)
+	for i in boxes.size(): boxes[i][1] = maxf(0.0, boxes[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, boxes[i][1]); _bm[0].set_instance_transform(i, Transform3D(Basis(Vector3(0.35, 1, 0.2).normalized(), _t * 1.2 + i).scaled(Vector3.ONE * maxf(k, 0.001)), boxes[i][0] + Vector3(0, 0.12 * sin(_t * 2.0 + i), 0)))
+	for i in wisps.size(): wisps[i][1] = maxf(0.0, wisps[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, wisps[i][1]); _wm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _t * 3.0 + i).scaled(Vector3.ONE * maxf(k * 1.7, 0.001)), wisps[i][0] + Vector3(0, 0.10 * sin(_t * 3.0 + i), 0)))
+func gate(_i: int, _s: bool) -> void: pass
+func flicker(_s := 0.7) -> void: pass
