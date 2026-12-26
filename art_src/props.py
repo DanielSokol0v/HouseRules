@@ -243,6 +243,10 @@ def _pend(K): K.tube('p', 'gold', [(0, 1.6, 0), (0, 9.4, 0)], .11, 8, False).at(
 @prop
 def _gate(K): [K.lathe('p', 'coffin', (s * 8.4, -1.5, 0), [(.5, 0), (.42, 2), (.34, 10.8), (.5, 11.2), (0, 11.2)], 12).ball('p', 'gold', (s * 8.4, 10.0, 0), .48, 10) for s in (-1, 1)]; K.tube('p', 'coffin', [(-8.4, 9.5, 0), (0, 10.1, 0), (8.4, 9.5, 0)], .32, 10)
 @prop
+def tuft(K):   # пучок травы: девять изогнутых листьев
+    g = np.random.default_rng(1)
+    for i in range(9): a = i * 2.4; h = g.uniform(.28, .55); r = g.uniform(.02, .12); w = .035; x, z = r * cos(a), r * sin(a); dx, dz = cos(a), sin(a); P = [(x - dz * w, 0, z + dx * w), (x + dz * w, 0, z - dx * w), (x + dx * .08 - dz * w * .7, h * .6, z + dz * .08 + dx * w * .7), (x + dx * .08 + dz * w * .7, h * .6, z + dz * .08 - dx * w * .7), (x + dx * .22, h, z + dz * .22)]; K.put('p', 'grass', P, [[0, 1, 3, 2], [2, 3, 4], [1, 0, 2, 3], [3, 2, 4]], True, ref=None)
+@prop
 def pad(K):   # плита ускорения
     K.box('p', 'iron', (0, .03, 0), (3.8, .06, 6.2), .02)
 W = [a for a in A_[1:] if a in L] or list(L)

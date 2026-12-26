@@ -603,8 +603,8 @@
 "moss": {
 "tex": "ground",
 "scale": 2.0,
-"color": "6f9a4a",
-"avg": "6f9a4a",
+"color": "7fb050",
+"avg": "7fb050",
 "rough": 1.0,
 "age": 0.35
 },
@@ -678,65 +678,74 @@
 "gwarm": {
 "tex": "enamel",
 "scale": 1.0,
-"color": "ffb84a",
-"avg": "ffb84a",
+"color": "ff9a2a",
+"avg": "ff9a2a",
 "kind": "glow",
-"emit": 3.0
+"emit": 1.5
 },
 "ggreen": {
 "tex": "enamel",
 "scale": 1.0,
-"color": "5dff95",
-"avg": "5dff95",
+"color": "22e070",
+"avg": "22e070",
 "kind": "glow",
-"emit": 2.4
+"emit": 0.95
 },
 "gblue": {
 "tex": "enamel",
 "scale": 1.0,
-"color": "6ab8ff",
-"avg": "6ab8ff",
+"color": "3a8aff",
+"avg": "3a8aff",
 "kind": "glow",
-"emit": 2.4
+"emit": 1.3
 },
 "gpink": {
 "tex": "enamel",
 "scale": 1.0,
-"color": "ff5ab0",
-"avg": "ff5ab0",
+"color": "ff2a8a",
+"avg": "ff2a8a",
 "kind": "glow",
-"emit": 2.4
+"emit": 1.2
 },
 "gred": {
 "tex": "enamel",
 "scale": 1.0,
-"color": "ff4a3a",
-"avg": "ff4a3a",
+"color": "ff2010",
+"avg": "ff2010",
 "kind": "glow",
-"emit": 2.4
+"emit": 1.2
 },
 "gwhite": {
 "tex": "enamel",
 "scale": 1.0,
-"color": "fff4d8",
-"avg": "fff4d8",
+"color": "ffe6b0",
+"avg": "ffe6b0",
 "kind": "glow",
-"emit": 2.6
+"emit": 1.2
 },
 "gviolet": {
 "tex": "enamel",
 "scale": 1.0,
-"color": "b06aff",
-"avg": "b06aff",
+"color": "8a35ff",
+"avg": "8a35ff",
 "kind": "glow",
-"emit": 2.4
+"emit": 1.3
 },
 "gmoon": {
 "tex": "enamel",
 "scale": 1.0,
-"color": "fff0c0",
-"avg": "fff0c0",
+"color": "ffdf90",
+"avg": "ffdf90",
 "kind": "glow",
-"emit": 1.3
+"emit": 1.0
+},
+"grass": {
+"tex": "leaf",
+"scale": 1.0,
+"color": "8fc060",
+"avg": "8fc060",
+"rough": 0.95,
+"age": 0.1,
+"bump": 0.3
 }
 }

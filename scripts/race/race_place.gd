@@ -5,16 +5,17 @@ const NAMES := {"grave": "Тихий погост", "swamp": "Ведьмино �
 # материал: [вид, текстура, цвет, цвет, цвет, масштаб, шероховатость, рельеф, свечение]
 const LOOK := {
 	"grave": {"road": [2, "stone", "b9b6d0", "8f8fb0", "4f6a3a", 0.30, 0.62, 1.3, 0.0], "side": [1, "ground", "56703c", "3f5a3a", "8a9a4a", 1.0, 0.95, 1.0, 0.0], "land": [1, "ground", "4c6a3a", "33503a", "7f9048", 1.0, 0.97, 1.0, 0.0], "curb": [0, "stone", "e0d8f0", "a8a4c4", "ffffff", 0.5, 0.7, 1.0, 0.0], "rail": [0, "stone", "c4bedc", "8c88ac", "ffffff", 0.55, 0.75, 1.2, 0.0], "edge": [0, "stone", "9a96b8", "6c6a8c", "ffffff", 0.4, 0.8, 1.2, 0.0],
-		"sky": ["0a0a2c", "4a3a78", "1c1a50", "fff0c0", Vector3(0.75, 0.30, -0.6), 0.985, 1.0, 1.0, 0.0], "fog": ["3c3468", 0.0060], "sun": ["b4c4ff", 1.25, Vector3(-0.62, -0.9, 0)], "amb": ["6a6cb8", 0.85], "back": ["ff9a50", 0.30]},
-	"swamp": {"road": [2, "ground", "9a8058", "7a6a48", "3f6a34", 0.22, 0.75, 1.3, 0.0], "road_deck": [8, "wood", "d8a878", "a07850", "4f7a3a", 1.0, 0.7, 1.2, 0.0], "side": [1, "ground", "4a6a34", "3a5a3c", "7a9a40", 1.0, 0.9, 1.0, 0.0], "land": [1, "ground", "3f6436", "2c4a38", "6a9040", 1.0, 0.95, 1.0, 0.0], "curb": [0, "bark", "c8a880", "8a7458", "ffffff", 0.6, 0.8, 1.2, 0.0], "rail": [0, "bark", "d0ac80", "8f7656", "ffffff", 0.7, 0.8, 1.4, 0.0], "edge": [0, "bark", "a08868", "6c5a48", "ffffff", 0.5, 0.85, 1.2, 0.0],
-		"sky": ["04140f", "2f6a50", "0f3a34", "d8ffb0", Vector3(-0.6, 0.34, -0.7), 0.984, 0.7, 1.3, 0.0], "fog": ["1f5444", 0.0095], "sun": ["b0ffd0", 1.05, Vector3(-0.75, 0.7, 0)], "amb": ["4c9a80", 0.85], "back": ["ff9a50", 0.35]},
-	"kitchen": {"road": [3, "fabric", "d8404a", "fff0dc", "ffd860", 1.0, 0.85, 0.7, 0.0], "side": [3, "fabric", "3a6ab0", "e8eefc", "ffd860", 1.0, 0.85, 0.6, 0.0], "curb": [6, "fabric", "ffe9b0", "e0a030", "ffffff", 0.45, 0.6, 0.0, 0.0], "rail": [6, "enamel", "ff5a6a", "fff4e6", "ffffff", 0.38, 0.30, 0.0, 0.0], "edge": [0, "woodlight", "ffd9a0", "d8a468", "ffffff", 0.5, 0.6, 1.0, 0.0], "table": [0, "wood", "c88a58", "a8683c", "ffffff", 0.22, 0.45, 0.8, 0.0], "table_side": [0, "wood", "b87848", "986038", "ffffff", 0.3, 0.5, 0.8, 0.0], "counter": [0, "marblew", "f4eee8", "dcd4dc", "ffffff", 0.16, 0.22, 0.5, 0.0], "counter_side": [7, "enamel", "4aa0a0", "58b0b0", "2a6a70", 0.8, 0.5, 0.0, 0.0], "floor": [7, "enamel", "f0e0c4", "b86848", "6a4a3a", 0.32, 0.30, 0.0, 0.0], "wall": [7, "enamel", "f6dfae", "f0d49c", "c8a470", 0.45, 0.45, 0.0, 0.0],
-		"sky": ["2a1a30", "4a3040", "3a2438", "ffe0a0", Vector3(0.0, 1.0, 0.1), 1.1, 0.0, 0.0, 0.0], "fog": ["b87848", 0.0016], "sun": ["ffd8a0", 1.45, Vector3(-0.95, 0.55, 0)], "amb": ["c89890", 0.85], "back": ["7aa0ff", 0.45]},
-	"carnival": {"road": [4, "wood", "6a3f9a", "7a4cac", "ffd050", 1.0, 0.55, 0.8, 0.0], "side": [1, "ground", "b08a50", "8f7040", "e0c070", 1.0, 0.95, 0.8, 0.0], "land": [1, "ground", "4a6a48", "3a5448", "a08a4c", 1.0, 0.97, 1.0, 0.0], "curb": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.5, 0.4, 0.0, 0.10], "rail": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.33, 0.35, 0.0, 0.08], "edge": [6, "enamel", "3f62d8", "ffd050", "ffffff", 0.25, 0.5, 0.0, 0.05],
+		"sky": ["0a0a2c", "4a3a78", "1c1a50", "fff0c0", Vector3(0.75, 0.30, -0.6), 0.985, 1.0, 1.0, 0.0], "fog": ["3c3468", 0.0060], "sun": ["b4c4ff", 1.25, Vector3(-0.62, -0.9, 0)], "amb": ["7678c4", 1.05], "back": ["ff9a50", 0.30]},
+	"swamp": {"road": [2, "ground", "d0a878", "a88c60", "4f8a40", 0.22, 0.7, 1.3, 0.0], "road_deck": [8, "wood", "d8a878", "a07850", "4f7a3a", 1.0, 0.7, 1.2, 0.0], "side": [1, "ground", "4a6a34", "3a5a3c", "7a9a40", 1.0, 0.9, 1.0, 0.0], "land": [1, "ground", "3f6436", "2c4a38", "6a9040", 1.0, 0.95, 1.0, 0.0], "curb": [0, "bark", "c8a880", "8a7458", "ffffff", 0.6, 0.8, 1.2, 0.0], "rail": [0, "bark", "d0ac80", "8f7656", "ffffff", 0.7, 0.8, 1.4, 0.0], "edge": [0, "bark", "a08868", "6c5a48", "ffffff", 0.5, 0.85, 1.2, 0.0],
+		"sky": ["04140f", "2f6a50", "0f3a34", "d8ffb0", Vector3(-0.6, 0.34, -0.7), 0.984, 0.7, 1.3, 0.0], "fog": ["1f5444", 0.0095], "sun": ["c0ffd8", 1.5, Vector3(-0.75, 0.7, 0)], "amb": ["5cb090", 1.05], "back": ["ff9a50", 0.35]},
+	"kitchen": {"road": [3, "fabric", "b02a3a", "e8d4b4", "ffd860", 1.0, 0.85, 0.7, 0.0], "side": [3, "fabric", "2a4a88", "b8c4dc", "ffd860", 1.0, 0.85, 0.6, 0.0], "curb": [6, "fabric", "ffe9b0", "e0a030", "ffffff", 0.45, 0.6, 0.0, 0.0], "rail": [6, "enamel", "ff5a6a", "fff4e6", "ffffff", 0.38, 0.30, 0.0, 0.0], "edge": [0, "woodlight", "ffd9a0", "d8a468", "ffffff", 0.5, 0.6, 1.0, 0.0], "table": [0, "wood", "c88a58", "a8683c", "ffffff", 0.22, 0.45, 0.8, 0.0], "table_side": [0, "wood", "b87848", "986038", "ffffff", 0.3, 0.5, 0.8, 0.0], "counter": [0, "marblew", "f4eee8", "dcd4dc", "ffffff", 0.16, 0.22, 0.5, 0.0], "counter_side": [7, "enamel", "4aa0a0", "58b0b0", "2a6a70", 0.8, 0.5, 0.0, 0.0], "floor": [7, "enamel", "cdbb9c", "8a4636", "4a3028", 0.32, 0.30, 0.0, 0.0], "wall": [7, "enamel", "c8b088", "bca078", "8a6a48", 0.45, 0.45, 0.0, 0.0],
+		"sky": ["2a1a30", "4a3040", "3a2438", "ffe0a0", Vector3(0.0, 1.0, 0.1), 1.1, 0.0, 0.0, 0.0], "fog": ["7a4a50", 0.0022], "sun": ["ffcf98", 1.0, Vector3(-0.95, 0.55, 0)], "amb": ["9a7aa0", 0.62], "back": ["7aa0ff", 0.55]},
+	"carnival": {"road": [4, "wood", "6a3f9a", "7a4cac", "ffd050", 1.0, 0.55, 0.8, 0.0], "side": [1, "ground", "c89a58", "a88048", "e0c070", 1.0, 0.95, 0.8, 0.0], "land": [1, "ground", "5f8a4a", "4a7050", "7fa050", 1.0, 0.97, 1.0, 0.0], "curb": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.5, 0.4, 0.0, 0.10], "rail": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.33, 0.35, 0.0, 0.08], "edge": [6, "enamel", "3f62d8", "ffd050", "ffffff", 0.25, 0.5, 0.0, 0.05],
 		"sky": ["140a34", "a03c7c", "4a1f6c", "ffe2a0", Vector3(-0.5, 0.30, -0.8), 0.986, 0.8, 1.0, 0.0], "fog": ["6a2c70", 0.0042], "sun": ["ffc8e0", 1.15, Vector3(-0.7, 2.4, 0)], "amb": ["9a6cb8", 0.9], "back": ["ffa040", 0.5]},
 	"moon": {"road": [5, "enamel", "2a2a80", "4a2a90", "ffd878", 1.0, 0.1, 0.0, 1.0], "side": [5, "enamel", "2a2a80", "4a2a90", "ffd878", 1.0, 0.1, 0.0, 1.0], "curb": [6, "enamel", "ffd878", "fff4c8", "ffffff", 0.3, 0.3, 0.0, 0.55], "rail": [6, "enamel", "7ad0ff", "e0a0ff", "ffffff", 0.2, 0.2, 0.0, 0.55], "edge": [6, "enamel", "4a3ab0", "7a4ad0", "ffffff", 0.12, 0.3, 0.0, 0.35],
-		"sky": ["050418", "3a2a78", "14104a", "fff2c8", Vector3(0.35, 0.28, -0.9), 0.955, 1.6, 0.0, 1.3], "fog": ["2c2468", 0.0016], "sun": ["fff0d0", 1.2, Vector3(-0.55, -0.4, 0)], "amb": ["8078d8", 1.0], "back": ["6a90ff", 0.6]}}
+		"sky": ["050418", "3a2a78", "14104a", "fff2c8", Vector3(0.35, 0.28, -0.9), 0.955, 1.6, 0.0, 0.7], "fog": ["2c2468", 0.0016], "sun": ["fff0d0", 1.2, Vector3(-0.55, -0.4, 0)], "amb": ["8078d8", 1.0], "back": ["6a90ff", 0.6]}}
 const SPIN := {"p_carousel": Vector3(0, 0.35, 0), "p_gear": Vector3(0, 0, 0.5)}
+const SOFT := ["p_tuft", "p_candles", "p_reeds"]   # без тени
 const LIT := {"p_lamp": [Vector3(0, 3.4, 1.0), "ffb060"], "p_pole": [Vector3(0, 2.4, 0.9), "ffb060"], "p_bulbpole": [Vector3(0, 5, 0), "ffc070"], "p_cauldron": [Vector3(0, 1.8, 0), "50ff90"], "p_shroom": [Vector3(0, 1.0, 0.6), "50ff90"], "p_bigcandle": [Vector3(0, 11, 0), "ffa850"]}
 var map := ""
 var track: Track
@@ -71,7 +72,7 @@ static func _mesh(n: String) -> Mesh:
 	return m
 static func _tr(q: Array) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * float(q[4])), Vector3(q[0], q[1], q[2]))
 func _deco(n: String, l: Array) -> void:
-	var m := _mesh(n); var big := m.get_aabb().size.length(); var far := 0.0 if big > 7.0 else clampf(big * 45.0, 60.0, 190.0)
+	var m := _mesh(n); var big := m.get_aabb().size.length(); var far := 55.0 if n == "p_tuft" else 0.0 if big > 7.0 else clampf(big * 45.0, 60.0, 190.0)
 	if n in SPIN or n == "p_ferris":
 		for q: Array in l:
 			var o := MeshInstance3D.new(); o.mesh = m; o.transform = _tr(q); _world.add_child(o)
@@ -80,12 +81,12 @@ func _deco(n: String, l: Array) -> void:
 				for i in 12: var g := MeshInstance3D.new(); g.mesh = _mesh("p_gondola"); g.position = Vector3(cos(i * TAU / 12), sin(i * TAU / 12), 0) * 12.4; w.add_child(g); _spin.append([g, Vector3(0, 0, -0.12)])
 			else: _spin.append([o, SPIN[n]])
 	else:
-		for c: Array in _group(l, 90.0 if l.size() > 12 else 1e5):
+		for c: Array in _group(l, 45.0 if n == "p_tuft" else 90.0 if l.size() > 12 else 1e5):
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = c.size(); var o := MultiMeshInstance3D.new(); var mid := Vector3.ZERO
 			for q: Array in c: mid += Vector3(q[0], q[1], q[2]) / c.size()
 			for i in c.size(): var t := _tr(c[i]); t.origin -= mid; mm.set_instance_transform(i, t)
 			o.multimesh = mm; o.position = mid; _world.add_child(o); if far > 0.0: o.visibility_range_end = far + 60.0
-			if big < 3.0: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not Gfx.high else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if n in SOFT or big < 3.0: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if n in SOFT or not Gfx.high else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if n in LIT and Gfx.high:
 		var k := 0
 		for q: Array in l:

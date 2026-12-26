@@ -5,7 +5,7 @@ uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap_anisot
 uniform int style = 0; uniform vec3 c1 : source_color = vec3(1.0); uniform vec3 c2 : source_color = vec3(1.0); uniform vec3 c3 : source_color = vec3(1.0); uniform float scale = 1.0; uniform float rough = 0.7; uniform float bump = 1.0; uniform float glow = 0.0; uniform float wide = 7.0; uniform float water = -99.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-float star(vec2 p) { float a = atan(p.x, p.y); float r = length(p); return smoothstep(0.02, -0.02, r - 0.30 - 0.16 * cos(a * 5.0)); }
+float star(vec2 p) { float a = atan(p.x, p.y); float k = 6.2831 / 5.0; a = abs(mod(a + k * 0.5, k) - k * 0.5); vec2 q = length(p) * vec2(sin(a), cos(a)); vec2 v0 = vec2(0.0, 0.48), v1 = 0.20 * vec2(sin(k * 0.5), cos(k * 0.5)); vec2 e = v1 - v0; float s = (q.x - v0.x) * e.y - (q.y - v0.y) * e.x; return smoothstep(-0.004, 0.004, s); }
 void fragment() {
 	vec2 m = vec2(UV.x * wide, UV.y); vec2 uv = UV * scale; vec3 a = c1; float r = rough; vec3 e = vec3(0.0); float bp = bump; float n1 = texture(noise, wp.xz * 0.013).r, n2 = texture(noise, wp.xz * 0.11 + 0.3).r; float edge = abs(UV.x);
 	if (style == 1) {   // земля: пятна двух цветов, у воды темнее и мокрее
@@ -18,7 +18,7 @@ void fragment() {
 		float pl = m.x / 0.9; float id = floor(pl); float gp = smoothstep(0.03, 0.06, abs(fract(pl) - 0.5) * -1.0 + 0.5); float wn = texture(noise, vec2(id * 0.37, UV.y * 0.02)).r; a = mix(c1, c2, step(0.5, fract(id * 0.5))) * (0.72 + 0.5 * wn) * (0.35 + 0.65 * gp); vec2 sp = vec2(m.x, mod(UV.y, 9.0) - 4.5); float st = star(sp / 2.4) * smoothstep(0.30, 0.5, wn + 0.1); a = mix(a, c3 * (0.7 + 0.3 * gp), st * 0.9); r = mix(rough, 0.35, wn);
 		uv = vec2(m.x * 0.5, UV.y * 0.25);
 	} else if (style == 5) {   // лунное стекло: переливы и звёздная пыль
-		float h = UV.y * 0.012 + edge * 0.10; vec3 rb = 0.5 + 0.5 * cos(6.2831 * (h + vec3(0.0, 0.33, 0.67))); vec2 cell = fract(m / 3.5) - 0.5; float ln = smoothstep(0.47, 0.5, max(abs(cell.x), abs(cell.y))); vec2 g = floor(m * 1.6); float sd = fract(sin(dot(g, vec2(12.9, 78.2))) * 43758.5); float tw = step(0.965, sd) * smoothstep(0.35, 0.0, length(fract(m * 1.6) - 0.5)) * (0.5 + 0.5 * sin(TIME * 3.0 + sd * 80.0));
+		float h = UV.y * 0.012 + edge * 0.10; vec3 rb = 0.5 + 0.5 * cos(6.2831 * (h + vec3(0.0, 0.33, 0.67))); vec2 cell = fract(m / vec2(5.0, 7.0)) - 0.5; float ln = smoothstep(0.482, 0.5, max(abs(cell.x), abs(cell.y))); vec2 g = floor(m * 1.6); float sd = fract(sin(dot(g, vec2(12.9, 78.2))) * 43758.5); float tw = step(0.965, sd) * smoothstep(0.35, 0.0, length(fract(m * 1.6) - 0.5)) * (0.5 + 0.5 * sin(TIME * 3.0 + sd * 80.0));
 		a = mix(c1, c2, n2) * 0.55; e = rb * (0.10 + 0.55 * ln) * glow + vec3(1.0, 0.95, 0.8) * tw * 1.4 + c3 * smoothstep(0.90, 1.0, edge) * 0.9; r = 0.12; bp = 0.0;
 	} else if (style == 6) {   // косые полосы: бордюры и перила
 		float k = smoothstep(0.47, 0.53, abs(fract((UV.y + UV.x * 1.4) * scale) - 0.5) * 2.0); a = mix(c1, c2, k) * (0.82 + 0.3 * n2); e = a * glow;

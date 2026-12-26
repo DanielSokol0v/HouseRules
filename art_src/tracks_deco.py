@@ -43,4 +43,11 @@ def place(n, tr, near, sc, main, paths, S):
                 x, z = r.uniform(b[0], b[1]), r.uniform(b[2], b[3]); s = r.uniform(s0, s1); d, i, f = near(x, z)
                 if d < d0 + rad * s and lo > -30 or d < 2: continue
                 add(m, x, main.P[i % main.n][1] + r.uniform(lo, hi), z, f if m in ('p_star', 'p_gear') else r.uniform(0, 2 * pi), s); k += 1
+    if 'terrain' in tr:   # трава кустиками вдоль дороги
+        r = np.random.default_rng(21); L = []; k = {'grave': 2600, 'swamp': 2200, 'carnival': 1300}[n]
+        while len(L) < k:
+            p = paths[0]; i = r.integers(0, p.n); q = r.integers(0, 2); off = p.hw[i] + .7 + abs(r.normal(0, 9)); pt = p.P[i] + p.R[i] * (-1 if q == 0 else 1) * off
+            if p.br[i] or p.dk[i] or near(pt[0], pt[2])[0] < -(p.ow[q][i] - p.hw[i]) + .5 or min(np.hypot(o.P[:, 0] - pt[0], o.P[:, 2] - pt[2]).min() - o.hw.min() for o in paths) < .6: continue
+            L.append((pt[0], pt[2], off < p.ow[q][i], pt[1], r.uniform(0, 6.28), r.uniform(.8, 1.9)))
+        A = np.array(L); H = np.concatenate([tr['height'](a[:, 0], a[:, 1]) for a in np.array_split(A, 20)]); y = np.where(A[:, 2] > 0, A[:, 3] - .08, H - .03); out['p_tuft'] = [[round(float(v), 2) for v in (a[0], h, a[1], a[4], a[5])] for a, h in zip(A, y) if h > tr.get('water', -99) + .15]
     return out

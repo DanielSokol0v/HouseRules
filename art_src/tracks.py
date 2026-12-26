@@ -102,6 +102,7 @@ def kitchen(M):   # комната великана: стол, стойка, п�
         for i in range(n):
             j = (i + 1) % n; a = np.stack([R_[:, i], R_[:, j]], 1); M.strip(m + '_side', a, np.stack([np.stack([np.full(len(prof), q / 4), [h / 4 for _, h in prof]], 1) for q in (ln[i], ln[i + 1])], 1), False, flip=mt.area(P) < 0)
     x0, x1, z0, z1, h = ROOM; M.add('floor', [(x0, -.25, z0), (x1, -.25, z0), (x1, -.25, z1), (x0, -.25, z1)], [(x0 / 4, z0 / 4), (x1 / 4, z0 / 4), (x1 / 4, z1 / 4), (x0 / 4, z1 / 4)], [(0, 2, 1), (0, 3, 2)])
+    M.add('wall', [(x0, h, z0), (x1, h, z0), (x1, h, z1), (x0, h, z1)], [(0, 0), (90, 0), (90, 70), (0, 70)], [(0, 1, 2), (0, 2, 3)])
     for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))): l = abs(a[0] - b[0]) + abs(a[1] - b[1]); M.add('wall', [(a[0], -.25, a[1]), (b[0], -.25, b[1]), (b[0], h, b[1]), (a[0], h, a[1])], [(0, 0), (l / 4, 0), (l / 4, h / 4), (0, h / 4)], [(0, 1, 2), (0, 2, 3)])
 def make(n):
     D = T[n]; C, own = spline(np.array(D['pts'], float)[:, [0, 2, 1, 3]], True); main = Path(C, own, True, D['side'], D['bank']); paths = [main]; meta = []
@@ -150,7 +151,7 @@ def make(n):
             env = (np.where(AB | dkm, AP[:, 1] - 2.2, AP[:, 1] - .10)[None] + .55 * np.maximum(d - .3, 0)).min(1); return np.minimum(h, env)
         g = 3.0; gx = np.arange(tr['box'][0], tr['box'][1] + g, g); gz = np.arange(tr['box'][2], tr['box'][3] + g, g); XX, ZZ = np.meshgrid(gx, gz); H = np.concatenate([height(a, b) for a, b in zip(np.array_split(XX.ravel(), 12), np.array_split(ZZ.ravel(), 12))]).reshape(XX.shape); nx, nz = len(gx), len(gz)
         i = np.arange(nx * nz).reshape(nz, nx); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); M.add('land', np.stack([XX, H, ZZ], -1), np.stack([XX, ZZ], -1) / 4, np.r_[np.stack([a, d, c], 1), np.stack([a, c, b], 1)])
-        tr['ground'] = lambda x, z: float(height(x, z)[0])
+        tr['ground'] = lambda x, z: float(height(x, z)[0]); tr['height'] = height; tr['terrain'] = 1
     else: tr['ground'] = lambda x, z: 0.
     kitchen(M) if n == 'kitchen' else None
     if n != 'moon':   # опоры мостов: только туда, где под мостом нет другой дороги

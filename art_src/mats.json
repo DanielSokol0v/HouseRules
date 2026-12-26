@@ -603,8 +603,8 @@
 "moss": {
 "tex": "ground",
 "scale": 2.0,
-"color": "6f9a4a",
-"avg": "6f9a4a",
+"color": "7fb050",
+"avg": "7fb050",
 "rough": 1.0,
 "age": 0.35
 },
@@ -738,5 +738,14 @@
 "avg": "ffdf90",
 "kind": "glow",
 "emit": 1.0
+},
+"grass": {
+"tex": "leaf",
+"scale": 1.0,
+"color": "8fc060",
+"avg": "8fc060",
+"rough": 0.95,
+"age": 0.1,
+"bump": 0.3
 }
 }
