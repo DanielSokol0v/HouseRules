@@ -46,17 +46,17 @@ func whole(pos: Vector3) -> Spot:   # поиск по всей трассе
 	return find(pos, r.w, r.s)
 func fork(o: Spot, pos: Vector3) -> Spot:   # не съехали ли на соседнюю дорожку
 	if ways.size() < 2: return o
-	var off := absf(o.x) - o.hw
 	if o.w == 0:
 		for wi in range(1, ways.size()):
 			var w := ways[wi]; var ln := fposmod(w.b - w.a, length); var q := fposmod(o.s - w.a, length)
 			if q > ln: continue
 			var c := find(pos, wi, w.length * q / ln, null, 40.0)
-			if c.s > 1.0 and c.s < w.length - 1.0 and absf(c.h - o.h) < 3.0 and absf(c.x) - c.hw < minf(off - 0.4, 0.0): return c
+			if c.s > 1.0 and c.s < w.length - 1.0 and absf(c.h - o.h) < 3.0 and _out(c) < minf(_out(o) - 0.4, 0.3): return c
 	else:
 		var c := find(pos, 0, along(o), null, 40.0)
-		if absf(c.h - o.h) < 3.0 and (o.s > ways[o.w].length - 1.0 or o.s < 0.6 or (absf(c.x) < c.hw - 0.8 and off > -0.8)): return c
+		if absf(c.h - o.h) < 3.0 and (o.s > ways[o.w].length - 1.0 or o.s < 0.6 or _out(c) < _out(o) - 0.3): return c
 	return o
+static func _out(o: Spot) -> float: return absf(o.x) - (o.wl if o.x < 0.0 else o.wr)   # насколько за краем
 func along(o: Spot) -> float:   # пройдено по кругу, даже если едем в объезд
 	if o.w == 0: return o.s
 	var w := ways[o.w]; return fposmod(w.a + fposmod(w.b - w.a, length) * o.s / w.length, length)

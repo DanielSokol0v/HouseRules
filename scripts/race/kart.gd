@@ -36,6 +36,7 @@ var ghost := 0.0
 var pull := 0.0              # тянет призрачная рука
 var glide := false
 var trick := 0.0
+var trick_no := 0
 var safe := 0.0              # после удара недолго не трогают
 var wisps := 0
 var draft := 0.0
@@ -118,12 +119,12 @@ func step(d: float) -> void:   # один шаг физики
 	else:
 		air += d; var gr := 20.0
 		if glide:
-			var sink := -2.6 + Parts.FLY[parts[2]] + clampf(-g, 0.0, 1.0) * 1.2; gr = 0.0; vel.y = lerpf(vel.y, sink if g > 0.1 or auto else sink - 1.0, 1.0 - exp(-2.2 * d)); yaw -= st * 1.25 * s_turn * d; var hv := Vector3(vel.x, 0, vel.z); var sp := lerpf(hv.length(), mx * (1.05 if boost <= 0.0 else 1.3), 1.0 - exp(-1.4 * d)); hv = hv.lerp(fwd() * sp, 1.0 - exp(-3.0 * d)); vel.x = hv.x; vel.z = hv.z
+			var sink: float = -2.6 + Parts.FLY[parts[2]] + clampf(-g, 0.0, 1.0) * 1.2 - (0.0 if at.flag & 2 else 6.0); gr = 0.0; vel.y = lerpf(vel.y, sink if g > 0.1 or auto else sink - 1.0, 1.0 - exp(-2.2 * d)); yaw -= st * 1.25 * s_turn * d; var hv := Vector3(vel.x, 0, vel.z); var sp := lerpf(hv.length(), mx * (1.05 if boost <= 0.0 else 1.3), 1.0 - exp(-1.4 * d)); hv = hv.lerp(fwd() * sp, 1.0 - exp(-3.0 * d)); vel.x = hv.x; vel.z = hv.z
 		else:
 			vel.y -= gr * d; yaw -= st * 0.9 * d; var hv := Vector3(vel.x, 0, vel.z); hv = hv.lerp(fwd() * hv.length(), 1.0 - exp(-1.2 * d)); vel.x = hv.x; vel.z = hv.z
 			if at.flag & 2 and air > 0.22 and _hopv <= 0.0 or (at.flag & 2 and at.flag & 1): glide = true; race.fx(self, "wing")
-		if hop_now and air < 0.35 and _hopv <= 0.0 and trick <= 0.0 and stun <= 0.0: _trick_ready = true
-		if _trick_ready and trick <= 0.0 and air > 0.05: _trick_ready = false; trick = 0.7; _hopv = 0.0; set_meta("tr", true); tricked.emit(); race.fx(self, "trick")
+		if hop_now and air < 0.6 and _hopv <= 0.0 and trick <= 0.0 and stun <= 0.0: _trick_ready = true
+		if _trick_ready and trick <= 0.0 and air > 0.05: _trick_ready = false; trick = 0.75; trick_no = int(st * 1.9 + 4.0) % 4 if absf(st) > 0.3 else randi() % 4; _hopv = 0.0; set_meta("tr", true); tricked.emit(); race.fx(self, "trick")
 		speed = Vector2(vel.x, vel.z).length()
 	position += vel * d
 	at = track.find(position, at.w, at.s, at, maxf(6.0, vel.length() * d * 3.0)); base = track.bump(at); _walls()
@@ -134,12 +135,12 @@ func step(d: float) -> void:   # один шаг физики
 		else: position -= at.u * h; vel -= at.u * vel.dot(at.u)
 	elif over and h <= 0.0 and h > -2.5 and vel.dot(at.u) <= 0.5:
 		position -= at.u * h; var v := -vel.dot(at.u); grounded = true; glide = false; vel -= at.u * vel.dot(at.u); landed.emit(v)
-		if has_meta("tr"): remove_meta("tr"); give(0.75, 1.0); boosted.emit(1)
+		if has_meta("tr"): remove_meta("tr"); give(0.95, 1.1); boosted.emit(4); race.fx(self, "trickland")
 		_trick_ready = false
 		if hop and absf(st) > 0.25 and speed > 11.0 and stun <= 0.0: drift = int(signf(st)); charge = 0.0
 		_hopv = 0.0; air = 0.0
 	if grounded and not track.on_ramp(at) and absf(at.x) < at.hw and not (at.flag & 3): _back_s = track.along(at); _back_x = clampf(at.x, -at.hw + 2.0, at.hw - 2.0)
-	if at.h < -7.0 or position.y < float(track.info.water) - 0.6 or air > 7.0: _fall()
+	if at.h < -7.0 or position.y < float(track.info.water) - 0.6 or air > 11.0: _fall()
 	if grounded and track.pad(at) and boost < 0.5: give(1.0, 1.15); boosted.emit(1)
 	_progress(d)
 func _progress(d: float) -> void:
