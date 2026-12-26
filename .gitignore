@@ -1,0 +1,8 @@
+.godot/
+build/
+override.cfg
+__pycache__/
+*.bin
+*.exr
+art_src/tex/
+addons/godotsteam/

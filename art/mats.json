@@ -1,0 +1,283 @@
+{
+"wallpaper": {
+"tex": "wallpaper",
+"scale": 1.5,
+"avg": "58478a",
+"rough": 0.8
+},
+"wallpaper2": {
+"tex": "wallpaper2",
+"scale": 1.5,
+"avg": "3a6c80",
+"rough": 0.8
+},
+"wood": {
+"tex": "wood",
+"scale": 1.6,
+"avg": "5c3a3a",
+"rough": 0.45
+},
+"woodlight": {
+"tex": "woodlight",
+"scale": 1.6,
+"avg": "a06a48",
+"rough": 0.5
+},
+"floorwood": {
+"tex": "floorwood",
+"scale": 1.6,
+"avg": "6c4240",
+"rough": 0.4
+},
+"marble": {
+"tex": "marble",
+"scale": 4.0,
+"avg": "7f8488",
+"rough": 0.18
+},
+"carpet": {
+"tex": "carpet",
+"scale": 1.0,
+"avg": "8c2c3e",
+"rough": 0.95
+},
+"plaster": {
+"tex": "plaster",
+"scale": 3.0,
+"avg": "6b6788",
+"rough": 0.9
+},
+"gold": {
+"tex": "gold",
+"scale": 1.0,
+"avg": "e6b040",
+"rough": 0.32,
+"metal": 0.75
+},
+"stone": {
+"tex": "stone",
+"scale": 1.6,
+"avg": "65698a",
+"rough": 0.85
+},
+"brick": {
+"tex": "brick",
+"scale": 1.4,
+"avg": "76506a",
+"rough": 0.9
+},
+"roof": {
+"tex": "roof",
+"scale": 2.4,
+"avg": "454b78",
+"rough": 0.7
+},
+"ground": {
+"tex": "ground",
+"scale": 6.0,
+"avg": "3a4e48",
+"rough": 1.0
+},
+"road": {
+"tex": "road",
+"scale": 4.0,
+"avg": "544c5c",
+"rough": 0.95
+},
+"bark": {
+"tex": "bark",
+"scale": 1.2,
+"avg": "443850",
+"rough": 0.95
+},
+"iron": {
+"tex": "plaster",
+"scale": 1.0,
+"color": "5a5f80",
+"avg": "2f3246",
+"rough": 0.4,
+"metal": 0.6
+},
+"steel": {
+"tex": "plaster",
+"scale": 1.0,
+"color": "ffffff",
+"avg": "8088a0",
+"rough": 0.28,
+"metal": 0.7
+},
+"cream": {
+"tex": "fabric",
+"scale": 1.0,
+"color": "f3e6cc",
+"avg": "f3e6cc",
+"rough": 0.7,
+"bump": 0.3
+},
+"dark": {
+"tex": "fabric",
+"scale": 1.0,
+"color": "1c1826",
+"avg": "1c1826",
+"rough": 0.6
+},
+"red": {
+"tex": "fabric",
+"scale": 0.5,
+"color": "c23a4a",
+"avg": "c23a4a",
+"rough": 0.8
+},
+"green": {
+"tex": "fabric",
+"scale": 0.5,
+"color": "3f8a5a",
+"avg": "3f8a5a",
+"rough": 0.8
+},
+"leaf": {
+"tex": "fabric",
+"scale": 0.5,
+"color": "3f7a4e",
+"avg": "3f7a4e",
+"rough": 0.7
+},
+"teal": {
+"tex": "fabric",
+"scale": 0.5,
+"color": "2f8f94",
+"avg": "2f8f94",
+"rough": 0.8
+},
+"pot": {
+"tex": "fabric",
+"scale": 0.5,
+"color": "d0785a",
+"avg": "d0785a",
+"rough": 0.6
+},
+"d_hide": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "8f7dff",
+"avg": "4a3a78",
+"rough": 0.5
+},
+"d_king": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "ffd23a",
+"avg": "b08a30",
+"rough": 0.5
+},
+"d_shoot": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "ff5a4a",
+"avg": "a03a34",
+"rough": 0.5
+},
+"d_race": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "3ab4ff",
+"avg": "2f6fa8",
+"rough": 0.5
+},
+"d_logic": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "5fe08a",
+"avg": "3a8a58",
+"rough": 0.5
+},
+"d_last": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "ff9a3a",
+"avg": "b0682a",
+"rough": 0.5
+},
+"d_wild": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "8ac83a",
+"avg": "5a7a30",
+"rough": 0.5
+},
+"d_horror": {
+"tex": "stone",
+"scale": 1.6,
+"color": "8a7a90",
+"avg": "3a3040",
+"rough": 0.7
+},
+"d_secret": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "ff6ad0",
+"avg": "a04488",
+"rough": 0.5
+},
+"flame": {
+"tex": "fabric",
+"scale": 1.0,
+"color": "ffffff",
+"avg": "ffc070",
+"emit": 5.0,
+"kind": "flame"
+},
+"fire": {
+"tex": "fabric",
+"scale": 1.0,
+"color": "ffffff",
+"avg": "ff8a30",
+"emit": 3.0,
+"kind": "flame"
+},
+"window": {
+"tex": "fabric",
+"scale": 1.0,
+"color": "5a7ad8",
+"avg": "5a7ad8",
+"emit": 0.9,
+"kind": "window"
+},
+"canvas": {
+"tex": "plaster",
+"scale": 1.0,
+"color": "6a5a78",
+"avg": "4a4058",
+"rough": 0.7
+},
+"glass": {
+"tex": "fabric",
+"scale": 1.0,
+"color": "ffb84a",
+"avg": "ffb84a",
+"kind": "glass"
+},
+"pine": {
+"tex": "ground",
+"scale": 1.5,
+"color": "6a9a8a",
+"avg": "2f5248",
+"rough": 1.0
+},
+"bus": {
+"tex": "fabric",
+"scale": 0.5,
+"color": "ffb52e",
+"avg": "ff9a3a",
+"rough": 0.22,
+"bump": 0.3
+},
+"lamp": {
+"tex": "fabric",
+"scale": 1.0,
+"color": "fff2c0",
+"avg": "fff2c0",
+"kind": "lamp",
+"bump": 0.3
+}
+}

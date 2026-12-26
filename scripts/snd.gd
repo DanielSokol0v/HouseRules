@@ -1,0 +1,39 @@
+extends Node
+# звук: эффекты, музыка с плавной сменой, речь призрака
+var lines: Dictionary
+var _mus: AudioStreamPlayer
+var _name := ""
+var _c := {}
+func _ready() -> void:
+	lines = JSON.parse_string(FileAccess.get_file_as_string("res://audio/lines.json"))
+func get_s(n: String, loop := false) -> AudioStream:
+	if n in _c: return _c[n]
+	var s: AudioStreamWAV = load("res://audio/%s.wav" % n)
+	if loop: s = s.duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(s.get_length() * s.mix_rate)
+	_c[n] = s; return s
+func play(n: String, db := 0.0, pitch := 1.0) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = get_s(n)
+	p.volume_db = db
+	p.pitch_scale = pitch
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+	return p
+func at(n: String, node: Node3D, db := 0.0, pitch := 1.0, loop := false) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new(); p.stream = get_s(n, loop); p.volume_db = db; p.pitch_scale = pitch; p.unit_size = 6.0; p.max_distance = 50; node.add_child(p); p.play()
+	if not loop: p.finished.connect(p.queue_free)
+	return p
+func music(n: String, db := -10.0, fade := 1.5) -> void:
+	if n == _name: return
+	_name = n
+	if _mus: var o := _mus; var t := create_tween(); t.tween_property(o, "volume_db", -50.0, fade); t.tween_callback(o.queue_free); _mus = null
+	if n == "": return
+	_mus = AudioStreamPlayer.new(); _mus.stream = get_s(n, n != "m_arrive"); _mus.volume_db = -40.0; add_child(_mus); _mus.play(); create_tween().tween_property(_mus, "volume_db", db, fade)
+func duck(v: bool) -> void:
+	if _mus: create_tween().tween_property(_mus, "volume_db", -22.0 if v else -10.0, 0.4)
+func babble(node: Node3D, kind: String, syl: int) -> void:   # лепет зверя
+	var base: float = 0.85 + 0.09 * (Animal.KINDS.find(kind) * 5 % 12)
+	for i in syl:
+		if not is_instance_valid(node) or not node.is_inside_tree(): return
+		at("talk%d" % (randi() % 8), node, -2.0, base * randf_range(0.92, 1.12)); await get_tree().create_timer(randf_range(0.10, 0.17)).timeout

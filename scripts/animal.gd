@@ -1,0 +1,193 @@
+class_name Animal extends Node3D
+# Чиби-зверь: модель, лицо и все движения (считаются кодом, поэтому легко смешиваются и ничего не весят по сети)
+
+const KINDS: Array[String] = ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig"]
+const RU := {"rat": "Крыса", "ox": "Бык", "tiger": "Тигр", "rabbit": "Кролик", "dragon": "Дракон", "snake": "Змея", "horse": "Лошадь", "goat": "Коза", "monkey": "Обезьяна", "rooster": "Петух", "dog": "Собака", "pig": "Свинья"}
+const TINT := {"rat": "9aa3b5", "ox": "8a5a3c", "tiger": "f59a3c", "rabbit": "f7a8c4", "dragon": "3fae7a", "snake": "8fcf4e", "horse": "c98a52", "goat": "e8c88a", "monkey": "b06a42", "rooster": "e2604a", "dog": "e7b36a", "pig": "f7a9b4"}
+const FUR := {"rat": "9aa3b5", "ox": "8a5a3c", "tiger": "f59a3c", "rabbit": "fbf3ee", "dragon": "3fae7a", "snake": "8fcf4e", "horse": "c98a52", "goat": "f1ece2", "monkey": "f3cfa6", "rooster": "fff8ec", "dog": "e7b36a", "pig": "f7a9b4"}
+const IRIS := {"rat": "3a2418", "ox": "3a2418", "tiger": "4f8a2f", "rabbit": "a8324a", "dragon": "c8791a", "snake": "d8a015", "horse": "3a2418", "goat": "b8862c", "monkey": "3a2418", "rooster": "6b3a18", "dog": "3a2418", "pig": "2f4f8a"}
+enum {HIPS, SPINE, HEAD, EARL, EARR, JAW, ARML, FOREL, ARMR, FORER, LEGL, FOOTL, LEGR, FOOTR, TAIL1, TAIL2}
+static var _fuzz: Texture2D
+static var _bones: Array
+
+var kind := "rat"
+var speed := 0.0            # м/с по земле
+var side := 0.0             # -1..1, шаг вбок
+var in_air := false
+var rise := 0.0
+var look := Vector2.ZERO    # поворот головы: x вбок, y вверх, радианы
+var mood := "idle"          # idle sit fear cower wave dance point cheer lean
+var talk := 0.0             # громкость голоса 0..1
+var manner := 1             # как говорит: 0 шёпот, 1 обычно, 2 крик
+var _tk := 0.0
+var _shout := 0.0
+var _hush := 0.0
+var first_person := false: set = _set_first
+var skel: Skeleton3D
+var mesh: MeshInstance3D
+var _eyes: Array[ShaderMaterial] = []
+var _mouth: ShaderMaterial
+var _pose: Array[Vector3] = []
+var _off := Vector3.ZERO
+var _t := 0.0
+var _step := 0.0
+var _blink := 2.0
+var _fear := 0.0
+var _happy := 0.0
+var _open := 0.0
+var _squash := 1.0
+var _was_air := false
+var _tail := Vector2.ZERO
+var _yaw := 0.0
+signal stepped
+
+static func make(k: String) -> Animal:
+	var a := Animal.new(); a.kind = k; return a
+
+func _ready() -> void:
+	if _fuzz == null:
+		var n := FastNoiseLite.new(); n.frequency = 0.09; n.fractal_octaves = 3; var im := n.get_seamless_image(256, 256); im.generate_mipmaps(); _fuzz = ImageTexture.create_from_image(im)
+		_bones = JSON.parse_string(FileAccess.get_file_as_string("res://art/bones.json"))
+	skel = Skeleton3D.new(); add_child(skel); var at: Array[Vector3] = []
+	for i in _bones.size():
+		var b: Dictionary = _bones[i]; skel.add_bone(b.name); at.append(Vector3(b.at[0], b.at[1], b.at[2])); var par := -1
+		if b.parent != null: par = skel.find_bone(b.parent); skel.set_bone_parent(i, par)
+		skel.set_bone_rest(i, Transform3D(Basis(), at[i] - (at[par] if par >= 0 else Vector3.ZERO))); _pose.append(Vector3.ZERO)
+	skel.reset_bone_poses(); mesh = MeshInstance3D.new(); mesh.mesh = load("res://art/%s.res" % kind); skel.add_child(mesh); mesh.skeleton = NodePath(".."); var sk := Skin.new()
+	for i in _bones.size(): sk.add_bind(i, Transform3D(Basis(), -at[i]))
+	mesh.skin = sk; mesh.custom_aabb = AABB(Vector3(-0.8, -0.2, -0.9), Vector3(1.6, 1.8, 1.8))
+	for s in mesh.mesh.get_surface_count():
+		var m := ShaderMaterial.new(); var part: String = mesh.mesh.surface_get_name(s)
+		if part == "body": m.shader = load("res://shaders/plush.gdshader"); m.set_shader_parameter("fuzz", _fuzz)
+		elif part.begins_with("eye"):
+			m.shader = load("res://shaders/eye.gdshader")
+			m.set_shader_parameter("iris", Color(IRIS[kind]))
+			m.set_shader_parameter("lid", Color(FUR[kind]))
+			m.set_shader_parameter("slit", 1.0 if kind == "snake" else 0.0)
+			m.set_shader_parameter("bar", 1.0 if kind == "goat" else 0.0)
+			m.set_shader_parameter("side", 1.0 if part == "eyeL" else -1.0)
+			_eyes.append(m)
+		elif part == "mouth": m.shader = load("res://shaders/mouth.gdshader"); _mouth = m
+		else: m.shader = load("res://shaders/cheek.gdshader")
+		mesh.set_surface_override_material(s, m)
+	_t = randf() * 10.0
+
+func _set_first(v: bool) -> void:
+	first_person = v
+	if mesh: mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if v else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+func head_height() -> float:
+	return 0.80
+
+func _process(d: float) -> void:
+	_t += d; var p: Array[Vector3] = []; p.resize(16); p.fill(Vector3.ZERO); var off := Vector3.ZERO; var br := sin(_t * 2.1); var k := 12.0
+	var run := clampf(speed / 5.0, 0.0, 1.0); var mv := clampf(speed / 1.2, 0.0, 1.0)
+	p[SPINE].x = br * 0.02; p[ARML].z = -0.45 + br * 0.03; p[ARMR].z = 0.45 - br * 0.03; p[HEAD] = Vector3(look.y, look.x, 0) * 0.8; p[SPINE].y = look.x * 0.2
+	p[TAIL1].y = sin(_t * 2.6) * 0.25; p[TAIL2].y = sin(_t * 2.6 - 0.9) * 0.35; p[EARL].z = -0.05 + maxf(0, sin(_t * 0.9 + 1.0) - 0.96) * 6.0 * sin(_t * 30.0) * 0.4; p[EARR].z = 0.05
+	if mood in ["idle", "wave", "fear"] and speed > 0.15 and not in_air:   # шаг: ноги, встречные руки, подскок, покачивание головы
+		_step += d * (5.5 + speed * 1.75); var s := sin(_step); var c := cos(_step); var a := lerpf(0.55, 1.05, run) * mv; k = 22.0
+		p[LEGL].x = s * a; p[LEGR].x = -s * a; p[FOOTL].x = -maxf(0, -c) * a * 0.9; p[FOOTR].x = -maxf(0, c) * a * 0.9
+		p[ARML] = Vector3(-s * a * 0.9, 0, -0.75); p[ARMR] = Vector3(s * a * 0.9, 0, 0.75); p[FOREL].y = 0.9 * run; p[FORER].y = -0.9 * run
+		off.y = absf(c) * lerpf(0.018, 0.055, run) * mv
+		p[HIPS] = Vector3(-0.10 - 0.16 * run, s * 0.12, c * 0.05 - side * 0.10)
+		p[SPINE] += Vector3(0, -s * 0.18, -c * 0.03)
+		p[HEAD] += Vector3(0.08 + 0.12 * run + absf(s) * 0.05, -s * 0.05, c * 0.05)
+		p[EARL].x = absf(c) * 0.35; p[EARR].x = p[EARL].x; p[TAIL1].x = 0.35 * run + c * 0.12
+		if (s > 0.0) != (sin(_step - d * (5.5 + speed * 1.75)) > 0.0): stepped.emit()
+	if in_air:
+		k = 14.0
+		var u := clampf(rise / 4.0, -1, 1)
+		p[LEGL].x = 0.7 * u + 0.35
+		p[LEGR].x = -0.5 * u
+		p[FOOTL].x = -0.7
+		p[FOOTR].x = -0.6
+		p[ARML] = Vector3(0, 0, 0.55 - u * 0.5)
+		p[ARMR] = -p[ARML]
+		p[EARL].x = u * 0.5
+		p[EARR].x = u * 0.5
+		p[HIPS].x = -0.12 * u
+	match mood:
+		"sit":
+			off = Vector3(0, -0.02, 0)
+			p[LEGL] = Vector3(1.35, -0.12, 0)
+			p[LEGR] = Vector3(1.35, 0.12, 0)
+			p[FOOTL].x = -0.75 + sin(_t * 3.1) * 0.12
+			p[FOOTR].x = -0.75 - sin(_t * 2.7) * 0.12
+			p[ARML] = Vector3(0.35, 0.3, -0.85)
+			p[ARMR] = Vector3(0.35, -0.3, 0.85)
+			p[TAIL1].x = 0.5
+		"wave": p[ARMR] = Vector3(0, 0, -0.95); p[FORER] = Vector3(0, 0, -0.55 + sin(_t * 11.0) * 0.45); p[HEAD].z += 0.10
+		"cheer": var j := absf(sin(_t * 7.0)); off.y = j * 0.10; p[ARML] = Vector3(0, 0, 1.0 + 0.2 * j); p[ARMR] = -p[ARML]; p[LEGL].x = 0.25 * j; p[LEGR].x = -0.2 * j; p[HEAD].x += 0.15
+		"point": p[ARMR] = Vector3(0.1, -1.35, 0.25); p[FORER].y = -0.2; p[HIPS].y = -0.15
+		"dance":
+			var b := _t * 7.4
+			k = 18.0
+			p[HIPS] = Vector3(0, sin(b * 0.5) * 0.5, sin(b * 0.5) * 0.12)
+			off = Vector3(sin(b * 0.5) * 0.06, absf(sin(b)) * 0.05, 0)
+			p[SPINE].z = -sin(b * 0.5) * 0.2
+			p[ARML] = Vector3(sin(b) * 0.5, 0, 0.7 * sin(b * 0.5))
+			p[ARMR] = Vector3(-sin(b) * 0.5, 0, 0.7 * sin(b * 0.5))
+			p[HEAD].z = sin(b * 0.5) * 0.22
+			p[LEGL] = Vector3(maxf(0, sin(b * 0.5)) * 0.7, 0, 0)
+			p[LEGR] = Vector3(maxf(0, -sin(b * 0.5)) * 0.7, 0, 0)
+			p[FOOTL].x = -p[LEGL].x
+			p[FOOTR].x = -p[LEGR].x
+		"cower":
+			var sh := sin(_t * 47.0) * 0.025
+			off = Vector3(sh, -0.045, 0)
+			p[LEGL] = Vector3(0.75, 0, 0)
+			p[LEGR] = p[LEGL]
+			p[FOOTL].x = -0.95
+			p[FOOTR].x = -0.95
+			p[HIPS].x = -0.15
+			p[ARML] = Vector3(0.9, 1.0, 0.35)
+			p[ARMR] = Vector3(0.9, -1.0, -0.35)
+			p[FOREL].y = 1.1
+			p[FORER].y = -1.1
+			p[HEAD] = Vector3(-0.12, look.x, sh * 2.0)
+			p[EARL] = Vector3(-0.7, 0, -0.5)
+			p[EARR] = Vector3(-0.7, 0, 0.5)
+			p[TAIL1].x = -0.8
+		"fear": p[HEAD].z += sin(_t * 40.0) * 0.02; p[EARL].x = -0.5; p[EARR].x = -0.5
+		"startle": off.y = 0.02; p[ARML] = Vector3(0, 0, 0.75 + sin(_t * 50.0) * 0.05); p[ARMR] = -p[ARML]; p[HIPS].x = 0.12; p[HEAD].x += 0.12; p[EARL].z = 0.35; p[EARR].z = -0.35; k = 26.0
+	_tk = lerpf(_tk, talk, 1.0 - exp(-(30.0 if talk > _tk else 14.0) * d))
+	_shout = lerpf(_shout, 1.0 if talk > 0.05 and manner == 2 else 0.0, 1.0 - exp(-(16.0 if manner == 2 else 5.0) * d))
+	_hush = lerpf(_hush, 1.0 if talk > 0.02 and manner == 0 else 0.0, 1.0 - exp(-7.0 * d))
+	if _tk > 0.05: p[HEAD].x += sin(_t * 13.0) * 0.05 * _tk
+	if _shout > 0.05:
+		p[HEAD].x += 0.28 * _shout
+		p[HEAD].z += sin(_t * 38.0) * 0.03 * _shout
+		p[EARL] += Vector3(0.0, 0, 0.45) * _shout
+		p[EARR] += Vector3(0.0, 0, -0.45) * _shout
+		if mood == "idle" and speed < 0.3: p[ARML] = Vector3(0, 0.3, 0.15); p[ARMR] = Vector3(0, -0.3, -0.15); off.y += 0.02 * _tk
+	if _hush > 0.05:
+		p[HEAD].x -= 0.12 * _hush
+		p[SPINE].x -= 0.12 * _hush
+		if mood == "idle" and speed < 0.3: p[ARMR] = p[ARMR].lerp(Vector3(0.9, -0.75, -0.55), _hush); p[FORER].y = -1.5 * _hush
+	var e := 1.0 - exp(-k * d)
+	for i in 16: _pose[i] = _pose[i].lerp(p[i], e); skel.set_bone_pose_rotation(i, Basis.from_euler(_pose[i]).get_rotation_quaternion())
+	_off = _off.lerp(off, e); skel.set_bone_pose_position(HIPS, skel.get_bone_rest(HIPS).origin + _off)
+	if _was_air and not in_air: _squash = 0.72
+	_was_air = in_air
+	_squash = lerpf(_squash, 1.0 + (clampf(rise * 0.02, -0.06, 0.08) if in_air else 0.0), 1.0 - exp(-13.0 * d))
+	skel.scale = Vector3(1.0 / sqrt(_squash), _squash, 1.0 / sqrt(_squash))
+	if first_person: skel.set_bone_pose_scale(HEAD, Vector3.ONE * 0.001)
+	else: skel.set_bone_pose_scale(HEAD, Vector3.ONE)
+	_blink -= d
+	if _blink < -0.13: _blink = randf_range(1.4, 4.5)
+	var scared := mood in ["cower", "fear", "startle"]
+	_fear = lerpf(_fear, 1.0 if scared else 0.0, 1.0 - exp(-14.0 * d))
+	_happy = lerpf(_happy, 1.0 if mood in ["cheer", "dance", "wave"] else 0.0, 1.0 - exp(-10.0 * d))
+	_open = lerpf(_open, maxf(clampf(_tk * (1.35 if manner == 2 else 0.85 if manner == 1 else 0.35) * (0.75 + 0.25 * sin(_t * 27.0)), 0, 1), 0.9 if mood in ["cheer", "startle"] else 0.45 if scared else 0.0), 1.0 - exp(-25.0 * d))
+	for m in _eyes:
+		m.set_shader_parameter("blink", 1.0 if _blink < 0.0 and not scared else 0.0)
+		m.set_shader_parameter("fear", maxf(_fear, _shout * 0.55))
+		m.set_shader_parameter("happy", _happy * 0.8)
+		m.set_shader_parameter("squint", _hush)
+		m.set_shader_parameter("angry", _shout)
+		m.set_shader_parameter("look", Vector2(-look.x, -look.y) * 0.8)
+	if _mouth:
+		_mouth.set_shader_parameter("open", _open)
+		_mouth.set_shader_parameter("smile", 1.0 - 1.8 * maxf(_fear, _shout * 0.6))
+		_mouth.set_shader_parameter("big", _shout)
+		_mouth.set_shader_parameter("hush", _hush)

@@ -1,0 +1,194 @@
+class_name Player extends CharacterBody3D
+# Игрок: свой управляется клавишами и мышью, чужие плавно идут за данными по сети. V меняет вид.
+const WALK := 3.4
+const RUN := 6.2
+const EMOTES := ["wave", "dance", "cheer", "cower", "point"]
+var id := 1
+var kind := "rat"
+var nick := ""
+var body: Animal
+var mine := false
+var frozen := false
+var grabbed := false
+var drag := Vector3.BACK    # наружу от двери
+var first := false
+var yaw := 0.0
+var pitch := -0.15
+var cam: Camera3D
+var bot := false             # для проверок
+var wish := Vector2.ZERO
+var _arm: SpringArm3D
+var _zoom := 3.4
+var _dist := 3.4
+var _emote := ""
+var _send := 0.0
+var _net_pos := Vector3.ZERO
+var _net_yaw := 0.0
+var _net_vel := Vector3.ZERO
+var _air := false
+var _tag: Label3D
+var _talk := 0.0
+var _manner := 1
+var _shape: CollisionShape3D
+var _sh := 0
+var _blob: MeshInstance3D
+static func make(i: int, k: String, n: String) -> Player:
+	var p := Player.new()
+	p.id = i
+	p.kind = k
+	p.nick = n
+	p.name = "P%d" % i
+	return p
+func _ready() -> void:
+	set_multiplayer_authority(id)
+	mine = id == multiplayer.get_unique_id()
+	_shape = CollisionShape3D.new()
+	var c := CapsuleShape3D.new()
+	c.radius = 0.24
+	c.height = 1.05
+	_shape.shape = c
+	_shape.position.y = 0.53
+	add_child(_shape)
+	floor_max_angle = deg_to_rad(50)
+	floor_snap_length = 0.35
+	body = Animal.make(kind)
+	add_child(body)
+	body.mesh.layers = 2
+	body.rotation.y = rotation.y
+	yaw = rotation.y
+	rotation = Vector3.ZERO
+	_net_pos = position
+	_net_yaw = yaw
+	body.stepped.connect(func() -> void: _sh += 1; Snd.at("step%d" % (_sh % 2 + 1), self, -9.0 if mine else -5.0, randf_range(0.9, 1.1)))
+	_blob = MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.size = Vector2(0.95, 0.95)
+	_blob.mesh = q
+	var bm := StandardMaterial3D.new()
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0, 0, 0.02, 0.62))
+	gr.set_color(1, Color(0, 0, 0.02, 0))
+	gt.gradient = gr
+	bm.albedo_texture = gt
+	_blob.material_override = bm
+	add_child(_blob)
+	_tag = Label3D.new()
+	_tag.text = nick
+	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_tag.position.y = 1.48
+	_tag.pixel_size = 0.0032
+	_tag.font_size = 40
+	_tag.outline_size = 12
+	_tag.modulate = Color(Animal.TINT[kind]).lightened(0.35)
+	_tag.no_depth_test = false
+	add_child(_tag)
+	_tag.visible = not mine
+	if mine:
+		_arm = SpringArm3D.new()
+		_arm.shape = SphereShape3D.new()
+		_arm.shape.radius = 0.18
+		_arm.collision_mask = 1
+		_arm.add_excluded_object(get_rid())
+		add_child(_arm)
+		cam = Camera3D.new()
+		cam.fov = 72
+		cam.near = 0.04
+		_arm.add_child(cam)
+	else: collision_layer = 2; collision_mask = 0; Voice.attach(id, self)
+	Voice.heard.connect(func(i: int, lv: float, mn: int) -> void: if i == id: _talk = lv; _manner = mn)
+func set_first(v: bool) -> void:
+	first = v
+func emote(e: String) -> void:
+	_emote = "" if e == _emote else e
+func _unhandled_input(e: InputEvent) -> void:
+	if not mine or frozen or bot: return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: yaw = wrapf(yaw - e.relative.x * 0.0026, -PI, PI); pitch = clampf(pitch - e.relative.y * 0.0024, -1.25, 1.0)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom = maxf(1.8, _zoom - 0.4)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom = minf(6.0, _zoom + 0.4)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.physical_keycode == KEY_V: first = not first
+		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_5: emote(EMOTES[e.physical_keycode - KEY_1])
+func _physics_process(d: float) -> void:
+	if grabbed: velocity = Vector3.ZERO
+	elif mine:
+		var w := wish
+		if not bot and not frozen: w = Vector2(Input.get_axis("left", "right"), Input.get_axis("fwd", "back"))
+		if frozen: w = Vector2.ZERO
+		var dir := Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y)
+		if dir.length() > 1.0: dir = dir.normalized()
+		var sp := RUN if (Input.is_action_pressed("run") and not bot) else WALK
+		var ac := 14.0 if is_on_floor() else 5.0
+		var hv := Vector3(velocity.x, 0, velocity.z).lerp(dir * sp, 1.0 - exp(-ac * d))
+		velocity.x = hv.x
+		velocity.z = hv.z
+		if not is_on_floor(): velocity.y -= (15.0 if velocity.y > 0 else 21.0) * d
+		elif not frozen and not bot and Input.is_action_pressed("jump"): velocity.y = 6.0; Snd.at("jump", self, -10.0, randf_range(0.9, 1.15)); _emote = ""
+		if dir.length() > 0.1: _emote = ""
+		var was := is_on_floor()
+		var vy := velocity.y
+		move_and_slide()
+		if absf(position.x) < 2.4: position.z = minf(position.z, 13.5)   # чтобы глаза не проходили сквозь входную дверь
+		if is_on_floor() and not was and vy < -3.0: Snd.at("land", self, -8.0)
+		if position.y < -8.0: position = Vector3(0, 0.5, 10); velocity = Vector3.ZERO
+		_air = not is_on_floor(); var flat := Vector3(velocity.x, 0, velocity.z)
+		if first or bot: body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-14.0 * d))
+		elif flat.length() > 0.4: body.rotation.y = lerp_angle(body.rotation.y, atan2(-flat.x, -flat.z), 1.0 - exp(-12.0 * d))
+		_send -= d
+		if _send <= 0.0 and Net.players.size() > 1:
+			_send = 0.05
+			for o: int in Net.here: if o != id: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, EMOTES.find(_emote))
+	else:
+		_net_pos += _net_vel * d * 0.8
+		var g := _net_pos - position
+		position = _net_pos if g.length() > 4.0 else position + g * (1.0 - exp(-14.0 * d))
+		body.rotation.y = lerp_angle(body.rotation.y, _net_yaw, 1.0 - exp(-14.0 * d))
+		velocity = velocity.lerp(_net_vel, 1.0 - exp(-12.0 * d))
+func _process(d: float) -> void:
+	body.speed = 0.0 if grabbed else Vector2(velocity.x, velocity.z).length()
+	body.in_air = (_air or grabbed)
+	body.rise = velocity.y
+	body.mood = "startle" if grabbed else _emote if _emote != "" else "idle"
+	body.talk = _talk
+	body.manner = _manner
+	body.look = Vector2(clampf(wrapf(yaw - body.rotation.y, -PI, PI), -0.9, 0.9), clampf(pitch * 0.6, -0.5, 0.5))
+	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), global_position + Vector3(0, -6, 0), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	_blob.visible = not hit.is_empty() and body.visible
+	if hit: _blob.global_position = hit.position + Vector3(0, 0.015, 0); _blob.scale = Vector3.ONE * clampf(1.0 - (global_position.y - hit.position.y) * 0.25, 0.4, 1.0)
+	if not mine: return
+	if grabbed:   # смотрим со стороны, как нас тащат
+		if not cam.top_level: cam.top_level = true; body.first_person = false
+		var want := global_position + drag * 3.2 + Vector3(0, 1.7, 0); want.x = clampf(want.x, -9.5, 9.5); want.z = clampf(want.z, -13.5, 13.5)
+		cam.global_position = cam.global_position.lerp(want, 1.0 - exp(-4.0 * d)); var at := global_position + Vector3(0, 0.6, 0)
+		if cam.global_position.distance_to(at) > 0.2: cam.global_basis = cam.global_basis.slerp(Basis.looking_at(at - cam.global_position), 1.0 - exp(-9.0 * d)).orthonormalized()
+		return
+	if cam.top_level: cam.top_level = false; cam.transform = Transform3D.IDENTITY
+	_dist = lerpf(_dist, 0.0 if first else _zoom, 1.0 - exp(-10.0 * d))
+	var near := _dist < 0.45
+	body.first_person = (near and first) or (not first and _arm.get_hit_length() < 0.95)
+	_arm.position = Vector3(0, lerpf(1.12, 0.86, clampf(1.0 - _dist / 1.5, 0, 1)), 0)
+	_arm.rotation = Vector3(pitch, yaw, 0)
+	_arm.spring_length = _dist
+	cam.fov = lerpf(cam.fov, (80.0 if first else 70.0) + body.speed * 0.8, 1.0 - exp(-8.0 * d))
+@rpc("authority", "call_remote", "unreliable_ordered", 1) func _state(p: Vector3, by: float, lk: Vector2, v: Vector3, air: bool, em: int) -> void:
+	_net_pos = p
+	_net_yaw = by
+	yaw = lk.x
+	pitch = lk.y
+	_net_vel = v
+	_air = air
+	_emote = EMOTES[em] if em >= 0 and em < EMOTES.size() else ""
+func place(p: Vector3, y: float) -> void:
+	position = p
+	_net_pos = p
+	velocity = Vector3.ZERO
+	_net_vel = Vector3.ZERO
+	yaw = y
+	_net_yaw = y
+	body.rotation.y = y
