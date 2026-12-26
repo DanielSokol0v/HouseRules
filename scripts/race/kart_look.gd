@@ -1,6 +1,6 @@
 class_name KartLook extends Node3D
 # вид машины: кузов, колёса, крыло, зверь за рулём, искры и огонь
-const SEAT := {"coffin": Vector3(0, 0.30, 0.16), "tub": Vector3(0, 0.36, 0.20), "chair": Vector3(0, 0.36, 0.14)}
+const SEAT := {"coffin": Vector3(0, 0.36, 0.02), "tub": Vector3(0, 0.46, 0.02), "chair": Vector3(0, 0.40, 0.0)}
 const R := {"cart": 0.29, "pump": 0.26, "spool": 0.25}
 const SPARKS := [Color(0.35, 1.0, 0.6), Color(1.0, 0.75, 0.2), Color(0.85, 0.35, 1.0)]
 static var _soul: ShaderMaterial
@@ -37,7 +37,7 @@ func dress(p: Array) -> void:
 	if rider: _seat()
 func tint(l: int) -> void:   # цвет искр
 	if l == _sig: return
-	_sig = l; for g in sparks: g.emitting = l > 0; (g.process_material as ParticleProcessMaterial).color = SPARKS[clampi(l - 1, 0, 2)] * 2.2
+	_sig = l; for g in sparks: g.emitting = l > 0; (g.process_material as ParticleProcessMaterial).color = SPARKS[clampi(l - 1, 0, 2)] * 1.3
 func skin(mode: int) -> void:   # 0 обычный, 1 полнолуние, 2 плащ призрака
 	if mode == _skin: return
 	_skin = mode; if _soul == null: _soul = ShaderMaterial.new(); _soul.shader = load("res://shaders/race_aura.gdshader")

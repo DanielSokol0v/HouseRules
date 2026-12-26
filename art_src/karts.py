@@ -110,8 +110,12 @@ def box_(K):
 one('it_box', box_)
 def slime(K): K.ball('k', 'ggreen', (0, .02, 0), (.52, .10, .48), 18); [K.ball('k', 'ggreen', (x, .03, z), (r, r * .5, r), 10) for x, z, r in ((.45, .20, .17), (-.42, .28, .15), (-.35, -.36, .16), (.30, -.42, .13))]; [K.ball('k', 'ivory', (s * .13, .15, -.12), .085, 10).ball('k', 'black', (s * .13, .17, -.19), .038, 8) for s in (-1, 1)]
 one('it_slime', slime)
-def moon(K):
-    A = np.linspace(-2.2, 2.2, 21); o = [(.42 * cos(a + pi), .42 * sin(a + pi)) for a in A]; i = [(.36 * cos(a + pi) + .16, .36 * sin(a + pi)) for a in A[::-1]]; K.at((.06, .45, 0)).slab('k', 'gmoon', [p for p in o + i if True], -.08, .08, .03); K.at()
+def moon(K):   # полумесяц: толстый в середине, острый на концах
+    A = np.linspace(-2.05, 2.05, 23); V = []
+    for a in A:
+        w = .19 * cos(a / 2.05 * pi / 2) ** .8 + .004; c = np.array((.05 - .30 * cos(a), .45 + .36 * sin(a))); n = np.array((-cos(a), sin(a) * .9))
+        for q in np.arange(8) / 8 * 2 * pi: p = c + n * w * cos(q); V.append((p[0], p[1], w * .8 * sin(q)))
+    K.put('k', 'gmoon', V, [[i * 8 + j, i * 8 + (j + 1) % 8, (i + 1) * 8 + (j + 1) % 8, (i + 1) * 8 + j] for i in range(22) for j in range(8)], True)
 one('it_moon', moon)
 def clock(K):
     K.at((0, .42, 0)).slab('k', 'wood', [(.42 * cos(a), .42 * sin(a)) for a in np.arange(24) / 24 * 2 * pi], .10, -.08, .03).slab('k', 'ivory', [(.34 * cos(a), .34 * sin(a)) for a in np.arange(24) / 24 * 2 * pi], -.07, -.10).tube('k', 'gold', ring((0, 0, -.10), .36, 'z', 25), .03, 7); [K.box('k', 'black', (.28 * sin(a), .28 * cos(a), -.105), (.03, .03, .02), .005) for a in np.arange(12) / 12 * 2 * pi]; K.box('k', 'black', (0, .11, -.115), (.035, .24, .012), .004).box('k', 'gred', (.0, .07, -.125), (.05, .16, .012), .004).ball('k', 'gold', (0, 0, -.12), .035, 8); [K.ball('k', 'gold', (s * .22, .44, 0), .12, 12) for s in (-1, 1)]; K.at()
