@@ -36,6 +36,7 @@ var _rs := 0.0
 func _racing(p: PlayHall, d: float) -> void:   # гонка: выбрать, поехать, снимать, писать итоги
 	var r := p.race; if not r.here() or r.place == null: return
 	_rt += d; r._bot = not has("still"); _rs += d
+	if has("laps") and r.place.track: r.place.track.laps = int(arg("laps"))
 	if r.phase == "garage" and _rt > float(arg("gar", "3")):
 		_rt = -1e3
 		if has("host"): var o := arg("ropt", "0,0,1,8").split(","); r.opt = {"cup": int(o[0]), "map": int(o[1]), "class": int(o[2]), "all": int(o[3])}; r.begin()
