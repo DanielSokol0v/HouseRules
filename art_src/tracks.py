@@ -7,20 +7,25 @@ T = dict(
  grave=dict(name='Тихий погост', laps=3, side=4.0, bank=.9, rail=1, terrain=dict(hill=5.0, freq=.021, far=60), pts=[
     (0, 0, 0, 7), (42, 0, 0, 7), (84, -3, 0, 6.5), (113, -22, 0, 6.5), (112, -52, 1, 6), (86, -70, 3, 6), (74, -96, 6, 6), (92, -124, 9, 6), (70, -150, 11, 6.5), (32, -148, 11, 6.5), (6, -124, 8, 6), (-8, -94, 4, 6), (-38, -84, 2, 6), (-70, -100, 1, 6), (-98, -80, 0, 6), (-90, -48, 0, 6), (-104, -20, 0, 6.5), (-78, 0, 0, 7), (-40, 0, 0, 7)],
     branch=[dict(a=5.25, b=9.75, pts=[(56, -88, 3.6, 3.6), (36, -112, 6.6, 3.6)], side=.8, tag='crypt')],
-    ramps=[(9.9, 0, 6, 5, 1.0), (2.2, -3.2, 3, 4, .8), (13.3, 2.6, 3, 4, .8)], pads=[(11.2, 0), (15.6, -2), (4.4, 3)], boxes=[2.8, 7.6, 12.4, 16.2]),
+    ramps=[(9.9, 0, 6, 5, 1.0), (2.2, -3.2, 3, 4, .8), (13.3, 2.6, 3, 4, .8)], pads=[(11.2, 0), (15.6, -2), (4.4, 3)], boxes=[2.8, 7.6, 12.4, 16.2],
+    hz=[('cross', 'jack', 7.0, 0, .9, 4.6, 4.6, 0, 1.), ('cross', 'jack', 14.35, 0, .9, 4.6, 5.2, 2, 1.), ('pop', 'hand', 17.2, -3.4, 1., 0, 3.6, 0, 1.), ('pop', 'hand', 17.35, .4, 1., 0, 3.6, 1.2, 1.), ('pop', 'hand', 17.5, 4.0, 1., 0, 3.6, 2.4, 1.), ('pop', 'hand', 1.5, 3.2, 1., 0, 4.2, 0, 1.), ('pop', 'hand', 1.62, -3.0, 1., 0, 4.2, 2.1, 1.)]),
  swamp=dict(name='Ведьмино болото', laps=3, side=3.0, bank=.8, rail=1, terrain=dict(hill=2.2, freq=.03, far=45, water=-1.1), pts=[
     (0, 0, 0, 6.5), (0, -40, 0, 6.5), (-6, -78, .4, 6), (-34, -100, .6, 6), (-66, -88, .4, 5.5), (-84, -112, .8, 5.5), (-72, -146, 2, 5.5), (-34, -158, 5, 5.5), (4, -150, 9, 6), (36, -140, 11, 6.5), (76, -128, 1.5, 7.5), (106, -110, .6, 7), (120, -78, .4, 6), (98, -56, .4, 5.5), (66, -64, .6, 5.5), (50, -36, .5, 5.5), (72, -6, .4, 5.5), (68, 32, .2, 6), (36, 52, 0, 6.5), (6, 36, 0, 6.5)],
     gap=[(9.12, 9.62)], glide=[(8.6, 10.2)], deck=[(1.6, 3.2), (12.4, 14.4)], branch=[dict(a=3.3, b=6.2, pts=[(-50, -118, .5, 3.4)], side=0, deck=1, tag='pier')],
-    ramps=[(4.5, 2.4, 3, 4, .8), (17.2, -2.5, 3, 4, .8)], pads=[(8.7, 0), (12.8, 0), (16.3, 2)], boxes=[2.6, 7.3, 11.3, 15.6, 18.6]),
- kitchen=dict(name='Кухня великана', laps=3, side=3, bank=.7, rail=1, bridge=[(6.9, 11.7), (16.2, 21.8)], bare=[(16.6, 21.4)], pts=[
+    ramps=[(4.5, 2.4, 3, 4, .8), (17.2, -2.5, 3, 4, .8)], pads=[(8.7, 0), (12.8, 0), (16.3, 2)], boxes=[2.6, 7.3, 11.3, 15.6, 18.6],
+    hz=[('swing', 'h_log', 14.8, 0, 1.0, 8.4, 4.4, 0, 1.), ('swing', 'h_log', 15.1, 0, 1.0, 8.4, 4.4, 1.6, 1.), ('pop', 'h_tent', 2.2, -3, 1.1, 0, 4.4, 0, 1.), ('pop', 'h_tent', 2.35, 2.8, 1.1, 0, 4.4, 2.2, 1.), ('pop', 'h_tent', 13.5, 0, 1.1, 0, 3.8, .6, 1.), ('pop', 'h_tent', 17.9, 3, 1.1, 0, 4.0, 1.4, 1.)]),
+ kitchen=dict(name='Кухня великана', laps=3, side=3, bank=.7, rail=1, branch=[dict(a=1.9, b=4.6, pts=[(60, -36, 26, 2.9)], side=0, tag='knife')], bridge=[(6.9, 12.6), (15.6, 21.8)], bare=[(16.6, 21.4)], pts=[
     (0, 0, 26, 7), (38, 2, 26, 7), (70, -10, 26, 7), (84, -38, 26, 7), (62, -62, 26, 7), (28, -56, 26, 7), (2, -70, 26, 7), (-30, -66, 27.5, 6.5), (-70, -58, 13, 7), (-104, -44, 13, 6.5), (-112, -10, 13, 6), (-104, 28, 9, 6), (-84, 58, 2, 6.5), (-44, 70, 0, 8), (0, 66, 0, 8), (44, 72, 0, 8), (88, 62, 1, 7.5), (126, 40, 6, 6.5), (138, 12, 10.5, 6.5), (126, -12, 15.5, 6.5), (108, 2, 20.5, 6.5), (104, 26, 25, 6.5), (80, 38, 26, 6.5), (36, 34, 26, 6.5), (-22, 32, 26, 6.5), (-52, 27, 26, 6.5), (-62, 13, 26, 6.5), (-52, 0, 26, 6.5), (-28, -1, 26, 7)],
-    gap=[(7.16, 7.62)], glide=[(6.7, 8.2)], ramps=[(13.8, 0, 4, 4, .9), (4.4, -3, 3.5, 4, .8)], pads=[(6.6, 0), (11.4, 0), (15.8, 0), (18.6, 0), (22.6, 0)], boxes=[2.4, 5.5, 9.4, 14.5, 23.5]),
+    gap=[(7.16, 7.62)], glide=[(6.7, 8.2)], ramps=[(13.8, 0, 4, 4, .9), (4.4, -3, 3.5, 4, .8)], pads=[(6.6, 0), (11.4, 0), (15.8, 0), (18.6, 0), (22.6, 0)], boxes=[2.4, 5.5, 9.4, 14.5, 23.5],
+    hz=[('run', 'p_pin', 15.4, 3.4, .75, 80, 6.0, 0, .36), ('run', 'p_pin', 15.4, -3.4, .75, 80, 6.0, 3.0, .36), ('cross', 'h_ball', 3.6, 0, 1.0, 5, 4.4, 0, 1.), ('cross', 'h_ball', 24.6, 0, 1.0, 5, 5.0, 1, 1.), ('pop', 'h_fork', 10.3, -2.6, 1.1, 0, 4.0, 0, 1.), ('pop', 'h_fork', 10.45, 2.6, 1.1, 0, 4.0, 2.0, 1.)]),
  carnival=dict(name='Карнавал Хохотуна', laps=3, side=2.2, bank=1.0, rail=1, terrain=dict(hill=1.2, freq=.02, far=70), pts=[
     (0, 0, 0, 7.5), (48, 0, 0, 7.5), (92, -4, 0, 7), (116, -30, 0, 7), (102, -62, 0, 6.5), (66, -70, 0, 6.5), (30, -74, 0, 7), (-6, -78, 0, 7), (-44, -92, 0, 6.5), (-62, -122, 1.5, 6.5), (-36, -150, 4, 6.5), (4, -148, 7, 6.5), (34, -122, 8.8, 6.5), (36, -84, 9, 6.5), (30, -42, 7.6, 6.5), (4, -28, 4.5, 6.5), (-32, -34, 1.5, 6.5), (-68, -50, 0, 6.5), (-100, -40, 0, 6.5), (-104, -10, 0, 7), (-76, 2, 0, 7.5), (-38, 0, 0, 7.5)],
-    bridge=[(11.7, 14.9)], ramps=[(6.4, 0, 6, 5, 1.1), (20.4, -3, 3.5, 4, .8), (1.5, 3.5, 3.5, 4, .8)], pads=[(10.4, 0), (14.6, 0), (4.6, 2)], boxes=[2.5, 5.4, 9.2, 13.2, 18.1]),
- moon=dict(name='Лунная дорога', laps=3, side=0, bank=1.1, rail=0, pts=[
+    branch=[dict(a=2.3, b=4.7, pts=[(92, -38, 0, 3.2)], side=0, tag='mirror')], bridge=[(11.7, 14.9)], ramps=[(6.4, 0, 6, 5, 1.1), (20.4, -3, 3.5, 4, .8), (1.5, 3.5, 3.5, 4, .8)], pads=[(10.4, 0), (14.6, 0), (4.6, 2)], boxes=[2.5, 5.4, 9.2, 13.2, 18.1],
+    hz=[('pop', 'h_jack', 7.5, -3.6, 1.2, 0, 3.4, 0, 1.), ('pop', 'h_jack', 7.65, 0, 1.2, 0, 3.4, 1.1, 1.), ('pop', 'h_jack', 7.8, 3.6, 1.2, 0, 3.4, 2.2, 1.), ('cross', 'h_ball', 15.8, 0, 1.0, 4.8, 4.0, 0, 1.), ('cross', 'h_ball', 16.1, 0, 1.0, 4.8, 4.0, 2, 1.), ('swing', 'h_pend', 19.6, 0, 1.1, 8.4, 4.6, 0, 1.)]),
+ moon=dict(name='Лунная дорога', laps=3, side=0, bank=1.1, rail=0, branch=[dict(a=19.2, b=22.5, pts=[(-84, 27, 37.4, 2.8)], side=0, tag='star', bare=1)], pts=[
     (0, 0, 40, 7.5), (46, 0, 40, 7.5), (92, -8, 42, 7), (122, -36, 45, 7), (112, -74, 48, 6.5), (74, -88, 50, 6.5), (40, -70, 51, 6.5), (6, -78, 52, 6.5), (-20, -104, 54, 6.5), (-58, -106, 57, 7), (-96, -100, 59, 7), (-136, -76, 43, 8), (-150, -40, 41, 7), (-128, -10, 39, 6.5), (-96, -22, 37, 6.5), (-70, -50, 35, 6.5), (-34, -40, 34, 6.5), (-22, -4, 33.5, 6.5), (-34, 34, 33.5, 6.5), (-68, 46, 35, 6.5), (-98, 42, 36.5, 6.5), (-114, 24, 38, 6.5), (-102, 5, 39.2, 7), (-74, 0, 40, 7.5), (-38, 0, 40, 7.5)],
-    gap=[(10.14, 10.66)], glide=[(9.7, 11.2)], railed=[(3.2, 5.2), (12.4, 14.2), (18.4, 21.2)], ramps=[(6.6, 0, 5, 4, .9), (16.6, 0, 5, 4, .9)], pads=[(2.2, 0), (9.6, 0), (15.4, 0), (23.4, 0)], boxes=[1.7, 5.6, 8.6, 14.6, 18.6]))
+    gap=[(10.14, 10.66)], glide=[(9.7, 11.2)], railed=[(3.2, 5.2), (12.4, 14.2), (18.4, 21.2)], ramps=[(6.6, 0, 5, 4, .9), (16.6, 0, 5, 4, .9)], pads=[(2.2, 0), (9.6, 0), (15.4, 0), (23.4, 0)], boxes=[1.7, 5.6, 8.6, 14.6, 18.6],
+    hz=[('swing', 'h_pend', 7.6, 0, 1.1, 8.4, 4.8, 0, 1.), ('swing', 'h_pend', 7.95, 0, 1.1, 8.4, 4.8, 1.2, 1.), ('fall', 'p_star', 13.2, 0, 1.3, 5, 3.6, 0, 1.), ('fall', 'p_star', 13.6, 0, 1.3, 5, 3.6, 1.2, 1.), ('fall', 'p_star', 2.8, 0, 1.3, 5, 4.2, 0, 1.), ('fall', 'p_star', 21.6, 0, 1.3, 5, 4.0, 2., 1.)]))
 def spline(P, closed, n=60):   # центростремительный Кэтмелл-Ром по всем столбцам
     P = np.array(P, float); m = len(P); out = []; own = []
     Q = lambda i: P[i % m] if closed else P[min(max(i, 0), m - 1)] + (0 if 0 <= i < m else (P[0] - P[1] if i < 0 else P[-1] - P[-2]))
@@ -86,6 +91,18 @@ def scatter(tr, near, items, seed=3):
             if y is None or ('dry' in opt and y < tr.get('water', -99) + .1) or ('wet' in opt and y > tr['water'] - .1): continue
             used.append((x, z, rad * s)); L.append([round(x, 2), round((tr['water'] if 'wet' in opt else y) - .05, 2), round(z, 2), round(face if 'face' in opt else r.uniform(0, 2 * pi), 2), round(s, 2)]); k += 1
     return out
+TABLE = [(-38, -92), (92, -92), (96, -60), (96, 14), (88, 20), (88, 48), (80, 54), (-68, 54), (-76, 46), (-76, -12), (-68, -20), (-38, -26)]; COUNTER = [(-190, -96), (-62, -96), (-56, -90), (-56, -34), (-62, -28), (-88, -24), (-94, -18), (-94, 6), (-100, 12), (-190, 12)]; ROOM = (-190, 200, -150, 150, 105)
+def inside_(P, x, z): c = False; [c := c != (((a[1] > z) != (b[1] > z)) and x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) for a, b in zip(P, P[1:] + P[:1])]; return c
+FLOOR = lambda x, z: 12.75 if inside_(COUNTER, x, z) else -.25
+def kitchen(M):   # комната великана: стол, стойка, пол, стены
+    import mathutils_tri as mt
+    for m, P, y, th in (('table', TABLE, 25.75, 1.6), ('counter', COUNTER, 12.75, 13.)):
+        V = [(x, y, z) for x, z in P]; M.add(m, V, [(x / 4, z / 4) for x, z in P], mt.ears(P)); n = len(P); L = 0
+        prof = [(0, 0), (.5, -.25), (.7, -.8), (.4, -th)] if m == 'table' else [(0, 0), (1.0, -.1), (1.2, -.8), (.9, -1.5), (0, -1.5), (0, -th)]; c = np.array(P, float); d = np.roll(c, -1, 0) - c; d /= np.linalg.norm(d, axis=1, keepdims=True); nr = np.stack([d[:, 1], -d[:, 0]], 1); nr = nr if mt.area(P) > 0 else -nr; mi = nr + np.roll(nr, 1, 0); mi /= (mi * nr).sum(1, keepdims=True); R_ = np.stack([np.stack([c[:, 0] + mi[:, 0] * o, np.full(n, y + h), c[:, 1] + mi[:, 1] * o], 1) for o, h in prof]); ln = np.r_[0, np.cumsum(np.linalg.norm(np.roll(c, -1, 0) - c, axis=1))]
+        for i in range(n):
+            j = (i + 1) % n; a = np.stack([R_[:, i], R_[:, j]], 1); M.strip(m + '_side', a, np.stack([np.stack([np.full(len(prof), q / 4), [h / 4 for _, h in prof]], 1) for q in (ln[i], ln[i + 1])], 1), False, flip=mt.area(P) < 0)
+    x0, x1, z0, z1, h = ROOM; M.add('floor', [(x0, -.25, z0), (x1, -.25, z0), (x1, -.25, z1), (x0, -.25, z1)], [(x0 / 4, z0 / 4), (x1 / 4, z0 / 4), (x1 / 4, z1 / 4), (x0 / 4, z1 / 4)], [(0, 2, 1), (0, 3, 2)])
+    for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))): l = abs(a[0] - b[0]) + abs(a[1] - b[1]); M.add('wall', [(a[0], -.25, a[1]), (b[0], -.25, b[1]), (b[0], h, b[1]), (a[0], h, a[1])], [(0, 0), (l / 4, 0), (l / 4, h / 4), (0, h / 4)], [(0, 1, 2), (0, 2, 3)])
 def make(n):
     D = T[n]; C, own = spline(np.array(D['pts'], float)[:, [0, 2, 1, 3]], True); main = Path(C, own, True, D['side'], D['bank']); paths = [main]; meta = []
     for b in D.get('branch', []):
@@ -109,16 +126,16 @@ def make(n):
                     if abs(v[1]) < 2 and abs(v @ o.R[j]) < o.hw[j] + (1.5 if pi_ == 0 else ow[q][i] * 0 + .2) and abs(v @ o.T[j]) < 3: opn[q][i] = True
                 if pi_: j = int(np.argmin(((o.P - p.P[i]) ** 2).sum(1))); inside[i] |= np.linalg.norm(p.P[i] - o.P[j]) < o.hw[j] - p.hw[i] + .3
         for q in (0, 1): opn[q] = np.convolve(np.r_[opn[q][-2:], opn[q], opn[q][:2]] if p.closed else np.pad(opn[q], 2), np.ones(5), 'valid') > 0
-        rl = np.full(p.n, bool(D['rail']) or pi_ > 0) | (main.mask(D.get('railed', [])) if pi_ == 0 else False); rails = [rl & ~gp & ~opn[0], rl & ~gp & ~opn[1]]
+        rl = np.full(p.n, bool(D['rail']) or (pi_ > 0 and not meta[pi_ - 1][2].get('bare'))) | (main.mask(D.get('railed', [])) if pi_ == 0 else False); rails = [rl & ~gp & ~opn[0], rl & ~gp & ~opn[1]]
         if pi_ == 0 and 'bare' in D: b_ = main.mask(D['bare']); rails = [x & ~b_ for x in rails]
         s = np.arange(p.n) * p.ds; up = p.U; pt = lambda x, h=0.: p.P + p.R * np.broadcast_to(x, p.n)[:, None] + up * np.broadcast_to(h, p.n)[:, None]; row = lambda xs, hs=None: np.stack([pt(x, 0 if hs is None else hs[i]) for i, x in enumerate(xs)], 1)
         xs = [p.hw * k for k in np.linspace(-1, 1, 9)]; uv = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.linspace(-1, 1, 9)], 1); M.strip('road_deck', row(xs), uv, p.closed, gp | ~dk); M.strip('road', row(xs), uv, p.closed, gp | (dk & np.roll(dk, 1) & np.roll(dk, -1)) | (inside & np.roll(inside, 1) & np.roll(inside, -1)))
         for q, sg in ((0, -1), (1, 1)):   # обочина, бордюр, торец моста
             f = [p.hw, p.hw + (ow[q] - p.hw) * .5, ow[q]]; hs = [-.0, -.06 + .05 * np.sin(s * .7), -.03]; A = row([sg * x for x in f], hs); no = gp | (ow[q] - p.hw < .15); U = np.stack([np.stack([x * sg / 4, s / 4], 1) for x in f], 1); M.strip('side', A, U, p.closed, no, flip=sg < 0)
             c = [p.hw - .42, p.hw - .36, p.hw + .04, p.hw + .10]; A = row([sg * x for x in c], [0, .05, .05, -.02]); U = np.stack([np.stack([np.full(p.n, k / 3), s], 1) for k in range(4)], 1); M.strip('curb', A, U, p.closed, gp | inside | opn[q], flip=sg < 0)
-            hang = br | dk | (n == 'moon'); e = ow[q]; th = 1.0; A = row([sg * e, sg * (e + .25), sg * (e + .25), sg * (e - .6)], [0, -.1, -th, -th - .5]); U = np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0, .15, .6, 1.)], 1); M.strip('edge', A, U, p.closed, gp | ~hang | inside, flip=sg < 0)
+            hang = br | dk | (n in ('moon', 'kitchen')); e = ow[q]; th = np.where(br | (n == 'moon'), 1.0, .3); A = row([sg * e, sg * (e + .25), sg * (e + .25), sg * (e - .6)], [0, -.1, -th, -th - .5]); U = np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0, .15, .6, 1.)], 1); M.strip('edge', A, U, p.closed, gp | ~hang | inside, flip=sg < 0)
             r = np.array([(0, 0), (0, .55), (.10, .72), (.34, .72), (.42, .55), (.42, -.3)]); A = np.stack([pt(sg * (e + .1 + a), b) for a, b in r], 1); U = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]], 1); M.strip('rail', A, U, p.closed, ~rails[q], flip=sg < 0)
-        hang = br | dk | (n == 'moon'); A = np.stack([pt(-(ow[0] - .6), -1.5), pt(ow[1] - .6, -1.5)], 1); M.strip('edge', A, np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0., 4.)], 1), p.closed, gp | ~hang | inside, flip=True)
+        hang = br | dk | (n in ('moon', 'kitchen')); A = np.stack([pt(-(ow[0] - .6), -1.5), pt(ow[1] - .6, -1.5)], 1); M.strip('edge', A, np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0., 4.)], 1), p.closed, gp | ~hang | inside, flip=True)
         R3 = lambda a, k=3: np.round(np.asarray(a, float), k).ravel().tolist(); f = gp * 1 + (glide if pi_ == 0 else 0) * 2 + dk * 4 + br * 8
         J.append(dict(n=p.n, ds=p.ds, len=p.L, closed=p.closed, P=R3(p.P), T=R3(p.T, 4), R=R3(p.R, 4), k=R3(p.k, 4), hw=R3(p.hw, 2), wl=R3(ow[0], 2), wr=R3(ow[1], 2), rl=[int(x) for x in rails[0]], rr=[int(x) for x in rails[1]], f=[int(x) for x in f], a=(0 if pi_ == 0 else meta[pi_ - 1][0]) * main.ds, b=(0 if pi_ == 0 else meta[pi_ - 1][1]) * main.ds, tag='' if pi_ == 0 else meta[pi_ - 1][2]['tag'])); p.ow = ow; p.br = br; p.gp = gp; p.dk = dk
     S = lambda u: float(main.at(u % len(D['pts'])) * main.ds)
@@ -135,6 +152,16 @@ def make(n):
         i = np.arange(nx * nz).reshape(nz, nx); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); M.add('land', np.stack([XX, H, ZZ], -1), np.stack([XX, ZZ], -1) / 4, np.r_[np.stack([a, d, c], 1), np.stack([a, c, b], 1)])
         tr['ground'] = lambda x, z: float(height(x, z)[0])
     else: tr['ground'] = lambda x, z: 0.
+    kitchen(M) if n == 'kitchen' else None
+    if n != 'moon':   # опоры мостов: только туда, где под мостом нет другой дороги
+        last = -99.
+        for i in range(main.n):
+            if not main.br[i] or main.gp[i] or i * main.ds - last < 17: continue
+            p = main.P[i]; g_ = FLOOR(p[0], p[2]) if n == 'kitchen' else tr['ground'](p[0], p[2]); q = np.concatenate([o.P[np.abs(o.P[:, 1] - p[1]) > 4] for o in paths])
+            if p[1] - g_ < 2.5 or (len(q) and np.hypot(q[:, 0] - p[0], q[:, 2] - p[2]).min() < 10): continue
+            last = i * main.ds
+            for sg in (-1, 1):
+                c = p + main.R[i] * sg * main.hw[i] * .62; k = 9; a = np.arange(k) / (k - 1) * 2 * pi; ys = [g_ - .6, g_ + .7, g_ + 1.0, p[1] - 2.2, p[1] - 1.2]; rs = [1.25, 1.2, .72, .62, 1.1]; M.strip('edge', np.stack([np.stack([c[0] + r_ * np.cos(a), np.full(k, y_), c[2] + r_ * np.sin(a)], 1) for y_, r_ in zip(ys, rs)]), np.stack([np.stack([a / pi * 2, np.full(k, y_ / 2)], 1) for y_ in ys]), False, flip=False)
     import tracks_deco; deco = tracks_deco.place(n, tr, near, lambda it, seed=3: scatter(tr, near, it, seed), main, paths, S)
     boxes = []
     for u in D['boxes']:
@@ -144,7 +171,7 @@ def make(n):
         i = main.at(u); s0 = i * main.ds
         if not any(abs(s0 - q) < 12 for q in bs) and not gaps[max(0, i - 8):i + 16].any(): x0 = r.uniform(-.55, .55) * main.hw[i]; wis += [[round(s0 + k * 3., 1), round(float(np.clip(x0 - main.k[(i + k * 2) % main.n] * 25, -main.hw[i] + 1.2, main.hw[i] - 1.2)), 2)] for k in range(3)]
         u += r.uniform(.8, 1.25)
-    out = dict(id=n, name=D['name'], laps=D['laps'], paths=J, ramps=[[round(S(a), 1), b, c, d, e] for a, b, c, d, e in D['ramps']], pads=[[round(S(a), 1), b] for a, b in D['pads']], boxes=boxes, wisps=wis, deco=deco, water=tr.get('water', -99), box=[float(q) for q in tr['box']])
+    out = dict(id=n, name=D['name'], laps=D['laps'], paths=J, ramps=[[round(S(a), 1), b, c, d, e] for a, b, c, d, e in D['ramps']], pads=[[round(S(a), 1), b] for a, b in D['pads']], boxes=boxes, wisps=wis, deco=deco, hz=[[q[0], q[1], round(S(q[2]), 1), *q[3:]] for q in D.get('hz', [])], water=tr.get('water', -99), box=[float(q) for q in tr['box']])
     json.dump(out, open(f'{HERE}/../art/trk_{n}.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); M.write('trk_' + n)
     rad = 1 / np.abs(main.k).max(); sl = np.degrees(np.arcsin(np.abs(main.T[:, 1]))).max(); cross = [(round(main.u[i], 1), round(main.u[j], 1)) for i in range(0, main.n, 4) for j in range(i + 30, main.n - 30, 4) if np.hypot(*(main.P[i] - main.P[j])[[0, 2]]) < main.ow[0][i] + main.ow[1][j] + 2 and abs(main.P[i, 1] - main.P[j, 1]) < 6]
     print(f"{n}: длина {main.L:.0f} м, самый крутой поворот {rad:.1f} м (точка {main.u[np.abs(main.k).argmax()]:.1f}), уклон до {sl:.0f} град, провал {gaps.sum() * main.ds:.0f} м, касания {cross[:4]}")

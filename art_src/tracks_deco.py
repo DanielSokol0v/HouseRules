@@ -1,1 +1,46 @@
-def place(n, tr, near, sc, main, paths, S): return {}
+# расстановка вещей вдоль трасс: модель -> [[x, y, z, поворот, размер]]. Лицо вещи (+Z) к дороге
+import numpy as np
+pi = np.pi
+def place(n, tr, near, sc, main, paths, S):
+    out = {}; G = tr['ground']
+    def add(m, x, y, z, yaw=0., s=1.): out.setdefault(m, []).append([round(float(q), 2) for q in (x, y, z, yaw, s)])
+    def by(m, u, side, off, s=1., turn=0., dy=0., snap=True):   # у края дороги; side -1 слева, 1 справа
+        i = main.at(u); w = main.ow[0 if side < 0 else 1][i] + off; p = main.P[i] + main.R[i] * side * w; r = -side * main.R[i]; add(m, p[0], (G(p[0], p[2]) if snap else p[1]) + dy, p[2], np.arctan2(r[0], r[2]) + turn, s)
+    def over(m, u, s=1., dy=0., wi=0):   # поперёк дороги, вещь смотрит вдоль неё
+        P = paths[wi]; i = P.at(u) if wi == 0 else int(u * (P.n - 1)); t = P.T[i]; add(m, P.P[i][0], P.P[i][1] + dy, P.P[i][2], np.arctan2(t[0], t[2]), s)
+    def row(m, a, b, step, off, s=1., sides=(-1, 1), snap=True, dy=0., turn=0.):
+        q = 0; k = 0
+        while q < main.L:
+            i = int(q / main.ds); u = main.u[i]
+            if a <= u <= b and not main.gp[i] and not main.br[i]:
+                sd = sides[k % len(sides)]; p = main.P[i] + main.R[i] * sd * (main.ow[0 if sd < 0 else 1][i] + off)
+                if near(p[0], p[2])[0] > off * .6: by(m, u, sd, off, s, turn, dy, snap)
+                k += 1
+            q += step
+    def mix(d): [out.setdefault(k, []).extend(v) for k, v in d.items()]
+    w0 = max(main.ow[0][0], main.ow[1][0]); over('p_start', 0, (w0 + 1.3) / 9.2 if n != 'moon' else .80)
+    if n == 'grave':
+        P = paths[1]; i = P.n // 2; t = P.T[i]; add('p_crypt', P.P[i][0], P.P[i][1] - 1.0, P.P[i][2], np.arctan2(t[0], t[2]), .9); row('p_lamp', 0, 19, 27, .9, 1.25)
+        [by('p_angel', u, s, 2.2, 1.7) for u, s in ((3.6, 1), (5.0, -1), (8.0, 1), (12.2, 1), (15.4, -1), (18.4, 1))]
+        mix(sc([('house', 1, 34, 56, 1.0, 1.0, 14, 'face'), ('p_crypt', 3, 9, 32, .55, .7, 9, 'face'), ('p_deadtree', 46, 2, 50, 1.0, 1.9, 1.6), ('tree1', 60, 14, 60, 1.0, 1.7, 2.2), ('fir', 90, 20, 60, 1.0, 2.0, 2.0), ('p_tomb0', 130, 1.2, 26, 1.0, 1.6, .8, 'face'), ('p_tomb1', 80, 1.2, 26, 1.0, 1.6, .8, 'face'), ('p_tomb2', 34, 2, 26, 1.0, 1.7, .9, 'face'), ('p_tomb3', 60, 1.2, 26, 1.0, 1.5, .9, 'face'), ('jack', 46, .8, 12, .8, 1.5, .8, 'face'), ('p_candles', 60, .6, 9, 1.2, 1.9, .5)]))
+    if n == 'swamp':
+        over('p_hut', 9.4, 1.0, 0) if False else None; row('p_pole', 0, 20, 21, .5, 1.1, dy=0.)
+        mix(sc([('p_hut', 3, 7, 26, 1.2, 1.6, 5, 'face'), ('p_stump', 12, 4, 40, .9, 1.8, 3.2), ('p_mangrove', 90, 3.0, 50, 1.0, 2.0, 2.6), ('p_shroom', 80, .9, 20, .9, 2.6, .9), ('p_cauldron', 10, 1.6, 12, 1.0, 1.7, 1.3), ('p_reeds', 150, .8, 22, .9, 1.6, .7), ('p_lily', 110, .8, 26, .9, 2.0, 1.2, 'wet'), ('jack', 20, 1.0, 10, .7, 1.2, .8, 'dry', 'face')]))
+    if n == 'kitchen':
+        T = 25.75; C = 12.75; F = -.25
+        for m, x, y, z, a, s in (('p_teapot', 18, T, -28, .6, 1.5), ('p_mug', 52, T, 14, 2.4, 1.05), ('p_plate', 8, T, 14, 0, 1.35), ('p_cupcake', 38, T, -32, 0, 1.0), ('p_cupcake', 64, T, -46, 0, .8), ('p_bigcandle', -32, T, 14, 0, 1.2), ('p_bigcandle', 76, T, 12, 0, 1.2), ('p_cheese', -18, T, -38, 2.2, 1.3), ('p_salt', 44, T, -74, 2.9, 1.25), ('p_jar', 70, T, -80, 0, 1.2), ('p_bottle', -30, T, -82, 0, 1.0), ('p_bottle', 90, T, -76, 0, 1.0), ('p_spoon', -20, T, 17, 1.2, 1.1), ('p_fork', 40, T, 50, 1.57, .9), ('p_sugar', 28, T, 18, .4, 1.4), ('p_sugar', -4, T, -88, 0, 1.4), ('p_cookie', 60, T, -84, 0, 1.0), ('p_cookie', -66, T, 40, .5, 1.1), ('p_match', -46, T, 40, .2, 1.0), ('p_mug', -4, T, -46, .8, .8), ('p_plate', 78, T, 28, 0, .55),
+                                ('p_jar', -150, C, -60, 0, 2.0), ('p_teapot', -146, C, -20, .5, 2.0), ('p_bottle', -80, C, -80, 0, 1.4), ('p_salt', -94, C, -72, 1.0, 1.6), ('p_jar', -132, C, -84, 0, 1.6), ('p_cheese', -76, C, -36, 1.2, 1.0), ('p_bigcandle', -128, C, 0, 0, 1.4),
+                                ('p_cheese', -10, F, 46, .4, 1.8), ('p_sugar', 20, F, 90, .4, 2.0), ('p_match', -30, F, 96, .3, 1.8), ('p_cookie', 50, F, 92, 0, 1.8), ('p_cookie', -90, F, 90, 0, 1.5), ('p_bottle', 130, F, 80, 0, 2.0), ('p_jar', 100, F, 100, 0, 2.0), ('p_mug', 66, F, 40, 1.0, 1.6), ('jack', 0, F, 54, 0, 4.0), ('jack', 34, F, 56, .3, 3.0), ('p_leg', -64, F, 42, 0, 1.02), ('p_leg', 78, F, 42, 0, 1.02), ('p_leg', 84, F, -80, 0, 1.02), ('p_leg', -30, F, -80, 0, 1.02)): add(m, x, y, z, a, s)
+        [add('p_cabinet', x, F, -141, 0, 1.15) for x in (-20, 32, 84, 136)]; [add('p_cabinet', x, F, 141, pi, 1.15) for x in (-150, -98, -46, 110, 162)]; [add('p_cabinet', 191, F, z, -pi / 2, 1.15) for z in (-90, -38, 14, 66)]; add('p_window', 60, 44, -149, 0, 1.25); add('p_window', -60, 44, -149, 0, 1.25); add('p_window', 199, 44, -20, -pi / 2, 1.25); add('p_bigclock', -189, 62, -20, pi / 2, 1.6); [add('p_lamp', x, T, z, a, 1.5) for x, z, a in ((24, 10, 3.14), (84, -8, -1.6), (46, -46, 0), (-44, 12, 1.6))]
+    if n == 'carnival':
+        P = paths[1]; i = P.n // 2; row('p_bulbpole', 0, 22, 19, .7, 1.0); over('p_clownhead', 6.95, 1.0, -.1); [over('p_bulbarch', u, (max(main.ow[0][main.at(u)], main.ow[1][main.at(u)]) + .8) / 8.8, -.1) for u in (3.4, 5.3, 9.0, 16.9, 19.0, 20.7)]; [over('p_bulbarch', q, .52, -.1, 1) for q in (.35, .5, .65)]
+        mix(sc([('p_ferris', 1, 14, 40, 1.35, 1.35, 11, 'face'), ('p_bigtop', 3, 6, 50, 1.0, 1.4, 17, 'face'), ('p_carousel', 3, 4, 26, 1.2, 1.5, 6.5), ('p_tent', 14, 2, 40, 1.0, 1.6, 4.4), ('p_tentb', 14, 2, 40, 1.0, 1.6, 4.0), ('p_booth', 34, 1.6, 12, 1.1, 1.4, 2.6, 'face'), ('p_popcorn', 14, 1.2, 9, 1.0, 1.4, 1.2, 'face'), ('p_balloons', 34, 1.0, 14, 1.0, 1.7, .8), ('jack', 20, .8, 9, .9, 1.4, .8, 'face'), ('tree0', 40, 34, 68, 1.2, 1.9, 2.4)]))
+    if n == 'moon':
+        [over('p_halo', u, 1.0, 2.2) for u in (2.4, 5.4, 9.8, 15.2, 23.6)]; r = np.random.default_rng(8); add('p_bigclock', -20, 72, -170, .1, 3.4); add('p_bigclock', 40, 62, 70, pi - .2, 1.6)
+        for m, cnt, lo, hi, d0, s0, s1, rad in (('p_island', 26, -26, 14, 4, .9, 2.4, 6), ('p_cloud', 70, -34, -9, 0, 1.2, 4.0, 5), ('p_crystal', 0, 0, 0, 0, 1, 1, 1), ('p_gear', 18, -6, 26, 7, 1.0, 2.6, 5), ('p_star', 60, -6, 34, 4, .7, 2.2, 2), ('p_cloud', 14, 10, 30, 20, 1.5, 3.0, 8)):
+            k = 0; b = tr['box']
+            while k < cnt:
+                x, z = r.uniform(b[0], b[1]), r.uniform(b[2], b[3]); s = r.uniform(s0, s1); d, i, f = near(x, z)
+                if d < d0 + rad * s and lo > -30 or d < 2: continue
+                add(m, x, main.P[i % main.n][1] + r.uniform(lo, hi), z, f if m in ('p_star', 'p_gear') else r.uniform(0, 2 * pi), s); k += 1
+    return out

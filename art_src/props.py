@@ -218,6 +218,33 @@ def bigclock(K):
 def gear(K): n = 14; P = []; [P.extend([(3.4 * cos(a + q * .11), 3.4 * sin(a + q * .11)) if abs(q) == 1.4 else (4.2 * cos(a + q * .11), 4.2 * sin(a + q * .11)) for q in (-1.4, -.8, .8, 1.4)]) for a in np.arange(n) / n * 2 * pi]; m = len(P); I = circ(1.5, m); V = [(x, y, z) for z in (-.4, .4) for x, y in P + I]; k = 2 * m; F = [[i, (i + 1) % m, m + (i + 1) % m, m + i] for i in range(m)]; K.put('p', 'gold', V, [f[::-1] for f in F] + [[k + q for q in f] for f in F] + [[i, k + i, k + (i + 1) % m, (i + 1) % m] for i in range(m)] + [[m + i, m + (i + 1) % m, k + m + (i + 1) % m, k + m + i] for i in range(m)])
 @prop
 def halo(K): K.tube('p', 'gviolet', [(10 * cos(a), 10 * sin(a), 0) for a in np.linspace(0, 2 * pi, 41)], .35, 9); [K.tube('p', 'gold', [(q * cos(a), q * sin(a), z) for a in np.linspace(0, 2 * pi, 41)], .14, 6) for q, z in ((10.7, .5), (10.7, -.5))]; [K.ball('p', 'gmoon', (10.9 * cos(a), 10.9 * sin(a), 0), .5, 9) for a in np.arange(8) / 8 * 2 * pi]
+# --- помехи
+@prop
+def _log(K):   # качается на верёвках, ноль внизу
+    K.tube('p', 'bark', [(0, .95, -1.6), (0, .95, 1.6)], .85, 14, False); [K.tube('p', 'woodlight', [(0, .95, s * 1.6), (0, .95, s * 1.63)], .72, 14, False).tube('p', 'coir', [(0, 1.7, s * 1.1), (0, 9.4, s * .5)], .07, 6, False).tube('p', 'coir', ring((0, .95, s * 1.1), .88), .06, 5) for s in (-1, 1)]; [K.ball('p', 'mush', (x, 1.72, z), (.22, .12, .22), 9) for x, z in ((.2, .2), (-.25, -.5))]
+@prop
+def _tent(K):   # щупальце из досок
+    a = np.linspace(0, 1, 14); c = [(.55 * sin(t * 5.) * t, 2.9 * sin(t * 1.9), .6 * t + .3 * sin(t * 4)) for t in a]; K.tube('p', 'velvetp', c, [.52 * (1 - t) ** .7 + .09 for t in a], 12); [K.ball('p', 'cpink', (c[i][0], c[i][1], c[i][2] + .46 * (1 - a[i]) ** .7 + .04), (.15 * (1.15 - a[i]), .15 * (1.15 - a[i]), .07), 8) for i in range(1, 11)]; K.ball('p', 'ggreen', (0, .02, 0), (1.0, .06, 1.0), 14)
+@prop
+def _fork(K): K.tube('p', 'tin', [(0, 0, 0), (0, .5, 0), (0, .8, 0)], [.18, .16, .2], 8).box('p', 'tin', (0, 1.0, 0), (1.3, .5, .2), .08, smooth=True); [K.tube('p', 'tin', [(x, 1.1, 0), (x, 1.8, .05), (x, 2.7, 0)], [.13, .11, .03], 7) for x in (-.52, -.18, .18, .52)]
+@prop
+def _jack(K):   # чёртик на пружине, коробка у земли
+    K.box('p', 'cred', (0, .30, 0), (1.5, .6, 1.5), .06); [K.box('p', 'cyel', (x * .75, .30, z * .75), (.14, .64, .14), .03) for x in (-1, 1) for z in (-1, 1)]; K.tube('p', 'tin', [(.28 * cos(t), .6 + t * .045, .28 * sin(t)) for t in np.linspace(0, 8 * pi, 60)], .05, 6)
+    K.ball('p', 'ivory', (0, 2.15, 0), (.52, .56, .5), 18).ball('p', 'gred', (0, 2.12, .50), .14, 10).lathe('p', 'cblue', (0, 2.5, 0), [(.46, 0), (.40, .1), (.16, .7), (0, .9)], 14).ball('p', 'cyel', (0, 3.4, 0), .14, 9).lathe('p', 'cyel', (0, 1.5, 0), [(.7, 0), (.62, .12), (.3, .2), (0, .2)], 14); [K.ball('p', 'black', (s * .2, 2.3, .42), (.09, .13, .06), 9).ball('p', 'cgreen', (s * .55, 2.25, 0), .24, 10) for s in (-1, 1)]; K.slab('p', 'cred', [(.3 * cos(a), 1.98 + .2 * sin(a)) for a in np.linspace(pi, 2 * pi, 11)], .36, .48, .01)
+@prop
+def _ball(K):   # полосатый мяч
+    n = 24; m = 12
+    for j in range(n):
+        F = []; V = []; a, b = j / n * 2 * pi, (j + 1) / n * 2 * pi
+        for i in range(m + 1): t = i / m * pi; V += [(sin(t) * cos(a), cos(t), sin(t) * sin(a)), (sin(t) * cos(b), cos(t), sin(t) * sin(b))]
+        K.put('p', ('cred', 'ivory', 'cblue', 'ivory', 'cyel', 'ivory')[j // 2 % 6], V, [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] for i in range(m)], True, ref=None)
+@prop
+def _pend(K): K.tube('p', 'gold', [(0, 1.6, 0), (0, 9.4, 0)], .11, 8, False).at((0, 1.1, 0)).slab('p', 'gold', circ(1.1, 28), -.22, .22, .1).slab('p', 'gmoon', circ(.72, 24), .2, .27).slab('p', 'gmoon', circ(.72, 24), -.27, -.2); K.at()
+@prop
+def _gate(K): [K.lathe('p', 'coffin', (s * 8.4, -1.5, 0), [(.5, 0), (.42, 2), (.34, 10.8), (.5, 11.2), (0, 11.2)], 12).ball('p', 'gold', (s * 8.4, 10.0, 0), .48, 10) for s in (-1, 1)]; K.tube('p', 'coffin', [(-8.4, 9.5, 0), (0, 10.1, 0), (8.4, 9.5, 0)], .32, 10)
+@prop
+def pad(K):   # плита ускорения
+    K.box('p', 'iron', (0, .03, 0), (3.8, .06, 6.2), .02)
 W = [a for a in A_[1:] if a in L] or list(L)
-for n in W: K = Kit(SC); L[n](K); obs = [K.mesh(k) for k in K.g]; write(f'{OUT}/p_{n}.bin', obs); [bpy.data.objects.remove(o) for o in obs]
+for n in W: K = Kit(SC); L[n](K); obs = [K.mesh(k) for k in K.g]; write(f'{OUT}/{"h" if n[0] == "_" else "p_"}{n}.bin', obs); [bpy.data.objects.remove(o) for o in obs]
 print('ИМЕНА', ' '.join('p_' + n for n in W))
