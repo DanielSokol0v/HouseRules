@@ -25,7 +25,7 @@ func _show(i: int) -> void:
 	for c in _body.get_children(): _body.remove_child(c); c.queue_free()
 	match i:
 		0: _slide("Общая громкость", "master"); _slide("Музыка", "music"); _slide("Звуки", "fx"); _slide("Голоса друзей", "voice")
-		1: _check("Красивая графика", "high", "Мех, туман, частицы. Выключите, если игра тормозит."); _slide("Чёткость картинки", "scale", 0.5, 1.0); _check("На весь экран", "full"); _check("Вертикальная синхронизация", "vsync", "Убирает разрывы картинки."); _check("Показывать кадры в секунду", "fps")
+		1: _check("Красивая графика", "high", "Мех, туман, частицы. Выключите, если игра тормозит."); _slide("Чёткость картинки", "scale", 0.5, 1.0); _check("Подстраивать чёткость под видеокарту", "auto", "Если карта не успевает, мир рисуется чуть мельче, зато плавно."); _check("На весь экран", "full"); _check("Вертикальная синхронизация", "vsync", "Убирает разрывы картинки."); _check("Показывать кадры в секунду", "fps")
 		2: _mic()
 		3:
 			_slide("Чувствительность мыши", "sens", 0.2, 3.0); _check("Перевернуть мышь по вертикали", "invert"); var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 8); _body.add_child(g)

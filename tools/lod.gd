@@ -12,7 +12,7 @@ static func make(m: ArrayMesh) -> ArrayMesh:
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, m.surface_get_blend_shape_arrays(i), {}, m.surface_get_material(i), m.surface_get_name(i), m.surface_get_format(i) & ~((1 << Mesh.ARRAY_FORMAT_CUSTOM_BASE) - 1))
 	if not any: return null
 	im.generate_lods(25.0, 60.0, []); var r := im.get_mesh(); r.custom_aabb = m.custom_aabb; r.resource_name = m.resource_name; return r
-func _init() -> void:
+func _init() -> void:   # после pack_house и pack_animals
 	var a := OS.get_cmdline_user_args(); var t0 := 0; var t1 := 0
 	for f in DirAccess.get_files_at("res://art"):
 		if not f.ends_with(".res") or (a and not f.get_basename() in a): continue

@@ -53,7 +53,7 @@ func _ready() -> void:
 	_sync()
 	Snd.music("m_hall", -13.0)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	create_tween().tween_property(_flash, "color:a", 0.0, 0.8)
+	await Warm.show(self, "hall"); create_tween().tween_property(_flash, "color:a", 0.0, 0.8)
 func _sync() -> void:
 	var ids: Array = Net.players.keys(); ids.sort()
 	for id: int in players.keys():
@@ -332,6 +332,7 @@ func land(n: String) -> void:   # вся компания оказывается
 	_due = ""
 	if me(): me().frozen = n == "race"; if n != "race": me().cam.current = true
 	if multiplayer.is_server(): for id: int in Net.here: if id != 1 and id in Net.players: _where.rpc_id(id, n)
+	if n == "theatre": await Warm.show(self, n)
 	await get_tree().create_timer(0.35).timeout; create_tween().tween_property(_flash, "color:a", 0.0, 0.6)
 var _been := false
 var _landed := {}           # у хозяина: кто уже где

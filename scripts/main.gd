@@ -17,7 +17,8 @@ var _in_room := false
 var _opts: SettingsUI
 var _fps: Label
 func _ready() -> void:
-	Gfx.start(); _fps = UI.label("", 16, Color("8dffb0")); UI.pin(_fps, "br", Vector2(12, 6)); var fl := CanvasLayer.new(); fl.layer = 20; add_child(fl); fl.add_child(_fps)
+	Gfx.start(); Warm.load_all(); if DisplayServer.get_name() != "headless" and not "--prof" in OS.get_cmdline_user_args(): add_child(AutoRes.new())
+	_fps = UI.label("", 16, Color("8dffb0")); UI.pin(_fps, "br", Vector2(12, 6)); var fl := CanvasLayer.new(); fl.layer = 20; add_child(fl); fl.add_child(_fps)
 	RenderingServer.set_default_clear_color(Color("04040c"))
 	_layer.layer = 10
 	add_child(_layer)

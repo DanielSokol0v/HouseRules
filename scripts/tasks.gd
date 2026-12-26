@@ -21,6 +21,7 @@ var _seq := 0
 var _flash := {}
 var _f: Font
 var bench: Bench
+var quiet := false   # только прогреть, без звука
 var _pic := TextureRect.new()
 var tx: Texture2D = load("res://art/tex/portraits.res")   # держим, иначе картинка выгрузится
 static func make(k: String) -> TaskUI:
@@ -48,7 +49,7 @@ func _ready() -> void:
 		"noise": for i in 4: aim.append(randi() % 4)
 		"gen": v = [0]
 	bench = Bench.make(self); add_child(bench); var dim := ColorRect.new(); dim.color = Color(0.01, 0, 0.04, 0.6); dim.set_anchors_preset(Control.PRESET_FULL_RECT); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE; dim.show_behind_parent = true; add_child(dim); _pic.texture = bench.get_texture(); _pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _pic.mouse_filter = Control.MOUSE_FILTER_IGNORE; _pic.show_behind_parent = true; add_child(_pic); _fit()
-	if kind == "noise": _play()
+	if kind == "noise" and not quiet: _play()
 func _add(i: int, home: Vector2, to: Vector2) -> void:
 	pcs.append({"id": i, "pos": home, "home": home, "to": to, "on": false})
 func k() -> float: var z := get_viewport_rect().size; return minf(z.x / W.x, z.y / W.y) * 0.92
