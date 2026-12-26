@@ -43,6 +43,30 @@ def place(n, tr, near, sc, main, paths, S):
                 x, z = r.uniform(b[0], b[1]), r.uniform(b[2], b[3]); s = r.uniform(s0, s1); d, i, f = near(x, z)
                 if d < d0 + rad * s and lo > -30 or d < 2: continue
                 add(m, x, main.P[i % main.n][1] + r.uniform(lo, hi), z, f if m in ('p_star', 'p_gear') else r.uniform(0, 2 * pi), s); k += 1
+    if n == 'mad':
+        r = np.random.default_rng(12); W = lambda a, b, u: a <= u <= b
+        def wall(m, us, side, dy=0., s=1., off=.02): [by(m, u, sd, off, s, 0., dy, False) for u, sd in zip(us, side)]
+        q = np.arange(9., main.L - 9, 11.0); k = 0
+        for d_ in q:
+            i = int(d_ / main.ds); u = main.u[i]
+            if W(7.0, 11.7, u) or main.gp[i]: continue
+            for sd in (-1, 1):
+                p = main.P[i] + main.R[i] * sd * (main.ow[0 if sd < 0 else 1][i] + 1.2)
+                if min(np.hypot(o.P[:, 0] - p[0], o.P[:, 2] - p[2]).min() - o.hw.min() for o in paths[1:]) < 5.5: continue
+                t = (k * 5 + (sd > 0) * 2) % 7; k += 1
+                if t in (0, 4): by('p_mdoor', u, sd, .10, 1.45, 0., 0., False)
+                elif t in (1, 5): by('p_frame', u, sd, .16, r.uniform(1.3, 1.9), 0., 4.6 + r.uniform(-.5, .8), False)
+                elif t == 2: by('p_mclock', u, sd, .0, 1.5, 0., 0., False)
+                elif t == 3: by('p_sconce', u, sd, .10, 1.6, 0., 3.6, False)
+                else: by('p_frame', u, sd, .16, 1.1, 0., 3.6, False); by('p_frame', u + .05, sd, .16, .9, 0., 6.2, False)
+        [over('p_chand', u, 1.5, 6.6) for u in (.6, 1.9, 5.0, 12.9, 15.1, 18.2, 19.6, 21.6)]
+        b = tr['box']; P0 = main.P[main.dk]; c0 = P0.mean(0)   # обломки дома в пустоте вокруг провала
+        for m, cnt, s0, s1, rad in (('p_mdoor', 14, 1.4, 3.6, 3), ('p_frame', 16, 1.6, 4.5, 3), ('p_mchair', 16, 1.6, 4.0, 3), ('p_mclock', 8, 1.6, 4.0, 3), ('p_eyeball', 16, 1.2, 6.0, 2.2), ('p_books', 22, 1.5, 4.0, 1.5), ('p_chand', 6, 2.0, 3.0, 3), ('p_shard', 26, 1.5, 5.0, 3)):
+            c = 0
+            while c < cnt:
+                x, z = c0[0] + r.normal(0, 62), c0[2] + r.normal(0, 48); s_ = r.uniform(s0, s1); d, i, f = near(x, z); j = min(i, main.n - 1) if i < main.n else 0
+                if d < 2.5 + rad * s_ or (z > -40 and abs(x) < 130) : continue
+                y = 12 + r.uniform(-22, 26); out.setdefault(m, []).append([round(float(v), 2) for v in (x, y, z, f + r.normal(0, .5), s_, r.uniform(-.7, .7), r.uniform(-.7, .7))]); c += 1
     if 'terrain' in tr:   # трава кустиками вдоль дороги
         r = np.random.default_rng(21); L = []; k = {'grave': 2600, 'swamp': 2200, 'carnival': 1300}[n]
         while len(L) < k:

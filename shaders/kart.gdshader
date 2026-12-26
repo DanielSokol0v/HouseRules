@@ -5,12 +5,15 @@ uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap_anisot
 uniform sampler2D grime : repeat_enable, filter_linear_mipmap;
 uniform vec3 tint : source_color = vec3(1.0); uniform float rough = 0.6; uniform float metal = 0.0; uniform float bump = 1.0; uniform float age = 0.3; uniform float coat = 0.0; uniform float emit = 0.0; uniform float blink = 0.0; uniform float soul = 0.0; uniform float melon = 0.0; uniform float wind = 0.0;
 uniform vec3 sky_a : source_color = vec3(0.42, 0.45, 0.85); uniform vec3 sky_b : source_color = vec3(0.16, 0.12, 0.30); uniform vec3 moon = vec3(0.35, 0.62, -0.7);
+#include "res://shaders/warp.gdshaderinc"
+instance uniform float warped = 0.0;   // 1 у вещей на трассе
 instance uniform vec3 pull = vec3(0.0);   // куда тянет висячее, в осях машины
 varying float ao; varying vec3 lp;
 void vertex() {
 	float w = CUSTOM0.r, ph = CUSTOM0.g * 40.0 + wind * dot(MODEL_MATRIX[3].xz, vec2(0.37, 0.53)); ao = CUSTOM1.r; lp = VERTEX;
 	vec3 fl = vec3(sin(TIME * 2.3 + ph), 0.4 * sin(TIME * 3.1 + ph * 1.7), sin(TIME * 1.9 + ph * 0.6)) * 0.10 + vec3(0.0, 0.0, 0.05) * length(pull) * sin(TIME * 19.0 + ph + VERTEX.y * 9.0 + VERTEX.x * 7.0);
 	VERTEX += (pull * (0.85 + 0.3 * fract(ph)) + fl) * w;
+	if (warped * mad_c.w > 0.5) { vec3 w0 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec4 w1 = warp(w0); mat3 mm = mat3(MODEL_MATRIX); float s2 = max(dot(mm[1], mm[1]), 1e-6); VERTEX += transpose(mm) * (w1.xyz - w0) / s2; vec3 nw = normalize(mm * NORMAL); NORMAL = normalize(transpose(mm) * warp_n(nw, w1.w)); }
 }
 vec3 around(vec3 d) {   // что отражается в лаке: небо, горизонт, луна, огни вдоль дороги
 	float n = texture(grime, d.xz / (abs(d.y) + 0.35) * 0.22).r; vec3 c = mix(sky_b, sky_a, smoothstep(-0.05, 0.9, d.y)) * (0.55 + 0.9 * smoothstep(0.35, 0.7, n)); c = mix(sky_b * 0.18, c, smoothstep(-0.12, 0.10, d.y));

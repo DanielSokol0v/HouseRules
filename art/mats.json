@@ -1032,5 +1032,14 @@
 "rough": 0.95,
 "bump": 1.6,
 "age": 0.2
+},
+"eyev": {
+"tex": "grease",
+"scale": 0.5,
+"color": "d8564e",
+"avg": "d8564e",
+"rough": 0.2,
+"bump": 0.8,
+"age": 0.0
 }
 }

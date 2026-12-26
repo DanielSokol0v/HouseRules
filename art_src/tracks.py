@@ -26,6 +26,10 @@ T = dict(
     (0, 0, 40, 7.5), (46, 0, 40, 7.5), (92, -8, 42, 7), (122, -36, 45, 7), (112, -74, 48, 6.5), (74, -88, 50, 6.5), (40, -70, 51, 6.5), (6, -78, 52, 6.5), (-20, -104, 54, 6.5), (-58, -106, 57, 7), (-96, -100, 59, 7), (-136, -76, 43, 8), (-150, -40, 41, 7), (-128, -10, 39, 6.5), (-96, -22, 37, 6.5), (-70, -50, 35, 6.5), (-34, -40, 34, 6.5), (-22, -4, 33.5, 6.5), (-34, 34, 33.5, 6.5), (-68, 46, 35, 6.5), (-98, 42, 36.5, 6.5), (-114, 24, 38, 6.5), (-102, 5, 39.2, 7), (-74, 0, 40, 7.5), (-38, 0, 40, 7.5)],
     gap=[(10.14, 10.66)], glide=[(9.7, 11.2)], ramps=[(6.6, 0, 5, 4, .9), (16.6, 0, 5, 4, .9)], pads=[(2.2, 0), (9.6, 0), (15.4, 0), (23.4, 0)], boxes=[1.7, 5.6, 8.6, 14.6, 18.6],
     hz=[('swing', 'h_pend', 7.6, 0, 1.1, 8.4, 4.8, 0, 1.), ('swing', 'h_pend', 7.95, 0, 1.1, 8.4, 4.8, 1.2, 1.), ('fall', 'p_star', 13.2, 0, 1.3, 5, 3.6, 0, 1.), ('fall', 'p_star', 13.6, 0, 1.3, 5, 3.6, 1.2, 1.), ('fall', 'p_star', 2.8, 0, 1.3, 5, 4.2, 0, 1.), ('fall', 'p_star', 21.6, 0, 1.3, 5, 4.0, 2., 1.)]))
+T['mad'] = dict(name='Безумие Хохотуна', laps=3, side=1.1, bank=.8, rail=1, deck=[(7.3, 11.35)], bridge=[(7.3, 11.35)], bare=[(9.3, 11.0)], halls=[(-1, 7.2), (11.45, 99)], zebra=[(11.45, 16.6)], branch=[dict(a=2.55, b=5.15, pts=[(94, -40, 3.6, 3.3)], side=0, tag='wall')], pts=[
+    (0, 0, 0, 7.5), (45, 0, 0, 7.5), (88, -4, 0, 7), (112, -28, 0, 6.5), (108, -62, 3, 6.5), (80, -84, 8, 6.5), (44, -84, 12, 6.5), (14, -100, 12, 6.5), (-6, -132, 14, 7), (-44, -148, 16, 7), (-84, -136, 13, 7.5), (-116, -108, 6, 7), (-112, -72, 4, 6.5), (-82, -56, 3, 6.5), (-50, -60, 2, 6.5), (-34, -38, 1, 6.5), (-62, -22, 0, 6.5), (-96, -24, 0, 6.5), (-118, -2, 0, 7), (-98, 22, 0, 7), (-62, 18, 0, 7.5), (-30, 4, 0, 7.5)],
+    gap=[(9.72, 10.2)], glide=[(9.3, 11.2)], ramps=[(6.0, 0, 5, 4, .9), (18.9, -2.5, 3, 4, .8), (13.4, 2.0, 3, 4, .8)], pads=[(1.3, 2.5), (4.5, 0), (8.3, 0), (9.45, 0), (12.6, -1.5), (15.9, 0), (17.6, 2), (20.4, -2.5)], boxes=[2.1, 5.6, 8.0, 12.0, 14.6, 18.4, 21.2],
+    hz=[('swing', 'h_chand', 3.4, 0, 1.2, 8.4, 4.6, 0, 1.), ('swing', 'h_chand', 16.8, 0, 1.2, 8.4, 4.6, 1.5, 1.), ('cross', 'h_eye', 6.6, 0, 1.1, 4.4, 4.0, 0, 1.), ('cross', 'h_eye', 14.0, 0, 1.1, 4.4, 4.4, 0, 1.), ('cross', 'h_eye', 14.3, 0, 1.1, 4.4, 4.4, 2.2, 1.), ('pop', 'h_arm', 20.0, -3.5, 1.1, 0, 3.8, 0, 1.), ('pop', 'h_arm', 20.12, 0.5, 1.1, 0, 3.8, 1.2, 1.), ('pop', 'h_arm', 20.24, 4.0, 1.1, 0, 3.8, 2.4, 1.), ('pop', 'h_arm', 8.7, 2.5, 1.1, 0, 4.2, .8, 1.), ('run', 'h_clock', 12.4, 2.6, .9, 60, 7.0, 0, 1.)])
 def spline(P, closed, n=60):   # центростремительный Кэтмелл-Ром по всем столбцам
     P = np.array(P, float); m = len(P); out = []; own = []
     Q = lambda i: P[i % m] if closed else P[min(max(i, 0), m - 1)] + (0 if 0 <= i < m else (P[0] - P[1] if i < 0 else P[-1] - P[-2]))
@@ -130,12 +134,26 @@ def make(n):
         rl = np.full(p.n, bool(D['rail']) or (pi_ > 0 and not meta[pi_ - 1][2].get('bare'))) | (main.mask(D.get('railed', [])) if pi_ == 0 else False); rails = [rl & ~gp & ~opn[0], rl & ~gp & ~opn[1]]
         if pi_ == 0 and 'bare' in D: b_ = main.mask(D['bare']); rails = [x & ~b_ for x in rails]
         s = np.arange(p.n) * p.ds; up = p.U; pt = lambda x, h=0.: p.P + p.R * np.broadcast_to(x, p.n)[:, None] + up * np.broadcast_to(h, p.n)[:, None]; row = lambda xs, hs=None: np.stack([pt(x, 0 if hs is None else hs[i]) for i, x in enumerate(xs)], 1)
-        xs = [p.hw * k for k in np.linspace(-1, 1, 9)]; uv = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.linspace(-1, 1, 9)], 1); M.strip('road_deck', row(xs), uv, p.closed, gp | ~dk); M.strip('road', row(xs), uv, p.closed, gp | (dk & np.roll(dk, 1) & np.roll(dk, -1)) | (inside & np.roll(inside, 1) & np.roll(inside, -1)))
+        xs = [p.hw * k for k in np.linspace(-1, 1, 9)]; uv = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.linspace(-1, 1, 9)], 1); M.strip('road_deck', row(xs), uv, p.closed, gp | ~dk); zb = main.mask(D.get('zebra', [])) if pi_ == 0 else np.zeros(p.n, bool); hl = main.mask(D.get('halls', [])) if pi_ == 0 else np.full(p.n, 'halls' in D)
+        if zb.any(): M.strip('road_z', row(xs), uv, p.closed, gp | ~zb)
+        M.strip('road', row(xs), uv, p.closed, gp | (zb & np.roll(zb, 1) & np.roll(zb, -1)) | (dk & np.roll(dk, 1) & np.roll(dk, -1)) | (inside & np.roll(inside, 1) & np.roll(inside, -1)))
         for q, sg in ((0, -1), (1, 1)):   # обочина, бордюр, торец моста
             f = [p.hw, p.hw + (ow[q] - p.hw) * .5, ow[q]]; hs = [-.0, -.06 + .05 * np.sin(s * .7), -.03]; A = row([sg * x for x in f], hs); no = gp | (ow[q] - p.hw < .15); U = np.stack([np.stack([x * sg / 4, s / 4], 1) for x in f], 1); M.strip('side', A, U, p.closed, no, flip=sg < 0)
             c = [p.hw - .42, p.hw - .36, p.hw + .04, p.hw + .10]; A = row([sg * x for x in c], [0, .05, .05, -.02]); U = np.stack([np.stack([np.full(p.n, k / 3), s], 1) for k in range(4)], 1); M.strip('curb', A, U, p.closed, gp | inside | opn[q], flip=sg < 0)
             hang = br | dk | (n in ('moon', 'kitchen')); e = ow[q]; th = np.where(br | (n == 'moon'), 1.0, .3); A = row([sg * e, sg * (e + .25), sg * (e + .25), sg * (e - .6)], [0, -.1, -th, -th - .5]); U = np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0, .15, .6, 1.)], 1); M.strip('edge', A, U, p.closed, gp | ~hang | inside, flip=sg < 0)
-            r = np.array([(0, 0), (0, .55), (.10, .72), (.34, .72), (.42, .55), (.42, -.3)]); A = np.stack([pt(sg * (e + .1 + a), b) for a, b in r], 1); U = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]], 1); M.strip('rail', A, U, p.closed, ~rails[q], flip=sg < 0)
+            r = np.array([(0, 0), (0, .55), (.10, .72), (.34, .72), (.42, .55), (.42, -.3)]); A = np.stack([pt(sg * (e + .1 + a), b) for a, b in r], 1); U = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]], 1); M.strip('rail', A, U, p.closed, ~rails[q] | (hl if 'halls' in D else False), flip=sg < 0)
+        if 'halls' in D:   # коридор дома: панель, обои, карниз, потолок, снаружи доски; у провала стены обломаны
+            rr = np.random.default_rng(4 + pi_); e0 = np.convolve(np.r_[hl, hl, hl].astype(float), np.ones(15) / 15, 'same')[p.n:2 * p.n]; H = np.where(e0 > .97, 1., np.clip((e0 - .45) * 1.7, .12, 1) * rr.uniform(.55, 1., p.n)) * (9.5 if pi_ == 0 else 6.5); inb = inside | np.roll(inside, 1) | np.roll(inside, -1); full = e0 > .97; zs = [('', ~zb), ('_z', zb)]
+            for q, sg in ((0, -1), (1, 1)):
+                e = ow[q] + .12; cut = ~hl | opn[q] | (inb if pi_ else False); k6 = np.linspace(0, 1, 7)
+                for z_, zm in zs:
+                    c2_ = cut | ~zm
+                    if (~c2_).any():
+                        M.strip('wall' + z_, np.stack([pt(sg * (e + .16), 2.2 + (H - 2.2).clip(0) * k) for k in k6], 1), np.stack([np.stack([s, 2.2 + (H - 2.2).clip(0) * k], 1) for k in k6], 1), p.closed, c2_, flip=sg < 0)
+                        A = np.stack([pt(sg * (e + a_), np.minimum(b_, H)) for a_, b_ in ((-.06, -.05), (-.06, .30), (0, .36), (0, 1.95), (-.08, 2.0), (-.08, 2.14), (.17, 2.2))], 1); M.strip('panel' + z_, A, np.stack([np.stack([s / 1.6, np.full(p.n, b_ / 1.6)], 1) for b_ in (-.05, .3, .4, 1.95, 2.05, 2.15, 2.3)], 1), p.closed, c2_, flip=sg < 0)
+                A = np.stack([pt(sg * (e + .16), H - .7), pt(sg * (e - .10), H - .6), pt(sg * (e - .16), H - .3), pt(sg * (e - .45), H - .12), pt(sg * (e - .5), H)], 1); M.strip('trim', A, np.stack([np.stack([s / 1.6, np.full(p.n, b_)], 1) for b_ in (0, .2, .4, .6, .7)], 1), p.closed, cut | ~full, flip=sg < 0)
+                A = np.stack([pt(sg * (e + .16), H), pt(sg * (e + .55), H), pt(sg * (e + .55), -1.2)], 1); M.strip('edge', A, np.stack([np.stack([s / 2, np.full(p.n, b_)], 1) for b_ in (0, .3, 5.)], 1), p.closed, cut, flip=sg < 0)
+            ks = np.linspace(-1, 1, 9); wd = lambda k: np.where(k < 0, k * (ow[0] + .3), k * (ow[1] + .3)); A = np.stack([pt(wd(k), H - .05 + .8 * (1 - k * k)) for k in ks], 1); M.strip('ceil', A, np.stack([np.stack([wd(k) / 3.4, s / 3.4], 1) for k in ks], 1), p.closed, ~full | (inb if pi_ else False), flip=True)
         hang = br | dk | (n in ('moon', 'kitchen')); A = np.stack([pt(-(ow[0] - .6), -1.5), pt(ow[1] - .6, -1.5)], 1); M.strip('edge', A, np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0., 4.)], 1), p.closed, gp | ~hang | inside, flip=True)
         R3 = lambda a, k=3: np.round(np.asarray(a, float), k).ravel().tolist(); f = gp * 1 + (glide if pi_ == 0 else 0) * 2 + dk * 4 + br * 8
         J.append(dict(n=p.n, ds=p.ds, len=p.L, closed=p.closed, P=R3(p.P), T=R3(p.T, 4), R=R3(p.R, 4), k=R3(p.k, 4), hw=R3(p.hw, 2), wl=R3(ow[0], 2), wr=R3(ow[1], 2), rl=[int(x) for x in rails[0]], rr=[int(x) for x in rails[1]], f=[int(x) for x in f], a=(0 if pi_ == 0 else meta[pi_ - 1][0]) * main.ds, b=(0 if pi_ == 0 else meta[pi_ - 1][1]) * main.ds, tag='' if pi_ == 0 else meta[pi_ - 1][2]['tag'])); p.ow = ow; p.br = br; p.gp = gp; p.dk = dk
@@ -154,7 +172,7 @@ def make(n):
         tr['ground'] = lambda x, z: float(height(x, z)[0]); tr['height'] = height; tr['terrain'] = 1
     else: tr['ground'] = lambda x, z: 0.
     kitchen(M) if n == 'kitchen' else None
-    if n != 'moon':   # опоры мостов: только туда, где под мостом нет другой дороги
+    if n not in ('moon', 'mad'):   # опоры мостов: только туда, где под мостом нет другой дороги
         last = -99.
         for i in range(main.n):
             if not main.br[i] or main.gp[i] or i * main.ds - last < 17: continue
@@ -164,9 +182,9 @@ def make(n):
             for sg in (-1, 1):
                 c = p + main.R[i] * sg * main.hw[i] * .62; k = 9; a = np.arange(k) / (k - 1) * 2 * pi; ys = [g_ - .6, g_ + .7, g_ + 1.0, p[1] - 2.2, p[1] - 1.2]; rs = [1.25, 1.2, .72, .62, 1.1]; M.strip('edge', np.stack([np.stack([c[0] + r_ * np.cos(a), np.full(k, y_), c[2] + r_ * np.sin(a)], 1) for y_, r_ in zip(ys, rs)]), np.stack([np.stack([a / pi * 2, np.full(k, y_ / 2)], 1) for y_ in ys]), False, flip=False)
     import tracks_deco; deco = tracks_deco.place(n, tr, near, lambda it, seed=3: scatter(tr, near, it, seed), main, paths, S)
-    boxes = []
+    boxes = []; fr = np.random.default_rng(6)
     for u in D['boxes']:
-        i = main.at(u); k = 5 if main.hw[i] > 6.2 else 4; boxes += [[round(i * main.ds, 1), round(float(x), 2)] for x in np.linspace(-1, 1, k) * (main.hw[i] - 1.6)]
+        i = main.at(u); k = 5 if main.hw[i] > 6.2 else 4; bad = set(fr.choice(k, 2, False).tolist()) if n == 'mad' else (); boxes += [[round(i * main.ds, 1), round(float(x), 2)] + ([1] if j in bad else []) for j, x in enumerate(np.linspace(-1, 1, k) * (main.hw[i] - 1.6))]
     wis = []; r = np.random.default_rng(11); u = 1.2; bs = [S(q) for q in D['boxes']]
     while u < len(D['pts']) - .4:
         i = main.at(u); s0 = i * main.ds

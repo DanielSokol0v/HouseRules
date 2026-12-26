@@ -67,11 +67,13 @@ func bump(o: Spot) -> float:   # трамплины поверх полотна
 		if a > -float(r[3]) and a <= 0.0 and absf(o.x - float(r[1])) < float(r[2]): return (1.0 + a / float(r[3])) * float(r[4])
 	return 0.0
 func on_ramp(o: Spot) -> bool: return bump(o) > 0.15
+var pad_no := 0
 func pad(o: Spot) -> bool:
 	if o.w: return false
-	for r: Array in info.pads:
+	for n in info.pads.size():
+		var r: Array = info.pads[n]
 		var a := fposmod(o.s - float(r[0]) + length * 0.5, length) - length * 0.5
-		if absf(a) < 3.2 and absf(o.x - float(r[1])) < 1.9: return true
+		if absf(a) < 3.2 and absf(o.x - float(r[1])) < 1.9: pad_no = n; return true
 	return false
 func place(s: float, x: float, up := 0.0, wi := 0) -> Vector3: var o := spot(wi, s); return o.p + o.r * x + o.u * up
 func grid(i: int) -> Array:   # место на старте: [позиция, курс]

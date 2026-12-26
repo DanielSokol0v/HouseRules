@@ -1,7 +1,7 @@
 class_name RacePlace extends Place
 # карта гонок: полотно, земля, небо, вещи, ящики, огоньки, помехи. Меняется на ходу через load_map
-const MAPS := ["grave", "swamp", "kitchen", "carnival", "moon"]
-const NAMES := {"grave": "Тихий погост", "swamp": "Ведьмино болото", "kitchen": "Кухня великана", "carnival": "Карнавал Хохотуна", "moon": "Лунная дорога"}
+const MAPS := ["grave", "swamp", "kitchen", "carnival", "moon", "mad"]
+const NAMES := {"grave": "Тихий погост", "swamp": "Ведьмино болото", "kitchen": "Кухня великана", "carnival": "Карнавал Хохотуна", "moon": "Лунная дорога", "mad": "Безумие Хохотуна"}
 # материал: [вид, текстура, цвет, цвет, цвет, масштаб, шероховатость, рельеф, свечение]
 const LOOK := {
 	"grave": {"road": [2, "stone", "b9b6d0", "8f8fb0", "4f6a3a", 0.30, 0.62, 1.3, 0.0], "side": [1, "ground", "56703c", "3f5a3a", "8a9a4a", 1.0, 0.95, 1.0, 0.0], "land": [1, "ground", "4c6a3a", "33503a", "7f9048", 1.0, 0.97, 1.0, 0.0], "curb": [0, "stone", "e0d8f0", "a8a4c4", "ffffff", 0.5, 0.7, 1.0, 0.0], "rail": [0, "stone", "c4bedc", "8c88ac", "ffffff", 0.55, 0.75, 1.2, 0.0], "edge": [0, "stone", "9a96b8", "6c6a8c", "ffffff", 0.4, 0.8, 1.2, 0.0],
@@ -13,10 +13,13 @@ const LOOK := {
 	"carnival": {"road": [4, "wood", "6a3f9a", "7a4cac", "ffd050", 1.0, 0.55, 0.8, 0.0], "side": [1, "ground", "c89a58", "a88048", "e0c070", 1.0, 0.95, 0.8, 0.0], "land": [1, "ground", "5f8a4a", "4a7050", "7fa050", 1.0, 0.97, 1.0, 0.0], "curb": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.5, 0.4, 0.0, 0.10], "rail": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.33, 0.35, 0.0, 0.08], "edge": [6, "enamel", "3f62d8", "ffd050", "ffffff", 0.25, 0.5, 0.0, 0.05],
 		"sky": ["140a34", "a03c7c", "4a1f6c", "ffe2a0", Vector3(-0.5, 0.30, -0.8), 0.986, 0.8, 1.0, 0.0], "fog": ["6a2c70", 0.0042], "sun": ["ffc8e0", 1.15, Vector3(-0.7, 2.4, 0)], "amb": ["9a6cb8", 0.9], "back": ["ffa040", 0.5]},
 	"moon": {"road": [5, "enamel", "2a2a80", "4a2a90", "ffd878", 1.0, 0.1, 0.0, 1.0], "side": [5, "enamel", "2a2a80", "4a2a90", "ffd878", 1.0, 0.1, 0.0, 1.0], "curb": [6, "enamel", "ffd878", "fff4c8", "ffffff", 0.3, 0.3, 0.0, 0.55], "rail": [6, "enamel", "7ad0ff", "e0a0ff", "ffffff", 0.2, 0.2, 0.0, 0.55], "edge": [6, "enamel", "4a3ab0", "7a4ad0", "ffffff", 0.12, 0.3, 0.0, 0.35],
-		"sky": ["050418", "3a2a78", "14104a", "fff2c8", Vector3(0.35, 0.28, -0.9), 0.955, 1.6, 0.0, 0.7], "fog": ["2c2468", 0.0016], "sun": ["fff0d0", 1.2, Vector3(-0.55, -0.4, 0)], "amb": ["8078d8", 1.0], "back": ["6a90ff", 0.6]}}
-const SPIN := {"p_carousel": Vector3(0, 0.35, 0), "p_gear": Vector3(0, 0, 0.5)}
+		"sky": ["050418", "3a2a78", "14104a", "fff2c8", Vector3(0.35, 0.28, -0.9), 0.955, 1.6, 0.0, 0.7], "fog": ["2c2468", 0.0016], "sun": ["fff0d0", 1.2, Vector3(-0.55, -0.4, 0)], "amb": ["8078d8", 1.0], "back": ["6a90ff", 0.6]},
+	"mad": {"road": [10, "carpet", "a01c34", "e0b050", "8a5638", 0.36, 0.9, 0.8, 0.0], "road_z": [11, "marblew", "141018", "e8e0d8", "a01020", 1.0, 0.25, 0.5, 0.0], "road_deck": [8, "floorwood", "a06a48", "6a4238", "5a2a50", 1.0, 0.55, 1.1, 0.0], "side": [8, "floorwood", "80503c", "543430", "3a2038", 1.0, 0.6, 1.0, 0.0], "land": [0, "floorwood", "80503c", "543430", "ffffff", 0.4, 0.7, 1.0, 0.0], "curb": [0, "gold", "d8a848", "a07830", "ffffff", 0.6, 0.35, 0.8, 0.0], "rail": [0, "wood", "8a4a48", "5c3038", "ffffff", 0.6, 0.45, 1.0, 0.0], "edge": [0, "wood", "6a4650", "3c2838", "ffffff", 0.35, 0.8, 1.2, 0.0],
+		"wall": [9, "wallpaper", "c87aa8", "8c4c90", "ffffff", 0.30, 0.8, 0.9, 0.0], "wall_z": [12, "plaster", "0c0a10", "e6ddd2", "b01020", 0.3, 0.7, 0.8, 0.0], "panel": [0, "wood", "f09a78", "b06a58", "ffffff", 0.7, 0.42, 1.1, 0.0], "panel_z": [0, "wood", "a05060", "603040", "ffffff", 0.7, 0.35, 1.1, 0.0], "trim": [0, "gold", "e0b050", "a07830", "ffffff", 0.7, 0.35, 0.8, 0.0], "ceil": [0, "ceil", "f0b8d8", "b080c0", "ffffff", 1.0, 0.8, 1.0, 0.0],
+		"sky": ["060208", "4a1430", "1c0818", "ffdcc0", Vector3(-0.62, 0.42, -0.66), 1.1, 0.5, 0.6, 0.0], "fog": ["3a1228", 0.0055], "sun": ["ffb0a0", 0.9, Vector3(-0.7, 2.3, 0)], "amb": ["a06a90", 1.0], "back": ["ff5040", 0.45]}}
+const SPIN := {"p_eyeball": Vector3(0.1, 0.25, 0), "p_mchair": Vector3(0.2, 0.15, 0.1), "p_books": Vector3(0.1, 0.3, 0.2), "p_carousel": Vector3(0, 0.35, 0), "p_gear": Vector3(0, 0, 0.5)}
 const SOFT := ["p_tuft", "p_candles", "p_reeds"]   # без тени
-const LIT := {"p_lamp": [Vector3(0, 3.4, 1.0), "ffb060"], "p_pole": [Vector3(0, 2.4, 0.9), "ffb060"], "p_bulbpole": [Vector3(0, 5, 0), "ffc070"], "p_cauldron": [Vector3(0, 1.8, 0), "50ff90"], "p_shroom": [Vector3(0, 1.0, 0.6), "50ff90"], "p_bigcandle": [Vector3(0, 11, 0), "ffa850"]}
+const LIT := {"p_sconce": [Vector3(0, 0.7, 0.9), "ffa050"], "p_chand": [Vector3(0, -0.6, 0), "ffb468"], "p_lamp": [Vector3(0, 3.4, 1.0), "ffb060"], "p_pole": [Vector3(0, 2.4, 0.9), "ffb060"], "p_bulbpole": [Vector3(0, 5, 0), "ffc070"], "p_cauldron": [Vector3(0, 1.8, 0), "50ff90"], "p_shroom": [Vector3(0, 1.0, 0.6), "50ff90"], "p_bigcandle": [Vector3(0, 11, 0), "ffa850"]}
 var map := ""
 var track: Track
 var clock := 0.0             # время заезда, по нему ходят помехи
@@ -57,12 +60,13 @@ func load_map(m: String) -> void:
 	if float(it.water) > -50.0: var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(bx[1] - bx[0], bx[3] - bx[2]) * 1.6; w.mesh = pm; w.position = Vector3((bx[0] + bx[1]) / 2, it.water, (bx[2] + bx[3]) / 2); w.material_override = Gfx.mat("water"); w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _world.add_child(w)
 	for n: String in it.deco: _deco(n, it.deco[n])
 	for r: Array in it.ramps: _ramp(r)
-	for r: Array in it.pads: _pad(r)
-	for b: Array in it.boxes: boxes.append([track.place(b[0], b[1], 0.95), 0.0, b[0], b[1]])
+	sm.set_shader_parameter("eye", 1.0 if m == "mad" else 0.0)
+	for i in it.pads.size(): _pad(it.pads[i], m == "mad" and i % 2 == 1)
+	for b: Array in it.boxes: boxes.append([track.place(b[0], b[1], 0.95), 0.0, b[0], b[1], b.size() > 2])
 	for b: Array in it.wisps: wisps.append([track.place(b[0], b[1], 0.75), 0.0, b[0], b[1]])
 	_bm = [_swarm("it_box", boxes.size())]; _wm = _swarm("it_wisp", wisps.size())
 	for h: Array in it.hz: _hazard(h)
-	var dust := Gfx.sparks(260, 9.0, Vector3(40, 9, 40), Vector3(1, 0.3, 0.2), 0.5, 0.09, Color({"grave": "8affb0", "swamp": "a0ff70", "kitchen": "ffe0a0", "carnival": "ff90d0", "moon": "c0d8ff"}[m]) * 1.3); dust.name = "Dust"; _world.add_child(dust); dust.local_coords = false
+	var dust := Gfx.sparks(260, 9.0, Vector3(40, 9, 40), Vector3(1, 0.3, 0.2), 0.5, 0.09, Color({"grave": "8affb0", "swamp": "a0ff70", "kitchen": "ffe0a0", "carnival": "ff90d0", "moon": "c0d8ff", "mad": "ff5060"}[m]) * 1.3); dust.name = "Dust"; _world.add_child(dust); dust.local_coords = false
 func dust_at(p: Vector3) -> void: var n := _world.get_node_or_null("Dust") if _world else null; if n: n.position = p + Vector3(0, 5, 0)
 func _swarm(n: String, c: int) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _mesh(n); mm.instance_count = c; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800)); _world.add_child(o); return mm
@@ -108,14 +112,14 @@ func _ramp(r: Array) -> void:   # клин точно по физике трам
 			for q: Array in [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]: st.set_uv(Vector2(j - 1 + q[1] if j == 1 else 0.0, (i + q[0]) / float(n))); st.set_smooth_group(j); st.add_vertex(v[(i + q[0]) * 4 + j + q[1]])
 	for q: int in [0, 1, 2, 0, 2, 3]: st.set_uv(Vector2(0, 0)); st.set_smooth_group(5); st.add_vertex(v[n * 4 + q])
 	st.generate_normals(); var m := MeshInstance3D.new(); m.mesh = st.commit(); var a := Gfx.mat("arrows", {"color": Color("ffb030"), "rep": 2.0, "speed": 1.2}); m.material_override = a; _world.add_child(m)
-func _pad(r: Array) -> void:
-	var o := track.spot(0, r[0]); var h := Node3D.new(); h.transform = Transform3D(Basis(o.r, o.u, -o.t), o.p + o.r * float(r[1])); _world.add_child(h); h.add_child(Kit.kart("p_pad")); var q := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 6.0); q.mesh = pm; q.position.y = 0.07; q.material_override = Gfx.mat("arrows", {"color": Color("40ff90"), "rep": 2.0, "speed": -1.8}); h.add_child(q); h.set_meta("z", 1)
+func _pad(r: Array, bad := false) -> void:
+	var o := track.spot(0, r[0]); var h := Node3D.new(); h.transform = Transform3D(Basis(o.r, o.u, -o.t), o.p + o.r * float(r[1])); _world.add_child(h); h.add_child(Kit.kart("p_pad")); var q := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 6.0); q.mesh = pm; q.position.y = 0.07; q.material_override = Gfx.mat("arrows", {"color": Color("ff2038") if bad else Color("40ff90"), "rep": 2.0, "speed": -1.8}); h.add_child(q); h.set_meta("z", 1); if bad: var ey := Kit.kart("p_eyeball"); ey.scale = Vector3(1.1, 1.1, 0.14); ey.rotation.x = -PI / 2; ey.position.y = 0.0; h.add_child(ey)
 func _hazard(h: Array) -> void:
 	var n := Node3D.new(); _world.add_child(n); var o := track.spot(0, h[2]); var m: Node3D; var sc := float(h[8])
 	if h[1] == "hand": m = MeshInstance3D.new(); m.mesh = load("res://art/hand_open.res"); m.material_override = GhostHand.skin(); m.scale = Vector3.ONE * 5.0; m.rotation = Vector3(PI / 2, PI, 0)
 	else: m = MeshInstance3D.new(); m.mesh = _mesh(h[1]); m.scale = Vector3.ONE * sc
 	n.add_child(m); n.basis = Basis(o.r, o.u, -o.t); n.position = o.p
-	if h[0] == "swing": var g := MeshInstance3D.new(); g.mesh = _mesh("h_gate"); g.basis = n.basis; g.position = o.p; _world.add_child(g)
+	if h[0] == "swing" and h[1] != "h_chand": var g := MeshInstance3D.new(); g.mesh = _mesh("h_gate"); g.basis = n.basis; g.position = o.p; _world.add_child(g)
 	if h[0] == "fall":
 		var c := MeshInstance3D.new(); var cm := TorusMesh.new(); cm.inner_radius = 1.5; cm.outer_radius = 1.8; c.mesh = cm; c.scale.y = 0.1; c.material_override = Kit.mat("gpink", false, false); n.add_child(c); c.name = "Mark"
 	hz.append({"type": h[0], "node": n, "m": m, "s": float(h[2]), "x": float(h[3]), "r": float(h[4]), "amp": float(h[5]), "per": float(h[6]), "ph": float(h[7]), "k": h[1], "now": [0.0, 0.0, -9.0]})
@@ -139,7 +143,7 @@ func _process(d: float) -> void:
 	_t += d; if _world == null: return
 	clock += d; for h in hz: _move_hz(h)
 	for q: Array in _spin: q[0].rotate_object_local((q[1] as Vector3).normalized(), (q[1] as Vector3).length() * d)
-	for i in boxes.size(): boxes[i][1] = maxf(0.0, boxes[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, boxes[i][1]); _bm[0].set_instance_transform(i, Transform3D(Basis(Vector3(0.35, 1, 0.2).normalized(), _t * 1.2 + i).scaled(Vector3.ONE * maxf(k, 0.001)), boxes[i][0] + Vector3(0, 0.12 * sin(_t * 2.0 + i), 0)))
+	for i in boxes.size(): boxes[i][1] = maxf(0.0, boxes[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, boxes[i][1]); _bm[0].set_instance_transform(i, Transform3D(Basis(Vector3(0.35, 1, 0.2).normalized(), _t * (1.2 if not boxes[i][4] else -2.6) + i).scaled(Vector3.ONE * maxf(k * (1.0 if not boxes[i][4] else 1.0 + 0.13 * sin(_t * 11.0)), 0.001)), boxes[i][0] + Vector3(0, 0.12 * sin(_t * 2.0 + i), 0)))
 	for i in wisps.size(): wisps[i][1] = maxf(0.0, wisps[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, wisps[i][1]); _wm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _t * 3.0 + i).scaled(Vector3.ONE * maxf(k * 1.7, 0.001)), wisps[i][0] + Vector3(0, 0.10 * sin(_t * 3.0 + i), 0)))
 func gate(_i: int, _s: bool) -> void: pass
 func flicker(_s := 0.7) -> void: pass

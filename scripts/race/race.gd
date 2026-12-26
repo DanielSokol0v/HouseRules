@@ -15,6 +15,7 @@ var karts := {}              # номер -> Kart
 var my: Kart
 var cam := Camera3D.new()
 var ref := Clown.new()       # Хохотун: судья, спасатель и болельщик
+var mad: Madness             # только на карте «Безумие»
 var _line := {}
 var _lt := 0.0
 var _rp := Vector3.ZERO
@@ -125,6 +126,7 @@ func pick(p: Array, rd: bool) -> void:
 	picked = Parts.fix(p); var c := ConfigFile.new(); c.load(Settings._path); c.set_value("race", "parts", picked); c.save(Settings._path); _pick.rpc_id(1, picked, rd)
 func _wipe() -> void:
 	items.clear(); for k: Kart in karts.values(): if k.look: k.look.queue_free(); k.queue_free()
+	if mad: mad.queue_free(); mad = null
 	karts.clear(); my = null; _drag.clear(); for q: Node3D in _shades.values(): q.queue_free()
 	_shades.clear()
 func _make(q: Array, i: int) -> void:
@@ -144,7 +146,7 @@ func _enter(ph: String, was: String) -> void:
 		"load":
 			play._flash.color.a = 1.0; _wipe(); ui.load_card(); await get_tree().process_frame; await get_tree().process_frame; if place == null: return
 			place.load_map(pub.map); for i in pub.grid.size(): _make(pub.grid[i], i)
-			_said = {}; _line = {}; _rp = Vector3.ZERO; clock = 0.0; place.clock = 0.0; _hold = 0.0; _stall = 0.0
+			_madden(); _said = {}; _line = {}; _rp = Vector3.ZERO; clock = 0.0; place.clock = 0.0; _hold = 0.0; _stall = 0.0
 			for i in 3: await get_tree().process_frame
 			if place: _loaded.rpc_id(1); Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		"intro": create_tween().tween_property(play._flash, "color:a", 0.0, 0.5); Snd.music("m_" + pub.map, -11.0, 0.3)
@@ -156,8 +158,10 @@ func _enter(ph: String, was: String) -> void:
 			if was == "count": Snd.play("r_go", 0.0); _start()
 		"end": Snd.music("m_result", -11.0, 0.6); _podium()
 		"off": pass
+func _madden() -> void: if pub.map == "mad" and mad == null: mad = Madness.new(); mad.race = self; add_child(mad)
 func _late() -> void:   # пришли посреди заезда: смотрим
 	play._flash.color.a = 0.0; place.load_map(pub.map); clock = pub.get("clock", 0.0); place.clock = clock; for i in pub.get("grid", []).size(): _make(pub.grid[i], i)
+	_madden()
 func _stand() -> void:   # гараж: машины всех, кто выбирает, стоят на старте
 	var ids: Array = Net.players.keys(); ids.sort(); ids.erase(Net.me()); ids.push_front(Net.me())
 	for k: int in karts.keys(): if not k in ids: karts[k].look.queue_free(); karts[k].queue_free(); karts.erase(k)
@@ -193,7 +197,8 @@ func _process(d: float) -> void:
 		_net(d)
 	if phase == "count": _count(d)
 	items.tick(d); for k: Kart in karts.values(): k.show_look(d)
-	_camera(d); if my: place.dust_at(cam.position)
+	_camera(d); if mad: mad.tick(d)
+	if my: place.dust_at(cam.position)
 	_judge(d); ui.tick(d)
 var _beep := 9
 func _count(d: float) -> void:
@@ -255,7 +260,10 @@ func _podium() -> void: for k: Kart in karts.values(): k.look.win = k.rank <= 3
 func _pick_up(k: Kart) -> void:
 	for i in place.boxes.size():
 		var b: Array = place.boxes[i]; if b[1] > 0.3 or k.position.distance_squared_to(b[0] - Vector3(0, 0.6, 0)) > 3.4: continue
-		_open.rpc_id(1, k.key, i); b[1] = 3.0; boom("box", b[0]); _snd("r_box", k, -3.0)
+		b[1] = 3.0
+		if b[4]: _taken.rpc(0, i); boom("laugh", b[0]); _snd("v_laugh2", k, -4.0); if mad: mad.add(k, 0.45)
+		if b[4]: continue
+		_open.rpc_id(1, k.key, i); boom("box", b[0]); _snd("r_box", k, -3.0)
 	for i in place.wisps.size():
 		var b: Array = place.wisps[i]; if b[1] > 0.3 or k.position.distance_squared_to(b[0] - Vector3(0, 0.5, 0)) > 2.2: continue
 		b[1] = 9.0; _taken.rpc(1, i); if k.wisps < 10: k.wisps += 1
@@ -273,7 +281,8 @@ func _meet(k: Kart, d: float) -> void:   # толчки по весу и езд�
 		if l < sz and l > 0.01:
 			var n := g / l; var kw := k.s_wgt * (0.5 if k.small > 0.0 else 1.0) * (4.0 if k.star > 0.0 or k.pull > 0.0 else 1.0); var ow := o.s_wgt * (0.5 if o.small > 0.0 else 1.0) * (4.0 if o.star > 0.0 or o.pull > 0.0 else 1.0); var sh := ow / (kw + ow); k.position += n * (sz - l) * sh; var rel := (k.vel - o.vel).dot(n)
 			if rel < 0.0: k.vel -= n * rel * sh * 1.5; k.vel += n * 1.6 * sh
-			if _t - float(_bumped.get(k.key, -9.0)) > 0.35: _bumped[k.key] = _t; k.look.bounce(1.4); o.look.bounce(1.4); if k == my or o == my: Snd.play("r_bump", -5.0, randf_range(0.9, 1.15)); _shake = maxf(_shake, 0.25)
+			if _t - float(_bumped.get(k.key, -9.0)) > 0.35: _bumped[k.key] = _t; if mad and o.fury > 0.0: mad.add(k, 0.5)
+			if _bumped.get(k.key, -9.0) == _t: k.look.bounce(1.4); o.look.bounce(1.4); if k == my or o == my: Snd.play("r_bump", -5.0, randf_range(0.9, 1.15)); _shake = maxf(_shake, 0.25)
 			if (o.star > 0.0 or o.pull > 0.0) and strike(k, "spin"): tell_hit(0, k.key, "star", o.key)
 			elif o.small <= 0.0 and k.small > 0.0 and k.stun <= 0.0 and strike(k, "crush"): pass
 		if l < 11.0 and l > 2.2 and o.speed > 14.0 and k.grounded and g.normalized().dot(-k.fwd()) > 0.965 and k.fwd().dot(o.fwd()) > 0.9: dr = true
@@ -379,7 +388,8 @@ func fx(k: Kart, n: String) -> void:
 		"bump": _snd("r_bump", k, -5.0); if k == my: _shake = maxf(_shake, 0.35)
 func boom(n: String, p: Vector3) -> void:   # вспышка в точке; узлы сами исчезают
 	if cam.position.distance_to(p) > 90.0: return
-	var h := Node3D.new(); h.position = p; add_child(h); var c := Color(1.0, 0.6, 0.2) * 1.4; var am := 26; var sp := 7.0; var sz := 0.4; var life := 0.55; var g := Vector3(0, -6, 0)
+	var h := Node3D.new(); h.position = p; add_child(h); if mad: mad.shift(h)
+	var c := Color(1.0, 0.6, 0.2) * 1.4; var am := 26; var sp := 7.0; var sz := 0.4; var life := 0.55; var g := Vector3(0, -6, 0)
 	match n:
 		"blast", "piano": c = Color(1.0, 0.42, 0.1) * 2.0; am = 60; sp = 13.0; sz = 1.0; _shake = maxf(_shake, 1.0 - cam.position.distance_to(p) / 30.0); Snd.at("r_blast" if n == "blast" else "r_piano", h, 3.0)
 		"box": c = Color(0.75, 0.4, 1.0) * 1.8; am = 34
@@ -422,7 +432,8 @@ func _judge(d: float) -> void:
 			else: s = tr.spot(0, 4.0); p = s.p - s.r * (s.hw + 0.6) + Vector3(0, 1.6 + 0.3 * sin(_t * 1.1), 0); ref.pose = "laugh" if fmod(_t, 7.0) < 2.5 else "bow"; sp = 60.0
 	if k and k.done: _once("fin", "r7" if k.rank <= 3 else "r8")
 	if _rp.distance_to(p) > 60.0 or _rp == Vector3.ZERO: _rp = p
-	_rp = _rp.lerp(p, 1.0 - exp(-sp * d)); ref.position = _rp; var g := to - _rp; _ry = lerp_angle(_ry, atan2(-g.x, -g.z), 1.0 - exp(-8.0 * d)); ref.rotation.y = _ry; ref.look_at_pos = to_global(to)
+	_rp = _rp.lerp(p, 1.0 - exp(-sp * d)); ref.position = _rp; if mad: var w := mad.warp(_rp); ref.position = Vector3(w.x, w.y, w.z)
+	var g := to - _rp; _ry = lerp_angle(_ry, atan2(-g.x, -g.z), 1.0 - exp(-8.0 * d)); ref.rotation.y = _ry; ref.look_at_pos = to_global(to)
 func _once(k: String, n: String) -> void:
 	if not _said.has(k): _said[k] = 1; say(n)
 # камера

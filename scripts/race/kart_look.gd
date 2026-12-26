@@ -57,12 +57,14 @@ static func _ghost(m: MeshInstance3D) -> void: for i in m.mesh.get_surface_count
 func tint(l: int) -> void:   # цвет искр
 	if l == _sig: return
 	_sig = l; for g in sparks: g.emitting = l > 0; (g.process_material as ParticleProcessMaterial).color = SPARKS[clampi(l - 1, 0, 2)] * 1.3
-func skin(mode: int) -> void:   # 0 обычный, 1 полнолуние, 2 плащ призрака
+static var _rage: ShaderMaterial
+func skin(mode: int) -> void:   # 0 обычный, 1 полнолуние, 2 плащ призрака, 3 безумие
 	if mode == _skin: return
 	_skin = mode; if _soul == null: _soul = ShaderMaterial.new(); _soul.shader = load("res://shaders/race_aura.gdshader")
+	if _rage == null: _rage = ShaderMaterial.new(); _rage.shader = load("res://shaders/race_rage.gdshader")
 	for n in car.find_children("*", "MeshInstance3D", true, false):
 		if n == rider._blob: continue
-		n.material_overlay = _soul if mode == 1 else null; n.transparency = 0.78 if mode == 2 else 0.0
+		n.material_overlay = _soul if mode == 1 else _rage if mode == 3 else null; n.transparency = 0.78 if mode == 2 else 0.0
 var _skin := 0
 var _vel := Vector3.ZERO
 var _g := Vector2.ZERO

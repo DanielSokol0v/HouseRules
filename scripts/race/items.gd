@@ -32,6 +32,7 @@ func _model(k: String) -> Node3D:
 		for q in [-1, 1]: var w := Kit.kart("it_batw"); w.position = Vector3(q * 0.12, 0.05, 0); w.scale.x = q; w.name = "W%d" % q; n.add_child(w)
 		n.scale = Vector3.ONE * 1.6
 	else: var m := Kit.kart("it_" + ("skull" if k == "skull3" else k)); n.add_child(m); n.scale = Vector3.ONE * float({"slime": 1.7, "bomb": 1.5, "piano": 2.6}.get(k, 1.35))
+	for g in n.find_children("*", "GeometryInstance3D", true, false): g.set_instance_shader_parameter("warped", 1.0)
 	return n
 func spawn(uid: int, k: String, key: int, a: Array) -> void:   # a: путь, s, x, назад, цель
 	var tr := race.place.track; var o := {"k": k, "key": key, "w": int(a[0]), "s": float(a[1]), "x": float(a[2]), "back": bool(a[3]), "tg": int(a[4]), "t": 0.0, "vs": 0.0, "vx": 0.0, "h": 0.0, "bn": 0, "arc": 0.0, "node": _model(k)}
