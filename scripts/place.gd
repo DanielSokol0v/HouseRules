@@ -25,7 +25,7 @@ func _ready() -> void:
 		var h := Node3D.new(); var bs := Basis(Vector3.UP, d.yaw); h.transform = Transform3D(bs, Vector3(d.pos[0], d.pos[1], d.pos[2]) - position) * Transform3D(Basis(), Vector3(-0.675, 0, 0.05)); add_child(h)
 		var m := Kit.model("%s_dl_%s" % [id, d.id], false, true, id); m.transform = h.transform.affine_inverse(); h.add_child(m); game_doors[d.id] = h
 	for g: Array in info.gates:
-		var n := AnimatableBody3D.new(); n.sync_to_physics = false; n.position = Vector3(g[0], 2.5, g[1]); n.rotation.y = 0.0 if g[2] == 1.0 else PI / 2; n.add_child(Kit.model(id + "_gate", false, true, id)); var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(1.7, 2.5, 0.2); c.shape = x; c.position.y = 1.25; c.disabled = true; n.add_child(c); n.visible = false; add_child(n); gates.append(n)
+		var n := AnimatableBody3D.new(); n.sync_to_physics = false; n.position = Vector3(g[0], 2.5, g[1]); n.rotation.y = 0.0 if g[2] == 1.0 else PI / 2; n.add_child(Kit.model(id + "_gate", false, true, id)); var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(1.7, 2.5, 0.2); c.shape = x; c.position.y = 1.25; c.disabled = true; n.add_child(c); n.collision_layer = 8; n.visible = false; add_child(n); gates.append(n)
 	for s: Dictionary in info.signs:
 		var l := Label3D.new(); l.text = s.t; l.font = UI.bold(750); l.font_size = 64; l.pixel_size = minf(0.0036, (s.w - 0.12) / l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x); l.outline_size = 0; l.modulate = Color("3a2030"); l.position = Vector3(s.pos[0], s.pos[1], s.pos[2]) + Vector3(sin(s.yaw), 0, cos(s.yaw)) * 0.068; l.rotation.y = s.yaw; add_child(l)
 	env.background_mode = Environment.BG_COLOR; env.background_color = Color("04040a"); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.2; env.glow_enabled = true; env.glow_intensity = 0.6; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.1
@@ -51,6 +51,7 @@ func gate(i: int, shut: bool) -> void:   # решётка падает или у
 	else: t.tween_callback(func() -> void: g.visible = false)
 func flicker(sec := 0.7) -> void: _flick = sec
 func room_at(p: Vector3) -> String:
+	p -= position
 	for r: Array in info.get("rooms", []): if p.x >= r[1] and p.x <= r[2] and p.z >= r[3] and p.z <= r[4]: return r[0]
 	return ""
 func _apply() -> void:

@@ -3,6 +3,7 @@ class_name Hall extends Node3D
 const NAMES := {"hide": "ПРЯТКИ", "king": "ЦАРЬ ГОРЫ", "shoot": "ПЕРЕСТРЕЛКА", "race": "ГОНКИ", "logic": "ЗАГАДКИ", "last": "ПОСЛЕДНИЙ ВЫЖИВШИЙ", "wild": "ВЫЖИВАНИЕ", "horror": "ПОДВАЛ УЖАСОВ", "secret": "? ? ?"}
 var info: Dictionary
 var env: Environment
+var we := WorldEnvironment.new()
 var leaves: Array[Node3D] = []
 var chand: OmniLight3D
 var moon: Array[SpotLight3D] = []
@@ -39,7 +40,6 @@ func _ready() -> void:
 		l.rotation.y = PI if s > 0 else 0.0
 		p.add_child(l)
 		leaves.append(p)
-	var we := WorldEnvironment.new()
 	env = Environment.new()
 	we.environment = env
 	add_child(we)

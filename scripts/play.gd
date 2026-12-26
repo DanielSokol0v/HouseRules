@@ -1,7 +1,11 @@
 class_name PlayHall extends Node3D
 # Холл в игре: игроки, призрак, двери, голосование, призрачные руки, комната за дверью
-const DESC := {"hide": "Один водит, остальные прячутся.", "king": "Залезь на вершину и никого не пускай.", "shoot": "Все против всех, кто последний, тот и мыл посуду.", "race": "Трасса, заносы и подлые сюрпризы.", "logic": "Думать придётся. Даже тебе.", "last": "Остров сжимается, выживет один.", "wild": "Добывай, строй, переживи ночь.", "horror": "Там темно. И кто-то дышит.", "secret": "Даже призрак не помнит, что там."}
-const GAMES := {}           # дверь -> сцена игры; пока пусто, за дверью призрак извиняется
+const DESC := {"hide": "Один водит, остальные прячутся.", "king": "Залезь на вершину и никого не пускай.", "shoot": "Все против всех, кто последний, тот и мыл посуду.", "race": "Трасса, заносы и подлые сюрпризы.", "logic": "Думать придётся. Даже тебе.", "last": "Остров сжимается, выживет один.", "wild": "Добывай, строй, переживи ночь.", "horror": "Там темно. И кто-то дышит.", "secret": "Даже призрак не помнит, что там.", "decoy": "Театр, задания и кто-то чужой в вашей компании.", "up": "Обратно, к свету."}
+const BELOW := {"decoy": "ПОДМЕНА", "up": "НАВЕРХ, В ХОЛЛ"}
+const TRIP := {"horror": "cellar", "decoy": "theatre", "up": "hall"}   # куда ведёт дверь
+const AT := {"cellar": Vector3(200, 0, 0), "theatre": Vector3(400, 0, 0)}
+var place: Place             # где мы, если не в холле
+var decoy: Decoy
 var hall: Hall
 var players := {}
 var clown: Clown
@@ -42,9 +46,9 @@ func _ready() -> void:
 	clown.scale = Vector3.ONE * 1.8
 	clown.position = Vector3(0, 3.2, -1)
 	clown.rotation.y = PI
-	_ui()
-	seer = Visions.new(); seer.play = self; add_child(seer); seer.clear([Vector3(-8.5, 4.2, -8.0), Vector3(8.5, 4.2, -8.0), Vector3(-8.5, 4.2, 3.0), Vector3(8.5, 4.2, 3.0), Vector3(0, 4.2, -12.6), Vector3(-9.0, 0, -9.8), Vector3(9.0, 0, -9.8), Vector3(5.0, 4.2, -12.4)])
-	Net.changed.connect(_sync); Net.arrive()
+	_ui(); decoy = Decoy.new(); decoy.play = self; add_child(decoy); hud.move_child(decoy.ui, 0)
+	seer = Visions.new(); seer.play = self; add_child(seer); seer.clear(HALL_SPOTS.duplicate())
+	Net.changed.connect(_sync); Net.arrived.connect(func(id: int) -> void: if multiplayer.is_server() and place and id != 1: _where.rpc_id(id, place.id)); Net.arrive()
 	_sync()
 	Snd.music("m_hall", -13.0)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -58,13 +62,14 @@ func _sync() -> void:
 			Voice.out.erase(id)
 			vote.get("votes", {}).erase(id)
 			_caught.erase(id)
+			if multiplayer.is_server(): decoy.gone(id)
 			if id in _hands: _hands[id].queue_free(); _hands.erase(id)
 	for i in ids.size():
 		if ids[i] in players: continue
 		var d: Dictionary = Net.players[ids[i]]
 		var p := Player.make(ids[i], d.kind, d.name)
-		p.position = Intro.spot(i, ids.size()) + Vector3(0, 0.05, 0)
-		add_child(p)
+		p.position = Intro.spot(i, ids.size()) + Vector3(0, 0.05, 0) if place == null else _start(i, ids.size())[0]
+		add_child(p); _fit(p)
 		players[ids[i]] = p
 		if p.mine: p.cam.current = true
 	if vote: _show_vote()
@@ -136,10 +141,15 @@ func _ui() -> void:
 	wheel = Wheel.new(); r.add_child(wheel)
 	_flash = ColorRect.new(); _flash.color = Color.BLACK; _flash.set_anchors_preset(Control.PRESET_FULL_RECT); _flash.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(_flash)
 func blink() -> void:   # свет моргнул
-	hall.fx.strike(0.9)
+	if place: place.flicker(0.5)
+	else: hall.fx.strike(0.9)
+func title(d: String) -> String: return hall.NAMES[d] if d in hall.NAMES else BELOW.get(d, "? ? ?")
+func doors() -> Array: return place.info.doors if place else hall.info.doors
+func hinge(d: String) -> Node3D: return place.game_doors[d] if place else hall.game_doors[d]
+func stopped() -> bool: var m := get_parent(); return m._pause != null or (m._opts != null and is_instance_valid(m._opts))
 func near_door() -> Dictionary:
 	if me() == null: return {}
-	for d: Dictionary in hall.info.doors:
+	for d: Dictionary in doors():
 		var p := Vector3(d.pos[0], d.pos[1], d.pos[2])
 		if me().position.distance_to(p) < 2.3: return d
 	return {}
@@ -148,8 +158,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.physical_keycode == KEY_ESCAPE: menu.emit(); return
 	if e.is_action("use") and vote.is_empty() and not busy:
 		var d := near_door()
-		if d: ask(d.id)
-		elif me() and me().position.z > 11.8 and absf(me().position.x) < 2.2: speak("exit", "laugh", 0.0)
+		if d and d.get("shut", false): Snd.play("knock", -4.0)
+		elif d: ask(d.id)
+		elif place == null and me() and me().position.z > 11.8 and absf(me().position.x) < 2.2: speak("exit", "laugh", 0.0)
 	elif e.is_action("yes"): cast(true)
 	elif e.is_action("no"): cast(false)
 	elif e.is_action("mic"): Voice.on = not Voice.on
@@ -158,7 +169,7 @@ func ask(door: String) -> void:
 func cast(v: bool) -> void:
 	if vote and not Net.me() in vote.votes: _cast.rpc_id(1, v)
 @rpc("any_peer", "call_local", "reliable") func _ask(door: String) -> void:
-	if not multiplayer.is_server() or vote or busy or not door in DESC or not Net.all_here(): return
+	if not multiplayer.is_server() or vote or busy or not door in DESC or not Net.all_here() or not doors().any(func(q: Dictionary) -> bool: return q.id == door and not q.get("shut", false)): return
 	var by := multiplayer.get_remote_sender_id()
 	if by == 0: by = 1
 	if not by in Net.players: return
@@ -187,7 +198,7 @@ func _check() -> void:   # только сервер: решает больши�
 func _show_vote() -> void:
 	var d: String = vote.door
 	var v := _panel.get_node("V")
-	v.get_node("T").text = hall.NAMES[d]
+	v.get_node("T").text = title(d)
 	v.get_node("D").text = "%s зовёт. %s" % [Net.players.get(vote.by, {"name": "Кто-то"}).name, DESC[d]]
 	_panel.visible = true
 	for id: int in vote.votes:
@@ -222,8 +233,8 @@ func speak(n: String, pose: String, evil: float) -> void:
 func _take(d: String) -> void:   # дверь открывается, руки вылетают за каждым
 	busy = true
 	_caught = {}
-	for q: Dictionary in hall.info.doors: if q.id == d: _door = q
-	speak("go", "scare" if d == "horror" else "point_l", 1.0 if d == "horror" else 0.0); await get_tree().create_timer(1.6).timeout
+	for q: Dictionary in doors(): if q.id == d: _door = q
+	speak("go", "point_l", 0.0); await get_tree().create_timer(1.6).timeout
 	var b := Basis(Vector3.UP, _door.yaw)
 	var p := Vector3(_door.pos[0], _door.pos[1], _door.pos[2])
 	var k: float = _door.big
@@ -238,7 +249,7 @@ func _take(d: String) -> void:   # дверь открывается, руки �
 	_portal.position = p + b * Vector3(0, 1.15 * k, 0.03)
 	_portal.rotation.y = _door.yaw
 	add_child(_portal)
-	var sw := Gfx.sparks(70, 1.4, Vector3(0.55, 1.0, 0.05) * k, Vector3(0, 0.3, 1), 1.6, 0.06, Color(0.35, 1.0, 0.62) * 2.0, Vector3(0, 0.6, 0)); sw.preprocess = 0.0; _portal.add_child(sw); hall.fx.strike(0.05)
+	var sw := Gfx.sparks(70, 1.4, Vector3(0.55, 1.0, 0.05) * k, Vector3(0, 0.3, 1), 1.6, 0.06, Color(0.35, 1.0, 0.62) * 2.0, Vector3(0, 0.6, 0)); sw.preprocess = 0.0; _portal.add_child(sw); blink()
 	var pl := OmniLight3D.new()
 	pl.light_color = Color("5dff95")
 	pl.light_energy = 3.0
@@ -247,7 +258,7 @@ func _take(d: String) -> void:   # дверь открывается, руки �
 	_portal.add_child(pl)
 	Snd.at("creak", _portal, 2.0, 1.4)
 	Snd.at("hands", _portal, 2.0, 1.0, true)
-	create_tween().tween_property(hall.game_doors[d], "rotation:y", _door.yaw - 1.75, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_property(hinge(d), "rotation:y", _door.yaw - 1.75, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await get_tree().create_timer(0.7).timeout; var i := 0
 	for id: int in players:
 		var h := GhostHand.new()
@@ -275,15 +286,49 @@ func _take(d: String) -> void:   # дверь открывается, руки �
 				h.global_position = pl2.global_position + Vector3(0, 0.62, 0)
 				h.aim(-g / maxf(l, 0.001))
 				if l < 0.7: pl2.visible = false; h.queue_free(); _hands.erase(id); Snd.at("grab", _portal, 0.0, 0.7)
-	create_tween().tween_property(hall.game_doors[d], "rotation:y", _door.yaw, 0.14); await get_tree().create_timer(0.14).timeout; Snd.play("slam", 2.0); _portal.queue_free(); await _go(d)
+	create_tween().tween_property(hinge(d), "rotation:y", _door.yaw, 0.14); await get_tree().create_timer(0.14).timeout; Snd.play("slam", 2.0); _portal.queue_free(); await _go(d)
 @rpc("any_peer", "call_local", "reliable") func _catch(id: int) -> void:
 	var s := multiplayer.get_remote_sender_id()
 	if s != id and s != 1: return
 	if id in _caught or not id in players: return
 	_caught[id] = true; players[id].grabbed = true; players[id].drag = Basis(Vector3.UP, _door.yaw) * Vector3(0, 0, 1); players[id].first = false; Snd.at("grab", players[id], 2.0); Snd.at("gasp", players[id], 0.0, randf_range(0.9, 1.4))
+func _start(i: int, n: int) -> Array:   # где встать после перехода: место и куда смотреть
+	if place and place.id == "theatre": var a := i * TAU / n; return [AT.theatre + Vector3(sin(a) * 2.5, 0.05, 20 + cos(a) * 2.5), a]
+	var q: Dictionary
+	for d: Dictionary in doors(): if d.id == ("up" if place else "horror"): q = d
+	return [Vector3(q.pos[0], q.pos[1] + 0.1, q.pos[2]) + Basis(Vector3.UP, q.yaw) * Vector3((i % 4 - 1.5) * 0.75, 0, 1.3 + (i / 4) * 0.75), q.yaw + PI]
+func _fit(p: Player) -> void:   # игрок под новое место
+	p.grabbed = false; p.visible = true; p.indoors = place == null; p.lock_first = place != null and place.id == "theatre"; p.low = -8.0; p.box = AABB(Vector3(-9.5, 0, -13.5), Vector3(19, 9, 27)) if place == null else AABB(place.position + Vector3(-6, 0, -10.5), Vector3(12, 4, 18)) if place.id == "cellar" else AABB(place.position + Vector3(-19, 0, -15), Vector3(38, 8, 38)); p.home = _start(0, 1)[0] if place else Vector3(0, 0.5, 10); p.tag(true)
+	p.floor_kind = Callable() if place == null else (func(_q: Vector3) -> String: return "step") if place.id == "cellar" else (func(q: Vector3) -> String: q -= AT.theatre; return "wood" if q.y > 0.3 or absf(q.x) > 8.0 or q.z < -12.0 else "soft")
+func land(n: String) -> void:   # вся компания оказывается в другом месте; экран в это время чёрный
+	if place and place.id == "theatre": decoy.leave()
+	if place: remove_child(place); place.queue_free(); place = null
+	var up := n == "hall"; hall.visible = up; hall.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED; clown.visible = up
+	if up: hall.we.environment = hall.env; hall.mood(0.6); hall.fx.set_process(true)
+	else: place = Place.make(n); place.position = AT[n]; add_child(place); hall.we.environment = place.env
+	var ids := players.keys(); ids.sort()
+	for i in ids.size(): var p: Player = players[ids[i]]; var s := _start(i, ids.size()); p.place(s[0], s[1]); _fit(p); if not up and p.mine: p.first = true
+	var sp: Array[Vector3] = []
+	if up: sp = HALL_SPOTS.duplicate()
+	else: for v: Array in ([[-5.5, 0, -9.8], [5.5, 0, -9.8], [-5.6, 0, 1.6], [5.6, 0, 1.6]] if n == "cellar" else [[-18, 0, -14], [18, 0, -14], [-10, 0, -10.5], [10, 0, -10.5], [-10, 0, 15], [10, 0, 15], [0, 0.6, -11], [-7, 0, 14.8], [7, 0, 14.8], [-14, 0, 5], [14, 0, 14.5]]): sp.append(Vector3(v[0], v[1], v[2]) + AT[n])
+	seer.clear(sp, Vector2(45.0, 100.0) if up else Vector2(25.0, 60.0)); Snd.music("m_hall" if up else "m_hall_dark", -13.0 if up else -17.0); busy = false
+	if n == "theatre":
+		if multiplayer.is_server(): decoy.opening()
+		decoy.arrived()
+	elif n == "cellar" and _been == false: _been = true; get_tree().create_timer(1.2).timeout.connect(func() -> void: speak("b1", "talk", 1.0))
+	if me(): me().frozen = false; me().cam.current = true
+	if multiplayer.is_server(): for id: int in Net.here: if id != 1 and id in Net.players: _where.rpc_id(id, n)
+	await get_tree().create_timer(0.35).timeout; create_tween().tween_property(_flash, "color:a", 0.0, 0.6)
+var _been := false
+const HALL_SPOTS: Array[Vector3] = [Vector3(-8.5, 4.2, -8.0), Vector3(8.5, 4.2, -8.0), Vector3(-8.5, 4.2, 3.0), Vector3(8.5, 4.2, 3.0), Vector3(0, 4.2, -12.6), Vector3(-9.0, 0, -9.8), Vector3(9.0, 0, -9.8), Vector3(5.0, 4.2, -12.4)]
+func move_all(n: String) -> void:   # хозяин переводит всех сразу
+	if multiplayer.is_server(): decoy.close(); land(n)
+@rpc("authority", "call_remote", "reliable") func _where(n: String) -> void:   # кто отстал или пришёл позже, догоняет
+	if busy or n == (place.id if place else "hall"): return
+	_flash.color.a = 1.0; land(n)
 func _go(d: String) -> void:
 	var t := create_tween(); t.tween_property(_flash, "color:a", 1.0, 0.25); await t.finished
-	if d in GAMES: get_tree().change_scene_to_file(GAMES[d]); return
+	if d in TRIP: await land(TRIP[d]); return
 	_void = Node3D.new()
 	add_child(_void)
 	hall.visible = false
@@ -304,7 +349,7 @@ func _go(d: String) -> void:
 	ol.light_color = Color(_door.color).lightened(0.4)
 	_void.add_child(ol)
 	var sg := Label3D.new()
-	sg.text = hall.NAMES[d] + "\nскоро открытие"
+	sg.text = title(d) + "\nскоро открытие"
 	sg.font = UI.bold(850)
 	sg.font_size = 90
 	sg.pixel_size = 0.0065
@@ -363,7 +408,7 @@ func _process(d: float) -> void:
 			clown.look_at_pos = me().position + Vector3(0, 1, 0)
 			var g := me().position - clown.position
 			clown.rotation.y = lerp_angle(clown.rotation.y, atan2(-g.x, -g.z), 1.0 - exp(-2.0 * d))
-	if multiplayer.is_server() and vote.is_empty() and not busy and _line.is_empty():   # хозяин дома сам вставляет словечко
+	if multiplayer.is_server() and vote.is_empty() and not busy and place == null and _line.is_empty():   # хозяин дома сам вставляет словечко
 		_chat -= d
 		if _chat < 0.0: _chat = randf_range(45.0, 80.0); var q: String = ["i1", "i2", "i3", "i4", "i5"][(randi() % 4 + _said + 1) % 5]; _said = int(q[1]) - 1; _idle.rpc(q)
 	if _line.size():
@@ -372,7 +417,7 @@ func _process(d: float) -> void:
 	elif clown.pose == "float" and fmod(_clown_t, 22.0) > 16.0: clown.pose = "juggle"
 	elif clown.pose == "juggle" and fmod(_clown_t, 22.0) < 16.0: clown.pose = "float"
 	var nd := near_door() if vote.is_empty() and not busy else {}
-	_hint.text = Settings.key("use") + "  открыть дверь «%s»" % hall.NAMES[nd.id].capitalize() if nd else Settings.key("use") + "  выйти из дома" if me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""
+	_hint.text = Settings.key("use") + "  открыть дверь «%s»" % title(nd.id).capitalize() if nd and not nd.get("shut", false) else "Заколочено. Кто-то дышит с той стороны" if nd else decoy.hint() if decoy.on() else Settings.key("use") + "  выйти из дома" if place == null and me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""
 	_keys.text = "%s вид    %s фонарик    %s эмоции    %s микрофон    Esc меню" % [Settings.key("view"), Settings.key("torch"), Settings.key("wheel"), Settings.key("mic")]
 	_mic.text = "Микрофон выключен (%s)" % Settings.key("mic") if not Voice.on else "Зажмите %s, чтобы говорить" % Settings.key("talk") if Settings.v.ptt and not Voice.pressed() else "Микрофон включён" + ("" if Voice.level < 0.05 else ": " + ["шёпот", "говорите", "КРИК"][Voice.manner])
 	var m := me()

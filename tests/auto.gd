@@ -41,9 +41,10 @@ func _process(d: float) -> void:
 	if i and fmod(t, 3.0) < d: print("INTRO ", snappedf(t, 0.1), " ", i.part, " ", i.skip, " ", get_parent()._skips)
 	if p == null or p.me() == null: return
 	th += d; fps.append(d); var m := p.me(); m.bot = true
-	if fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
+	if p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
+	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
-	m.first = has("first"); m.lit = has("torch")
+	m.first = has("first") or p.place != null; m.lit = has("torch")
 	if has("voice"):
 		var x := PackedVector2Array(); x.resize(int(48000 * d)); var man := int(th / 2.0) % 3; var am: float = [0.012, 0.10, 0.55][man]; var on := fmod(th, 2.0) < 1.5
 		for q in x.size(): var v := ((randf() * 2.0 - 1.0) * am if man == 0 else sin((th + q / 48000.0) * 1300.0) * am * (0.7 + 0.3 * sin(th * 20.0))) if on else randf() * 0.001; x[q] = Vector2(v, v)
@@ -51,8 +52,44 @@ func _process(d: float) -> void:
 		Voice.feed(x, 48000.0)
 	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")): asked = true; p.ask(arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
+	if p.place: _mode(p, d)
 	_ns -= d
 	if arg("shots") != "" and _ns < 0.0: _ns = float(arg("every", "1.0")); shot("h_%02d" % _k); _k += 1
+var _dt := 0.0
+var _cel := 0.0
+var _goal := {}
+var _last_ph := ""
+func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подмену» честными просьбами к хозяину
+	var c := p.decoy; var me := p.me(); var id := Net.me()
+	if p.place.id == "cellar": _cel += d; me.lit = true; if has("host") and _cel > 5.0 and p.vote.is_empty() and not p.busy: _cel = -30.0; p.ask("decoy")
+	if p.place.id != "theatre": return
+	if c.phase != _last_ph: _last_ph = c.phase; print("DEC ", arg("tag"), arg("name"), " t=", snappedf(t, 0.1), " ", c.phase, " живых ", c.pub.get("alive", []).size(), " сделано ", c.pub.get("done"), "/", c.pub.get("total"), " я подменыш ", c.evil, " ", c.pub.get("result", {}).get("why", ""), c.pub.get("verdict", {}) if c.phase == "verdict" else ""); _dt = 0.0
+	_dt += d
+	match c.phase:
+		"wait":
+			if has("host") and c.ready_all() and _dt > 3.0: for q: Array in [["tasks", int(arg("tasks", "4"))], ["talk", 0], ["vote", 20], ["cool", 15]]: c.set_opt(q[0], q[1])
+			if has("host") and c.ready_all() and _dt > 3.0: _dt = -5.0; c.start()
+		"play":
+			if _dt < 1.5: return
+			_dt = randf_range(-0.6, 0.0) if arg("slow") == "" else -float(arg("slow"))
+			if c.evil and c.me_alive():
+				if c.sab_cool <= 0.0 and c.pub.sab == "": c.sabotage(arg("sab", Decoy.SABS.keys().pick_random())); return
+				if c.cool <= 0.0 and arg("peace") == "":
+					var v: Array = c.pub.alive.filter(func(i: int) -> bool: return not i in c.mates and i in p.players)
+					if v: var x: int = v.pick_random(); me.place(p.players[x].position + Vector3(0.7, 0, 0), PI / 2); await get_tree().create_timer(0.5).timeout; c._hit.rpc_id(1, x)
+				return
+			if c.me_alive() and c.pub.bodies and randf() < 0.4: var b: int = c.pub.bodies.keys()[0]; me.place(c.pub.bodies[b][0] + Vector3(0, 0, 1.0), 0.0); await get_tree().create_timer(0.5).timeout; c._report.rpc_id(1, b); return
+			if c.me_alive() and c.pub.sab: for k: String in Decoy.SABS[c.pub.sab][2]: if not k in c.pub.get("turned", []) and randf() < 0.6: _to(p, c.spot(k), k); c._open.rpc_id(1, k); await get_tree().create_timer(1.1).timeout; c._fix.rpc_id(1, k); return
+			for q: Dictionary in c.tasks:
+				if q.done: continue
+				if q.k == "posters": var x: int = q.set[0]; me.place(c.at(p.place.info.posters[x]) - Vector3(0, 1.45, 0) + Vector3(sin(p.place.info.posters[x][3]), 0, cos(p.place.info.posters[x][3])) * 1.0, p.place.info.posters[x][3]); await get_tree().create_timer(0.6).timeout; c._done.rpc_id(1, "posters", x)
+				elif q.k == "prop": _to(p, c.spot("stage" if q.n else "prop"), "stage" if q.n else "prop"); await get_tree().create_timer(0.6).timeout; c._done.rpc_id(1, "prop")
+				else:
+					_to(p, c.spot(q.k), q.k); await get_tree().create_timer(0.4).timeout; c._use = {"do": "task", "k": q.k, "text": ""}; if c.phase == "play": c.act(); await get_tree().create_timer(1.2).timeout; if c.game: c.finish(q.k)
+				break
+		"meet": if c.me_alive() and _dt > 3.0 + fmod(id, 5) * 0.4: _dt = -20.0; var a: Array = c.pub.alive.filter(func(i: int) -> bool: return i != id); c._vote.rpc_id(1, a.pick_random() if a and randf() < 0.8 else 0)
+func _to(p: PlayHall, at: Vector3, k: String) -> void:
+	var y: float = p.place.info.stations[k].yaw if k in p.place.info.stations else 0.0; p.me().place(at + Vector3(randf_range(-0.2, 0.2), 0.05, 0), y + PI if absf(at.x - 400.0) > 12.0 else y)
 func _bye() -> void:
 	set_process(false); fps.sort(); var p: PlayHall = get_parent().play; var n := fps.size()
 	print("BYE ", arg("tag"), " игроков ", Net.players.size(), " зверей разных ", _uniq(), " кадр ср ", snappedf(1000.0 * fps.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / maxi(n, 1), 0.01), " мс, худшие 1% ", snappedf(1000.0 * fps[int(n * 0.99)], 0.1) if n else 0, " | все в холле ", Net.all_here(), " | сообщение ", get_parent()._msg.text, " | busy ", p.busy if p else "-", " | слышал ", log_in)

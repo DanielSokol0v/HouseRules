@@ -41,6 +41,8 @@ var floor_kind := Callable()
 var lock_first := false     # режим только от первого лица
 var box := AABB(Vector3(-9.5, 0, -13.5), Vector3(19, 9, 27))
 var _sh := 0
+var fallen := false         # призрак в «Подмене»
+var hush := {}              # кому не рассказывать, где я
 static func make(i: int, k: String, n: String) -> Player:
 	var p := Player.new()
 	p.id = i
@@ -80,6 +82,7 @@ func _ready() -> void:
 	_tag.no_depth_test = false
 	add_child(_tag)
 	_tag.visible = not mine
+	if mine: collision_mask = 9   # восьмёрка это решётки
 	if mine:
 		_arm = SpringArm3D.new()
 		_arm.shape = SphereShape3D.new()
@@ -105,6 +108,8 @@ func _floor() -> String:   # звук шага зависит от того, ч�
 	if p.y > 3.0 and (absf(absf(p.x) - 8.5) < 0.8 or p.z < -11.0): return "soft"   # дорожки на балконе
 	if p.y > 0.12: return "soft" if absf(p.x) < 1.35 else "wood"
 	return "soft" if absf(p.x) < 1.6 or (p.x > -8.4 and p.x < -3.0 and p.z > 7.0 and p.z < 13.0) else "step"
+func tag(v: bool, c := Color.TRANSPARENT) -> void:
+	_tag.visible = v and not mine; _tag.modulate = c if c.a > 0.0 else Color(Animal.TINT[kind]).lightened(0.35)
 func set_first(v: bool) -> void:
 	first = v
 func emote(e: String) -> void:
@@ -119,7 +124,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom = minf(6.0, _zoom + 0.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.is_action("view"): first = not first
-		elif e.is_action("torch"): lit = not lit; Snd.play("click", -10.0, 1.6 if lit else 1.2)
+		elif e.is_action("torch") and not fallen: lit = not lit; Snd.play("click", -10.0, 1.6 if lit else 1.2)
 		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_8: emote(EMOTES[e.physical_keycode - KEY_1])
 func _physics_process(d: float) -> void:
 	if grabbed: velocity = Vector3.ZERO
@@ -149,7 +154,7 @@ func _physics_process(d: float) -> void:
 		_send -= d
 		if _send <= 0.0 and Net.players.size() > 1:
 			_send = 0.05
-			for o: int in Net.here: if o != id: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, EMOTES.find(_emote), lit)
+			for o: int in Net.here: if o != id and not o in hush: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, EMOTES.find(_emote), lit)
 	else:
 		_net_pos += _net_vel * d * 0.8
 		var g := _net_pos - position
@@ -176,7 +181,7 @@ func _process(d: float) -> void:
 	if lock_first: first = true
 	_dist = lerpf(_dist, 0.0 if first else _zoom, 1.0 - exp(-10.0 * d))
 	var near := _dist < 0.45
-	body.first_person = (near and first) or (not first and _arm.get_hit_length() < 0.95)
+	body.first_person = (near and first) or (not first and _arm.get_hit_length() < 1.25)
 	_arm.position = Vector3(0, lerpf(1.12, 0.86, clampf(1.0 - _dist / 1.5, 0, 1)), 0)
 	_arm.rotation = Vector3(pitch, yaw, 0); var fp := clampf(1.0 - _dist, 0.0, 1.0) * clampf(body.speed / 4.0, 0.0, 1.0) * float(is_on_floor()); var st := body._step   # походка: взгляд покачивается, на шаге чуть проседает
 	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, 0.0); cam.rotation.z = sin(st) * 0.006 * fp

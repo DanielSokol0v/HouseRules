@@ -20,17 +20,18 @@ var _wait := 0.0
 var _seq := 0
 var _flash := {}
 var _f: Font
+var tx: Texture2D = load("res://art/tex/portraits.res")   # держим, иначе картинка выгрузится
 static func make(k: String) -> TaskUI:
 	var o := TaskUI.new(); o.kind = k; return o
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_STOP; _f = UI.bold(750); var ix: Array = range(4); ix.shuffle()
 	match kind:
 		"wires": for i in 4: _add(i, Vector2(120, 140 + i * 85), Vector2(640, 140 + ix[i] * 85))
-		"gears": for i in 3: _add(i, Vector2(150 + ix[i] % 3 * 230 if ix[i] < 3 else 380, 420), [Vector2(255, 215), Vector2(392, 178), Vector2(490, 250)][i])
+		"gears": for i in 3: _add(i, Vector2(150 + (ix.filter(func(q: int) -> bool: return q < 3).find(i)) * 230, 405), [Vector2(255, 215), Vector2(392, 178), Vector2(490, 250)][i])
 		"mirror":
 			var a: Array = range(6); a.shuffle(); v = [randi() % 8]
-			for i in 6: _add(i, Vector2([80, 170, 80, 590, 680, 590][a[i]], [150, 280, 410, 150, 280, 410][a[i]]), Vector2(290 + i % 2 * 180, 145 + i / 2 * 130))
-		"dress", "decor": for i in 4: _add(i, Vector2(130 + ix[i] * 165, 415), Vector2(130 + i * 165, 190) if kind == "dress" else [Vector2(560, 125), Vector2(180, 225), Vector2(390, 215), Vector2(290, 110)][i])
+			for i in 6: _add(i, Vector2([110, 150, 110, 650, 610, 650][a[i]], [150, 280, 410, 150, 280, 410][a[i]]), Vector2(290 + i % 2 * 180, 145 + i / 2 * 130))
+		"dress", "decor": for i in 4: _add(i, Vector2(130 + ix[i] * 165, 415), Vector2(130 + i * 165, 190) if kind == "dress" else [Vector2(580, 185), Vector2(170, 240), Vector2(410, 242), Vector2(290, 165)][i])
 		"keys":
 			v = [randi() % 5]
 			for i in 5: _add(i, Vector2(120 + i * 130, 400), Vector2(380, 190) if i == v[0] else Vector2(-999, 0))
@@ -131,14 +132,20 @@ func _gear(p: Vector2, r: float, c: Color, a: float, line := false) -> void:
 	else: draw_colored_polygon(q, c); draw_arc(p, r * 0.58, 0, TAU, 32, c.darkened(0.3), 5.0, true); draw_circle(p, r * 0.2, UI.INK)
 func _thing(i: int, p: Vector2, c: Color, k := 1.0) -> void:   # 0 шляпа 1 рубашка 2 ключ-маска 3 сапог
 	var P := [[[-40, 18], [40, 18], [40, 8], [22, 8], [18, -34], [-18, -34], [-22, 8], [-40, 8]], [[-18, -34], [18, -34], [44, -14], [32, 6], [22, -4], [22, 38], [-22, 38], [-22, -4], [-32, 6], [-44, -14]], [[-14, -36], [14, -36], [18, -10], [42, 34], [-42, 34], [-18, -10]], [[-22, -36], [8, -36], [8, 6], [40, 18], [40, 34], [-22, 34]]]
-	var q := PackedVector2Array(); for z: Array in P[i]: q.append(p + Vector2(z[0], z[1]) * k)
+	var q := PackedVector2Array()
+	for z: Array in P[i]: q.append(p + Vector2(z[0], z[1]) * k)
 	draw_colored_polygon(q, c); q.append(q[0]); draw_polyline(q, c.lightened(0.3), 2.0, true)
-func _set(i: int, p: Vector2, c: Color) -> void:   # декорации: луна, ёлка, замок, звезда
+func _deco(i: int, p: Vector2, c: Color) -> void:   # декорации: луна, ёлка, замок, звезда
 	if i == 0: draw_circle(p, 40, c); draw_circle(p + Vector2(12, -8), 8, c.darkened(0.15)); draw_circle(p + Vector2(-14, 10), 11, c.darkened(0.15))
-	elif i == 3: var q := PackedVector2Array(); for z in 10: q.append(p + Vector2.from_angle(z * PI / 5 - PI / 2) * (36.0 if z % 2 == 0 else 15.0)); draw_colored_polygon(q, c)
+	elif i == 3:
+		var q := PackedVector2Array()
+		for z in 10: q.append(p + Vector2.from_angle(z * PI / 5 - PI / 2) * (36.0 if z % 2 == 0 else 15.0))
+		draw_colored_polygon(q, c)
 	else:
 		var P := [[[-10, 50], [-10, 30], [-42, 30], [-20, 0], [-32, 0], [-10, -28], [-16, -28], [0, -54], [16, -28], [10, -28], [32, 0], [20, 0], [42, 30], [10, 30], [10, 50]], [[-52, 48], [-52, -20], [-40, -20], [-40, -8], [-28, -8], [-28, -20], [-16, -20], [-16, 4], [16, 4], [16, -48], [28, -48], [28, -36], [40, -36], [40, -48], [52, -48], [52, 48]]]
-		var q := PackedVector2Array(); for z: Array in P[i - 1]: q.append(p + Vector2(z[0], z[1])); draw_colored_polygon(q, c)
+		var q := PackedVector2Array()
+		for z: Array in P[i - 1]: q.append(p + Vector2(z[0], z[1]))
+		draw_colored_polygon(q, c)
 func _key(i: int, p: Vector2, c: Color) -> void:
 	draw_arc(p + Vector2(0, -34), 20, 0, TAU, 28, c, 8.0, true); draw_line(p + Vector2(0, -14), p + Vector2(0, 52), c, 8.0)
 	for z: int in [[1, 0, 2], [2, 1, 0], [0, 2, 2], [2, 0, 1], [1, 2, 1]][i].size(): var w: int = [[1, 0, 2], [2, 1, 0], [0, 2, 2], [2, 0, 1], [1, 2, 1]][i][z]; draw_rect(Rect2(p.x + 3, p.y + 14 + z * 14, 8 + w * 10, 9), c)
@@ -176,7 +183,7 @@ func _draw() -> void:
 			for p in pcs: _gear(p.to, [84.0, 56.0, 70.0][p.id], Color(1, 1, 1, 0.35), 0.0, true); draw_circle(p.to, 9, Color("b8a080"))
 			for p in pcs: _gear(p.pos, [84.0, 56.0, 70.0][p.id], [Color("d8a040"), Color("a8b0c8"), Color("b8704a")][p.id], t * [1.0, -1.5, 1.2][p.id] if won else 0.0)
 		"mirror":
-			_box(Rect2(190, 72, 380, 406), Color("0e0a18"), UI.GOLD, 8, 5); var tx: Texture2D = load("res://art/tex/portraits.res"); var z := tx.get_size() / Vector2(4, 2)
+			_box(Rect2(190, 72, 380, 406), Color("0e0a18"), UI.GOLD, 8, 5); var z := tx.get_size() / Vector2(4, 2)
 			for q in [0, 1]:
 				for p in pcs:
 					if p.on != (q == 0): continue
@@ -185,8 +192,8 @@ func _draw() -> void:
 			for p in pcs: _box(Rect2(p.to - Vector2(68, 68), Vector2(136, 136)), Color("4a3428"), Color("8a6a4a"), 8, 4); _thing(p.id, p.to, Color(0, 0, 0, 0.45))
 			for p in pcs: _thing(p.id, p.pos, COL[p.id])
 		"decor":
-			_box(Rect2(60, 105, 640, 200), Color("223a70"), Color("8a1c30"), 6, 6); for p in pcs: _set(p.id, p.to, Color(1, 1, 1, 0.16))
-			for p in pcs: _set(p.id, p.pos, [Color("f0d890"), Color("3f8a5a"), Color("9a90a8"), Color("ffd24a")][p.id])
+			_box(Rect2(60, 105, 640, 205), Color("223a70"), Color("8a1c30"), 6, 6); for p in pcs: _deco(p.id, p.to, Color(1, 1, 1, 0.16))
+			for p in pcs: _deco(p.id, p.pos, [Color("f0d890"), Color("3f8a5a"), Color("9a90a8"), Color("ffd24a")][p.id])
 		"keys":
 			_box(Rect2(290, 110, 180, 170), Color("8a6a30"), UI.GOLD, 16, 5); _key(v[0], Vector2(380, 190), Color(0.05, 0.03, 0.05)); for p in pcs: _key(p.id, p.pos, Color("e8c060") if p.id % 2 else Color("c8ccd8"))
 		"lights":

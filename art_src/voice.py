@@ -1,6 +1,6 @@
 """voice.py : голос призрака. Фразы читает голос Windows, а высоту, интонацию и тембр перестраивает этот файл (сшивка по периодам, PSOLA).
 Весёлый: звонкий, с большим размахом интонации и подпрыгиванием. Страшный: низкий, с хрипом и встречным эхом. -> ../audio/v_*.wav, lines.json"""
-import os, json, numpy as np, dsp
+import os, sys, json, numpy as np, dsp
 from concurrent.futures import ThreadPoolExecutor
 SR = dsp.SR; T = 2 * np.pi; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../audio'; STEP = .03
 # фраза: (текст, высота, темп, интонация, пауза после). Интонация: up вверх, down вниз, arc горкой, hop вприпрыжку, sly хитро, flat ровно

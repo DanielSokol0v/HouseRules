@@ -5,6 +5,7 @@ signal failed(why: String)
 signal ended(why: String)
 signal begin
 signal found
+signal arrived(id: int)      # кто-то вошёл в холл
 const PORT := 27016
 const MAX := 12
 const MIN := 1             # пока можно и одному, посмотреть дом
@@ -20,7 +21,7 @@ var steam_ok := false
 var lobby := 0
 var room := ""             # название комнаты: латиница и цифры
 var busy := false          # идёт поиск или создание комнаты
-const VER := "3"
+const VER := "4"
 var _ear: PacketPeerUDP    # хозяин слушает, не ищут ли его комнату в домашней сети
 var _ask: PacketPeerUDP    # гость ищет
 var _seen := {}            # что нашлось: steam -> лобби, lan -> адрес
@@ -188,7 +189,7 @@ func start() -> void:
 func arrive() -> void: _here.rpc()
 @rpc("any_peer", "call_local", "reliable") func _here() -> void:
 	var id := multiplayer.get_remote_sender_id()
-	here[id if id else me()] = true
+	here[id if id else me()] = true; arrived.emit(id if id else me())
 func all_here() -> bool:
 	for id: int in players:
 		if not id in here: return false

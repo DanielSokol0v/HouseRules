@@ -2,8 +2,9 @@ class_name Settings
 # все настройки игрока: звук, графика, микрофон, клавиши. Хранятся в user://settings.cfg
 const DEF := {"master": 0.9, "music": 0.7, "fx": 0.9, "voice": 1.0, "high": true, "scale": 1.0, "full": false, "vsync": true, "fps": false, "bright": 1.0,
 	"mic": false, "ptt": false, "device": "Default", "gain": 1.0, "sens": 1.0, "invert": false, "name": "", "room": "", "lan": false}
-const ACTS := [["fwd", "Вперёд", KEY_W], ["back", "Назад", KEY_S], ["left", "Влево", KEY_A], ["right", "Вправо", KEY_D], ["jump", "Прыжок", KEY_SPACE], ["run", "Бег", KEY_SHIFT], ["use", "Открыть дверь", KEY_E], ["view", "Вид от лица или сзади", KEY_V],
-	["torch", "Фонарик", KEY_F], ["wheel", "Колесо эмоций", KEY_T], ["talk", "Говорить (рация)", KEY_B], ["mic", "Включить микрофон", KEY_M], ["yes", "Голос «за»", KEY_Y], ["no", "Голос «против»", KEY_N]]
+const ACTS := [["fwd", "Вперёд", KEY_W], ["back", "Назад", KEY_S], ["left", "Влево", KEY_A], ["right", "Вправо", KEY_D], ["jump", "Прыжок", KEY_SPACE], ["run", "Бег", KEY_SHIFT], ["use", "Действие, открыть дверь", KEY_E], ["view", "Вид от лица или сзади", KEY_V],
+	["torch", "Фонарик", KEY_F], ["wheel", "Колесо эмоций", KEY_T], ["talk", "Говорить (рация)", KEY_B], ["mic", "Включить микрофон", KEY_M], ["yes", "Голос «за»", KEY_Y], ["no", "Голос «против»", KEY_N],
+	["map", "План здания", KEY_TAB], ["report", "Сообщить о находке", KEY_R], ["hit", "Подмена: напасть", -1], ["sab", "Подмена: саботаж", KEY_Q]]
 static var v := {}
 static var binds := {}
 static var _path := "user://settings.cfg"

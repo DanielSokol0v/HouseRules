@@ -11,6 +11,8 @@ static var film: ShaderMaterial
 static func _film() -> void:   # обработка кадра: под интерфейсом, поверх мира
 	if film: return
 	var l := CanvasLayer.new(); l.layer = -1; l.name = "Film"; film = ShaderMaterial.new(); film.shader = load("res://shaders/film.gdshader"); var c := ColorRect.new(); c.material = film; c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_child(c); (Engine.get_main_loop() as SceneTree).root.add_child(l)
+static func fallen(v: float) -> void:   # мир глазами призрака
+	if film: film.set_shader_parameter("dead", v)
 static func dread(v: float) -> void:
 	if film: film.set_shader_parameter("dread", v)
 static func air(e: Environment, thick := 0.02, col := Color("8a90b8")) -> void:   # объёмный воздух: лучи фонариков и ламп видно в пыли; отражения в полу
