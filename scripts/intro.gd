@@ -169,7 +169,7 @@ func run() -> void:
 		hl.light_energy = 9.0
 		bus.add_child(hl)
 	var il := OmniLight3D.new(); il.position = Vector3(0, 2.3, -0.4); il.light_color = Color("ffc480"); il.light_energy = 1.5; il.omni_range = 3.6; bus.add_child(il)
-	for i in acts.size(): put(acts[i], bus, Vector3([-0.42, 0.42, -1.0, 1.0][i % 4], 0.68, [-1.45, 0.0, 1.45][i / 4 % 3]), 0.0, "sit")
+	for i in acts.size(): put(acts[i], bus, Vector3([-0.42, 0.42, -1.0, 1.0][i % 4], 0.68 + 0.13 * (i / 4 % 3), [-0.70, 0.50, 1.70][i / 4 % 3]), 0.0, "sit")
 	Snd.music("m_road", -9.0); _eng = Snd.play("engine", -24); _eng.stream = Snd.get_s("engine", true); _eng.play()
 	part = "road"
 	_drive = [196.0, 128.0, 7.0, 0.0]
@@ -182,7 +182,7 @@ func run() -> void:
 	if not skip:
 		for a in acts:
 			if randf() < 0.5: a.mood = "sit"
-	part = "cabin"; _drive = [150.0, 62.0, 15.0, 0.0]; _follow = func(k: float) -> Array: return [bus.to_global(Vector3(lerpf(0.55, -0.35, k), 1.95, -2.55)), bus.to_global(Vector3(0, 1.36, 0.3))]
+	part = "cabin"; _drive = [150.0, 62.0, 15.0, 0.0]; _follow = func(k: float) -> Array: return [bus.to_global(Vector3(lerpf(0.28, -0.28, k), 2.34, -2.62)), bus.to_global(Vector3(0, 1.30, 0.25))]
 	_ct = 0.0
 	_cd = 15.0
 	await w(0.8)

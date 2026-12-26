@@ -41,4 +41,4 @@ K.at((-3.9, 0, 6.9), pi - .6); K.lathe(P, 'woodlight', (0, 0, 0), [(0, 0)] * 2 +
 for z in (-8.6, -3.7, 1.2):
     for s in (-1, 1): B.sconce((s * (W - .33), 1.85, z), -s * pi / 2, 24, 4, 'iron')
 B.hang(0, 2.75, -2.4, 4.4, 42, 'dark', 'ffb878', 8); B.hang(0, 2.85, -8.0, 4.4, 18, 'dark', 'ff7060', 10); B.floor('puddle', -1.9, .5, -5.4, -3.6, .006); B.floor('puddle', 2.0, 3.6, 1.8, 3.4, .006)
-OUT = os.path.abspath(A[0]).replace(chr(92), '/'); bake('cellar', K, B.L, B.I, OUT, HERE, int(A[1]), int(A[2]), [q for q in sorted(K.g) if q[:3] == 'dl_'])
+OUT = os.path.abspath(A[0]).replace(chr(92), '/'); bake('cellar', K, B.L, B.I, OUT, HERE, int(A[1]), int(A[2]), [q for q in sorted(K.g) if q[:3] == 'dl_'], 1.9)

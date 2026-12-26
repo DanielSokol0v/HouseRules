@@ -4,7 +4,7 @@ from kit import write, write_col
 from mathutils import Vector
 rgb = lambda h: tuple((int(h[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4))
 def mats(here): return json.load(open(here + '/mats.json'))
-def bake(name, K, LIGHTS, INFO, OUT, HERE, SZ, SPP, sep=()):   # LIGHTS: (вид, точка, цвет, сила warm, сила dark, радиус) ; вид point | (area: ширина, высота, направление)
+def bake(name, K, LIGHTS, INFO, OUT, HERE, SZ, SPP, sep=(), gain=1.):   # LIGHTS: (вид, точка, цвет, сила warm, сила dark, радиус) ; вид point | (area: ширина, высота, направление)
     T0 = time.time(); MATS = mats(HERE); room, props = K.mesh('room'), K.mesh('props'); ex = [K.mesh(q) for q in sep]; write_col(f'{OUT}/{name}_col.bin', K); json.dump(INFO, open(f'{HERE}/../art/{name}.json', 'w'), ensure_ascii=False); print('СЦЕНА', name, sum(len(o.data.polygons) for o in (room, props)), 'граней')
     S = bpy.context.scene; S.render.engine = 'CYCLES'; C = S.cycles; C.samples = SPP; C.use_denoising = False; C.max_bounces = 5; C.caustics_reflective = C.caustics_refractive = False; C.sample_clamp_indirect = 4; pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in pr.devices]; C.device = 'GPU'
     for o in ex: o.hide_render = True
@@ -17,7 +17,7 @@ def bake(name, K, LIGHTS, INFO, OUT, HERE, SZ, SPP, sep=()):   # LIGHTS: (вид
     for mi, mood in enumerate(('warm', 'dark')):
         [bpy.data.objects.remove(q) for q in Lo]; Lo.clear()
         for k, p, col, w0, w1, r in LIGHTS:
-            w = (w0, w1)[mi]; c = col if isinstance(col, str) else col[mi]
+            w = w0 * gain if mi == 0 else w1; c = col if isinstance(col, str) else col[mi]
             if w <= 0: continue
             l = bpy.data.lights.new('l', 'POINT' if k == 'point' else 'AREA'); l.energy = w; l.color = rgb(c); q = bpy.data.objects.new('l', l); q.location = B(p)
             if k == 'point': l.shadow_soft_size = r
