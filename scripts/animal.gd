@@ -12,6 +12,8 @@ static var _bones: Array
 var kind := "rat"
 var speed := 0.0            # м/с по земле
 var side := 0.0             # -1..1, шаг вбок
+var g := Vector2.ZERO        # перегрузка за рулём: вбок и вперёд-назад, -1..1
+var lift := 0.0              # невесомость в прыжке
 var in_air := false
 var rise := 0.0
 var look := Vector2.ZERO    # поворот головы: x вбок, y вверх, радианы
@@ -97,7 +99,7 @@ func _process(d: float) -> void:
 	if _blob:   # тень остаётся на полу, когда зверь прыгает
 		var gap := 0.0
 		if in_air: var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), global_position - Vector3(0, 6, 0), 1); var hit := get_world_3d().direct_space_state.intersect_ray(q); gap = global_position.y - hit.position.y if hit else 6.0
-		_blob.position.y = 0.02 - gap; (_blob.material_override as ShaderMaterial).set_shader_parameter("power", 0.75 / (1.0 + gap * 1.5)); _blob.visible = not mood in ["sit", "sleep", "dead"] and not mood.begins_with("drive") and gap < 5.0
+		_blob.position.y = 0.02 - gap; (_blob.material_override as ShaderMaterial).set_shader_parameter("power", 0.75 / (1.0 + gap * 1.5)); _blob.visible = not mood in ["sit", "sleep", "dead"] and not mood.begins_with("drive") and not mood.begins_with("trick") and gap < 5.0
 	_t += d; var p: Array[Vector3] = []; p.resize(16); p.fill(Vector3.ZERO); var off := Vector3.ZERO; var br := sin(_t * 2.1); var k := 12.0
 	var run := clampf(speed / 5.0, 0.0, 1.0); var mv := clampf(speed / 1.2, 0.0, 1.0)
 	p[SPINE].x = br * 0.02; p[ARML].z = -0.45 + br * 0.03; p[ARMR].z = 0.45 - br * 0.03; p[HEAD] = Vector3(look.y, look.x, 0) * 0.8; p[SPINE].y = look.x * 0.2
@@ -134,11 +136,19 @@ func _process(d: float) -> void:
 			p[ARML] = Vector3(0.35, 0.3, -0.85)
 			p[ARMR] = Vector3(0.35, -0.3, 0.85)
 			p[TAIL1].x = 0.5
-		"drive", "drivewin", "drivehit":   # сидит за рулём: руки крутят, корпус кренится в поворот
-			k = 16.0; off = Vector3(0, -0.02, 0); p[LEGL] = Vector3(1.40, -0.16, 0); p[LEGR] = Vector3(1.40, 0.16, 0); p[FOOTL].x = -0.5; p[FOOTR].x = -0.5
-			p[ARML] = Vector3(0.10 + side * 0.28, 1.25, -0.18); p[ARMR] = Vector3(0.10 - side * 0.28, -1.25, 0.18); p[FOREL].y = 0.15; p[FORER].y = -0.15; p[HIPS].z = -side * 0.10; p[SPINE] = Vector3(-0.04 + br * 0.015, -side * 0.10, -side * 0.14); p[HEAD] = Vector3(look.y + 0.05, look.x - side * 0.30, side * 0.10); p[TAIL1].x = 0.6; p[EARL].x = -0.25 * minf(speed / 20.0, 1.0); p[EARR].x = p[EARL].x
-			if mood == "drivewin": var j := absf(sin(_t * 8.0)); off.y += 0.05 * j; p[ARML] = Vector3(0, 0, 1.0 + 0.2 * j); p[ARMR] = -p[ARML]; p[HEAD].x += 0.2
-			elif mood == "drivehit": p[ARML] = Vector3(0, 0, 0.8 + sin(_t * 40.0) * 0.1); p[ARMR] = -p[ARML]; p[HEAD].z = sin(_t * 22.0) * 0.2
+		"drive", "drivewin", "drivehit", "trick0", "trick1", "trick2", "trick3":   # за рулём: руки крутят, тело качает от разгона, тормозов и поворотов
+			k = 18.0; var tk := mood.begins_with("trick"); off = Vector3(g.x * 0.05, -0.02 + maxf(0.0, lift) * 0.10, g.y * 0.05); p[LEGL] = Vector3(1.40 - lift * 0.3, -0.16, 0); p[LEGR] = Vector3(1.40 - lift * 0.3, 0.16, 0); p[FOOTL].x = -0.5; p[FOOTR].x = -0.5
+			p[ARML] = Vector3(0.10 + side * 0.34, 1.25, -0.18 + lift * 0.25); p[ARMR] = Vector3(0.10 - side * 0.34, -1.25, 0.18 - lift * 0.25); p[FOREL].y = 0.15 + maxf(0.0, side) * 0.35; p[FORER].y = -0.15 + minf(0.0, side) * 0.35
+			p[HIPS].z = -side * 0.08 - g.x * 0.10; p[SPINE] = Vector3(-0.04 + br * 0.015 + g.y * 0.24, -side * 0.10, -side * 0.12 - g.x * 0.22); p[HEAD] = Vector3(look.y + 0.05 + g.y * 0.20, look.x - side * 0.30, side * 0.08 - g.x * 0.26); p[TAIL1].x = 0.6 + g.y * 0.3; p[TAIL1].y += g.x * 0.5; p[EARL] = Vector3(-0.25 * minf(speed / 20.0, 1.0) - lift * 0.4, 0, g.x * 0.25); p[EARR] = p[EARL]
+			if mood == "drivewin": var j := absf(sin(_t * 8.0)); off.y += 0.07 * j; p[ARML] = Vector3(0, 0, 1.0 + 0.3 * j); p[ARMR] = -p[ARML]; p[HEAD].x += 0.2; p[SPINE].y = sin(_t * 4.0) * 0.25
+			elif mood == "drivehit": p[ARML] = Vector3(0, 0, 0.8 + sin(_t * 40.0) * 0.15); p[ARMR] = -p[ARML]; p[HEAD].z = sin(_t * 22.0) * 0.3; p[HEAD].y = sin(_t * 13.0) * 0.3
+			elif tk:
+				k = 26.0
+				match mood:
+					"trick0": off.y += 0.26; p[ARML] = Vector3(0, 0, 1.3); p[ARMR] = Vector3(0, 0, -1.3); p[LEGL] = Vector3(0.3, 0, -0.7); p[LEGR] = Vector3(0.3, 0, 0.7); p[HEAD].x = 0.3
+					"trick1": off.y += 0.10; p[ARML] = Vector3(-0.4, 0, 1.7); p[ARMR] = Vector3(-0.4, 0, -1.7); p[SPINE].x = 0.35; p[HEAD].x = 0.45
+					"trick2": off.y += 0.20; p[ARML] = Vector3(0, 0, 1.5); p[ARMR] = Vector3(0.4, -1.5, 0.4); p[SPINE].z = 0.35; p[LEGR] = Vector3(0.2, 0, 0.9); p[HEAD].z = -0.25
+					"trick3": off.y += 0.24 + 0.04 * sin(_t * 20.0); p[ARML] = Vector3(0, 0, 0.4 + 1.1 * absf(sin(_t * 12.0))); p[ARMR] = -p[ARML]; p[LEGL].x = 0.2; p[LEGR].x = 0.9; p[SPINE].y = sin(_t * 12.0) * 0.4
 		"wave": p[ARMR] = Vector3(0, 0, -0.95); p[FORER] = Vector3(0, 0, -0.55 + sin(_t * 11.0) * 0.45); p[HEAD].z += 0.10
 		"cheer": var j := absf(sin(_t * 7.0)); off.y = j * 0.10; p[ARML] = Vector3(0, 0, 1.0 + 0.2 * j); p[ARMR] = -p[ARML]; p[LEGL].x = 0.25 * j; p[LEGR].x = -0.2 * j; p[HEAD].x += 0.15
 		"point": p[ARMR] = Vector3(0.1, -1.35, 0.25); p[FORER].y = -0.2; p[HIPS].y = -0.15
@@ -214,7 +224,7 @@ func _process(d: float) -> void:
 	if _blink < -0.13: _blink = randf_range(1.4, 4.5)
 	var scared := mood in ["cower", "fear", "startle", "drivehit"]
 	_fear = lerpf(_fear, 1.0 if scared else 0.0, 1.0 - exp(-14.0 * d))
-	_happy = lerpf(_happy, 1.0 if mood in ["cheer", "dance", "wave", "clap", "laugh", "flex", "spin", "bow", "drivewin"] else 0.0, 1.0 - exp(-10.0 * d))
+	_happy = lerpf(_happy, 1.0 if mood in ["cheer", "dance", "wave", "clap", "laugh", "flex", "spin", "bow", "drivewin"] or mood.begins_with("trick") else 0.0, 1.0 - exp(-10.0 * d))
 	_open = lerpf(_open, maxf(clampf(_tk * (1.35 if manner == 2 else 0.85 if manner == 1 else 0.35) * (0.75 + 0.25 * sin(_t * 27.0)), 0, 1), 0.9 if mood in ["cheer", "startle", "laugh", "drivewin", "drivehit"] else 0.7 if mood == "cry" else 0.30 + 0.12 * sin(_t * 1.5) if mood == "sleep" else 0.45 if scared else 0.0), 1.0 - exp(-25.0 * d))
 	for m in _eyes:
 		m.set_shader_parameter("blink", 1.0 if mood in ["sleep", "dead"] or (_blink < 0.0 and not scared) else 0.0)
