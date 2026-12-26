@@ -172,7 +172,7 @@ func cast(v: bool) -> void:
 	if not multiplayer.is_server() or vote or busy or not door in DESC or not Net.all_here() or not doors().any(func(q: Dictionary) -> bool: return q.id == door and not q.get("shut", false)): return
 	var by := multiplayer.get_remote_sender_id()
 	if by == 0: by = 1
-	if not by in Net.players: return
+	if not by in Net.players or not Net.players.keys().all(func(q: int) -> bool: return _landed.get(q, "hall") == (place.id if place else "hall")): return   # кто-то ещё в пути
 	_state.rpc({"door": door, "by": by, "votes": {by: true}, "left": 20.0}); _check()
 @rpc("any_peer", "call_local", "reliable") func _cast(v: bool) -> void:
 	if not multiplayer.is_server() or vote.is_empty(): return
@@ -316,15 +316,22 @@ func land(n: String) -> void:   # вся компания оказывается
 		if multiplayer.is_server(): decoy.opening()
 		decoy.arrived()
 	elif n == "cellar" and _been == false: _been = true; get_tree().create_timer(1.2).timeout.connect(func() -> void: speak("b1", "talk", 1.0))
+	_down.rpc_id(1, n); if _due != "" and _due != n: var x := _due; _due = ""; land(x); return
+	_due = ""
 	if me(): me().frozen = false; me().cam.current = true
 	if multiplayer.is_server(): for id: int in Net.here: if id != 1 and id in Net.players: _where.rpc_id(id, n)
 	await get_tree().create_timer(0.35).timeout; create_tween().tween_property(_flash, "color:a", 0.0, 0.6)
 var _been := false
+var _landed := {}           # у хозяина: кто уже где
+var _due := ""
+@rpc("any_peer", "call_local", "reliable") func _down(n: String) -> void:
+	var s := multiplayer.get_remote_sender_id(); _landed[s if s else 1] = n
 const HALL_SPOTS: Array[Vector3] = [Vector3(-8.5, 4.2, -8.0), Vector3(8.5, 4.2, -8.0), Vector3(-8.5, 4.2, 3.0), Vector3(8.5, 4.2, 3.0), Vector3(0, 4.2, -12.6), Vector3(-9.0, 0, -9.8), Vector3(9.0, 0, -9.8), Vector3(5.0, 4.2, -12.4)]
 func move_all(n: String) -> void:   # хозяин переводит всех сразу
 	if multiplayer.is_server(): decoy.close(); land(n)
 @rpc("authority", "call_remote", "reliable") func _where(n: String) -> void:   # кто отстал или пришёл позже, догоняет
-	if busy or n == (place.id if place else "hall"): return
+	if busy: _due = n; return
+	if n == (place.id if place else "hall"): return
 	_flash.color.a = 1.0; land(n)
 func _go(d: String) -> void:
 	var t := create_tween(); t.tween_property(_flash, "color:a", 1.0, 0.25); await t.finished

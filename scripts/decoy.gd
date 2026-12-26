@@ -58,13 +58,14 @@ func _push(t := -1.0) -> void:
 	if t >= 0.0: left = t
 	pub.t = left; _all(&"_got", [phase, pub])
 func opening() -> void:   # пришли в театр
-	phase = "wait"; came = {}; S = {}; pub = {"opt": opt, "maps": _maps(), "came": []}; _push(0.0)
+	phase = "wait"; S = {}; pub = {"opt": opt, "maps": _maps(), "came": came.keys()}; _push(0.0)
 func opening_again() -> void:
-	var c := came.duplicate(); opening(); came = c; pub.came = c.keys(); _push()
+	opening()
 func close() -> void:
-	phase = "off"; pub = {}; _push(0.0)
+	phase = "off"; came = {}; pub = {}; _push(0.0)
+static func _file() -> String: return "user://progress_test.cfg" if "test" in Settings._path else "user://progress.cfg"
 static func _maps() -> int:
-	var c := ConfigFile.new(); c.load("user://progress.cfg"); return clampi(int(c.get_value("decoy", "maps", 1)), 1, MAPS.size())
+	var c := ConfigFile.new(); c.load(_file()); return clampi(int(c.get_value("decoy", "maps", 1)), 1, MAPS.size())
 func set_opt(k: String, v: int) -> void:
 	if multiplayer.is_server() and phase == "wait": opt[k] = v; pub.opt = opt; _push()
 func ready_all() -> bool: return Net.players.keys().all(func(i: int) -> bool: return i in pub.get("came", []))
@@ -87,7 +88,7 @@ func start() -> void:
 	for id in ids: rpc_id(id, &"_role", S.roles[id], bad if S.roles[id] else [], S.tasks[id])
 	phase = "intro"; _push(7.0)
 func _serve(d: float) -> void:
-	if phase == "wait": return
+	if phase == "wait" or S.is_empty() or not Net.online(): return
 	match phase:
 		"intro": if left <= 0.0: phase = "play"; _push(0.0)
 		"play":
@@ -114,7 +115,7 @@ func _over(win: String, why: String) -> void:
 	phase = "over"; var dn := {}
 	for id: int in S.tasks: dn[id] = S.tasks[id].filter(func(q: Dictionary) -> bool: return q.done).size()
 	pub.result = {"win": win, "why": why, "roles": S.roles, "done": dn, "exiled": S.exiled, "time": (Time.get_ticks_msec() - S.t0) / 1000}
-	pub.sab = ""; pub.bodies = {}; pub.carry = []; var c := ConfigFile.new(); c.load("user://progress.cfg"); c.set_value("decoy", "maps", maxi(_maps(), 2)); c.save("user://progress.cfg"); pub.maps = _maps(); _push(0.0)
+	pub.sab = ""; pub.bodies = {}; pub.carry = []; var c := ConfigFile.new(); c.load(_file()); c.set_value("decoy", "maps", maxi(_maps(), 2)); c.save(_file()); pub.maps = _maps(); _push(0.0)
 func gone(id: int) -> void:   # игрок вышел
 	came.erase(id)
 	if "came" in pub: pub.came = came.keys()
@@ -146,7 +147,9 @@ func _after() -> void:
 	S.sabcd = 15.0; S.bellcd = 15.0; phase = "play"; _push(0.0)
 # просьбы игроков, каждую хозяин проверяет сам
 @rpc("any_peer", "call_local", "reliable") func _came() -> void:
-	if multiplayer.is_server() and on(): came[_by()] = true; pub.came = came.keys(); _push()
+	if not multiplayer.is_server(): return
+	came[_by()] = true   # гость мог загрузить театр раньше хозяина
+	if on(): pub.came = came.keys(); _push()
 @rpc("any_peer", "call_local", "reliable") func _hit(t: int) -> void:
 	var by := _by()
 	if not multiplayer.is_server() or phase != "play" or not S.roles.get(by, false) or not by in pub.alive or S.cd.get(by, 1.0) > 0.3 or not t in pub.alive or S.roles.get(t, true) or not _near(by, _pos(t), 3.2): return
@@ -227,7 +230,10 @@ func leave() -> void:   # карта закрывается
 func _enter(ph: String) -> void:
 	shut(); var m := play.me()
 	match ph:
-		"intro": _ring(pub.cast); play.speak("m1b" if pub.evils > 1 else "m1", "scare", 1.0); Snd.play("gate", -6.0); play.place.flicker(1.2)
+		"intro":
+			_ring(pub.cast)
+			if pub.evils: play.speak("m1b" if pub.evils > 1 else "m1", "scare", 1.0)
+			Snd.play("gate", -6.0); play.place.flicker(1.2)
 		"play": Snd.play("ask", -8.0, 0.8)
 		"meet": _ring(pub.alive); Snd.play("thunder", -6.0); play.place.flicker(0.8); play.speak("m2" if pub.meet.body else "m3", "talk", 1.0 if pub.meet.body else 0.0)
 		"verdict":
@@ -266,7 +272,10 @@ func _dress(_o: String, old: Dictionary) -> void:   # привести мир в
 		var n := Node3D.new(); n.position = b[id][0] + Vector3(0, 0.20, 0); n.rotation.y = b[id][1]; var a := Animal.make(b[id][2]); a.mood = "dead"; a.rotation.x = PI / 2; a.position.z = -0.5; n.add_child(a); play.add_child(n); _bodies[id] = n; a.mesh.layers = 2; Snd.at("gasp", n, -2.0, 0.8).max_distance = 13.0
 		var g := Gfx.sparks(14, 2.2, Vector3(0.25, 0.05, 0.4), Vector3(0, 1, 0), 0.35, 0.05, Color(0.3, 1.0, 0.55, 0.8)); n.add_child(g)
 		if id == Net.me() and _o == "play": _scare()
-	for id: int in _moons.keys(): if not id in pub.get("carry", []): _moons[id].queue_free(); _moons.erase(id)
+	for id: int in _moons.keys():
+		if not id in pub.get("carry", []) or not is_instance_valid(_moons[id]):
+			if is_instance_valid(_moons[id]): _moons[id].queue_free()
+			_moons.erase(id)
 	for id: int in pub.get("carry", []):
 		if id in _moons or not id in play.players: continue
 		var s := SphereMesh.new(); s.radius = 0.24; s.height = 0.48; var mm := StandardMaterial3D.new(); mm.albedo_color = Color("f0d890"); mm.emission_enabled = true; mm.emission = Color("ffdf90"); mm.emission_energy_multiplier = 0.7; var o := MeshInstance3D.new(); o.mesh = s; o.material_override = mm; o.layers = 2; o.position = Vector3(0, 0.55, -0.48); play.players[id].body.add_child(o); _moons[id] = o

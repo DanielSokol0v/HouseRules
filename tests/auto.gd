@@ -59,13 +59,21 @@ var _dt := 0.0
 var _cel := 0.0
 var _goal := {}
 var _last_ph := ""
+var _last_sab := ""
+var _round := 0
+var _tour := -1
 func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подмену» честными просьбами к хозяину
 	var c := p.decoy; var me := p.me(); var id := Net.me()
 	if p.place.id == "cellar": _cel += d; me.lit = true; if has("host") and _cel > 5.0 and p.vote.is_empty() and not p.busy: _cel = -30.0; p.ask("decoy")
 	if p.place.id != "theatre": return
 	if c.phase != _last_ph: _last_ph = c.phase; print("DEC ", arg("tag"), arg("name"), " t=", snappedf(t, 0.1), " ", c.phase, " живых ", c.pub.get("alive", []).size(), " сделано ", c.pub.get("done"), "/", c.pub.get("total"), " я подменыш ", c.evil, " ", c.pub.get("result", {}).get("why", ""), c.pub.get("verdict", {}) if c.phase == "verdict" else ""); _dt = 0.0
-	_dt += d
+	_dt += d; var sb: String = c.pub.get("sab", "")
+	if sb != _last_sab: print("DEC ", arg("name"), " t=", snappedf(t, 0.1), " саботаж ", sb if sb else "снят"); _last_sab = sb
+	if has("tour") and c.phase == "play": _show(p, c); return
 	match c.phase:
+		"over":
+			if has("host") and _dt > 4.0: _dt = -60.0; _round += 1; if _round == 1: c.opening_again()
+			elif _round == 2: p.move_all("hall")
 		"wait":
 			if has("host") and c.ready_all() and _dt > 3.0: for q: Array in [["tasks", int(arg("tasks", "4"))], ["talk", 0], ["vote", 20], ["cool", 15]]: c.set_opt(q[0], q[1])
 			if has("host") and c.ready_all() and _dt > 3.0: _dt = -5.0; c.start()
@@ -79,7 +87,7 @@ func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подм
 					if v: var x: int = v.pick_random(); me.place(p.players[x].position + Vector3(0.7, 0, 0), PI / 2); await get_tree().create_timer(0.5).timeout; c._hit.rpc_id(1, x)
 				return
 			if c.me_alive() and c.pub.bodies and randf() < 0.4: var b: int = c.pub.bodies.keys()[0]; me.place(c.pub.bodies[b][0] + Vector3(0, 0, 1.0), 0.0); await get_tree().create_timer(0.5).timeout; c._report.rpc_id(1, b); return
-			if c.me_alive() and c.pub.sab: for k: String in Decoy.SABS[c.pub.sab][2]: if not k in c.pub.get("turned", []) and randf() < 0.6: _to(p, c.spot(k), k); c._open.rpc_id(1, k); await get_tree().create_timer(1.1).timeout; c._fix.rpc_id(1, k); return
+			if c.me_alive() and c.pub.sab and arg("nofix") == "": for k: String in Decoy.SABS[c.pub.sab][2]: if not k in c.pub.get("turned", []) and randf() < 0.6: _to(p, c.spot(k), k); c._open.rpc_id(1, k); await get_tree().create_timer(1.1).timeout; c._fix.rpc_id(1, k); return
 			for q: Dictionary in c.tasks:
 				if q.done: continue
 				if q.k == "posters": var x: int = q.set[0]; me.place(c.at(p.place.info.posters[x]) - Vector3(0, 1.45, 0) + Vector3(sin(p.place.info.posters[x][3]), 0, cos(p.place.info.posters[x][3])) * 1.0, p.place.info.posters[x][3]); await get_tree().create_timer(0.6).timeout; c._done.rpc_id(1, "posters", x)
@@ -88,6 +96,26 @@ func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подм
 					_to(p, c.spot(q.k), q.k); await get_tree().create_timer(0.4).timeout; c._use = {"do": "task", "k": q.k, "text": ""}; if c.phase == "play": c.act(); await get_tree().create_timer(1.2).timeout; if c.game: c.finish(q.k)
 				break
 		"meet": if c.me_alive() and _dt > 3.0 + fmod(id, 5) * 0.4: _dt = -20.0; var a: Array = c.pub.alive.filter(func(i: int) -> bool: return i != id); c._vote.rpc_id(1, a.pick_random() if a and randf() < 0.8 else 0)
+func _show(p: PlayHall, c: Decoy) -> void:   # по очереди всё, что бывает на экране
+	var k := int(_dt / 2.2); var me := p.me()
+	if k == _tour or not has("host"): return
+	_tour = k; c.shut(); c.ui.map = false; c.ui.menu = false; c.evil = false; me.lit = false
+	match k:
+		0: me.place(Place3(0, 0.05, 8), 0.0)
+		1: c.ui.map = true
+		2: c.evil = true; c.ui.menu = true; c.cool = 0; c.sab_cool = 0; me.place(Place3(-10, 0.05, 0), 0.0)
+		3: c.pub.sab = "dark"; c._push(); me.lit = true; me.place(Place3(-14, 0.05, 11), 0.6)
+		4: c.pub.sab = "crit"; c._push(50.0); me.place(Place3(16, 0.05, -4), 0.7)
+		5: c.pub.sab = "doors"; c._push(12.0); me.place(Place3(-10, 0.05, 4), 0.75)
+		6: c.pub.sab = "stage"; c._push(); me.place(Place3(-3, 0.65, -2), 1.1)
+		7: c.pub.sab = ""; c.pub.carry = [c.pub.cast[1]]; c.pub.bodies = {c.pub.cast[2]: [Place3(1, 0.65, -5), 0.4, p.players[c.pub.cast[2]].kind]}; c.pub.alive.erase(c.pub.cast[2]); c._push(); me.place(Place3(0, 0.65, -2.2), 0.0)
+		8: c.pub.bodies = {1: [Place3(1, 0.65, -5), 0.4, me.kind]}; c.pub.alive.erase(1); c._push()
+		9: me.place(Place3(0, 0.65, -2.2), 0.0)
+		10: me.place(Place3(-15, 0.05, -7), 1.2)
+		11: me.place(Place3(-15, 0.05, 1), 1.2)
+		12: me.place(Place3(16, 0.05, 9), -1.2)
+		13: me.place(Place3(16, 0.05, 3), -1.2)
+func Place3(x: float, y: float, z: float) -> Vector3: return Vector3(400 + x, y, z)
 func _to(p: PlayHall, at: Vector3, k: String) -> void:
 	var y: float = p.place.info.stations[k].yaw if k in p.place.info.stations else 0.0; p.me().place(at + Vector3(randf_range(-0.2, 0.2), 0.05, 0), y + PI if absf(at.x - 400.0) > 12.0 else y)
 func _bye() -> void:
