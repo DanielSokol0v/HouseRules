@@ -125,11 +125,15 @@ func _trees() -> void:
 		var sc := r.randf_range(0.8, 1.5)
 		by[n].append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(sc, sc * r.randf_range(0.9, 1.25), sc)), Vector3(x, ground_y(x, z) - 0.1, z)))
 	for n: String in by:
-		var src: ArrayMesh = load("res://art/%s.res" % n); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = src.duplicate()
-		for i in mm.mesh.get_surface_count(): mm.mesh.surface_set_material(i, Kit.mat(src.surface_get_name(i).get_slice("|", 1), false, false))
-		mm.instance_count = by[n].size()
-		for i in by[n].size(): mm.set_instance_transform(i, by[n][i])
-		var o := MultiMeshInstance3D.new(); o.multimesh = mm; add_child(o)
+		var src: ArrayMesh = load("res://art/%s.res" % n); var cell := {}
+		for i in src.get_surface_count(): src.surface_set_material(i, Kit.mat(src.surface_get_name(i).get_slice("|", 1), false, false))
+		for t: Transform3D in by[n]:   # участками по 22 метра: невидимые не рисуются, дальние рисуются проще
+			var c := Vector2i(floori(t.origin.x / 22.0), floori(t.origin.z / 22.0)); if not c in cell: cell[c] = []
+			cell[c].append(t)
+		for c: Vector2i in cell:
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = src; mm.instance_count = cell[c].size(); var at := Vector3(c.x * 22.0 + 11.0, 0, c.y * 22.0 + 11.0)
+			for i in cell[c].size(): mm.set_instance_transform(i, (cell[c][i] as Transform3D).translated(-at))
+			var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.position = at; add_child(o)
 func lightning() -> void:
 	_flash = 1.0
 func lit(v: float, dead := 0.0) -> void:
