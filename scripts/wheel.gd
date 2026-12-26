@@ -6,7 +6,7 @@ var _m := Vector2.ZERO
 var _k := 0.0
 var _tex := {}
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
 	for e: String in L: _tex[e] = load("res://art/emotes/%s.png" % e)
 func open() -> void:
 	visible = true; pick = ""; _m = Vector2.ZERO; _k = 0.0; Snd.play("hover", -10.0)

@@ -17,6 +17,11 @@ static func box(c: Color, r := 16, b := 0, bc := Color.WHITE, pad := 12) -> Styl
 	s.set_content_margin_all(pad)
 	s.anti_aliasing_size = 1.2
 	return s
+static func pin(c: Control, side: String, m := Vector2(20, 14)) -> Control:   # держит элемент у края или в центре окна при любом его размере
+	var x := 0.5 if side in ["c", "t", "b"] else 1.0 if side.contains("r") else 0.0; var y := 0.5 if side in ["c", "l", "r"] else 1.0 if side.contains("b") else 0.0
+	c.anchor_left = x; c.anchor_right = x; c.anchor_top = y; c.anchor_bottom = y
+	c.grow_horizontal = [Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN][int(x * 2)]; c.grow_vertical = [Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN][int(y * 2)]
+	var o := Vector2(m.x * (1.0 - 2.0 * x), m.y * (1.0 - 2.0 * y)); c.offset_left = o.x; c.offset_right = o.x; c.offset_top = o.y; c.offset_bottom = o.y; return c
 static func label(t: String, size := 20, c := Color.WHITE, w := 600) -> Label:
 	var l := Label.new()
 	l.text = t

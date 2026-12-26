@@ -17,7 +17,7 @@ var _in_room := false
 var _opts: SettingsUI
 var _fps: Label
 func _ready() -> void:
-	Gfx.start(); _fps = UI.label("", 16, Color("8dffb0")); _fps.position = Vector2(1190, 694); var fl := CanvasLayer.new(); fl.layer = 20; add_child(fl); fl.add_child(_fps)
+	Gfx.start(); _fps = UI.label("", 16, Color("8dffb0")); UI.pin(_fps, "br", Vector2(12, 6)); var fl := CanvasLayer.new(); fl.layer = 20; add_child(fl); fl.add_child(_fps)
 	RenderingServer.set_default_clear_color(Color("04040c"))
 	_layer.layer = 10
 	add_child(_layer)
@@ -73,7 +73,7 @@ func menu() -> void:
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_layer.add_child(ui)
 	var v := VBoxContainer.new()
-	v.position = Vector2(70, 34)
+	UI.pin(v, "l", Vector2(70, 0))
 	v.custom_minimum_size.x = 400
 	v.add_theme_constant_override("separation", 7)
 	ui.add_child(v)
@@ -113,7 +113,7 @@ func _room() -> void:   # список игроков поменялся
 	_layer.add_child(ui)
 	var n := Net.players.size()
 	var v := VBoxContainer.new()
-	v.position = Vector2(50, 40)
+	UI.pin(v, "l", Vector2(50, 0))
 	v.custom_minimum_size.x = 330
 	v.add_theme_constant_override("separation", 10)
 	ui.add_child(v)
@@ -167,7 +167,7 @@ func _begin() -> void:
 	intro.done.connect(_hall)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_skip_l = UI.label("Пробел: пропустить", 16, Color(1, 1, 1, 0.6), 500)
-	_skip_l.position = Vector2(1060, 20)
+	UI.pin(_skip_l, "tr", Vector2(24, 18))
 	_layer.add_child(_skip_l)
 func _hall() -> void:
 	if intro:
@@ -187,12 +187,11 @@ func _menu_in() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_pause.add_child(bg)
 	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_CENTER)
-	v.position = Vector2(480, 230)
+	UI.pin(v, "c")
 	v.custom_minimum_size.x = 320
 	v.add_theme_constant_override("separation", 12)
 	_pause.add_child(v)
-	v.add_child(UI.label("Пауза", 40, UI.GOLD, 850))
+	var pt := UI.label("Пауза", 40, UI.GOLD, 850); pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(pt)
 	v.add_child(UI.button("Продолжить", _menu_in, Color("2c9a58")))
 	if Net.lobby: v.add_child(UI.button("Позвать друзей", Net.invite))
 	v.add_child(UI.button("Настройки", _settings, Color("3a4a80")))

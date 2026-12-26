@@ -8,8 +8,8 @@ var _bar: ProgressBar
 var _mark: Label
 signal closed
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT); var bg := ColorRect.new(); bg.color = Color(0.01, 0.0, 0.05, 0.72); bg.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(bg)
-	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.09, 0.06, 0.2, 0.97), 22, 3, Color("6a4fd0"), 24)); p.position = Vector2(250, 60); p.size = Vector2(780, 600); p.custom_minimum_size = p.size; add_child(p)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); var bg := ColorRect.new(); bg.color = Color(0.01, 0.0, 0.05, 0.72); bg.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(bg)
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.09, 0.06, 0.2, 0.97), 22, 3, Color("6a4fd0"), 24)); p.custom_minimum_size = Vector2(780, 600); UI.pin(p, "c"); add_child(p)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); p.add_child(v); var top := HBoxContainer.new(); v.add_child(top); var t := UI.label("Настройки", 32, UI.GOLD, 850); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(t); top.add_child(UI.button("Готово", close, Color("2c9a58"), 19))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); v.add_child(h)
 	for i in 4: var b := UI.button(["Звук", "Графика", "Микрофон", "Управление"][i], _show.bind(i), Color("3a3070"), 19); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(b); _tabs.append(b)
