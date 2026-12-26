@@ -10,8 +10,11 @@ func _init() -> void:
 			var im := Image.load_from_file("res://art_src/tex/" + jobs[i]); var n := jobs[i].get_basename(); var nor := n.ends_with("_n"); im.generate_mipmaps(nor)
 			im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if nor else Image.COMPRESS_SOURCE_GENERIC if n.ends_with("_m") else Image.COMPRESS_SOURCE_SRGB); done[i] = im, jobs.size()))
 		for i in jobs.size(): ResourceSaver.save(ImageTexture.create_from_image(done[i]), "res://art/tex/%s.res" % jobs[i].get_basename())
-	if "lm" in a:
-		for m in ["warm", "dark"]: var im := Image.load_from_file("res://art_src/lm_%s.exr" % m); im.clear_mipmaps(); im.convert(Image.FORMAT_RGBE9995); ResourceSaver.save(ImageTexture.create_from_image(im), "res://art/lm_%s.res" % m, ResourceSaver.FLAG_COMPRESS)
+	for q in a:
+		if q != "lm" and not q.begins_with("lm_"): continue
+		for md: String in ["warm", "dark"]:
+			var m := md if q == "lm" else q.substr(3) + "_" + md
+			var im := Image.load_from_file("res://art_src/lm_%s.exr" % m); im.clear_mipmaps(); im.convert(Image.FORMAT_RGBE9995); ResourceSaver.save(ImageTexture.create_from_image(im), "res://art/lm_%s.res" % m, ResourceSaver.FLAG_COMPRESS)
 	for n in a:
 		var f := FileAccess.open("res://art_src/%s.bin" % n, FileAccess.READ)
 		if f == null: continue

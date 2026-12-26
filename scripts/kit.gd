@@ -2,8 +2,8 @@ class_name Kit
 # материалы дома по имени части модели
 static var _m := {}
 static var _defs: Dictionary
-static func mat(n: String, mapped := false, baked := true) -> Material:
-	var key := "%s%d%d" % [n, int(mapped), int(baked)]
+static func mat(n: String, mapped := false, baked := true, lm := "") -> Material:   # lm: чья карта света, пусто = холл
+	var key := "%s%d%d%s" % [n, int(mapped), int(baked), lm]
 	if key in _m: return _m[key]
 	if _defs.is_empty(): _defs = JSON.parse_string(FileAccess.get_file_as_string("res://art/mats.json"))
 	var d: Dictionary = _defs[n]; var m := ShaderMaterial.new(); var kind: String = d.get("kind", "")
@@ -23,9 +23,10 @@ static func mat(n: String, mapped := false, baked := true) -> Material:
 		m.set_shader_parameter("bump", d.get("bump", 1.0))
 		m.set_shader_parameter("mapped", mapped)
 		m.set_shader_parameter("baked", baked)
-		if mapped: m.set_shader_parameter("lm_warm", load("res://art/lm_warm.res")); m.set_shader_parameter("lm_dark", load("res://art/lm_dark.res"))
+		m.set_shader_parameter("over", lm != "")
+		if mapped: var q := lm + "_" if lm != "" else ""; m.set_shader_parameter("lm_warm", load("res://art/lm_%swarm.res" % q)); m.set_shader_parameter("lm_dark", load("res://art/lm_%sdark.res" % q))
 	_m[key] = m; return m
-static func model(n: String, mapped := false, baked := true) -> MeshInstance3D:
+static func model(n: String, mapped := false, baked := true, lm := "") -> MeshInstance3D:
 	var o := MeshInstance3D.new(); o.mesh = load("res://art/%s.res" % n); o.name = n
-	for i in o.mesh.get_surface_count(): o.set_surface_override_material(i, mat(o.mesh.surface_get_name(i).get_slice("|", 1), mapped, baked))
+	for i in o.mesh.get_surface_count(): o.set_surface_override_material(i, mat(o.mesh.surface_get_name(i).get_slice("|", 1), mapped, baked, lm))
 	return o
