@@ -31,10 +31,22 @@ func _ready() -> void:
 func shot(n: String) -> void:
 	if arg("shots") != "": get_viewport().get_texture().get_image().save_png("%s/%s%s.png" % [arg("shots"), arg("tag"), n])
 var _ns := 0.0
+var _rt := 0.0
+var _rs := 0.0
+func _racing(p: PlayHall, d: float) -> void:   # гонка: выбрать, поехать, снимать, писать итоги
+	var r := p.race; if not r.here() or r.place == null: return
+	_rt += d; r._bot = not has("still"); _rs += d
+	if r.phase == "garage" and _rt > float(arg("gar", "3")):
+		_rt = -1e3
+		if has("host"): var o := arg("ropt", "0,0,1,8").split(","); r.opt = {"cup": int(o[0]), "map": int(o[1]), "class": int(o[2]), "all": int(o[3])}; r.begin()
+	if arg("shots") != "" and _rs > float(arg("every", "2")): _rs = 0.0; _k += 1; get_viewport().get_texture().get_image().save_jpg("%s/%s%03d_%s.jpg" % [arg("shots"), arg("tag"), _k, r.phase], 0.85)
+	if r.phase == "run" and arg("give") != "" and r.my and r.my.slots.is_empty() and Engine.get_process_frames() % 90 == 0: var g := arg("give").split(","); var it := g[(_k + Engine.get_process_frames() / 90) % g.size()]; r.my.slots = [[it, RaceItems.DB[it][2]]]; r.my.rollt = 0.0
+	if r.phase != log_in.get("ph", ""): log_in.ph = r.phase; print("RACE ", arg("name"), " ", snappedf(t, 0.1), " ", r.phase, " ", r.pub.get("map", ""), " карт ", r.karts.size(), " узлов ", get_tree().get_node_count(), " ", (r.pub.res.map(func(q: Array) -> String: return "%s %.1f +%d" % [q[1], q[3], q[4]]) if r.phase == "end" else ""))
 var _k := 0
 func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
+	if p: _racing(p, d)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
 		for k in 3: await get_tree().create_timer(1.1).timeout; shot("i_%s_%d" % [last, k])

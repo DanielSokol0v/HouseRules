@@ -11,6 +11,19 @@ var mine := false
 var auto := false            # едет сам
 var track: Track
 var race: Node
+var slots: Array = []        # до двух предметов: [вид, штук]
+var rollt := 0.0             # крутится барабан
+var trail := ""             # что держит позади
+var rank := 1
+var time := 0.0
+var brain: Brain
+var up := Vector3.UP
+var _slot_net := ""
+var _orb := 0.0
+var _held: Node3D
+var _held_id := ""
+var _eng: AudioStreamPlayer3D
+var _skid: AudioStreamPlayer3D
 # управление
 var gas := 0.0
 var steer := 0.0
@@ -169,11 +182,33 @@ func _towed(d: float) -> void:   # «Рука дома» тащит вперёд
 	var o := track.spot(0, at.s + sp * d); var x := lerpf(at.x, 0.0, 1.0 - exp(-2.0 * d)); var to := o.p + o.r * x + o.u * 0.15; vel = o.t * sp; speed = sp; position = to; yaw = lerp_angle(yaw, atan2(-o.t.x, -o.t.z), 1.0 - exp(-10.0 * d)); at = o; at.x = x; grounded = true; glide = false; _progress(d)
 	if not o.ground: pull = maxf(pull, 0.1)
 	if pull <= 0.05: vel = o.t * s_top * turbo; give(0.4)
-func pack() -> Array: return [float(key), position.x, position.y, position.z, vel.x, vel.y, vel.z, yaw, prog, float((1 if grounded else 0) | (2 if glide else 0) | (4 if boost > 0.0 else 0) | (8 if stun > 0.0 else 0) | (16 if star > 0.0 else 0) | (32 if small > 0.0 else 0) | (64 if ghost > 0.0 else 0) | (128 if pull > 0.0 else 0) | (256 if trick > 0.0 else 0) | (512 if lost > 0.0 else 0) | (1024 if done else 0) | level * 2048 | (drift + 1) * 8192 | wisps * 32768), steer]
+func pack() -> Array: return [float(key), position.x, position.y, position.z, vel.x, vel.y, vel.z, yaw, prog, float((1 if grounded else 0) | (2 if glide else 0) | (4 if boost > 0.0 else 0) | (8 if stun > 0.0 else 0) | (16 if star > 0.0 else 0) | (32 if small > 0.0 else 0) | (64 if ghost > 0.0 else 0) | (128 if pull > 0.0 else 0) | (256 if trick > 0.0 else 0) | (512 if lost > 0.0 else 0) | (1024 if done else 0) | level * 2048 | (drift + 1) * 8192 | wisps * 32768), steer, float(RaceItems.DB.keys().find(shown()) + 1 + (16 if trail != "" else 0) + 32 * (trick_no + 4 * (slots[0][1] if orbit() else 0)))]
 func unpack(a: PackedFloat32Array, o: int) -> void:
 	_net = Vector3(a[o + 1], a[o + 2], a[o + 3]); _nvel = Vector3(a[o + 4], a[o + 5], a[o + 6]); _nyaw = a[o + 7]; prog = a[o + 8]; var f := int(a[o + 9]); grounded = f & 1; glide = f & 2; boost = 0.2 if f & 4 else 0.0; stun = maxf(stun, 0.2) if f & 8 else 0.0; star = 0.3 if f & 16 else 0.0; small = 0.3 if f & 32 else 0.0; ghost = 0.3 if f & 64 else 0.0; pull = 0.3 if f & 128 else 0.0
 	if f & 256 and trick <= 0.0: trick = 0.7
-	lost = 0.3 if f & 512 else 0.0; done = done or f & 1024; level = (f >> 11) & 3; drift = ((f >> 13) & 3) - 1; wisps = f >> 15; steer = a[o + 10]; _age = 0.0
+	lost = 0.3 if f & 512 else 0.0; done = done or f & 1024; level = (f >> 11) & 3; drift = ((f >> 13) & 3) - 1; wisps = f >> 15; steer = a[o + 10]; var q := int(a[o + 11]); _slot_net = "" if q % 16 == 0 else RaceItems.DB.keys()[mini(q % 16 - 1, 14)]; trail = _slot_net if q & 16 else ""; trick_no = (q >> 5) & 3; _orbn = q >> 7; _age = 0.0
 func follow(d: float) -> void:
 	_age += d; trick = maxf(0.0, trick - d); var go := _nvel * d if _age < 0.6 else Vector3.ZERO; _net += go; position += go; var g := _net - position; position = _net if g.length() > 12.0 else position + g * (1.0 - exp(-10.0 * d))
 	yaw = lerp_angle(yaw, _nyaw, 1.0 - exp(-12.0 * d)); vel = _nvel; speed = vel.dot(fwd()); at = track.find(position, at.w, at.s, at, 14.0); at = track.fork(at, position)
+var _orbn := 0
+const PACK := 12
+func shown() -> String: return trail if trail != "" else slots[0][0] if orbit() else ""   # что видно соседям
+func orbit() -> bool: return (slots.size() > 0 and slots[0][0] == "skull3") if mine else (_slot_net == "skull3" and trail == "")
+func show_look(d: float) -> void:   # положение машины на экране
+	if look == null: return
+	var nu := at.u if grounded and lost <= 0.0 else Vector3.UP; up = up.slerp(nu, 1.0 - exp(-(16.0 if grounded else 3.0) * d)).normalized(); var f := fwd(); f = (f - up * f.dot(up)).normalized()
+	if not grounded and lost <= 0.0 and stun <= 0.0: f = (f + Vector3.UP * clampf(vel.y * 0.022, -0.35, 0.25)).normalized()
+	var r := f.cross(up).normalized(); look.basis = Basis(r, r.cross(f), -f); look.position = position; look.size = lerpf(look.size, 0.5 if small > 0.0 else 1.0, 1.0 - exp(-8.0 * d))
+	look.drive(d, speed, steer if stun <= 0.0 else 0.0, drift if grounded else 0, {"vel": vel, "air": not grounded, "off": _off and grounded, "glide": glide, "boost": boost > 0.0 or pull > 0.0, "trick": trick, "no": trick_no, "stun": stun}); look.tint(level); look.skin(1 if star > 0.0 else 2 if ghost > 0.0 else 0); look.visible = not (ghost > 0.0 and not mine and true) or fmod(ghost, 0.5) > 0.42
+	_wear(d); _sound()
+func _wear(d: float) -> void:   # предмет позади и черепа вокруг
+	var id := shown() if mine else _slot_net; var n: int = (slots[0][1] if slots.size() else 0) if mine else _orbn; var w := "%s%d" % [id, n if id == "skull3" else 0]
+	if w != _held_id:
+		_held_id = w; if _held: _held.queue_free(); _held = null
+		if id == "skull3":
+			_held = Node3D.new(); look.add_child(_held); for i in n: var m := Kit.model("it_skull", false, false); m.scale = Vector3.ONE * 1.1; m.position = Vector3(sin(i * TAU / 3), 0.25, cos(i * TAU / 3)) * 1.75; _held.add_child(m)
+		elif id != "": _held = Kit.model(RaceItems.DB[id][1], false, false); look.add_child(_held); _held.position = Vector3(0, 0.05, 1.75)
+	_orb += d * 4.0; if _held and id == "skull3": _held.rotation.y = _orb
+func _sound() -> void:
+	if _eng == null: _eng = Snd.at("r_engine", look, -9.0 if mine and not auto else -8.0, 1.0, true); _eng.bus = "Fx"; _eng.max_distance = 45.0; _skid = Snd.at("r_skid", look, -60.0, 1.0, true); _skid.bus = "Fx"; _skid.max_distance = 35.0
+	_eng.pitch_scale = clampf(0.55 + absf(speed) / 23.0 * 0.95 + (0.25 if boost > 0.0 else 0.0) + (0.10 if not grounded else 0.0), 0.4, 2.2) * (0.92 + 0.04 * (Animal.KINDS.find(kind) % 5)); _skid.volume_db = move_toward(_skid.volume_db, -9.0 if drift and grounded else -60.0, 4.0); _skid.pitch_scale = 0.9 + 0.12 * level

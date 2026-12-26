@@ -1,8 +1,8 @@
 class_name KartLook extends Node3D
 # вид машины: кузов, колёса, крыло, зверь за рулём, искры и огонь
-const SEAT := {"coffin": Vector3(0, 0.46, 0.10), "tub": Vector3(0, 0.54, 0.10), "chair": Vector3(0, 0.50, 0.08)}
-const RIM := {"coffin": Vector3(0, 0.80, -0.30), "tub": Vector3(0, 0.88, -0.32), "chair": Vector3(0, 0.84, -0.34)}
-const R := {"cart": 0.29, "pump": 0.26, "spool": 0.25}
+const SEAT := {"coffin": Vector3(0, 0.46, 0.10), "tub": Vector3(0, 0.54, 0.10), "chair": Vector3(0, 0.50, 0.08), "bus": Vector3(0, 0.47, 0.10), "van": Vector3(0, 0.47, 0.10), "hunt": Vector3(0, 0.47, 0.10), "ship": Vector3(0, 0.47, 0.10), "clown": Vector3(0, 0.47, 0.10)}
+const RIM := {"coffin": Vector3(0, 0.80, -0.30), "tub": Vector3(0, 0.88, -0.32), "chair": Vector3(0, 0.84, -0.34), "bus": Vector3(0, 0.86, -0.32), "van": Vector3(0, 0.88, -0.33), "hunt": Vector3(0, 0.86, -0.34), "ship": Vector3(0, 0.86, -0.32), "clown": Vector3(0, 0.88, -0.34)}
+const R := {"cart": 0.29, "pump": 0.26, "spool": 0.25, "tire": 0.28, "helm": 0.29, "ball": 0.27}
 const SPARKS := [Color(0.35, 1.0, 0.6), Color(1.0, 0.75, 0.2), Color(0.85, 0.35, 1.0)]
 static var _soul: ShaderMaterial
 var parts := [0, 0, 0]
@@ -28,7 +28,7 @@ func _ready() -> void:
 func _seat() -> void: rider.position = SEAT[Parts.BODY[parts[0]][0]]; rider.scale = Vector3.ONE * 0.92
 func dress(p: Array) -> void:
 	parts = p; for c in car.get_children(): if c != rider: c.queue_free()
-	wheels.clear(); _pivots.clear(); sparks.clear(); flames.clear(); var b: String = Parts.BODY[p[0]][0]; var wn: String = Parts.WHEEL[p[1]][0]; car.add_child(Kit.model("kb_" + b, false, false)); rim = Node3D.new(); rim.position = RIM[b]; rim.rotation.x = -0.55; var rm := Kit.model("kb_rim", false, false); rm.rotation.x = 0.0; rim.add_child(rm); car.add_child(rim)
+	wheels.clear(); _pivots.clear(); sparks.clear(); flames.clear(); var b: String = Parts.BODY[p[0]][0]; var wn: String = Parts.WHEEL[p[1]][0]; car.add_child(Kit.model("kb_" + b, false, false)); rim = Node3D.new(); rim.position = RIM[b]; rim.rotation.x = -0.55; var rm := Kit.model("kb_helm" if b == "ship" else "kb_rim", false, false); rm.rotation.x = 0.0; rim.add_child(rm); car.add_child(rim)
 	for z in [-0.55, 0.55]:
 		for x in [-1, 1]:
 			var pv := Node3D.new(); pv.position = Vector3(x * 0.58, R[wn], z); car.add_child(pv); var sp := Node3D.new(); pv.add_child(sp); var m := Kit.model("kw_" + wn, false, false); m.rotation.y = 0.0 if x > 0 else PI; sp.add_child(m); wheels.append(sp); if z < 0: _pivots.append(pv)

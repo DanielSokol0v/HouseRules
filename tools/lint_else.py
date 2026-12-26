@@ -1,7 +1,7 @@
 """Ищет опасное место GDScript: однострочный if с вложенным if, а следом elif/else. Такой else прилипает к внутреннему if."""
 import re, glob, sys
 bad = 0
-for f in glob.glob('scripts/*.gd') + glob.glob('tests/*.gd'):
+for f in glob.glob('scripts/**/*.gd', recursive=True) + glob.glob('tests/*.gd'):
     L = open(f, encoding='utf8').read().split('\n')
     for i in range(1, len(L)):
         a, b = L[i - 1], L[i]; ind = lambda s: len(s) - len(s.lstrip('\t'))
