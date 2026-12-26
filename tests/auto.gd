@@ -9,9 +9,9 @@ var asked := false
 var log_in := {}
 func arg(k: String, d := "") -> String:
 	for x in a:
-		if x.begins_with("--" + k + "="): return x.get_slice("=", 1)
+		if x.begins_with("--" + k + "="): return x.substr(k.length() + 3)
 	return d
-func has(k: String) -> bool: return "--" + k in a
+func has(k: String) -> bool: return "--" + k in a or arg(k) != ""
 func _ready() -> void:
 	a = OS.get_cmdline_user_args(); Net.my_name = arg("name", "Бот"); Net.solo = has("solo")
 	Voice.heard.connect(func(id: int, lv: float, m: int) -> void:
@@ -40,11 +40,12 @@ func _process(d: float) -> void:
 		for k in 3: await get_tree().create_timer(1.1).timeout; shot("i_%s_%d" % [last, k])
 	if i and fmod(t, 3.0) < d: print("INTRO ", snappedf(t, 0.1), " ", i.part, " ", i.skip, " ", get_parent()._skips)
 	if p == null or p.me() == null: return
-	th += d; fps.append(d); var m := p.me(); m.bot = not _live
-	if p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
+	th += d; fps.append(d); var m := p.me(); m.bot = not _live or has("film")
+	if _live: pass
+	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
-	m.first = has("first") or p.place != null; m.lit = has("torch")
+	m.first = has("first") or p.place != null; m.lit = m.lit if _live else has("torch")
 	if has("voice"):
 		var x := PackedVector2Array(); x.resize(int(48000 * d)); var man := int(th / 2.0) % 3; var am: float = [0.012, 0.10, 0.55][man]; var on := fmod(th, 2.0) < 1.5
 		for q in x.size(): var v := ((randf() * 2.0 - 1.0) * am if man == 0 else sin((th + q / 48000.0) * 1300.0) * am * (0.7 + 0.3 * sin(th * 20.0))) if on else randf() * 0.001; x[q] = Vector2(v, v)
@@ -64,12 +65,16 @@ var _round := 0
 var _tour := -1
 func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подмену» честными просьбами к хозяину
 	var c := p.decoy; var me := p.me(); var id := Net.me()
+	if has("film") and has("host"):
+		if not _live and not p.busy: _live = true; var f := Node.new(); f.set_script(load("res://tests/film.gd")); f.p = p; f.dir = arg("film"); add_child(f); f.run()
+		return
 	if p.place.id == "cellar": _cel += d; me.lit = true; if has("host") and _cel > 5.0 and p.vote.is_empty() and not p.busy: _cel = -30.0; p.ask("decoy")
 	if p.place.id != "theatre": return
 	if has("gpu"): _gpu(p)
 	if c.phase != _last_ph: _last_ph = c.phase; print("DEC ", arg("tag"), arg("name"), " t=", snappedf(t, 0.1), " ", c.phase, " живых ", c.pub.get("alive", []).size(), " сделано ", c.pub.get("done"), "/", c.pub.get("total"), " я подменыш ", c.evil, " ", c.pub.get("result", {}).get("why", ""), c.pub.get("verdict", {}) if c.phase == "verdict" else ""); _dt = 0.0
 	_dt += d; var sb: String = c.pub.get("sab", "")
 	if sb != _last_sab: print("DEC ", arg("name"), " t=", snappedf(t, 0.1), " саботаж ", sb if sb else "снят"); _last_sab = sb
+	if has("film"): return
 	if has("keys") and has("host") and c.phase == "play" and not _live: _keys(p, c); return
 	if _live: return
 	if has("tour") and c.phase == "play": _show(p, c); return
