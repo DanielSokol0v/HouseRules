@@ -9,6 +9,7 @@ static func mat(n: String, mapped := false, baked := true, lm := "") -> Material
 	var d: Dictionary = _defs[n]; var m := ShaderMaterial.new(); var kind: String = d.get("kind", "")
 	if kind == "flame": m.shader = load("res://shaders/flame.gdshader"); m.set_shader_parameter("gain", d.emit)
 	elif kind == "glow": var g := StandardMaterial3D.new(); g.albedo_color = Color.BLACK; g.emission_enabled = true; g.emission = Color(d.color); g.emission_energy_multiplier = d.emit; g.disable_fog = true; g.disable_receive_shadows = true; _m[key] = g; return g
+	elif kind == "jelly": var j := StandardMaterial3D.new(); j.albedo_color = Color(d.color); j.roughness = 0.22; j.metallic_specular = 0.7; j.rim_enabled = true; j.rim = 0.7; j.rim_tint = 0.4; j.emission_enabled = true; j.emission = Color(d.color); j.emission_energy_multiplier = d.emit; _m[key] = j; return j   # глянцевое и чуть светится
 	elif kind == "phantom": return kart_mat(n)
 	elif kind == "glass": m.shader = load("res://shaders/glass.gdshader")
 	elif kind == "lamp": m.shader = load("res://shaders/lamp.gdshader")

@@ -4,7 +4,7 @@ import numpy as np, bpy; from kit import Kit, write, bake; ONLY = sys.argv[sys.a
 HERE = os.path.dirname(os.path.abspath(__file__)); bpy.ops.wm.read_factory_settings(use_empty=True); SC = {k: v['scale'] for k, v in json.load(open(HERE + '/mats.json', encoding='utf8')).items()}; pi = np.pi; sin, cos = np.sin, np.cos; g = np.random.default_rng(4)
 def one(n, f):
     if ONLY and not n.startswith(tuple(ONLY)): return
-    K = Kit(SC); f(K); obs = [K.mesh(k) for k in K.g]; [bake(o) for o in obs]; write(f'{OUT}/{n}.bin', obs, False, ('warm', 'dark')); [bpy.data.objects.remove(o) for o in obs]
+    K = Kit(SC); K.fine = 1.8 if n.startswith('it_') else 1.; f(K); obs = [K.mesh(k) for k in K.g]; [bake(o) for o in obs]; write(f'{OUT}/{n}.bin', obs, False, ('warm', 'dark')); [bpy.data.objects.remove(o) for o in obs]
 def ring(c, r, ax='z', n=21, sy=1.): return [(c[0] + r * cos(a), c[1] + r * sy * sin(a), c[2]) if ax == 'z' else (c[0] + r * cos(a), c[1], c[2] + r * sy * sin(a)) if ax == 'y' else (c[0], c[1] + r * cos(a), c[2] + r * sy * sin(a)) for a in np.linspace(0, 2 * pi, n)]
 def shell(K, m, outs, ins=None, lip=None, smooth=False):   # корпус из колец точек снизу вверх; ins: внутренние кольца сверху вниз
     R = outs + (ins or []); n = len(R[0]); V = [p for r in R for p in r]; F = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(len(R) - 1) for j in range(n)] + [list(range(n)), list(range((len(R) - 1) * n, len(R) * n))]; K.put('k', m, V, F, smooth)
@@ -293,14 +293,18 @@ def box_(K):
     for yw, pt in ((0, 0), (pi / 2, 0), (pi, 0), (-pi / 2, 0), (0, pi / 2), (0, -pi / 2)): K.at((0, 0, 0), yw, pt).tube('k', 'gwhite', [(-.13, .12, b + .02), (-.09, .22, b + .02), (.05, .24, b + .02), (.13, .14, b + .02), (.09, .02, b + .02), (0, -.03, b + .02), (0, -.12, b + .02)], .035, 7).ball('k', 'gwhite', (0, -.23, b + .02), .045, 8)
     K.at()
 one('it_box', box_)
-def slime(K): K.ball('k', 'ggreen', (0, .02, 0), (.52, .10, .48), 18); [K.ball('k', 'ggreen', (x, .03, z), (r, r * .5, r), 10) for x, z, r in ((.45, .20, .17), (-.42, .28, .15), (-.35, -.36, .16), (.30, -.42, .13))]; [K.ball('k', 'ivory', (s * .13, .15, -.12), .085, 10).ball('k', 'black', (s * .13, .17, -.19), .038, 8) for s in (-1, 1)]
+def slime(K):   # лужа с горбом, краями-каплями, пузырями и ртом
+    n = 48; R = [1 + .10 * sin(5 * a) + .07 * sin(3 * a + 1.3) + .05 * sin(8 * a + .4) for a in np.arange(n) / n * 2 * pi]; prof = [(.02, .27), (.14, .262), (.24, .22), (.31, .14), (.38, .085), (.46, .07), (.51, .05), (.53, .02), (.51, 0)]
+    V = [(r * (1 + (R[j] - 1) * min(1, r / .42)) * cos(j / n * 2 * pi), y, r * (1 + (R[j] - 1) * min(1, r / .42)) * sin(j / n * 2 * pi) * .94) for r, y in prof for j in range(n)]; m = len(prof); K.put('k', 'jgreen', V, [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(m - 1) for j in range(n)] + [list(range(n)), list(range((m - 1) * n, m * n))], True)
+    [K.ball('k', 'jgreen', (x, y, z), r, 10) for x, y, z, r in ((.36, .08, -.10, .055), (-.34, .08, .14, .045), (.20, .16, .22, .05), (-.28, .10, -.24, .035))]; [K.ball('k', 'jgreen', (s * .13, .26, -.06), .11, 12).ball('k', 'ivory', (s * .13, .29, -.105), .083, 12).ball('k', 'black', (s * .125, .295, -.170), .036, 9) for s in (-1, 1)]
+    K.tube('k', 'black', [(-.10, .155, -.285), (0, .125, -.310), (.10, .155, -.285)], .013, 6)
 one('it_slime', slime)
 def moon(K):   # полумесяц: толстый в середине, острый на концах
-    A = np.linspace(-2.05, 2.05, 23); V = []
+    A = np.linspace(-2.05, 2.05, 45); V = []
     for a in A:
         w = .19 * cos(a / 2.05 * pi / 2) ** .8 + .004; c = np.array((.05 - .30 * cos(a), .45 + .36 * sin(a))); n = np.array((-cos(a), sin(a) * .9))
-        for q in np.arange(8) / 8 * 2 * pi: p = c + n * w * cos(q); V.append((p[0], p[1], w * .8 * sin(q)))
-    K.put('k', 'gmoon', V, [[i * 8 + j, i * 8 + (j + 1) % 8, (i + 1) * 8 + (j + 1) % 8, (i + 1) * 8 + j] for i in range(22) for j in range(8)], True)
+        for q in np.arange(16) / 16 * 2 * pi: p = c + n * w * cos(q); V.append((p[0], p[1], w * .8 * sin(q)))
+    K.put('k', 'jmoon', V, [[i * 16 + j, i * 16 + (j + 1) % 16, (i + 1) * 16 + (j + 1) % 16, (i + 1) * 16 + j] for i in range(44) for j in range(16)], True)
 one('it_moon', moon)
 def clock(K):
     K.at((0, .42, 0)).slab('k', 'wood', [(.42 * cos(a), .42 * sin(a)) for a in np.arange(24) / 24 * 2 * pi], .10, -.08, .03).slab('k', 'ivory', [(.34 * cos(a), .34 * sin(a)) for a in np.arange(24) / 24 * 2 * pi], -.07, -.10).tube('k', 'gold', ring((0, 0, -.10), .36, 'z', 25), .03, 7); [K.box('k', 'black', (.28 * sin(a), .28 * cos(a), -.105), (.03, .03, .02), .005) for a in np.arange(12) / 12 * 2 * pi]; K.box('k', 'black', (0, .11, -.115), (.035, .24, .012), .004).box('k', 'gred', (.0, .07, -.125), (.05, .16, .012), .004).ball('k', 'gold', (0, 0, -.12), .035, 8); [K.ball('k', 'gold', (s * .22, .44, 0), .12, 12) for s in (-1, 1)]; K.at()
@@ -310,11 +314,15 @@ def web(K):
     K.ball('k', 'black', (.10, .34, -.05), (.09, .08, .07), 10).ball('k', 'black', (.10, .25, -.06), .05, 9); [K.ball('k', 'gred', (.10 + s * .02, .245, -.108), .012, 5) for s in (-1, 1)]; [K.tube('k', 'black', [(.10, .32, -.05), (.10 + s * .13, .38 - q * .06, -.10), (.10 + s * .20, .28 - q * .07, -.03)], .010, 4) for s in (-1, 1) for q in range(4)]
 one('it_web', web)
 def ghost(K):   # призрак-плащ
-    n = 20; prof = [(.02, .92), (.16, .88), (.25, .74), (.27, .56), (.28, .36), (.34, .14), (.38, .02)]; V = [(r * (1 + (.10 * sin(j * 2 * pi / n * 6) if i > 4 else 0)) * cos(j / n * 2 * pi), y + (.05 * sin(j * 2 * pi / n * 6) if i == 6 else 0), r * sin(j / n * 2 * pi)) for i, (r, y) in enumerate(prof) for j in range(n)]; K.put('k', 'sheet', V, [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(6) for j in range(n)] + [list(range(n)), list(range(6 * n, 7 * n))], True); [K.ball('k', 'black', (s * .09, .66, -.235), (.045, .065, .03), 9) for s in (-1, 1)]; K.ball('k', 'black', (0, .52, -.265), (.05, .06, .02), 9)
+    n = 48; prof = [(.02, .92), (.16, .88), (.25, .74), (.27, .56), (.28, .36), (.34, .14), (.38, .02)]; V = [(r * (1 + (.10 * sin(j * 2 * pi / n * 6) if i > 4 else 0)) * cos(j / n * 2 * pi), y + (.05 * sin(j * 2 * pi / n * 6) if i == 6 else 0), r * sin(j / n * 2 * pi)) for i, (r, y) in enumerate(prof) for j in range(n)]; K.put('k', 'sheet', V, [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(6) for j in range(n)] + [list(range(n)), list(range(6 * n, 7 * n))], True); [K.ball('k', 'black', (s * .09, .66, -.235), (.045, .065, .03), 9) for s in (-1, 1)]; K.ball('k', 'black', (0, .52, -.265), (.05, .06, .02), 9)
 one('it_ghost', ghost)
 def laugh(K):   # маска смеха
     K.ball('k', 'ivory', (0, .44, .04), (.34, .40, .20), 18).ball('k', 'gred', (0, .42, -.18), .075, 12); [K.ball('k', 'black', (s * .13, .54, -.115), (.06, .05, .05), 10).ball('k', 'cred', (s * .24, .36, -.09), (.055, .045, .05), 9).ball('k', ('cgreen', 'velvetp')[s > 0], (s * .34, .66, .06), .15, 12).ball('k', ('cgreen', 'velvetp')[s > 0], (s * .42, .48, .08), .12, 12) for s in (-1, 1)]
     K.slab('k', 'cred', [(.24 * cos(a), .32 + .15 * sin(a)) for a in np.linspace(pi, 2 * pi, 13)] , -.10, -.185, .01).slab('k', 'ivory', [(.18 * cos(a), .305 + .05 * sin(a)) for a in np.linspace(pi, 2 * pi, 9)], -.12, -.195)
 one('it_laugh', laugh)
-def wisp(K): K.ball('k', 'gblue', (0, 0, 0), (.13, .14, .13), 12).lathe('k', 'gblue', (0, .07, 0), [(.115, 0), (.07, .12), (.02, .24), (0, .27)], 10); [K.ball('k', 'black', (s * .045, .0, -.12), (.018, .030, .012), 6) for s in (-1, 1)]
+def wisp(K):   # огонёк: язычок загнут, по бокам язычки поменьше
+    n = 22; prof = [(.02, -.14), (.07, -.125), (.115, -.075), (.132, 0), (.122, .06), (.095, .12), (.062, .18), (.034, .235), (.014, .28), (.003, .305)]
+    def fl(c, k, bend): V = [(c[0] + k * (r * cos(j / n * 2 * pi) + bend * max(0, y) ** 2 * 1.6), c[1] + k * y, c[2] + k * r * sin(j / n * 2 * pi)) for r, y in prof for j in range(n)]; m = len(prof); K.put('k', 'jblue', V, [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(m - 1) for j in range(n)] + [list(range(n)), list(range((m - 1) * n, m * n))], True)
+    fl((0, 0, 0), 1., 1.); fl((-.10, .03, .02), .45, -1.2); fl((.10, .04, .02), .40, 1.6)
+    [K.ball('k', 'black', (s * .045, .0, -.12), (.018, .030, .012), 6) for s in (-1, 1)]
 one('it_wisp', wisp)

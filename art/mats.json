@@ -731,6 +731,30 @@
 "kind": "glow",
 "emit": 1.3
 },
+"jgreen": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "2fd070",
+"avg": "2fd070",
+"kind": "jelly",
+"emit": 0.22
+},
+"jblue": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "4a9cff",
+"avg": "4a9cff",
+"kind": "jelly",
+"emit": 0.55
+},
+"jmoon": {
+"tex": "enamel",
+"scale": 1.0,
+"color": "ffd880",
+"avg": "ffd880",
+"kind": "jelly",
+"emit": 0.4
+},
 "gmoon": {
 "tex": "enamel",
 "scale": 1.0,
