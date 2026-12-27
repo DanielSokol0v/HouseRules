@@ -13,12 +13,20 @@ func round_() -> void:
 	B = {}; for id: int in g.pub.get("bots", []): if id in g.pub.team: B[id] = _new()
 	plan = {}
 func _plan() -> void:
-	var sites: Array = g.map().info.site.keys(); var s: String = sites.pick_random(); var h: Dictionary = g.map().info.holds; plan = {"site": s, "go": randf_range(16.0, 34.0), "via": _v(h.a.pick_random()), "via2": _v(h.a.pick_random()), "split": randf() < 0.4, "t": 0.0, "stay": randf_range(0.4, 0.7)}
+	var sites: Array = g.map().info.site.keys(); var s: String = sites.pick_random(); var h: Dictionary = g.map().info.holds; plan = {"site": s, "go": randf_range(16.0, 34.0), "via": _by(h.a, s), "via2": _by(h.a, s), "split": randf() < 0.4, "t": 0.0, "stay": randf_range(0.4, 0.7)}
 	var l: Array = h.d.duplicate(); l.shuffle(); var by := {}; for k: String in sites: by[k] = l.filter(func(q: Array) -> bool: return _near(_v(q)) == k)
 	var i := 0
 	for id: int in B:
 		if g.side(id) == 1: var k: String = sites[i % sites.size()]; i += 1; var pool: Array = by[k] if by[k] else l; var q: Array = pool[(i / sites.size()) % pool.size()]; B[id].spot = _v(q); B[id].site = k; B[id].face = _outlook(_v(q))
 		else: B[id].via = plan.via2 if plan.split and i % 2 == 1 else plan.via; i += 1
+func _by(l: Array, s: String) -> Vector3:   # место сбора по дороге к точке, а не на другом конце города
+	var a: Vector3 = g.map().spot(0, 0)[0]; var o := []; var best := 1e9
+	for q: Array in l: var w := _len(_route(a, _v(q))) + _len(_route(_v(q), mid(s))); o.append([w, _v(q)]); best = minf(best, w)
+	return o.filter(func(q: Array) -> bool: return q[0] < best * 1.3 + 4.0).pick_random()[1]
+static func _len(w: PackedVector3Array) -> float:
+	var s := 0.0
+	for i in range(1, w.size()): s += w[i].distance_to(w[i - 1])
+	return s
 static func _v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 func mid(k: String) -> Vector3: var q: Array = g.map().info.site[k]; return Vector3((q[0] + q[2]) * 0.5, q[4], (q[1] + q[3]) * 0.5)
 func _near(p: Vector3) -> String: var l: Array = g.map().info.site.keys(); l.sort_custom(func(a: String, b: String) -> bool: return p.distance_to(mid(a)) < p.distance_to(mid(b))); return l[0]
@@ -160,6 +168,10 @@ func _go(id: int, p: Player, b: Dictionary, f: Dictionary, d: float) -> void:   
 			if g.pub.team.get(holder, 0) == 0 and holder > 0 and g.body(holder) and g.map().in_site(g.body(holder).position) not in ["", plan.site]: plan.site = g.map().in_site(g.body(holder).position); b.erase("spot2")
 	else:
 		to = b.spot; if p.position.distance_to(to) < 0.7: face = b.face
+		if b.lt > 2.0 and b.lost != Vector3.INF: var k := _near(b.lost); if b.lost.distance_to(mid(k)) < 13.0: plan.alarm = k
+		var al: String = plan.get("alarm", ""); if al != "" and al != b.get("site", al) and (id * 7 + b.n) % 3 != 0:   # на другой точке бой: большинство бежит туда
+			if not "help" in b: b.help = _post(mid(al))
+			to = b.help; if p.position.distance_to(to) < 0.9: face = _ring(b, p)
 		if bm.st == "ground" and p.position.distance_to(bm.p) < 14.0 and plan.t > 20.0: to = _post(bm.p) if not "gs" in b else b.gs; b.gs = to
 	if b.lt > 0.0 and b.lost != Vector3.INF:   # слышал или видел: смотрит туда, иногда идёт проверить
 		face = b.lost + Vector3(0, .6, 0); if side == 1 and bm.st != "planted" and b.lost.distance_to(p.position) > 9.0 and b.lt < 1.5 and (id + b.n) % 3 == 0: to = b.lost

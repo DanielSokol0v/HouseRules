@@ -130,7 +130,7 @@ func fire() -> void:
 	R.act("shot", float(w.gap) if float(w.gap) > 0.25 else 0.16); if is_instance_valid(R.eyes): (R.eyes as GunHands).bang(k)
 	idx += 1.0; shake = maxf(shake, {"shotgun": .5, "sniper": .55, "heavy": .22, "pistol": .2}.get(w.cat, .16))
 	if w.get("scope", 0) == 2 and zoom > 0: _re = true; zoom = 0
-	if q.mag <= 0 and q.res > 0: get_tree().create_timer(float(w.gap) + 0.15).timeout.connect(func() -> void: if act == "" and cur() == k: reload())
+	if q.mag <= 0 and q.res > 0: create_tween().tween_callback(func() -> void: if act == "" and cur() == k: reload()).set_delay(float(w.gap) + 0.15)
 func died(by: int) -> void: act = ""; zoom = 0; trig = false; _cook = false; _eye = by if by else 0; _look = 2.2; shake = 1.0
 var _look := 0.0             # сколько ещё смотреть на обидчика
 func _other(step: int) -> int:

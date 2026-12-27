@@ -13,7 +13,7 @@ func root() -> Node3D:
 	if not is_instance_valid(_root): _root = Node3D.new(); _root.name = "Fx"; g.play.add_child(_root)
 	return _root
 func clear() -> void: if is_instance_valid(_root): _root.queue_free(); _root = null
-func spot(p: Vector3, sec: float) -> Node3D: var n := Node3D.new(); root().add_child(n); n.position = p; get_tree().create_timer(sec).timeout.connect(func() -> void: if is_instance_valid(n): n.queue_free()); return n
+func spot(p: Vector3, sec: float) -> Node3D: var n := Node3D.new(); root().add_child(n); n.position = p; n.create_tween().tween_callback(n.queue_free).set_delay(sec); return n
 func round_() -> void:
 	for h in _holes: if is_instance_valid(h): h.queue_free()
 	for h in _casings: if is_instance_valid(h): h.queue_free()
@@ -38,7 +38,7 @@ func reload_(p: Player, k: String, sec: float) -> void:   # звуки пере�
 	if w.get("shells", false): _later(sec * 0.6, p, "t_shell", db, randf_range(0.95, 1.08)); return
 	_later(sec * 0.17, p, "t_magout", db, pit); _later(sec * 0.55, p, "t_magin", db, pit); _later(sec * 0.72, p, "t_bolt", db, pit)
 func _later(s: float, p: Player, n: String, db: float, pit: float) -> void:
-	var r := g.rig(p.id); get_tree().create_timer(s).timeout.connect(func() -> void: if is_instance_valid(p) and g.here() and r and g.rig(p.id) == r and r.move == "reload": Snd.at(n, p, db, pit))
+	var r := g.rig(p.id); p.create_tween().tween_callback(func() -> void: if g.here() and r and g.rig(p.id) == r and r.move == "reload": Snd.at(n, p, db, pit)).set_delay(s)
 func anim(id: int, m: String, sec: float) -> void:
 	var p := g.body(id); if p == null: return
 	match m:
@@ -94,7 +94,7 @@ func _casing(k: String, p: Player, r: GunRig, mine: bool) -> void:
 	m.mesh = _mats[kk]; m.material_override = _mats[kk + "m"]; b.add_child(m); var c := CollisionShape3D.new(); if not "css" in _mats: var s := SphereShape3D.new(); s.radius = 0.010; _mats.css = s
 	c.shape = _mats.css; b.add_child(c); root().add_child(b); b.global_position = gn.global_transform * Guns.v3(Guns.pts(k).eject); var bs := gn.global_basis.orthonormalized(); b.linear_velocity = p.velocity + bs * Vector3(randf_range(1.1, 1.8), randf_range(1.0, 1.6), randf_range(0.1, 0.6)); b.angular_velocity = Vector3(randf_range(-20, 20), randf_range(-20, 20), randf_range(-20, 20)); b.rotation = Vector3(randf() * 6, randf() * 6, 0)
 	_casings.append(b); if _casings.size() > 40: var o: Node3D = _casings.pop_front(); if is_instance_valid(o): o.queue_free()
-	get_tree().create_timer(randf_range(0.42, 0.6)).timeout.connect(func() -> void: if is_instance_valid(b): Snd.at("t_case", b, -20.0, randf_range(0.85, 1.25)); b.freeze = false)
+	b.create_tween().tween_callback(func() -> void: Snd.at("t_case", b, -20.0, randf_range(0.85, 1.25)); b.freeze = false).set_delay(randf_range(0.42, 0.6))
 const DUST := {"s": Color(0.82, 0.74, 0.62, 0.42), "w": Color(0.60, 0.42, 0.26, 0.40), "m": Color(0.5, 0.5, 0.55, 0.22), "d": Color(0.80, 0.66, 0.44, 0.5), "c": Color(0.8, 0.7, 0.6, 0.3), "r": Color(0.5, 0.5, 0.55, 0.2)}
 func _mark(p: Vector3, n: Vector3, mt: String, out: bool, i: int) -> void:   # дырка, пыль, искры
 	if not "hole" in _mats: var q := QuadMesh.new(); q.size = Vector2.ONE; _mats.hq = q; _mats.hole = Gfx.mat("t_hole")

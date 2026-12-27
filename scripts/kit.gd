@@ -59,6 +59,14 @@ static func kart_mat(n: String, wind := false) -> Material:
 	m.set_shader_parameter("coat", 1.0 if en and float(d.get("rough", 0.6)) < 0.45 and float(d.get("metal", 0.0)) < 0.5 and kind == "" else 0.35 if d.tex in ["wood", "woodlight"] and kind == "" else 0.0)
 	m.set_shader_parameter("emit", float(d.get("emit", 0.0)) if kind in ["glow", "flame"] else 1.6 if kind == "lamp" else 0.0); m.set_shader_parameter("soul", float(d.get("emit", 0.0)) if kind == "soul" else 0.0); m.set_shader_parameter("wind", float(wind)); m.set_shader_parameter("melon", 2.0 if n == "flesh" else float(n == "melon")); for q: String in _env: m.set_shader_parameter(q, _env[q])
 	_m[key] = m; return m
+static func tact_mat(n: String) -> Material:   # карты «ТАКТИКИ»: свет в вершинах
+	var key := n + "@t"; if key in _m: return _m[key]
+	if _defs.is_empty(): _defs = JSON.parse_string(FileAccess.get_file_as_string("res://art/mats.json"))
+	var d: Dictionary = _defs[n]; var m := ShaderMaterial.new(); m.shader = load("res://shaders/tact.gdshader"); _m[key] = m
+	for q: Array in [["tex", ""], ["nrm", "_n"], ["orm", "_m"]]: m.set_shader_parameter(q[0], load("res://art/tex/%s%s.res" % [d.tex, q[1]]))
+	for q: Array in [["tint", Color(d.get("color", "ffffff"))], ["rough", d.get("rough", 0.6)], ["metal", d.get("metal", 0.0)], ["bump", d.get("bump", 1.0)], ["age", d.get("age", 0.4)], ["emit", float(d.get("emit", 0.0)) if d.get("kind", "") != "" else 0.0], ["grime", Gfx.noise()]]: m.set_shader_parameter(q[0], q[1])
+	return m
+static func tact_air(a: Color, b: Color, dust: Color, dusty: float, wind: float) -> void: for k: String in _m: if k.ends_with("@t"): for q: Array in [["sky_a", a], ["sky_b", b], ["dust", dust], ["dusty", dusty], ["wind", wind]]: _m[k].set_shader_parameter(q[0], q[1])
 static func model(n: String, mapped := false, baked := true, lm := "") -> MeshInstance3D:
 	var o := MeshInstance3D.new(); o.mesh = load("res://art/%s.res" % n); o.name = n
 	for i in o.mesh.get_surface_count(): o.set_surface_override_material(i, mat(o.mesh.surface_get_name(i).get_slice("|", 1), mapped, baked, lm))
