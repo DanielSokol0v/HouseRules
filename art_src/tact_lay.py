@@ -118,6 +118,8 @@ class Lay:
                         q = (a + da, b + db, m)
                         if da and db and q in N and abs(N[q][1] - p[1]) > .12: continue   # на ступени только прямо
                         if q in N and m == l and not even(p, N[q], l): continue
+                        if q in N and l == 1 and m == 0 and p[1] - N[q][1] > .3 and not np.isnan(s.D[int((N[q][0] - s.b[0]) / G), int((N[q][2] - s.b[1]) / G)]): continue   # сквозь помост не проваливаемся
+                        if q in N and l == 0 and m == 1 and N[q][1] - p[1] > .3: continue   # сбоку на сходни не залезть
                         if q in N and -1.9 < N[q][1] - p[1] < .48 and clear(p, N[q]): L.append((id[a, b, l], id[q]))
         return list(N.values()), L
     def path(s, P, L, a, b):

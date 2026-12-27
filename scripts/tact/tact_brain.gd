@@ -89,7 +89,7 @@ func _live(id: int, p: Player, b: Dictionary, f: Dictionary, d: float) -> void:
 		b.scan = 0.12; var best := 0; var bl := 1e9
 		if b.blind <= 0.0: for o: int in g.pub.alive: if g.foes(id, o) and _spot(id, p, o, 0.25 if o != b.tgt else -0.2): var l := p.position.distance_to(g.body(o).position) * (0.7 if o == b.tgt else 1.0); if l < bl: bl = l; best = o
 		if best != b.tgt:
-			if best: b.see = 0.0; var k: float = ERR[lvl()]; b.err = Vector2(randf_range(-k, k), randf_range(-k * 0.5, k * 0.5)); b.burst = 0
+			if best: var calm: bool = g.side(id) == 1 and Vector2(p.velocity.x, p.velocity.z).length() < 0.6; b.see = 0.16 if calm else 0.0; var k: float = ERR[lvl()] * (0.55 if calm else 1.0); b.err = Vector2(randf_range(-k, k), randf_range(-k * 0.5, k * 0.5)); b.burst = 0
 			elif b.tgt and g.body(b.tgt): b.lost = g.body(b.tgt).position; b.lt = 5.0
 			b.tgt = best
 		for o: int in g.pub.alive: if best == 0 and b.lt < 0.5 and g.foes(id, o): var q := g.body(o); if q and not q.low_walk and Vector2(q.velocity.x, q.velocity.z).length() > 3.3 and q.position.distance_to(p.position) < 6.0 + 2.0 * lvl(): b.lost = q.position; b.lt = 1.5
@@ -169,7 +169,7 @@ func _go(id: int, p: Player, b: Dictionary, f: Dictionary, d: float) -> void:   
 	else:
 		to = b.spot; if p.position.distance_to(to) < 0.7: face = b.face
 		if b.lt > 2.0 and b.lost != Vector3.INF: var k := _near(b.lost); if b.lost.distance_to(mid(k)) < 13.0: plan.alarm = k
-		var al: String = plan.get("alarm", ""); if al != "" and al != b.get("site", al) and (id * 7 + b.n) % 3 != 0:   # на другой точке бой: большинство бежит туда
+		var al: String = plan.get("alarm", ""); if al != "" and al != b.get("site", al) and id % 2 == 0 and plan.t > 12.0:   # на другой точке бой: большинство бежит туда
 			if not "help" in b: b.help = _post(mid(al))
 			to = b.help; if p.position.distance_to(to) < 0.9: face = _ring(b, p)
 		if bm.st == "ground" and p.position.distance_to(bm.p) < 14.0 and plan.t > 20.0: to = _post(bm.p) if not "gs" in b else b.gs; b.gs = to
