@@ -38,7 +38,7 @@ func pop(p: Vector3, kind: String, n: int, mine: bool) -> void:
 	var t: String = {"parry": "Парировал!", "break": "Блок сломан", "burn": str(n)}.get(kind, ("в голову " if kind == "head" else "") + str(n)); if kind in ["parry", "break"] or n > 0: _pops.append([p + Vector3(randf_range(-0.2, 0.2), 0, 0), t, 0.0, {"parry": Color("ffe9a0"), "break": Color("ff9a50"), "crit": Color("ffcf40"), "burn": Color("6affa8")}.get(kind, Color.WHITE if mine else Color(1, 1, 1, 0.6)), 1.5 if kind in ["crit", "parry", "break"] else 1.0])
 func blow(a: int, b: int, kind: String, _n: int) -> void:
 	var me := Net.me()
-	if b == me and kind in ["hit", "heavy", "crit", "head", "shot", "kick", "burn"]: _red.color.a = 0.34 if kind in ["heavy", "crit"] else 0.2; create_tween().tween_property(_red, "color:a", 0.0, 0.5)
+	if b == me and kind in ["hit", "heavy", "crit", "head", "shot", "kick", "burn"]: _red.color.a = 0.2 if kind in ["heavy", "crit"] else 0.11; create_tween().tween_property(_red, "color:a", 0.0, 0.5)
 	if a == me and kind in ["hit", "heavy", "crit", "head", "shot", "kick"]: _mark = 0.18
 	if kind == "parry" and b == me: say("Отлично! Бейте в ответ", Color("ffe9a0"))
 	elif kind == "bend" and b == me: say("Пуля отбита", Color("ffe9a0"))

@@ -430,6 +430,7 @@ func _clear() -> void:
 	folk = {}; for id: int in play.players: folk[id] = play.players[id]
 func _seat(i: int) -> Array: return ArenaPlace.seat(i)
 func _enter(ph: String) -> void:
+	for id: int in folk.keys(): if not is_instance_valid(folk[id]): folk.erase(id); rigs.erase(id); _worn.erase(id)
 	_buf = []; _heavy = false; _dn = -1.0; _kn = {}; _up = {}; tgt = 0; ammo = 6; cool = 0.0; _shake = 0.0; var a := arena(); a.fire_r = 99.0
 	for k: int in _bul: if is_instance_valid(_bul[k][0]): _bul[k][0].queue_free()
 	_bul = {}
@@ -547,7 +548,7 @@ func _process(d: float) -> void:
 		var g: bool = _up.get(id, false) and not dead(id); r.block = g and r.w != "pistol"; r.aim = g and r.w == "pistol" and r.move in ["", "shot"]; r.pitch = p.pitch; r.vel = Basis(Vector3.UP, p.body.rotation.y).inverse() * p.velocity; r.shown = not (p.mine and p.body.first_person)
 	_mine(d)
 func _mine(d: float) -> void:
-	var m := play.me(); if m == null: return
+	var m := play.me(); if m == null or m.cam == null: return
 	m.lens = 0.0; if phase in ["pick", "fight", "end"] and not fit(Net.me()): m.lens = 20.0 if not m.bot and not ui.busy() and Input.is_action_pressed("block") else 43.0
 	var r := rig(Net.me()); var ok: bool = r != null and (phase == "wait" or (phase == "fight" and live(Net.me()))); var seat: bool = phase in ["pick", "fight", "end"] and not fit(Net.me()); var stop := ui.busy() or play.stopped()
 	m.frozen = stop or phase in ["over"] or (phase in ["pick", "end"] and fit(Net.me())) or (fit(Net.me()) and dead(Net.me())); m.lock_first = seat; m.lock_third = not seat; m.eye = 1.85 if seat else 0.86; m.hop = false; m.lit = false
@@ -562,8 +563,8 @@ func _mine(d: float) -> void:
 		var run: bool = not m.bot and Input.is_action_pressed("run") and r.move == "" and not g and Vector2(m.velocity.x, m.velocity.z).length() > 1.0; m.strafe = not run
 		if phase == "fight" and tgt == 0 and _auto: tgt = _pick_t(0)
 		if tgt and body(tgt) and ok and not r.aim and not m.bot:
-			var v := body(tgt).position - m.position; m.yaw = lerp_angle(m.yaw, atan2(-v.x, -v.z), 1.0 - exp(-(5.0 if v.length() > 1.0 else 2.5) * d)); m.pitch = lerpf(m.pitch, -0.17 - 0.10 * clampf(1.6 - v.length(), 0.0, 1.0), 1.0 - exp(-2.0 * d))
-		m._zoom = lerpf(m._zoom, 1.45 if r.aim else 4.0 if dead(Net.me()) else 2.35, 1.0 - exp(-9.0 * d)); m.side = lerpf(m.side, 0.50 if r.aim else 0.38 if ok else 0.0, 1.0 - exp(-8.0 * d))
+			var v := body(tgt).position - m.position; m.yaw = lerp_angle(m.yaw, atan2(-v.x, -v.z), 1.0 - exp(-(5.0 if v.length() > 1.0 else 2.5) * d)); m.pitch = lerpf(m.pitch, -0.27 - 0.08 * clampf(1.6 - v.length(), 0.0, 1.0), 1.0 - exp(-2.0 * d))
+		m._zoom = lerpf(m._zoom, 1.45 if r.aim else 4.0 if dead(Net.me()) else 2.35, 1.0 - exp(-9.0 * d)); m.side = lerpf(m.side, 0.55 if r.aim else 0.66 if ok else 0.0, 1.0 - exp(-8.0 * d))
 	else: m.strafe = false; m.side = 0.0
 	_shake = move_toward(_shake, 0.0, d * 2.4); var s := _shake * _shake * 0.10; m.cam.h_offset = randf_range(-s, s); m.cam.v_offset = randf_range(-s, s)
 var _auto := true            # взгляд сам держится на противнике
