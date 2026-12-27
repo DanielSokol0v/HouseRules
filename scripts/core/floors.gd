@@ -28,9 +28,11 @@ func near(p: Vector3, far := 8) -> int:   # ближайшая точка на �
 func block(p: Vector3, r: float, v: bool) -> void:   # запертая дверь
 	var c := cell(p)
 	for j in range(-4, 5): for i in range(-4, 5): for k: int in _at.get(c + Vector2i(i, j), []): if absf(a.get_point_position(k).y - p.y) < 1.0 and a.get_point_position(k).distance_to(p) < r: a.set_point_disabled(k, v)
-func path(p: Vector3, q: Vector3) -> PackedVector3Array:
+func path(p: Vector3, q: Vector3, part := false) -> PackedVector3Array:
 	var i := near(p); var j := near(q); if i < 0 or j < 0: return PackedVector3Array()
-	var l := a.get_point_path(i, j); var r := PackedVector3Array(); for k in l.size(): if k % 2 == 0 or k == l.size() - 1: r.append(l[k])
+	var l := a.get_point_path(i, j)
+	if l.is_empty() and part: l = a.get_point_path(i, j, true)
+	var r := PackedVector3Array(); for k in l.size(): if k % 2 == 0 or k == l.size() - 1: r.append(l[k])
 	return r
 func some(p: Vector3, r0: float, r1: float, tries := 24) -> Vector3:   # случайная точка в кольце вокруг p, на любом этаже
 	var n := a.get_point_count()

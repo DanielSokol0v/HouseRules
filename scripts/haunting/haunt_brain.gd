@@ -6,7 +6,7 @@ var stucks := 0
 var known := {}              # места, которые кто-то уже осмотрел
 var seen := {}               # замеченные вещи
 var said := ""
-func fresh() -> void: B = {}; known = {}; seen = {}; stucks = 0
+func fresh() -> void: B = {}; known = {}; seen = {}; _sd = {}; stucks = 0
 func scare(id: int) -> void: if id in B: B[id].scare = 7.0
 func _physics_process(dt: float) -> void:
 	if d == null or d.phase != "play" or not multiplayer.is_server() or not d.here(): return
@@ -18,7 +18,7 @@ func _want(id: int, do: String, k: int) -> void:
 func _busy(id: int) -> bool: return id in d.jobs
 func _go(id: int, b: Dictionary, p: Player, to: Vector3, dt: float, run := true, stop := 0.5) -> bool:
 	if Slasher.flat(p.position, to) < stop and absf(p.position.y - to.y) < 1.5: p.wish = Vector2.ZERO; return true
-	b.re -= dt; if b.goal.distance_to(to) > 1.2 or b.re <= 0.0 or b.i >= b.path.size(): b.goal = to; b.re = 1.4 + randf() * 0.6; b.path = d.manor().nav.path(p.position, to); b.i = 0
+	b.re -= dt; if b.goal.distance_to(to) > 1.2 or b.re <= 0.0 or b.i >= b.path.size(): b.goal = to; b.re = 1.4 + randf() * 0.6; b.path = d.manor().nav.path(p.position, to, true); b.i = 0
 	if b.path.is_empty(): p.wish = Vector2.ZERO; return false
 	while b.i < b.path.size() - 1 and Slasher.flat(p.position, b.path[b.i]) < 0.36: b.i += 1
 	var q: Vector3 = b.path[b.i]; if b.i >= b.path.size() - 1 and Slasher.flat(p.position, q) < 0.35: p.wish = Vector2.ZERO; return absf(p.position.y - to.y) < 1.5
@@ -65,7 +65,7 @@ func _think(id: int, dt: float) -> void:
 	for i: int in d.pub.items: if not i in seen and d.pub.items[i][1].distance_to(p.position) < 3.4 and absf(d.pub.items[i][1].y - p.position.y) < 2.0: seen[i] = true
 	for i in m.spots.size(): if not i in known and Slasher.flat(m.spots[i].p, p.position) < 2.0 and absf(m.spots[i].p.y - p.position.y) < 2.0: known[i] = true
 	var L: Array = m.leaves.keys()
-	for i in L.size(): var z: String = Haunting.LOCK.get(L[i], ""); if z != "" and z in d.pub.keys and not z in d.pub.free and not _taken(id, "key", i) and L[i] != "nurs2": b.plan = "key"; b.on = i; _reach(id, b, p, m.leaves[L[i]].p, "key", i, dt, 1.3); return
+	for i in L.size(): var z: String = Haunting.LOCK.get(L[i], ""); if z != "" and z in d.pub.keys and not z in d.pub.free and not _taken(id, "key", i) and L[i] != "nurs2": b.plan = "key"; b.on = i; _reach(id, b, p, _side(p, L[i]), "key", i, dt, 1.0); return
 	for i in Haunting.STN.size():   # загадки, к которым уже есть подсказка
 		var n := Haunting.STN[i]; if n in d.pub.solved or _taken(id, "solve", i) or (n in Lore.FROM and not Lore.FROM[n] in d.lore.relics) or i in b.bad: continue
 		if n == "fuse" and d.pub.fuses < 3 or n == "radio" and not d.pub.power or n == "shelf" and "crypt" in d.pub.free: continue
@@ -94,6 +94,12 @@ func _think(id: int, dt: float) -> void:
 		if b.on in known: b.act = randf_range(0.3, 1.0)
 		return
 	if b.to == Vector3.INF or _go(id, b, p, b.to, dt, false, 1.2): b.to = m.nav.some(p.position, 4.0, 15.0, 60)
+var _sd := {}
+func _side(p: Player, k: String) -> Vector3:   # с какой стороны к запертой двери можно подойти
+	var key := k + str(d.pub.free.size()); if key in _sd: return _sd[key]
+	var lf: Dictionary = d.manor().leaves[k]; var n := Basis(Vector3.UP, lf.yaw) * Vector3(0, 0, 0.95); var best := 1e9; var r: Vector3 = lf.p
+	for q: Vector3 in [lf.p + n, lf.p - n]: var w := d.manor().nav.path(p.position, q); var l := Floors.long(w) if w.size() else 1e8; if l < best: best = l; r = q
+	_sd[key] = r; return r
 func _docs() -> Array: return d.pub.docs.map(func(i: int) -> String: return d.lore.docs[i][2] if d.lore.docs[i].size() > 2 else "")
 func _nearest(id: int, q: Vector3) -> bool:
 	var l := d.pos(id).distance_to(q); for o: int in d.crew(): if o != id and d.able(o) and (o < 0 or o in B) and d.pos(o).distance_to(q) < l: return false

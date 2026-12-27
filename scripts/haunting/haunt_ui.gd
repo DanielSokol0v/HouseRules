@@ -105,7 +105,7 @@ func _over() -> void:
 	else: _line(v, "Хозяин решает, играть ли ещё.", 16, Color(1, 1, 1, 0.7))
 # ---------- записная книжка ----------
 func page(i: int, mine: bool) -> void:   # нашли записку: нашедшему показать сразу, остальным сообщить
-	if mine and d.riddle == null and d.mst != "hunt": _pg = d.pub.docs.find(i) if i in d.pub.docs else d.pub.docs.size(); open_book()
+	if mine and d.riddle == null and d.mst != "hunt" and not d.play.me().bot: _pg = d.pub.docs.find(i) if i in d.pub.docs else d.pub.docs.size(); open_book()
 	else: say("Новая запись в книжке: %s" % d.lore.docs[i][0])
 func open_book() -> void: book = true; _draw_book.call_deferred()
 func shut() -> void: book = false; _clean(_bk)

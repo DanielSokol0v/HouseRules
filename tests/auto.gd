@@ -250,7 +250,7 @@ func _haunt(p: PlayHall, d: float) -> void:   # «Поместье»: --door=man
 	var tm := "HA   %d:%02d " % [int(c.S.tm) / 60, int(c.S.tm) % 60]
 	for id: int in c.pub.st: if c.pub.st[id][0] != _hk.get(id, -1): _hk[id] = c.pub.st[id][0]; if c.S.tm > 0.5: print(tm, c.who(id)[0], " ", Life.NAMES[_hk[id]])
 	for k: String in ["keys", "free", "fuses", "power", "solved", "put", "stage", "toy"]: if str(c.pub[k]) != _hk.get(k, ""): _hk[k] = str(c.pub[k]); print(tm, k, " ", _hk[k])
-	if has("dbg") and fmod(c.S.tm, 20.0) < d: print(tm, "страх ", int(c.S.fear), " он ", c.mind.st, " ", c.manor().room_at(c.mind.p), " цель ", c.mind.tgt, " записок ", c.pub.docs.size(), " круг ", snappedf(c.pub.hold, 0.01), " | ", c.brain.B.keys().map(func(i: int) -> String: return "%s:%s/%s %s" % [c.who(i)[0], c.brain.B[i].plan, c.brain.B[i].on, c.manor().room_at(c.pos(i))]))
+	if has("dbg") and fmod(c.S.tm, 20.0) < d: print(tm, "страх ", int(c.S.fear), " он ", c.mind.st, " ", c.manor().room_at(c.mind.p), " цель ", c.mind.tgt, " записок ", c.pub.docs.size(), " круг ", snappedf(c.pub.hold, 0.01), " | ", c.brain.B.keys().map(func(i: int) -> String: return "%s:%s/%s %s" % [c.who(i)[0], c.brain.B[i].plan, c.brain.B[i].on, c.manor().room_at(c.pos(i)) + (" [%.1f %.1f %.1f] к [%.1f %.1f %.1f] путь %d/%d застр %d" % [c.pos(i).x, c.pos(i).y, c.pos(i).z, c.brain.B[i].goal.x, c.brain.B[i].goal.y, c.brain.B[i].goal.z, c.brain.B[i].i, c.brain.B[i].path.size(), c.brain.B[i].jam] if has("where") else "")]))
 var _worst := 0
 func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч сам собой. --door=camp --sopt=кто,добить,минут --killer --speed=4
 	var c := p.slash; if not c.here() or p.busy: return
