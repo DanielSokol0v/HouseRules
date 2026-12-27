@@ -105,7 +105,7 @@ class Slot extends Control:   # гнездо приёма: картинка, к�
 		ui._txt(Vector2(z / 2, z + 15), cap, 11, Color(1, 0.95, 0.85, 0.5 if off() else 0.95), 1, 500, _o)
 # ---------- основа ----------
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; _hud = _layer(); _hud.draw.connect(_paint); _team = _layer(); _bar = _layer(); _red = ColorRect.new(); _red.color = Color(0.7, 0.02, 0, 0); _red.set_anchors_preset(Control.PRESET_FULL_RECT); _red.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_red); _big = _layer(); _cards = _layer(); _items = VBoxContainer.new(); _items.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.pin(_items, "tr", Vector2(20, 120)); add_child(_items); visible = false
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; _hud = _layer(); _hud.draw.connect(_paint); _team = _layer(); _bar = _layer(); _red = ColorRect.new(); _red.color = Color(0.7, 0.02, 0, 0); _red.set_anchors_preset(Control.PRESET_FULL_RECT); _red.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_red); _big = _layer(); _cards = _layer(); _items = VBoxContainer.new(); _items.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.pin(_items, "tr", Vector2(20, 120)); add_child(_items); move_child(_items, _big.get_index()); visible = false
 func _layer() -> Control: var c := Control.new(); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(c); return c
 func _clean(c: Node) -> void: for q in c.get_children(): c.remove_child(q); q.queue_free()
 func busy() -> bool: return d.here() and (d.phase == "over" or (d.phase == "wait" and panel) or (d.phase == "play" and (book != "" or shop or d.talk.size() > 0 or (d.roll.size() > 0 and d.roll.by == d.me()))))
@@ -120,7 +120,10 @@ func note(t: String) -> void: _notes.append([t, 5.0]); log_(t, Color("ffe9b0"));
 func log_(t: String, c := Color.WHITE, delay := 0.0) -> void:
 	if delay > 0.0: await get_tree().create_timer(delay).timeout
 	_logs.append([t, c, 9.0]); if _logs.size() > 80: _logs.pop_front()
-func pop(p: Vector3, t: String, c: Color, k := 1.0, dice := []) -> void: if t != "": _pops.append({"p": p + Vector3(randf_range(-0.15, 0.15), 0, 0), "t": t, "u": 0.0, "c": c, "k": k, "dice": dice})
+func pop(p: Vector3, t: String, c: Color, k := 1.0, dice := []) -> void: 
+	if t == "": return
+	var near := 0; for q: Dictionary in _pops: if not q.has("n") and q.u < 0.75 and (q.p as Vector3).distance_to(p) < 1.6: near += 1
+	_pops.append({"p": p, "t": t, "u": 0.0, "c": c, "k": k, "dice": dice, "x": [0.0, 62.0, -62.0, 124.0, -124.0][near % 5]})   # соседние числа расходятся в стороны
 func toss(who: Node3D, n: int, b: int, ac: int, foe: bool) -> void:   # d20 катится над тем, кто действует
 	_pops = _pops.filter(func(q: Dictionary) -> bool: return q.get("who") != who); _pops.append({"who": who, "h": (who as Puppet).tall() + 0.55 if who is Puppet else 3.0 if foe else 1.85, "p": who.global_position, "n": n, "b": b, "ac": ac, "u": 0.0, "foe": foe, "spin": randf() * 6.0})
 	if who == d.play.me() and is_instance_valid(_die): _die.die.roll(n, 0.5); _mine = [n, b, ac, 0.0]
@@ -349,7 +352,7 @@ func _paint() -> void:
 	var k := _scale(); for q: Dictionary in _pops:
 		if q.has("n"): _cube(q, c, k); continue
 		if c.is_position_behind(q.p): continue
-		var u: float = q.u / 1.35; var p := c.unproject_position(q.p) / k - Vector2(0, 54.0 * u); var a := 1.0 - smoothstep(0.7, 1.0, u); var s := 1.0 + 0.6 * exp(-q.u * 12.0); _txt(p, q.t, int(24 * q.k * s), Color(q.c, a), 1, 700)
+		var u: float = q.u / 1.35; var p := c.unproject_position(q.p) / k + Vector2(q.x, -30.0 - 54.0 * u); var a := 1.0 - smoothstep(0.7, 1.0, u); var s := 1.0 + 0.6 * exp(-q.u * 12.0); _txt(p, q.t, int(24 * q.k * s), Color(q.c, a), 1, 700)
 		var D: Array = q.dice; if D: for x in mini(6, D.size()): _pip(p + Vector2((x - (mini(6, D.size()) - 1) / 2.0) * 25.0, 19), int(D[x][0]), int(D[x][1]), 11.0, a)   # какие кубики урона выпали
 	if d.fighting() and d.in_fray(d.me()): _duel(Z)
 const SIDES_C := {4: "3a9a6a", 6: "b8742a", 8: "3a6ac0", 10: "8a4ac0"}

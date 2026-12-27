@@ -10,6 +10,6 @@ func run() -> void:
 		var n := Animal.make(K[i]); w.add_child(n); n.position = Vector3(-(i - (K.size() - 1) / 2.0) * 0.95, -j * 1.42, 0); n.rotation.y = float(a[2]); n.speed = float(a[3]); all.append([n, Q[j]])
 	for i in 3: await get_tree().process_frame
 	for q: Array in all: Stage.wield(Stage.outfit(st, q[0], q[1], a[6].replace("-", "") if a.size() > 6 else ""), a.size() > 7)
-	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; w.add_child(c); c.size = maxf(Q.size() * 1.42, K.size() * 0.95 / 1.6) + 0.1; c.position = Vector3(0, -(Q.size() - 1) * 0.71 + 0.70, -8); c.look_at(c.position + Vector3(0, 0, 1)); c.current = true
+	var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; root.mesh_lod_threshold = 0.0; w.add_child(c); c.size = maxf(Q.size() * 1.42, K.size() * 0.95 / 1.6) + 0.1; c.position = Vector3(0, -(Q.size() - 1) * 0.71 + 0.70, -8); c.look_at(c.position + Vector3(0, 0, 1)); c.current = true
 	for i in 40: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg(a[1], 0.92)

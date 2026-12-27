@@ -28,6 +28,7 @@ func _init() -> void:
 			if v2: a[Mesh.ARRAY_TANGENT] = f.get_buffer(nv * 16).to_float32_array()
 			a[Mesh.ARRAY_COLOR] = f.get_buffer(nv * 16).to_color_array(); a[Mesh.ARRAY_TEX_UV] = f.get_buffer(nv * 8).to_vector2_array()
 			a[Mesh.ARRAY_BONES] = f.get_buffer(nv * 16).to_int32_array(); a[Mesh.ARRAY_WEIGHTS] = f.get_buffer(nv * 16).to_float32_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(nt * 12).to_int32_array()
+			if not n.begins_with("i_"): _parts(a)
 			if n.begins_with("i_"): a[Mesh.ARRAY_BONES] = null; a[Mesh.ARRAY_WEIGHTS] = null
 			var forms: Array[Array] = []
 			for q in shapes: var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = v3.call(); b[Mesh.ARRAY_NORMAL] = v3.call(); b[Mesh.ARRAY_TANGENT] = a[Mesh.ARRAY_TANGENT]; forms.append(b)
@@ -40,6 +41,12 @@ func _init() -> void:
 	var o := FileAccess.open("res://art/dolls.json", FileAccess.WRITE); o.store_string(JSON.stringify(D)); o.close()
 	print("готово: звери"); quit()
 
+func _parts(a: Array) -> void:   # альфа вершины: 0,5 рубаха, 0,75 штаны, 1 остальное. По ней костюм перекрашивает свою одежду зверя
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]; var B: PackedInt32Array = a[Mesh.ARRAY_BONES]; var W: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	for v in c.size():
+		var k := 0; for q in 4: if W[v * 4 + q] > W[v * 4 + k]: k = q
+		var b := B[v * 4 + k]; c[v].a = 0.5 if b in [1, 6, 8] else 0.75 if b in [0, 10, 12] else 1.0
+	a[Mesh.ARRAY_COLOR] = c
 func q_(p: PackedVector3Array) -> PackedVector3Array:   # вещь: середина в нуле, половина размера
 	for i in p.size(): p[i] = (p[i] - Vector3(0, 0.5, 0)) * 0.5
 	return p

@@ -109,6 +109,9 @@ func _coat(m: ShaderMaterial, sh: String) -> void:
 	m.shader = load("res://shaders/%s.gdshader" % sh)
 	for q: Array in [["tex", ""], ["nrm", "_n"], ["orm", "_m"]]: m.set_shader_parameter(q[0], load("res://art/skins/%s%s.res" % [kind, q[1]]))
 
+var hang := 0.0   # хвост опущен: за спиной щит или плащ
+func wear(top := Color(0, 0, 0, 0), legs := Color(0, 0, 0, 0)) -> void:   # костюм поверх: своя рубаха и штаны перекрашиваются под него
+	for s in mesh.mesh.get_surface_count(): if mesh.mesh.surface_get_name(s) == "body": var m: ShaderMaterial = mesh.get_surface_override_material(s) if mesh.get_surface_override_material(s) else mesh.mesh.surface_get_material(s); m.set_shader_parameter("wear_a", top); m.set_shader_parameter("wear_b", legs)
 func _set_first(v: bool) -> void:
 	first_person = v
 	if mesh: mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if v else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -242,6 +245,7 @@ func _process(d: float) -> void:
 	if _fxm != mood: _effects()
 	if mood != "spin": _pose[HIPS].y = wrapf(_pose[HIPS].y, -PI, PI)
 	var e := 1.0 - exp(-k * d)
+	if hang > 0.0: p[TAIL1].x += hang; p[TAIL2].x += hang * 0.7
 	for i in 16: _pose[i] = _pose[i].lerp(p[i], e); skel.set_bone_pose_rotation(i, Basis.from_euler(_pose[i]).get_rotation_quaternion())
 	_off = _off.lerp(off, e); skel.set_bone_pose_position(HIPS, skel.get_bone_rest(HIPS).origin + _off)
 	if rig: rig.finish(self, d)

@@ -1,7 +1,8 @@
 class_name Stage extends Node
 # постановка «Приключения»: одежда героев, вступление, камера, бой на глазах, говорящие жители, великан Хохотун за горами
-const MAILS := {"quilt": 0, "clips": 1, "lids": 2, "curtain": 0}
-const HELD := {"warrior": ["dsword", 1.0], "mage": ["qstaff", 1.0], "archer": ["qbow", 1.0], "rogue": ["ddagger", 1.15], "paladin": ["qhammer", 1.0], "cleric": ["qbell", 1.0], "bard": ["qlute", 1.0], "alchemist": ["qflask", 1.1]}
+const MAILS := ["quilt", "clips", "lids", "curtain"]   # купленная броня надевается поверх костюма
+const WEAR := {"warrior": ["8a3428", "5a3c28"], "mage": ["2c3478", "4a2a68"], "archer": ["4f6c32", "6a4a30"], "rogue": ["3a3450", "2a2638"], "paladin": ["28509c", "8a90a4"], "cleric": ["e8dcc4", "d8c8a8"], "bard": ["8c2a62", "e0ac34"], "alchemist": ["b07a2c", "4a3a30"]}   # рубаха и штаны под костюмом
+const HELD := {"warrior": ["qsword", 1.0], "mage": ["qstaff", 1.0], "archer": ["qbow", 1.0], "rogue": ["qknife", 1.15], "paladin": ["qhammer", 1.0], "cleric": ["qbell", 1.0], "bard": ["qlute", 1.0], "alchemist": ["qflask", 1.1]}
 const FAR := ["mage", "archer", "cleric", "bard", "alchemist"]
 # чем светит способность: цвет, частицы, звук, летит ли до цели
 const LOOK := {"spark": ["ff7a2a", "flame", "q_fire", 1], "frost": ["7ad8ff", "star", "q_ice", 1], "storm": ["a8c0ff", "streak", "thunder", 0], "snare": ["c8a060", "dot", "q_arrow", 1], "smoke": ["8a8a9a", "smoke", "d_roll", 0], "smite": ["ffe28a", "star", "d_slam", 0], "ward": ["8ac8ff", "star", "q_magic", 0], "oath": ["ffd24a", "star", "q_heal", 0], "mend": ["8dffb0", "star", "q_heal", 0], "bless": ["fff0b0", "star", "q_heal", 0], "raise": ["b0ffd0", "star", "q_heal", 0], "mock": ["ff7ad0", "star", "h_giggle", 1], "march": ["ffb04a", "star", "q_heal", 0], "lull": ["b08aff", "star", "h_chime", 0], "fire": ["ff6a20", "flame", "q_fire", 1], "acid": ["9aff4a", "smoke", "d_splat", 1], "brew": ["70e0a0", "smoke", "q_heal", 0], "taunt": ["ff5040", "star", "d_shout", 0],
@@ -72,6 +73,7 @@ func _drop_minis() -> void:
 # ---------- одежда ----------
 func _strip(id: int) -> void:
 	for n: Node in gear.get(id, {}).get("n", []): if is_instance_valid(n): n.queue_free()
+	if gear.has(id) and P(id): P(id).body.wear(); P(id).body.hang = 0.0
 	gear.erase(id)
 func _on(a: Animal, bone: int, model: String, p: Vector3, r := Vector3.ZERO, k := 1.0) -> Node3D:
 	var ba := BoneAttachment3D.new(); a.skel.add_child(ba); ba.bone_name = a.skel.get_bone_name(bone); var o := Kit.kart("c_" + model); o.position = p; o.rotation = r; o.scale = Vector3.ONE * k; o.layers = 2; ba.add_child(o); return ba
@@ -86,15 +88,15 @@ func crown(a: Animal) -> Vector3:   # где макушка, от кости г�
 	l.sort(); var y: float = l[int(l.size() * 0.5)] + 0.03 if l else h.y + 0.40
 	_crown[a.kind] = Vector3(0, y - h.y, 0); return _crown[a.kind]
 # вне боя: [модель, кость, место, поворот, размер]
-const CARRY := {"warrior": [["dsword", Animal.HIPS, Vector3(0.170, 0.345, 0.02), Vector3(2.35, 0, 0), 0.72], ["dshield", Animal.SPINE, Vector3(0, 0.525, 0.170), Vector3(0, PI, 0), 0.68]], "mage": [["qstaff", Animal.SPINE, Vector3(0.02, 0.47, 0.215), Vector3(0, 0, 0.62), 0.72]], "archer": [["qbow", Animal.SPINE, Vector3(-0.05, 0.44, 0.215), Vector3(0, 0, -0.62), 0.80]], "rogue": [["ddagger", Animal.HIPS, Vector3(-0.168, 0.345, 0.03), Vector3(2.5, 0, 0), 0.92]], "paladin": [["qhammer", Animal.SPINE, Vector3(0.05, 0.38, 0.20), Vector3(0, 0, 0.60), 0.72]], "cleric": [["qbell", Animal.HIPS, Vector3(-0.190, 0.235, -0.02), Vector3(0, 0, -0.10), 0.62]], "bard": [["qlute", Animal.SPINE, Vector3(-0.02, 0.52, 0.200), Vector3(0, PI, -0.60), 0.80]], "alchemist": [["qflask", Animal.HIPS, Vector3(-0.185, 0.275, -0.03), Vector3(0, 0, -0.10), 0.62]]}
+const CARRY := {"warrior": [["qsword", Animal.HIPS, Vector3(0.200, 0.345, 0.02), Vector3(2.35, 0, 0), 0.74], ["qshield", Animal.SPINE, Vector3(0, 0.450, 0.195), Vector3(0, PI, 0), 0.72]], "mage": [["qstaff", Animal.SPINE, Vector3(0.02, 0.47, 0.235), Vector3(0, 0, 0.62), 0.72]], "archer": [["qbow", Animal.SPINE, Vector3(0.07, 0.44, 0.235), Vector3(0, 0, -0.62), 0.80]], "rogue": [["qknife", Animal.HIPS, Vector3(-0.195, 0.345, 0.03), Vector3(2.5, 0, 0), 0.92]], "paladin": [["qhammer", Animal.SPINE, Vector3(0.05, 0.38, 0.245), Vector3(0, 0, 0.60), 0.72]], "cleric": [["qbell", Animal.HIPS, Vector3(0.200, 0.235, -0.02), Vector3(0, 0, -0.10), 0.62]], "bard": [["qlute", Animal.SPINE, Vector3(-0.02, 0.50, 0.255), Vector3(0, PI, -0.60), 0.80]], "alchemist": [["qflask", Animal.HIPS, Vector3(-0.210, 0.265, 0.01), Vector3(0, 0, -0.10), 0.62]]}
 static func outfit(st: Stage, a: Animal, c: String, armor := "") -> Array:   # шапка, костюм или купленная броня, оружие в лапах (бой) и на спине (дорога)
 	var L: Array = []; var fr := a.skel.get_bone_global_rest(Animal.FORER).origin; L.append(st._on(a, Animal.HEAD, "qhat_" + c, st.crown(a) + Vector3(0, -0.035, 0), Vector3.ZERO, 1.16)); var h: Array = HELD[c]; var held: Array = [st._on(a, Animal.FORER, h[0], Vector3(-0.31, 0.385, 0) - fr, Vector3(-1.57, 0, 0), 0.85 * h[1])]
-	if c == "warrior": held.append(st._on(a, Animal.FOREL, "dshield", Vector3(0.33, 0.39, -0.05) - a.skel.get_bone_global_rest(Animal.FOREL).origin, Vector3(0, 0.5, 0), 0.82))
+	if c == "warrior": held.append(st._on(a, Animal.FOREL, "qshield", Vector3(0.33, 0.39, -0.05) - a.skel.get_bone_global_rest(Animal.FOREL).origin, Vector3(0, 0.5, 0), 0.82))
 	for n: Node3D in held: n.set_meta("way", "hand"); n.visible = false
 	for q: Array in CARRY[c]: var n := st._on(a, q[1], q[0], q[2] - a.skel.get_bone_global_rest(q[1]).origin, q[3], q[4]); n.set_meta("way", "back"); L.append(n)
-	L.append_array(held); var ml: int = MAILS.get(armor, -1); var own: bool = ml < 0 or ml <= int(Tale.CLASSES[c].mail); var bones := [Animal.SPINE, Animal.HIPS, Animal.ARML, Animal.ARMR, Animal.FOREL, Animal.FORER]
-	var names: Array = ["qtop_", "qhem_", "qslvl_", "qslvr_", "qcufl_", "qcufr_"].map(func(n: String) -> String: return n + c) if own and c != "warrior" else ["dchest", "dskirt", "dpaull", "dpaulr", "dbracl", "dbracr"].map(func(n: String) -> String: return n + str(maxi(ml, int(Tale.CLASSES[c].mail))))
-	for i in 6: L.append(st._on(a, bones[i], names[i], -a.skel.get_bone_global_rest(bones[i]).origin))
+	L.append_array(held); var w: Array = WEAR[c]; a.wear(Color(w[0]), Color(w[1])); a.hang = 1.1 if c in ["warrior", "paladin", "rogue", "alchemist"] or armor == "curtain" else 0.35 if c in ["archer", "bard"] else 0.0
+	for q: Array in [["qtop_", Animal.SPINE], ["qhem_", Animal.HIPS], ["qslvl_", Animal.ARML], ["qslvr_", Animal.ARMR], ["qcufl_", Animal.FOREL], ["qcufr_", Animal.FORER], ["qbotl_", Animal.FOOTL], ["qbotr_", Animal.FOOTR]]: L.append(st._on(a, q[1], q[0] + c, -a.skel.get_bone_global_rest(q[1]).origin))
+	if armor in MAILS: L.append(st._on(a, Animal.SPINE, "qmail_" + armor, -a.skel.get_bone_global_rest(Animal.SPINE).origin))
 	return L
 static func wield(L: Array, fight_: bool, seen := true) -> void: for n: Node3D in L: if is_instance_valid(n): var w: String = n.get_meta("way", ""); n.visible = seen and (w == "" or (w == "hand") == fight_)
 func dress(_old_pub: Dictionary) -> void:
