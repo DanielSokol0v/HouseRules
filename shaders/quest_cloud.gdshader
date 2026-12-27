@@ -13,5 +13,5 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0; float d = length(p); float f = fb(p * 1.7 + sd + TIME * 0.03); float a = smoothstep(0.20, 0.75, f * 1.25 + 0.30 - d * 0.95) * smoothstep(1.0, 0.55, d);
 	float up = clamp(0.5 - p.y * 0.55 + (f - 0.5) * 0.9, 0.0, 1.0); ALBEDO = mix(vec3(0.60, 0.58, 0.76), vec3(1.0, 0.93, 0.84), up);
-	vec4 w = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_tex, SCREEN_UV).r, 1.0); ALPHA = a * 0.62 * smoothstep(2.0, 16.0, vz) * clamp((-w.z / w.w - vz) / 9.0, 0.0, 1.0);
+	vec4 w = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(depth_tex, SCREEN_UV).r, 1.0); ALPHA = a * 0.5 * smoothstep(2.0, 16.0, vz) * clamp((-w.z / w.w - vz) / 9.0, 0.0, 1.0);
 }

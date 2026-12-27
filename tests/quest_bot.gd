@@ -39,7 +39,8 @@ func _tour(d: Quest, me: int) -> void:   # показать все экраны 
 		2, 3, 4, 5: u.book = ["bag", "quest", "map", "log"][_tr - 2]; u.refresh(true)
 		6: u.toggle(); d.pub.shop = d._stock(); u.shop = true; u.refresh(true)
 		7: u.shop = false; u.refresh(true); u.card(0, me)
-		8, 9: pass
+		8: p.me().yaw += 1.0
+		9: pass
 		10: u.card(6, me); u.item("elixir", me, false); u.item(Tale.STORIES[d.pub.story].keys.values()[0], me, true)
 		11, 12: pass
 		13: d.pub.vote = {"by": me, "t": "Спустить собак на короля", "w": "нужны все", "yes": [], "no": [], "q": 0, "aid": false, "i": 0, "left": 9.0}; u.refresh(true)

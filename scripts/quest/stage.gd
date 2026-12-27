@@ -57,8 +57,9 @@ func enter(ph: String) -> void:
 			d.play.me().cam.current = true
 		"over":
 			_fight_off(); tt = -1.0; var ids := d.crew(); if land().plan.is_empty(): return
+			if is_instance_valid(land().bunt): land().bunt.visible = false
 			for i in ids.size():
-				if P(ids[i]): var a := (i - (ids.size() - 1) / 2.0) * minf(0.30, 2.0 / ids.size()); P(ids[i]).place(Vector3(sin(a) * 4.6, 0.1, cos(a) * 4.6), PI + a); P(ids[i]).pose = "cheer" if Tale.ENDS[d.pub.result.end][2] > 0 else "cry"
+				if P(ids[i]): var a := (i - (ids.size() - 1) / 2.0) * minf(0.34, 2.6 / ids.size()); P(ids[i]).place(Vector3(sin(a + 0.65) * 3.1, 0.1, cos(a + 0.65) * 3.1), PI + a + 0.65); P(ids[i]).pose = "cheer" if Tale.ENDS[d.pub.result.end][2] > 0 else "cry"
 			cam.current = true; Snd.music("m_result" if Tale.ENDS[d.pub.result.end][2] > 0 else "m_hall_dark", -13.0)
 func _sit() -> void:   # все за столом
 	var ids: Array = d.play.players.keys(); ids.sort(); var n := ids.size()
@@ -297,7 +298,7 @@ func _host(dt: float) -> void:   # Хохотун: речь одна на все
 	var study := land().where == "study"; _giant -= dt
 	if study: cl.visible = true; cl.scale = Vector3.ONE * 1.6; cl.position = QuestPlace.STUDY + Vector3(sin(_spin * 0.6) * 0.35, 1.35 + 0.12 * sin(_spin * 1.3), -3.15); cl.rotation.y = PI; cl.look_at_pos = d.play.me().position + Vector3(0, 0.8, 0) if tt < 0.0 else QuestPlace.STUDY + Vector3(0, 1, 2); _rise = 0.0; return
 	_rise = move_toward(_rise, 1.0 if _giant > 0.0 else 0.0, dt * 0.9); cl.visible = _rise > 0.01 and land().where == "world"; if not cl.visible: return
-	cl.scale = Vector3.ONE * 92.0; var e := smoothstep(0.0, 1.0, _rise); cl.position = _gdir * 195.0 + Vector3(0, lerpf(-200.0, -48.0, e) + sin(_spin) * 2.0, 0); cl.rotation.y = atan2(_gdir.x, _gdir.z); cl.look_at_pos = get_viewport().get_camera_3d().global_position
+	cl.scale = Vector3.ONE * 92.0; var e := smoothstep(0.0, 1.0, _rise); cl.position = _gdir * 195.0 + Vector3(0, lerpf(-190.0, lerpf(-44.0, 2.0, clampf(get_viewport().get_camera_3d().global_position.y / 26.0, 0.0, 1.0)), e) + sin(_spin) * 2.0, 0); cl.rotation.y = atan2(_gdir.x, _gdir.z); cl.look_at_pos = get_viewport().get_camera_3d().global_position
 	for q: Clown in [cl]: if q._wisp: q._wisp.visible = false
 func _clear(a: Vector3, b: Vector3) -> Vector3:   # камера не залезает в стену
 	var sp := land().get_world_3d().direct_space_state; var q := PhysicsRayQueryParameters3D.create(a, b, 1); var r := sp.intersect_ray(q); if r: b = a.lerp(r.position, 0.88)
@@ -307,7 +308,7 @@ func _view(dt: float, me: Player) -> void:
 	var use := false; var p := Vector3.ZERO; var to := Vector3.ZERO; var k := 4.0; var fov := 62.0
 	if d.phase == "tale" and tt >= 0.0: tt += dt; _film(); return
 	if d.phase == "wait" and greet: use = true; var a := 0.25 * sin(_spin * 0.25); p = QuestPlace.STUDY + Vector3(sin(a) * 2.0, 1.75, cos(a) * 1.75); to = QuestPlace.STUDY + Vector3(0, 1.75, -2.2); fov = 48.0
-	elif d.phase == "over" and ready_(): use = true; var a := PI + sin(_spin * 0.15) * 0.5 + PI; var far := 8.6 + d.crew().size() * 0.28; p = Vector3(sin(a) * far, 1.9, cos(a) * far); to = Vector3(0, 1.9 - (far - 4.6) * 0.56, 4.6); k = 2.0
+	elif d.phase == "over" and ready_(): use = true; var a := 0.65 + sin(_spin * 0.2) * 0.16; var far := 6.7 + d.crew().size() * 0.22; p = Vector3(sin(a) * far, 1.75, cos(a) * far); to = Vector3(sin(0.65) * 3.1, 1.75 - (far - 3.1) * 0.54, cos(0.65) * 3.1); k = 2.0
 	elif d.in_fray(d.me()) and fight:
 		use = true; var T: Transform3D = d.pub.fray.at; var S := _slot(d.me()); var deep := T.origin.y < -50.0; var f := T * Vector3(0, 0.9, -2.3); var big: bool = d.pub.fray.boss
 		if d.pub.fray.turn == "intro":
@@ -345,9 +346,9 @@ func _film() -> void:
 		if T > E - 0.35: d.play._flash.color = Color(0.93, 0.95, 1.0, clampf((T - E + 0.35) / 0.35, 0.0, 1.0))
 	else:
 		if land().has_meta("go"): land().remove_meta("go"); _drop_minis(); _sky(); Snd.music("m_quest", -13.0, 1.0); land().feet = []
-		var u := clampf((T - E) / maxf(6.0, 33.0 - E), 0.0, 1.0); d.play._flash.color = Color(0.93, 0.95, 1.0, clampf(1.0 - (T - E) / 1.1, 0.0, 1.0)) if T - E < 1.2 else Color(0, 0, 0, clampf((T - 33.2) / 0.5, 0.0, 1.0)); var h := smoothstep(0.0, 1.0, u); var a := lerpf(2.5, 0.0, h); var r := lerpf(92.0, 15.0, pow(h, 0.8)); p = Vector3(sin(a) * r, lerpf(78.0, 4.2, pow(h, 0.62)), cos(a) * r); p.y = maxf(p.y, land().high(p.x, p.z) + 3.0); to = Vector3(0, lerpf(0.0, 2.2, h), 0) + Vector3(-sin(a), 0, -cos(a)) * lerpf(20.0, 0.0, h); fov = lerpf(72.0, 60.0, h)
-		if T > E + 4.2 and _giant <= 0.0 and not land().has_meta("hi"): land().set_meta("hi", 1); _gdir = -Vector3(p.x, 0, p.z).normalized(); giant(6.0); d.play.speak("q_land", "talk", 0.0)
-		if _clouds: _clouds.visible = u < 0.5
+		var u := clampf((T - E) / maxf(6.0, 33.0 - E), 0.0, 1.0); d.play._flash.color = Color(0.93, 0.95, 1.0, clampf(1.0 - (T - E) / 1.1, 0.0, 1.0)) if T - E < 1.2 else Color(0, 0, 0, clampf((T - 33.2) / 0.5, 0.0, 1.0)); var h := smoothstep(0.0, 1.0, pow(u, 0.72)); var a := lerpf(2.5, 0.0, h); var r := lerpf(92.0, 15.0, pow(h, 0.8)); p = Vector3(sin(a) * r, lerpf(78.0, 4.2, pow(h, 0.62)), cos(a) * r); p.y = maxf(p.y, land().high(p.x, p.z) + 3.0); to = Vector3(0, lerpf(0.0, 2.2, h), 0) + Vector3(-sin(a), 0, -cos(a)) * lerpf(20.0, 0.0, h); fov = lerpf(72.0, 60.0, h); var g := smoothstep(3.6, 5.4, T - E) * (1.0 - smoothstep(9.6, 12.0, T - E)); to = to.lerp(_gdir * 150.0 + Vector3(0, 30, 0), g)   # взгляд на великана за горами
+		if T > E + 3.4 and _giant <= 0.0 and not land().has_meta("hi"): land().set_meta("hi", 1); _gdir = -Vector3(p.x, 0, p.z).normalized(); giant(6.0); d.play.speak("q_land", "talk", 0.0)
+		if _clouds: _clouds.visible = p.y > 30.0
 	cam.global_transform = Transform3D(Basis.looking_at(to - p, Vector3.UP if absf((to - p).normalized().y) < 0.98 else Vector3(0, 0, -1)), p); cam.fov = fov; if not cam.current: cam.current = true
 	ln = ln
 func _figures() -> void:   # фигурки на карте, пятый: злодей

@@ -87,6 +87,7 @@ const GROW := {   # что растёт: [модель, штук, от троп�
 	"shroom": [["p_shroom", 22, 2.4, 0.5, 1.7, 0.3], ["fern", 36, 1.8, 0.7, 1.5, 0.0], ["stump", 3, 2.8, 0.6, 0.8, 0.5], ["p_tuft", 80, 1.6, 0.5, 1.0, 0.0], ["bush", 5, 2.6, 0.6, 0.8, 0.0]],
 	"field": [["qwheat", 95, 1.9, 0.9, 1.25, 0.0], ["qhay", 6, 2.6, 0.9, 1.1, 0.6], ["p_tuft", 60, 1.5, 0.5, 1.0, 0.0], ["bush", 5, 2.6, 0.5, 0.8, 0.0], ["pine3", 2, 3.2, 0.8, 1.0, 0.25]],
 	"snow": [["pine0", 7, 3.0, 0.5, 0.7, 0.28], ["pine1", 9, 3.0, 0.5, 0.75, 0.26], ["qsnowman", 2, 2.8, 0.6, 0.8, 0.5], ["rock1", 4, 2.6, 0.8, 1.1, 0.5], ["qicec", 3, 2.8, 0.4, 0.7, 0.4]]}
+var bunt: Node3D             # флажки перед камерой в финале
 var _taken: Array = []
 func _wood(k: int, e: int) -> void:
 	var b: String = plan.tiles[k]; var h := Atlas.hub(k); if e == 0: _taken = []
@@ -123,7 +124,7 @@ func _village() -> void:
 	for q: Array in [["wagon", 0.42, 16.6, 0.9, 0.7], ["qhay", 1.0, 15.0, 0.4, 1.0], ["woodpile", 2.55, 16.6, 0.8, 0.8], ["qhay", 3.05, 9.0, 1.4, 0.9], ["picnic", 1.98, 8.6, 0.7, 0.8], ["signpost", 5.98, 6.4, 0.2, 0.8], ["stump", 4.2, 8.2, 0.2, 0.6]]: var p := Vector3(sin(q[1]), 0, cos(q[1])) * float(q[2]); p.y = high(p.x, p.z); put(q[0], p, q[3], q[4])
 	for i in 6: var a := i * TAU / 6 + 0.13; var p := Vector3(sin(a), 0, cos(a)) * 7.6; put("lamppost", p, a + PI, 0.75); _lamp(p + Basis(Vector3.UP, a + PI) * Vector3(0, 2.0, 0.4), Color("ffb060"), 1.6, 7.5)
 	for i in 6:   # гирлянды от фонаря к фонарю, клумбы и лавки между ними
-		var a := (i + 0.5) * TAU / 6 + 0.13; var u := Vector3(sin(a), 0, cos(a)); var o := put("qbunt", u * 7.6 * cos(PI / 6) + Vector3(0, 2.25, 0), a, 1.0, false); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var a := (i + 0.5) * TAU / 6 + 0.13; var u := Vector3(sin(a), 0, cos(a)); var o := put("qbunt", u * 7.6 * cos(PI / 6) + Vector3(0, 2.25, 0), a, 1.0, false); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; bunt = o if i == 0 else bunt
 		var v := u.rotated(Vector3.UP, 0.36) * 9.3; if realm.road(v.x, v.z) > 1.5 and not _busy(v.x, v.z, -1.5): v.y = high(v.x, v.z); put("qbench" if i % 2 else "qbed", v, a + 0.36, 0.85)
 		v = u.rotated(Vector3.UP, -0.40) * 11.5; if realm.road(v.x, v.z) > 1.8 and not _busy(v.x, v.z, -1.5): v.y = high(v.x, v.z); put("qfence", v, a - 0.40, 0.95)
 	for i in 5: var a := i * TAU / 5 + 0.5; put("qbed", Vector3(sin(a), 0, cos(a)) * 17.2 + Vector3(0, high(sin(a) * 17.2, cos(a) * 17.2), 0), a, 0.8) if realm.road(sin(a) * 17.2, cos(a) * 17.2) > 2.0 else null
