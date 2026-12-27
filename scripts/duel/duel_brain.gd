@@ -44,14 +44,15 @@ func _think(id: int, p: Player, b: Dictionary, f: Dictionary, dt: float) -> void
 			"back": if d.act(id, "step", Vector3.BACK): b.do = ""
 	b.tur -= dt; if b.tur < -2.5 and blade and not w in Moves.GUN and l < 3.0: b.tur = randf_range(0.5, 1.3) if randf() < 0.45 else -0.5   # иногда идёт за поднятым блоком
 	if b.tur > 0.0 and b.wait > 0.0 and f.m == "" and f.st > 35.0: hold = true
-	var want := (Moves.reach(w) if blade else 0.8) + 0.10; if gun: want = 5.5 if f.ammo > 0 or f.m == "reload" else 4.5
+	var want := (Moves.reach(w) if blade else 0.8) + 0.10; if gun: want = (2.3 if w == "shotgun" else 5.5) if f.ammo > 0 or f.m == "reload" else 4.5
 	if b.far > 0.0: want += 1.4
 	if gun:   # держит дистанцию и стреляет
 		if f.ammo <= 0 and l > 2.6: d.act(id, "reload", Vector3.ZERO)
-		if l > 2.0 and f.ammo > 0 and f.m in ["", "shot"]:
-			hold = true; var a: Vector3 = (o.position + Vector3(0, 0.55, 0) + o.velocity * l / 46.0 * b.skill) - (p.position + Vector3(0, 0.58, 0))
-			if b.wait <= 0.0: b.wait = (randf_range(0.7, 1.6) - 0.4 * b.skill) if w == "pistol" else 0.115 if randf() > 0.13 else randf_range(0.5, 1.1); var er := lerpf(0.10, 0.030, b.skill); d.shoot(id, a.normalized() + Vector3(randf_range(-er, er), randf_range(-er, er) * 0.6, randf_range(-er, er)))
+		if l > (1.1 if w == "shotgun" else 2.0) and f.ammo > 0 and f.m in ["", "shot"]:
+			hold = true; var a: Vector3 = (o.position + Vector3(0, 0.55, 0) + o.velocity * l / float(Moves.SHOT[Moves.GUN[w].get("kind", "bullet")].v) * b.skill + Vector3(0, 0.0022 * l * l if w == "bow" else 0.0, 0)) - (p.position + Vector3(0, 0.58, 0))
+			if b.wait <= 0.0: b.wait = (randf_range(0.7, 1.6) - 0.4 * b.skill) * (1.45 if w in ["bow", "staff"] else 1.0) if w != "rifle" else 0.115 if randf() > 0.13 else randf_range(0.5, 1.1); var er := lerpf(0.10, 0.030, b.skill); d.shoot(id, a.normalized() + Vector3(randf_range(-er, er), randf_range(-er, er) * 0.6, randf_range(-er, er)))
 		elif l < 1.3 and b.wait <= 0.0: _hit(id, b, f, e, l, w)
+	elif w == "axes" and blade and b.wait <= 0.0 and l > 2.6 and l < 7.5 and f.st > 40.0 and randf() < 0.5 and d.act(id, "toss", (o.position + Vector3(0, 0.62 + 0.005 * l * l, 0) + o.velocity * l / 17.0 * b.skill - p.position - Vector3(0, 0.58, 0)).normalized()): b.wait = randf_range(1.6, 3.0)
 	elif b.wait <= 0.0 and not hold and l < (Moves.reach(w) + (0.55 if f.m == "" else 0.2) if blade else 0.95): _hit(id, b, f, e, l, w)
 	elif b.next > 0 and f.m.begins_with("l"): _more(id, b, f, w)
 	if f.ch and f.cht > b.nt: d._loose(id)

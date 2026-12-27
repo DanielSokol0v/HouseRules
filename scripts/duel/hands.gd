@@ -8,6 +8,7 @@ var _brace := {}
 var main: Node3D
 var other: Node3D
 var _aim := 0.0
+var _bowup := 0.0
 var _kick := 0.0
 var _last := 0.0
 var _sway := Vector2.ZERO
@@ -53,19 +54,31 @@ func _process(d: float) -> void:
 	var ch := a.skel.get_bone_global_pose(Animal.SPINE).orthonormalized() * Transform3D(Basis(), Vector3(0, -0.4, 0)); var side := "l" if r.lefty() else "r"; var gun := Basis(Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT)   # ствол вперёд, прицел вверх
 	if main:
 		var g := view(ch * (FightRig.mirror(r._g) if side == "l" else r._g))
-		if r.w == "rifle" and r.move in ["", "shot", "reload"]:
+		if r.w in Moves.LONG and r.move in ["", "shot", "reload"]:
 			var hip := Transform3D(Basis(Vector3.RIGHT, 0.06) * Basis(Vector3.UP, 0.10) * gun, Vector3(0.115, -0.165, -0.30))
-			if r.move == "reload": var v := smoothstep(0.0, 0.3, r.t) * (1.0 - smoothstep(1.9, 2.25, r.t)); hip = Transform3D(Basis(Vector3.FORWARD, -0.5 * v) * Basis(Vector3.RIGHT, 0.28 * v) * hip.basis, hip.origin + Vector3(-0.02, -0.02, 0.03) * v)
-			g = hip.interpolate_with(Transform3D(gun, Vector3(0, -0.074, -0.33)), u); g.origin += Vector3(0, 0.006, 0.030) * _kick; g.basis = Basis(Vector3.RIGHT, 0.05 * _kick * (1.0 - 0.6 * u)) * g.basis
-		main.transform = g; _reach(side, g.origin)
+			if r.move == "reload": var v := smoothstep(0.0, 0.13, r.t / r.spec().d) * (1.0 - smoothstep(0.83, 0.98, r.t / r.spec().d)); hip = Transform3D(Basis(Vector3.FORWARD, -0.5 * v) * Basis(Vector3.RIGHT, 0.28 * v) * hip.basis, hip.origin + Vector3(-0.02, -0.02, 0.03) * v)
+			g = hip.interpolate_with(Transform3D(gun, Vector3(0, -0.074 if r.w == "rifle" else -0.064, -0.33)), u); var kk := _kick * (1.0 if r.w == "rifle" else 3.2); g.origin += Vector3(0, 0.006, 0.030) * kk; g.basis = Basis(Vector3.RIGHT, 0.05 * kk * (1.0 - 0.6 * u)) * g.basis
+		if r.w == "staff" and r.move in ["", "shot", "reload"]:   # череп на виду, при выстреле посох клюёт вперёд
+			var ch_ := smoothstep(0.0, 0.2, r.t / r.spec().d) * (1.0 - smoothstep(0.8, 1.0, r.t / r.spec().d)) if r.move == "reload" else 0.0
+			g = Transform3D(Moves.frame(Vector3(-0.10, lerpf(0.80, 0.62, u) - 0.42 * _kick + 0.15 * ch_, -0.62), Vector3.RIGHT), Vector3(0.20 - 0.03 * u, -0.27 + 0.05 * ch_, -0.36 - 0.10 * _kick))
+		if r.w == "bow":   # лук в левой лапе чуть накрест, стрела ложится на тетиву
+			var up_ := smoothstep(0.0, 0.25, r.draw) if r.aim else 0.0; var rest := Transform3D(Basis(Vector3.BACK, 0.75) * Basis(Vector3.UP, 0.25), Vector3(-0.15, -0.20, -0.36)); var o := rest.interpolate_with(Transform3D(Basis(Vector3.BACK, 0.30), Vector3(-0.045, -0.075, -0.40)), maxf(up_, _bowup)); _bowup = move_toward(_bowup, 1.0 if r.aim or r.move == "shot" else 0.0, d * 6.0)
+			o.origin += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.0012 * smoothstep(0.9, 1.0, r.draw) + Vector3(0, 0, -0.03) * _kick; if other: other.transform = o; FightRig.string_(other, Vector3(.006, 0, .092 + .20 * r.draw))
+			var nk := o * Vector3(.012, .006, .10 + .20 * r.draw); var nd := (o * Vector3(.014, .014, -.02) - nk).normalized(); var held := Transform3D(Moves.frame(nd, Vector3.RIGHT), nk); var low_ := Transform3D(Moves.frame(Vector3(-0.35, 0.30, -0.9), Vector3.RIGHT), Vector3(0.17, -0.24, -0.24)); g = low_.interpolate_with(held, _bowup); if r.move == "reload": g.origin += Vector3(0.05, 0.05, 0.25) * sin(clampf(r.t / 0.9, 0.0, 1.0) * PI)
+			_reach("l", o.origin)
+		main.visible = not r.away(); main.transform = g; _reach(side, g.origin)
 		if r.w in Moves.HOLD and not "l" in r.lost and not "r" in r.lost:
-			var hp := Vector3(0, Moves.HOLD[r.w], 0); if r.move == "reload": var v := smoothstep(0.15, 0.45, r.t) * (1.0 - smoothstep(1.75, 2.1, r.t)); hp = hp.lerp(Vector3(0.10 + 0.10 * sin(clampf((r.t - 0.6) / 0.8, 0.0, 1.0) * PI), 0.13, 0), v)
+			var hp := Vector3(0, Moves.HOLD[r.w], 0); if r.move == "reload": var v := (smoothstep(0.06, 0.20, r.t / r.spec().d) * (1.0 - smoothstep(0.76, 0.91, r.t / r.spec().d)) if r.w in Moves.LONG else 0.0); hp = hp.lerp(Vector3(0.10 + 0.10 * sin(clampf((r.t / r.spec().d - 0.26) / 0.35, 0.0, 1.0) * PI), 0.13, 0), v)
 			_reach("l", g * hp)
 		elif not other: _reach("l" if side == "r" else "r", Vector3(-0.22 if side == "r" else 0.22, -0.34, -0.26))
 	elif not other: _reach("r", Vector3(0.16, -0.24, -0.30)); _reach("l", Vector3(-0.16, -0.24, -0.30))
 	if other:
-		if r.w == "pistol":
+		if r.w == "bow": pass
+		elif r.w == "axes": var o := view(ch * r._o); other.transform = o; _reach("l", o.origin)
+		elif r.w == "pistol":
 			var rel := smoothstep(0.0, 0.2, r.t) * (1.0 - smoothstep(r.spec().d - 0.3, r.spec().d, r.t)) if r.move == "reload" else 0.0; var hip := Transform3D(Basis(Vector3.RIGHT, 0.05 + 0.7 * rel) * Basis(Vector3.UP, -0.08), Vector3(-0.14, -0.15 - 0.05 * rel, -0.36)); var o := hip.interpolate_with(Transform3D(Basis(), Vector3(0.005, -0.112, -0.47)), u)
 			o.basis = Basis(Vector3.RIGHT, 0.35 * _kick) * o.basis; o.origin.z += 0.05 * _kick; other.transform = Transform3D(Basis(-o.basis.y, -o.basis.z, o.basis.x), o.origin); _reach("l", o.origin)
 		else: var o := view(ch * r._o); o.origin += Vector3(-0.08, -0.13 if not r.block else -0.10, -0.06); other.transform = o; _reach("l", o.origin)
-func muzzle() -> Vector3: return main.global_transform * Vector3(-0.026, 0.50, 0) if r.w == "rifle" and main else other.global_transform * Vector3(-0.04, 0.34, 0) if other else global_position
+func muzzle() -> Vector3:
+	if r.w in ["staff", "shotgun", "axes", "bow"]: return FightRig.barrel(r.w, main, other)
+	return main.global_transform * Vector3(-0.026, 0.50, 0) if r.w == "rifle" and main else other.global_transform * Vector3(-0.04, 0.34, 0) if other else global_position

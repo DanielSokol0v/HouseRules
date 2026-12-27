@@ -53,7 +53,23 @@ def cloister():   # Лунный монастырь: орган, колокол,
     A = mel('E5:2 A5:1.5 B5:.5 C6:2 B5:1 A5:1 A5:1 F5:1 D5:2 E5:1 G#5:1 B5:2 C6:2 A5:1 E5:1 F5:1 A5:1 C6:2 D6:1.5 C6:.5 A5:1 F5:1 G#5:4 A5:1 C6:1 E6:2 E6:1.5 D6:.5 C6:1 G5:1 B5:1 D6:1 G5:2 A5:1 F5:1 D5:1 F5:1 A5:2 F5:1 C6:1 G5:1 C6:1 E6:2 E6:2 D6:1 B5:1 G#5:3 -:1')
     B_ = mel('F6:2 C6:1 A5:1 D6:1.5 C6:.5 B5:1 G5:1 C6:1 A5:1 E5:2 G5:1 C6:1 E6:2 F6:1.5 E6:.5 D6:1 A5:1 C6:1 E6:1 A5:2 B5:1 G#5:1 E5:1 G#5:1 B5:4 A5:1 C6:1 F6:2 D6:1 B5:1 G5:2 E6:1.5 D6:.5 C6:1 G5:1 A5:1 C6:1 E6:2 D6:2 F6:1 D6:1 C6:1 A5:1 F5:2 E5:1 G#5:1 B5:1 D6:1 E6:3 -:1')
     s.play(0, A, ens, .12, .15); s.play(16, B_, horn, .17, .1, -12); s.play(16, B_, ens, .08, -.3); s.drums(range(32), [(taiko, 0, [(0, .42), (2.5, .22)]), (frame, .3, [(0, .12), (1, .07), (1.5, .07), (3, .10), (3.5, .05)]), (hat, .3, [(q / 2, .03) for q in range(8)])]); s.drums(range(16, 32), [(snare, .1, [(1, .10), (3, .12)])]); fills(s, (15, 31)); [s.put(b, 0, cym(), .10, .3, True) for b in (0, 16)]; s.out('m_cloister', .32, 2.4)
-F = dict(arena=arena, duel=duel, duel2=duel2, duel3=duel3, forge=forge, cloister=cloister)
+def fx():   # звуки нового оружия
+    st = lambda x, w=.12, sec=.8: rev(np.stack([x, x], 1) * .7, w, sec, False) + np.pad(np.stack([x, x], 1), ((0, 0), (0, 0))) if 0 else x
+    kn = lambda f, k, d: np.sin(T * (f * tt(d) + 2.2 * (1 - np.exp(-tt(d) * 34)))) * np.exp(-tt(d) * k)
+    d = 1.6; t = tt(d); save('d_blast', np.tanh(2.6 * (2. * fil(nz(d), 150, 8000) * np.exp(-t * 48) + 1.5 * fil(nz(d), 50, 900) * np.exp(-t * 11) + 1.3 * kn(50, 9, d) + .25 * fil(nz(d), 300, 2500) * np.exp(-t * 3.5))), .97)
+    d = .6; t = tt(d); f = 190 * (1 + .25 * np.exp(-t * 30)); save('d_bow', np.tanh(1.5 * (sum(np.sin(T * k * np.cumsum(f) / SR) * np.exp(-t * (9 + 5 * k)) / k for k in range(1, 8)) * .8 + .9 * fil(nz(d), 900, 5000) * np.exp(-t * 38) + .35 * fil(nz(d), 2200, 7000) * np.exp(-((t - .09) / .05) ** 2))), .75)
+    d = .55; t = tt(d); u = t / d; cr = (fil(nz(d), 0, 60) > .0) * 1.; save('d_draw', fil(nz(d), 500, 2600) * (cr * .7 + .2) * np.sin(np.pi * u) * .7 + .3 * np.sin(T * np.cumsum(120 + 160 * u) / SR) * np.sin(np.pi * u) * cr, .4)
+    d = .28; t = tt(d); save('d_stick', np.tanh(2 * (kn(210, 26, d) + .8 * fil(nz(d), 700, 4000) * np.exp(-t * 60) + .3 * np.sin(T * 420 * t + 3 * np.sin(T * 31 * t)) * np.exp(-t * 14))), .7)
+    d = .9; t = tt(d); u = t / d; save('d_cast', np.tanh(1.4 * (np.sin(T * np.cumsum(260 + 900 * u ** .5 + 40 * np.sin(T * 17 * t)) / SR) * np.exp(-t * 5) * .6 + fil(nz(d), 500, 3500) * np.sin(np.pi * u ** .4) ** 2 * np.exp(-t * 3) + .5 * fil(saw(98., t) + saw(147., t), 300, 1500) * np.exp(-t * 6) * np.minimum(1, t / .02))), .7)
+    d = 1.3; t = tt(d); save('d_boom', np.tanh(2.2 * (1.3 * kn(62, 7, d) + fil(nz(d), 100, 2200) * np.exp(-t * 9) + .5 * np.sin(T * np.cumsum(900 * np.exp(-t * 5) + 110) / SR) * np.exp(-t * 5) + .3 * fil(nz(d), 2000, 8000) * np.exp(-t * 14))), .9)
+    d = .7; t = tt(d); save('d_toss', np.tanh(1.5 * fil(nz(d), 350, 2400) * (.35 + .65 * np.abs(np.sin(T * 5.5 * t)) ** 2) * np.sin(np.pi * (t / d) ** .6)), .6)
+    d = 1.9; t = tt(d); save('d_quake', np.tanh(2.6 * (1.4 * kn(38, 4.2, d) + fil(nz(d), 40, 600) * np.exp(-t * 5) + .7 * fil(nz(d), 600, 4000) * np.exp(-t * 16) + .5 * fil(nz(d), 900, 5000) * np.exp(-t * 4) * (fil(nz(d), 0, 35) > .02))), .97)
+    b = np.zeros(int(1.6 * SR)); ck = lambda f, k=110: (sum(np.sin(T * f * q * tt(.1)) for q in (1, 1.71, 2.63)) * .4 + fil(nz(.1), 1500, 8000)) * np.exp(-tt(.1) * k)
+    def at(q, x, v): i = int(q * SR); b[i:i + len(x)] += x[:len(b) - i] * v
+    at(.05, ck(820), .8); at(.16, ck(1900, 60), .35); [(at(q, fil(nz(.1), 700, 4000) * np.exp(-tt(.1) * 40), .4), at(q + .07, ck(1300), .55)) for q in (.55, .85)]; at(1.24, ck(640, 70), 1.); save('d_shells', b, .7)
+    b[:] = 0; [at(.1 + .11 * i, fil(nz(.14), 1200, 6000) * np.sin(np.pi * tt(.14) / .14) ** 2, .5 + .2 * (i % 2)) for i in range(5)]; at(.70, ck(1100, 80), .3); save('d_quiver', b[:int(1.0 * SR)], .45)
+    d = 1.5; t = tt(d); u = t / d; save('d_charge', np.tanh(1.3 * (sum(np.sin(T * np.cumsum(f * (1 + .5 * u)) / SR + i) for i, f in enumerate((220, 277, 330, 440))) * .25 * np.sin(np.pi * u) ** .7 * (1 + .4 * np.sin(T * 11 * t)) + .5 * fil(nz(d), 1500, 7000) * u ** 2 * np.minimum(1, (1 - u) / .06))), .6)
+F = dict(fx=fx, arena=arena, duel=duel, duel2=duel2, duel3=duel3, forge=forge, cloister=cloister)
 def go(n): F[n](); return n
 if __name__ == '__main__':
     with ProcessPoolExecutor(6) as ex: print(*ex.map(go, sys.argv[1:] or list(F)))

@@ -5,7 +5,7 @@ func run() -> void:
 	var l := DirectionalLight3D.new(); l.rotation = Vector3(-0.8, 0.6, 0); l.light_energy = 1.8; l.shadow_enabled = true; w.add_child(l); var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(20, 20); fl.mesh = pm; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("a08a68"); fl.material_override = fm; w.add_child(fl)
 	var c := Camera3D.new(); c.fov = 26; w.add_child(c); var yaw := float(a[5]) if a.size() > 5 else 0.7; var out: Array[Image] = []
 	for m: String in a[3].split(","):
-		var z := Animal.make(["tiger", "rabbit", "pig", "ox"][Moves.SETS.find(a[2])]); w.add_child(z); var r := FightRig.new(); r.dress(z, a[2], Moves.SETS.find(a[2]) % 3); var n := int(a[4])
+		var z := Animal.make(["tiger", "rabbit", "pig", "ox"][Moves.SETS.find(a[2]) % 4]); w.add_child(z); var r := FightRig.new(); r.dress(z, a[2], Moves.SETS.find(a[2]) % 3); var n := int(a[4])
 		c.position = Vector3(sin(yaw + PI) * 3.1, 1.25, cos(yaw + PI) * 3.1); c.look_at(Vector3(0, 0.55, 0)); z.set_process(false); for i in 30: z._process(0.016)
 		if m == "guard": pass
 		elif m == "block": r.block = true

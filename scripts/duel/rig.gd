@@ -38,6 +38,8 @@ var _parts: Array[Node3D] = []
 var _trail: Trail
 var _hot := false
 var flash := 0.0
+var draw := 0.0              # натяг лука
+var skull: Node3D            # череп на посохе
 var tone := Color(1.0, 0.92, 0.75)
 class Trail extends MeshInstance3D:   # лента за клинком
 	var pts: Array = []
@@ -52,14 +54,17 @@ class Trail extends MeshInstance3D:   # лента за клинком
 		for q: Array in pts: var v: float = 1.0 - q[2] / 0.13; im.surface_set_uv(Vector2(v, 0)); im.surface_add_vertex((q[0] as Vector3).lerp(q[1], 0.25)); im.surface_set_uv(Vector2(v, 1)); im.surface_add_vertex(q[1])
 		im.surface_end()
 func dress(a: Animal, weapon: String, arm: int, c := Color.TRANSPARENT) -> void:   # выдать оружие и доспехи
-	strip(); w = weapon; armor = arm; var one := {"sword": "dsword", "great": "dgreat", "shield": "dsword", "pistol": "ddagger", "spear": "dspear", "rifle": "drifle"}; main = Kit.kart("c_" + one[w]); a.skel.add_child(main)
-	if w in ["shield", "pistol"]: other = Kit.kart("c_dshield" if w == "shield" else "c_dpistol"); a.skel.add_child(other)
+	strip(); w = weapon; armor = arm; var one := {"hammer": "dhammer", "axes": "daxe", "bow": "darrow", "shotgun": "dshotgun", "staff": "dstaff", "sword": "dsword", "great": "dgreat", "shield": "dsword", "pistol": "ddagger", "spear": "dspear", "rifle": "drifle"}; main = Kit.kart("c_" + one[w]); a.skel.add_child(main)
+	if w in ["shield", "pistol", "axes", "bow"]: other = Kit.kart({"shield": "c_dshield", "pistol": "c_dpistol", "axes": "c_daxe", "bow": "c_dbow"}[w]); a.skel.add_child(other)
+	if w == "staff": skull = Kit.kart("c_dskull"); skull.name = "Skull"; skull.position = Vector3(0, .862, 0); main.add_child(skull)
+	if w == "bow": string_(other, Vector3(0, 0, .092))
 	for q: Array in [["dchest", Animal.SPINE], ["dskirt", Animal.HIPS], ["dpaull", Animal.ARML], ["dpaulr", Animal.ARMR], ["dbracl", Animal.FOREL], ["dbracr", Animal.FORER]]:
 		var ba := BoneAttachment3D.new(); a.skel.add_child(ba); ba.bone_name = a.skel.get_bone_name(q[1]); var o := Kit.kart("c_%s%d" % [q[0], arm]); o.position = -a.skel.get_bone_global_rest(q[1]).origin; ba.add_child(o); _parts.append(ba)
 	if c.a > 0.0: var ba := BoneAttachment3D.new(); a.skel.add_child(ba); ba.bone_name = a.skel.get_bone_name(Animal.SPINE); var o := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.108; tm.outer_radius = 0.140; o.mesh = tm; var sm := StandardMaterial3D.new(); sm.albedo_color = c; sm.roughness = 0.8; o.material_override = sm; o.scale = Vector3(1, 1.1, 0.84); o.position = Vector3(0, 0.548 - 0.4, 0); ba.add_child(o); _parts.append(ba)   # шарф цвета команды
 	_trail = Trail.new(); a.add_child(_trail); a.rig = self; for n: Node in [main, other]: if n: _lay(n, 2)
 	for n in _parts: _lay(n, 2)
 	_g = Moves.grip(Moves.GUARD[w], Vector3.RIGHT); _keys = Moves.GUARD[w].duplicate(); if w in Moves.OFF: _o = _side(Moves.OFF[w])
+	if w == "axes": _o = Moves.mirror(_g)
 static func _lay(n: Node, l: int) -> void:
 	if n is VisualInstance3D: n.layers = l
 	for c in n.get_children(): _lay(c, l)
@@ -67,7 +72,13 @@ func strip() -> void:
 	for n: Node in [main, other, _trail, eyes]: if is_instance_valid(n): n.queue_free()
 	for n in _parts: if is_instance_valid(n): n.queue_free()
 	for n in _att.values(): if is_instance_valid(n): n.queue_free()
-	_parts.clear(); _att.clear(); _wear.clear(); lost = []; main = null; other = null; _trail = null; eyes = null
+	_parts.clear(); _att.clear(); _wear.clear(); lost = []; main = null; other = null; skull = null; _trail = null; eyes = null
+static func string_(bow: Node3D, nock: Vector3) -> void:   # тетива: две нитки от концов плеч к пальцам
+	for i in 2:
+		var o: MeshInstance3D = bow.get_node_or_null("Str%d" % i)
+		if o == null: o = MeshInstance3D.new(); o.name = "Str%d" % i; var c := CylinderMesh.new(); c.top_radius = .0022; c.bottom_radius = .0022; c.height = 1.0; c.radial_segments = 5; c.rings = 0; o.mesh = c; var sm := StandardMaterial3D.new(); sm.albedo_color = Color("e8dcc0"); sm.roughness = 0.7; o.material_override = sm; o.layers = 2; bow.add_child(o)
+		var e := Vector3(0, .486 * (1.0 if i == 0 else -1.0), .092); var y := e - nock; var l := y.length(); y /= l; var x := y.cross(Vector3.BACK).normalized(); o.transform = Transform3D(Basis(x, y * l, x.cross(y)), (e + nock) / 2.0)
+func away() -> bool: return (w == "axes" and move == "toss" and t > 0.21 and t < 0.80) or (w == "bow" and ((move == "shot" and t < 0.20) or (move == "reload" and t < 0.62)))   # топор ещё в полёте, стрелы ещё нет
 func remove(a: Animal) -> void: strip(); a.rig = null; a.skel.rotation = Vector3.ZERO; a.skel.position = Vector3.ZERO; for i in 16: a.skel.set_bone_pose_scale(i, Vector3.ONE)
 func play(m: String, at := 0.0, d := Vector3.FORWARD) -> void: move = m; t = at; dir = d; charge = false; hold_t = 0.0
 func spec() -> Dictionary: return Moves.get_move(w, move) if move != "" else {}
@@ -76,7 +87,8 @@ static func _side(q: Array) -> Transform3D:
 func tick(d: float) -> void:   # время идёт в одном месте: здесь
 	if stop > 0.0: stop -= d; return
 	if move == "": return
-	var q := spec(); if charge and "hold" in q and t >= q.hold: t = q.hold; hold_t += d; return
+	var q := spec(); if q.is_empty(): move = ""; t = 0.0; return
+	if charge and "hold" in q and t >= q.hold: t = q.hold; hold_t += d; return
 	t += d; if t >= q.d: move = ""; t = 0.0
 func pose(a: Animal, d: float, p: Array[Vector3]) -> void:   # тело целиком; руки потом дотянутся до оружия сами
 	tick(d); var q := spec(); var key: Array = Moves.key(w, move, t) if move != "" else Moves.BLOCK[w] if block else Moves.GUARD[w]; var n := Moves.plane(w, move) if "k" in q else Vector3.RIGHT; k = 34.0 if "k" in q else 24.0; var br := sin(a._t * 2.4)
@@ -109,8 +121,12 @@ func pose(a: Animal, d: float, p: Array[Vector3]) -> void:   # тело цели
 		"win": var j := absf(sin(t * 6.0)); off.y = j * 0.09; p[Animal.LEGL].x = 0.25 * j; p[Animal.LEGR].x = -0.2 * j; p[Animal.SPINE] = Vector3(0.10, sin(t * 3.0) * 0.15, 0); p[Animal.HEAD] = Vector3(0.22, 0, 0); key = [0, .33, .62, -.04, .10, 1.0, -.10, 0, 0, 0, 0, 0, 0, 0]
 		"shout": var u := smoothstep(0.0, 0.18, t); var e := smoothstep(0.26, 0.34, t) * (1.0 - smoothstep(0.70, 0.90, t)); p[Animal.SPINE] = Vector3(-0.35 * u + 0.75 * e, 0, 0); p[Animal.HEAD] = Vector3(-0.2 * u + 0.6 * e, 0, sin(t * 45.0) * 0.04 * e); p[Animal.LEGL] = Vector3(0.1, 0, 0.25); p[Animal.LEGR] = Vector3(0.1, 0, -0.25); off.y = -0.04 * u; key = Moves._mix(key, [0, .34, .44, .0, .85, .45, -.10, 0, 0, 0, 0, 0, 0, 0], e)
 		"reload": p[Animal.HEAD].x -= 0.35; p[Animal.SPINE].x -= 0.08
-	if move == "" or move in ["reload", "shot", "hurt"] or w == "rifle": n = Vector3.RIGHT
-	if aim and w == "rifle": key[7] = -0.30; key[9] = 0.05; key[11] = -0.35; p[Animal.HIPS].y = -0.30; p[Animal.SPINE].y = 0.05; p[Animal.HEAD].y = 0.25
+	draw = move_toward(draw, 1.0, d / 0.62) if w == "bow" and aim and move == "" else 0.0
+	if w == "staff" and move == "reload": var u := smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(1.2, 1.5, t)); key = Moves._mix(key, [0, .10, .60 + 0.012 * sin(t * 30.0), -.20, 0, 1, -.04, 0, .10, 0, 0, .1, 0, 0], u); p[Animal.HEAD].x += 0.5 * u
+	elif w == "staff" and (aim or move == "shot"): var u := smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.14, 0.40, t)) if move == "shot" else 0.0; key = Moves._mix(key, [0, .10, .46, -.30, -.05, .55, -.80, .25, -.14, .15, 0, .5, .04, .06], 0.35 + 0.65 * u)
+	if move == "" or move in ["reload", "shot", "hurt"] or w in Moves.LONG or w == "bow": n = Vector3.RIGHT
+	if w == "bow" and (aim or move == "shot"): key[7] = -0.75; key[9] = -0.15; key[11] = -0.35; p[Animal.HIPS].y = -0.75; p[Animal.SPINE].y = -0.15; p[Animal.HEAD].y = 0.80
+	if aim and w in Moves.LONG: key[7] = -0.30; key[9] = 0.05; key[11] = -0.35; p[Animal.HIPS].y = -0.30; p[Animal.SPINE].y = 0.05; p[Animal.HEAD].y = 0.25
 	var lg := int("p" in lost) + int("q" in lost)
 	if lg and not move in ["die", "down", "roll"]:   # на одной ноге прыгает, без обеих ползёт на животе... то есть на попе
 		var hop := absf(sin(a._t * 7.0)) * clampf(sp, 0.0, 1.0)
@@ -122,10 +138,14 @@ func pose(a: Animal, d: float, p: Array[Vector3]) -> void:   # тело цели
 	a.skel.basis = (Basis(_turn.normalized(), _turn.length()) if _turn.length() > 0.001 else Basis()); var c0 := Vector3(0, 0.34, 0); a.skel.position = (c0 - a.skel.basis * c0) * _mid
 	if move == "roll": a.skel.position.y -= 0.10 * _mid
 	var e2 := 1.0 - exp(-k * d); var goal := Moves.grip(key, n)
-	if w == "rifle" and (aim or move == "shot"): var kk := (1.0 - smoothstep(0.0, 0.12, t)) if move == "shot" else 0.0; var pa := pitch + 0.05 * kk; goal = _chest_inv(p) * Transform3D(Moves.frame(Vector3(0, sin(pa), -cos(pa)), Vector3.RIGHT), Vector3(.085, .545, -.27 + 0.045 * kk)); e2 = 1.0 - exp(-60.0 * d)
-	if w != "rifle" and goal.basis.z.dot(_g.basis.z) < 0.0: goal.basis = goal.basis * Basis(Vector3.UP, PI)   # клинок обоюдоострый: не проворачивать
+	if w == "axes" and q.get("left", false): goal = Moves.grip(Moves.GUARD[w], Vector3.RIGHT)
+	if w in Moves.LONG and (aim or move == "shot"): var kk := (1.0 - smoothstep(0.0, 0.12, t)) if move == "shot" else 0.0; var pa := pitch + 0.05 * kk; goal = _chest_inv(p) * Transform3D(Moves.frame(Vector3(0, sin(pa), -cos(pa)), Vector3.RIGHT), Vector3(.085, .545, -.27 + 0.045 * kk)); e2 = 1.0 - exp(-60.0 * d)
+	if not w in Moves.LONG and goal.basis.z.dot(_g.basis.z) < 0.0: goal.basis = goal.basis * Basis(Vector3.UP, PI)   # клинок обоюдоострый: не проворачивать
 	_g = Transform3D(Basis(_g.basis.get_rotation_quaternion().slerp(goal.basis.get_rotation_quaternion(), e2)), _g.origin.lerp(goal.origin, e2))
-	if other:
+	if other and w == "axes":   # второй топор: зеркало первого или своя половина серии
+		var ok: Array = key if q.get("left", false) or not "k" in q or q.get("both", false) or move in Moves.TRICKS else Moves.GUARD[w]; var og := mirror(Moves.grip(ok, n if "k" in q else Vector3.RIGHT)); if og.basis.z.dot(_o.basis.z) < 0.0: og.basis = og.basis * Basis(Vector3.UP, PI)
+		_o = Transform3D(Basis(_o.basis.get_rotation_quaternion().slerp(og.basis.get_rotation_quaternion(), e2)), _o.origin.lerp(og.origin, e2))
+	elif other:
 		var so: Array = Moves.OFF[w]
 		if w == "shield":
 			if move == "l2": var u := smoothstep(0.02, 0.13, t) * (1.0 - smoothstep(0.32, 0.6, t)); so = Moves._mix6(Moves.OFF[w], [.02, .48, -.44, .30, .10, -.95], u)
@@ -134,16 +154,20 @@ func pose(a: Animal, d: float, p: Array[Vector3]) -> void:   # тело цели
 			elif move == "roll": so = [-.12, .42, -.24, -.2, 0, -1]
 			elif move in ["die", "down"]: so = [-.32, .42, .0, -.7, 0, -.7]
 			elif "k" in q: so = [-.24, .40, -.10, -.75, .05, -.65]
+		elif w == "bow":
+			if aim or move == "shot": so = [-.07, .52 + 0.12 * sin(pitch), -.37, 0.10, sin(pitch), -cos(pitch)]
+			elif move == "roll": so = [-.12, .42, -.24, -.2, 0, -1]
 		elif aim or move == "shot":
 			var kick := smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.08, 0.34, t)) if move == "shot" else 0.0; var pi_ := pitch + 0.55 * kick; so = [-.12, .50 + 0.10 * sin(pi_), -.36 + 0.07 * kick, 0, sin(pi_), -cos(pi_)]
 		elif move == "reload": so = [-.06, .45, -.26, .55, .55, -.63]
 		var og := _side(so); if aim or move == "shot" or (w == "shield" and (move in ["l2", "parry", "deflect"] or (block and move == ""))): og = _chest_inv(p) * og
 		_o = Transform3D(Basis(_o.basis.get_rotation_quaternion().slerp(og.basis.get_rotation_quaternion(), e2)), _o.origin.lerp(og.origin, e2))
+		if w == "bow" and (aim or move == "shot"): var nk := _o * Vector3(.010, .004, .10 + .25 * draw); var nd := (_o * Vector3(.012, .012, -.02) - nk).normalized(); _g = Transform3D(Moves.frame(nd, Vector3.RIGHT), nk) if draw > 0.04 or move == "shot" else _g.interpolate_with(Transform3D(Moves.frame(nd, Vector3.RIGHT), nk), 1.0 - exp(-30.0 * d))
 func _chest_inv(p: Array[Vector3]) -> Transform3D: return (Transform3D(Basis.from_euler(p[Animal.HIPS]), Vector3(0, 0.3, 0) + off) * Transform3D(Basis.from_euler(p[Animal.SPINE]), Vector3(0, 0.1, 0)) * Transform3D(Basis(), Vector3(0, -0.4, 0))).affine_inverse()
 func lefty() -> bool: return "r" in lost and not "l" in lost and w != "pistol"
-static func mirror(g: Transform3D) -> Transform3D: var m := Vector3(-1, 1, 1); var y := g.basis.y * m; var x := g.basis.x * m; return Transform3D(Basis(x, y, x.cross(y)), g.origin * m)
+static func mirror(g: Transform3D) -> Transform3D: return Moves.mirror(g)
 func melee() -> bool: return not ("r" in lost and ("l" in lost or w == "pistol"))
-func gun() -> bool: return Moves.GUN.has(w) and not ("l" in lost and (w == "pistol" or "r" in lost))
+func gun() -> bool: return Moves.GUN.has(w) and not ("l" in lost and (w in ["pistol", "bow"] or "r" in lost)) and not (w == "bow" and "r" in lost)
 func finish(a: Animal, d: float) -> void:
 	_finish(a, d); for q: String in lost: a.skel.set_bone_pose_scale(LIMB[q][0], Vector3.ONE * 0.001)
 func _on(a: Animal, bone: int) -> BoneAttachment3D:
@@ -160,6 +184,7 @@ func lose(a: Animal, part: String, fly := true) -> Array:   # отрезать: 
 		if q[1] and is_instance_valid(q[0]): q[0].queue_free(); if q[0] == other: other = null
 		if q[1] and q[0] == main: main = null
 	if part in ["r", "l"] and w == "shield": w = "sword"
+	if part in ["r", "l"] and w in ["axes", "bow"]: for n: Node3D in [main, other]: if is_instance_valid(n) and n.visible and fly: out.append(_loose(n))
 	return out
 func _loose(n: Node3D) -> RigidBody3D:   # выпавшее оружие
 	var b := RigidBody3D.new(); b.collision_layer = 0; b.collision_mask = 1; b.transform = n.global_transform.orthonormalized(); var bb := AABB(); var o: Node3D = n.duplicate(); o.transform = Transform3D.IDENTITY; if o is MeshInstance3D: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -192,7 +217,7 @@ func wound(a: Animal, at: Vector3, g: Vector3, cut: bool) -> Vector3:   # дыр
 	return o.global_position
 func _finish(a: Animal, d: float) -> void:   # после костей тела: лапы к рукояти, оружие на место
 	if other == null and main == null: return
-	var sk := a.skel; var g0 := sk.get_bone_global_pose(Animal.SPINE); var ch := g0 * Transform3D(Basis(), Vector3(0, -0.4, 0)); if main: main.visible = on and shown
+	var sk := a.skel; var g0 := sk.get_bone_global_pose(Animal.SPINE); var ch := g0 * Transform3D(Basis(), Vector3(0, -0.4, 0)); if main: main.visible = on and shown and not away()
 	if other: other.visible = on and shown
 	for o in _parts: o.visible = shown and not fp
 	for o: Node3D in _att.values(): o.visible = shown and not fp
@@ -202,19 +227,28 @@ func _finish(a: Animal, d: float) -> void:   # после костей тела:
 	if main and lefty(): g = ch * mirror(_g); g.origin = _near(ch, -1.0, g.origin); main.transform = g; reach(sk, g0, Animal.ARMR, Animal.FORER, -1.0, g.origin)
 	elif main: g.origin = _near(ch, 1.0, g.origin); main.transform = g; reach(sk, g0, Animal.ARML, Animal.FOREL, 1.0, g.origin)
 	if w in Moves.HOLD:
-		var hp := Vector3(0, Moves.HOLD[w], 0); if move == "reload": var u := smoothstep(0.15, 0.45, t) * (1.0 - smoothstep(1.75, 2.1, t)); hp = hp.lerp(Vector3(0.10 + 0.10 * sin(clampf((t - 0.6) / 0.8, 0.0, 1.0) * PI), 0.13, 0), u)
+		var hp := Vector3(0, Moves.HOLD[w], 0); if move == "reload": var u := smoothstep(0.06, 0.20, t / maxf(0.01, spec().get("d", 1.0))) * (1.0 - smoothstep(0.76, 0.91, t / maxf(0.01, spec().get("d", 1.0)))); hp = hp.lerp(Vector3(0.10 + 0.10 * sin(clampf((t / maxf(0.01, spec().get("d", 1.0)) - 0.26) / 0.35, 0.0, 1.0) * PI), 0.13, 0), u if w in Moves.LONG else 0.0)
 		if main and not "l" in lost and not "r" in lost: reach(sk, g0, Animal.ARMR, Animal.FORER, -1.0, _near(ch, -1.0, g * hp))
 	elif other:
 		var o := ch * _o; o.origin = _near(ch, -1.0, o.origin); reach(sk, g0, Animal.ARMR, Animal.FORER, -1.0, o.origin)
 		if w == "pistol": var f := -o.basis.z; other.transform = Transform3D(Basis(-o.basis.y, f, o.basis.x), o.origin)
 		else: other.transform = o
+	if w == "bow" and other: string_(other, Vector3(.006, 0, .092 + .25 * draw) if draw > 0.0 else Vector3(0, 0, .092))
+	if skull: skull.scale = Vector3.ONE * (1.0 + 0.06 * sin(t * 3.0 + a._t * 4.0)) * (0.3 + 0.7 * smoothstep(0.10, 0.34, t) if move == "shot" else 1.0); skull.rotation.y = 0.25 * sin(a._t * 1.7)
 	if main == null: return
-	var q := spec(); var live: bool = "k" in q and t > q.a[0] - 0.03 and t < q.a[1] + 0.03 and not q.get("bash", false); var gt: Transform3D = eyes.main.global_transform if fp and is_instance_valid(eyes) and is_instance_valid(eyes.main) else main.global_transform; _trail.add(gt * Vector3(0, Moves.BLADE[w][0], 0), gt * Vector3(0, Moves.BLADE[w][1], 0), live)
+	var q := spec(); var live: bool = "k" in q and t > q.a[0] - 0.03 and t < q.a[1] + 0.03 and not q.get("bash", false); var gt: Transform3D = eyes.main.global_transform if fp and is_instance_valid(eyes) and is_instance_valid(eyes.main) else main.global_transform; if q.get("left", false) and other: gt = eyes.other.global_transform if fp and is_instance_valid(eyes) and is_instance_valid(eyes.other) else other.global_transform
+	_trail.add(gt * Vector3(0, Moves.BLADE[w][0], 0), gt * Vector3(0, Moves.BLADE[w][1], 0), live)
 static func _near(ch: Transform3D, s: float, p: Vector3) -> Vector3: var sh := ch * Vector3(0.135 * s, 0.5, 0); var v := p - sh; var l := v.length(); return p if l < 0.355 else sh + v * 0.355 / l
 static func reach(sk: Skeleton3D, g0: Transform3D, arm: int, fore: int, s: float, to: Vector3) -> void:   # две кости до цели, при нужде лапа чуть вытягивается
 	var ua := Vector3(0.10 * s, -0.07, 0); var fa := Vector3(0.090 * s, -0.064, 0); var sh := g0 * sk.get_bone_rest(arm).origin; var v := to - sh; var l := maxf(v.length(), 0.03); var z := clampf(l / 0.222, 1.14, 1.55); var a := ua.length() * z; var b := fa.length() * z; l = clampf(l, absf(a - b) + 0.004, a + b - 0.002); var f := v.normalized()
 	var x := (a * a + l * l - b * b) / (2.0 * l); var h := sqrt(maxf(0.0, a * a - x * x)); var pole := g0.basis * Vector3(0.75 * s, -0.75, 0.25); pole = (pole - f * pole.dot(f)).normalized(); var el := f * x + pole * h
 	var b0 := g0.basis.orthonormalized(); var r1 := Basis(Quaternion((b0 * ua).normalized(), el.normalized())) * b0; var r2 := Basis(Quaternion((r1 * fa).normalized(), (f * l - el).normalized())) * r1
 	sk.set_bone_pose_rotation(arm, (b0.inverse() * r1).get_rotation_quaternion()); sk.set_bone_pose_scale(arm, Vector3.ONE * z); sk.set_bone_pose_rotation(fore, (r1.inverse() * r2).get_rotation_quaternion())
-func muzzle() -> Vector3: return eyes.muzzle() if fp and is_instance_valid(eyes) and eyes.visible else main.global_transform * Vector3(-0.026, 0.50, 0) if w == "rifle" and main else other.global_transform * Vector3(-0.04, 0.34, 0) if other else Vector3.ZERO
+func muzzle() -> Vector3: return eyes.muzzle() if fp and is_instance_valid(eyes) and eyes.visible else barrel(w, main, other)
+static func barrel(w: String, main: Node3D, other: Node3D) -> Vector3:
+	if w == "staff" and main: return main.global_transform * Vector3(0, .90, 0)
+	if w == "shotgun" and main: return main.global_transform * Vector3(-.03, .41, 0)
+	if w == "axes" and main: return main.global_transform * Vector3(0, .38, 0)
+	if w == "bow" and other: return other.global_transform * Vector3(0, .01, -.10)
+	return main.global_transform * Vector3(-0.026, 0.50, 0) if w == "rifle" and main else other.global_transform * Vector3(-0.04, 0.34, 0) if other else Vector3.ZERO
 func tip() -> Vector3: return main.global_transform * Vector3(0, Moves.BLADE[w][1] * 0.6, 0) if main else Vector3.ZERO

@@ -67,10 +67,13 @@ func _input(e: InputEvent) -> void:
 	if e.is_action_pressed("hit"): trig = true; press()
 	elif e.is_action_released("hit"): trig = false; release()
 	elif e.is_action_pressed("block"): alt()
-	elif e.is_action_released("block"): (release() if _cook and not _far else null); if Guns.is_gun(cur()) and Guns.ALL[cur()].get("scope", 0) != 2: zoom = 0
+	elif e.is_action_released("block"):
+		(release() if _cook and not _far else null); if Guns.is_gun(cur()) and Guns.ALL[cur()].get("scope", 0) != 2: zoom = 0
 	elif e.is_action_pressed("report"): reload()
-	elif e.is_action_pressed("sab"): take(last if last in bag() else bag()[0])
-	elif e.is_action_pressed("drop"): if g.phase != "wait" and act in ["", "draw", "reload"]: act = ""; g._drop.rpc_id(1)
+	elif e.is_action_pressed("sab"):
+		take(last if last in bag() else bag()[0])
+	elif e.is_action_pressed("drop"):
+		if g.phase != "wait" and act in ["", "draw", "reload"]: act = ""; g._drop.rpc_id(1)
 	elif e.is_action_pressed("view"): look()
 	elif e.is_action_pressed("use"): use()
 	elif e.is_action_released("use"): stop_work()

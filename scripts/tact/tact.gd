@@ -120,7 +120,8 @@ func _end(win: int, why: String, star := 0) -> void:
 	if phase != "live" and phase != "buy": return
 	phase = "end"; pub.score[win] += 1; pub.open = false; var lose := 1 - win; pub.lose[win] = maxi(0, pub.lose[win] - 1); var ln: int = 1400 + 500 * mini(3, pub.lose[lose]); pub.lose[lose] += 1
 	for id: int in pub.team:
-		if side(id) == win: _pay(id, 3250 if why in ["kill", "time"] else 3500, "победа")
+		if side(id) == win:
+			_pay(id, 3250 if why in ["kill", "time"] else 3500, "победа")
 		else: _pay(id, ln if not (why == "time" and alive(id)) else 0, "поражение")
 	if win == 1 and bomb().get("site", "") != "": for id: int in crew(0): _pay(id, 800, "Сердце было заведено")
 	if star == 0: var b := -1; for id: int in crew(win): var v: int = S.f[id].get("rk", 0) * 100 + S.f[id].get("rd", 0); if v > b: b = v; star = id
@@ -392,7 +393,8 @@ func _people() -> void:   # тела, форма и оружие всем, ко�
 	r.hold(p.body, k); fx.draw_(p, k)
 @rpc("authority", "call_local", "reliable") func _anim(id: int, m: String, sec: float) -> void:
 	var r := rig(id); if r == null or not here(): return
-	if m == "": if r.move in ["plant", "defuse"]: r.move = ""; r.dur = 1.0
+	if m == "":
+		if r.move in ["plant", "defuse"]: r.move = ""; r.dur = 1.0
 	elif not (id == Net.me() and m in ["reload", "knife", "stab"] and not me_.shells()): r.act(m, sec)
 	fx.anim(id, m, sec)
 @rpc("authority", "call_remote", "unreliable") func _bang(id: int, k: String, from: Vector3, yaw: float, pitch: float, idx: float, sp: float, n: int) -> void: if here() and body(id): fx.shot(id, k, from, Guns.dirs(k, yaw, pitch, idx, sp, id, n))

@@ -243,7 +243,7 @@ func _haunt(p: PlayHall, d: float) -> void:   # «Поместье»: --door=man
 		_st.ph = c.phase; _sw = 0.0; var r: Dictionary = c.pub.get("result", {}); print("HA ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " ", {"win": r.win, "out": r.out, "all": r.all, "docs": r.docs, "time": r.time} if r else "")
 		if c.phase == "over" and has("host"): print("HA явления ", c.omens.count, " он ", c.mind.log_, " охот ", c.mind.hunts, " застреваний ", c.brain.stucks, " худший кадр мс ", _worst)
 	_sw += d
-	if has("host") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")):
+	if has("host") and not has("trig") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")):
 		_sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("hopt", "1,4,30").split(","); c.opt = {"diff": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.sd = int(arg("seed", "0")); c.brain.ease = float(arg("ease", "0.1")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
 	if has("host") and c.phase == "over" and _sw > 6.0:
 		if _sm < int(arg("matches", "1")): c.opening()
@@ -307,7 +307,7 @@ func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч са�
 	var c := p.slash; if not c.here() or p.busy: return
 	if c.phase != _st.get("ph", ""): _st.ph = c.phase; print("SL ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " маньяк ", c.killer(), " ", c.pub.get("result", {})); _sw = 0.0
 	_sw += d
-	if has("host") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")): _sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("sopt", "0,6,12").split(","); c.opt = {"pick": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.force = int(has("killer")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
+	if has("host") and not has("trig") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")): _sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("sopt", "0,6,12").split(","); c.opt = {"pick": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.force = int(has("killer")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
 	if has("host") and c.phase == "over" and _sw > 6.0:
 		if _sm < int(arg("matches", "1")): c.opening()
 		else: _bye(); return
@@ -370,7 +370,7 @@ func _duel(p: PlayHall, d: float) -> void:   # «Дуэль»: --door=arena --do
 	_sw += d
 	if has("dbg") and c.phase == "end" and int(_sw * 10) % 5 == 0: for i: int in c.pub.fit: var r := c.rig(i); var b := c.body(i).body; print("DU тело ", c.who(i)[0], " ", r.move, " ", snappedf(r.t, 0.01), " ", b.mood, " ", b.force, " air ", b.in_air, " on ", r.on, " мертв ", c.dead(i), " stop ", r.stop, " x ", snappedf(b.model.rotation.x if "model" in b else 0.0, 0.01))
 	if arg("kit") != "" and c.phase == "wait" and not _st.has("kit"): _st.kit = 1; var k := arg("kit").split(","); c.choose([k[0], int(k[1]), k[2]])
-	if has("host") and c.phase == "wait" and c.ready_all() and _sw > float(arg("warm", "1")) and _sm < int(arg("matches", "1")): _sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("dopt", "0,3,4").split(","); c.opt = {"mode": int(o[0]), "goal": int(o[1]), "fill": int(o[2])}; c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
+	if has("host") and not has("trig") and c.phase == "wait" and c.ready_all() and _sw > float(arg("warm", "1")) and _sm < int(arg("matches", "1")): _sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("dopt", "0,3,4").split(","); c.opt = {"mode": int(o[0]), "goal": int(o[1]), "fill": int(o[2])}; c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
 	if not has("host") and c.phase == "pick" and Engine.time_scale == 1.0 and arg("speed") != "": t = float(arg("sec", "60")) - float(arg("len", "960")); Engine.time_scale = float(arg("speed"))
 	if has("host") and c.phase == "over" and _sw > 4.0:
 		if _sm < int(arg("matches", "1")): c.opening()
@@ -389,7 +389,7 @@ func _spar(p: PlayHall, c: Duel, d: float) -> void:   # проверка сво�
 	var g := o.position - m.position; g.y = 0; var l := g.length(); m.yaw = lerp_angle(m.yaw, atan2(-g.x, -g.z), 1.0 - exp(-9.0 * d)); m.wish = Vector2(0.5 * sin(t), -1.0 if l > Moves.reach(r.w) else 0.0)
 	m.pitch = atan2(-0.16, maxf(0.6, l)); _db.w = _db.get("w", 0.0) - d; if _db.w > 0.0: return
 	_db.w = randf_range(0.3, 0.9); var q := randf(); c._up[m.id] = c.has_gun(m.id) or q > 0.75; if c._up[m.id] != _db.get("g", false): _db.g = c._up[m.id]; c._hold.rpc_id(1, _db.g)
-	if c.has_gun(m.id) and l > 1.6: r.aim = true; m.pitch = atan2(-0.16, l); m.cam.look_at(o.position + Vector3(0, 0.55, 0)); c._fire(); _db.w = 0.0 if r.w == "rifle" else 0.4; return
+	if c.has_gun(m.id) and l > 1.6: r.aim = true; m.pitch = atan2(-0.16, l); m.cam.look_at(o.position + Vector3(0, 0.55, 0)); (c._fire() if r.w != "bow" or r.draw > 0.9 or c.ammo <= 0 else null); _db.w = 0.0 if r.w in ["rifle", "bow"] else 0.4; return
 	if l < Moves.reach(r.w) + 0.3: c._want("h" if q < 0.15 else "trick" if q < 0.25 else "kick" if q < 0.35 else "l"); if q < 0.15: get_tree().create_timer(0.5).timeout.connect(func() -> void: c._heavy = false; r.charge = false; c._let.rpc_id(1))
 	elif q < 0.2: c._want("roll", Vector3(1, 0, -1).normalized())
 

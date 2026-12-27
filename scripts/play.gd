@@ -486,14 +486,16 @@ func _process(d: float) -> void:
 	if _line.size():
 		_line[1] += d; clown.voice(_line[0], _line[1])
 		if _line[1] > float(_line[0].len) + 0.5: _line = []
-	elif clown.pose == "float" and fmod(_clown_t, 22.0) > 14.0 and not _low: clown.pose = "six7" if int(_clown_t / 22.0) % 3 == 1 else "juggle"; if clown.pose == "six7" and int(_clown_t / 22.0) % 6 == 1 and _six != int(_clown_t / 22.0) and multiplayer.is_server() and doors().size(): _six = int(_clown_t / 22.0); _idle.rpc("i6")
+	elif clown.pose == "float" and fmod(_clown_t, 22.0) > 14.0 and not _low:
+		clown.pose = "six7" if int(_clown_t / 22.0) % 3 == 1 else "juggle"; if clown.pose == "six7" and int(_clown_t / 22.0) % 6 == 1 and _six != int(_clown_t / 22.0) and multiplayer.is_server() and doors().size(): _six = int(_clown_t / 22.0); _idle.rpc("i6")
 	elif clown.pose in ["juggle", "six7"] and (fmod(_clown_t, 22.0) < 14.0 or _low): clown.pose = "float"
 	var nd := near_door() if vote.is_empty() and not busy else {}
 	if nd.is_empty() and place == null and vote.is_empty() and not busy and lobby.hint() != "": _hint.text = lobby.hint()
 	else: _hint.text = Settings.key("use") + "  открыть дверь «%s»" % title(nd.id).capitalize() if nd and not nd.get("shut", false) else "Заколочено. Кто-то дышит с той стороны" if nd else decoy.hint() if decoy.on() else slash.hint() if slash.on() else haunt.hint() if haunt.on() else quest.hint() if quest.here() else Settings.key("use") + "  выйти из дома" if place == null and me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""
 	_keys.visible = not race.here() and not (quest.here() and (quest.phase == "tale" or quest.ui.busy() or quest.in_fray(Net.me()))); _keys.text = ("" if duel.here() else "%s вид    %s фонарик    " % [Settings.key("view"), Settings.key("torch")]) + "%s эмоции    %s микрофон    Esc меню" % [Settings.key("wheel"), Settings.key("mic")]
 	if quest.here(): if quest.phase == "play" and _sub.text != "" and _line and _line[0] == Snd.lines.get(Tale.STORIES.get(quest.pub.get("story", ""), {"voice": ""}).voice): _line = []; _sub.text = ""; if is_instance_valid(_vox): _vox.stop()
-	if quest.here(): var q: bool = quest.phase in ["play", "over"] or (quest.phase == "wait" and quest.ui.panel); _sub.anchor_top = 0.0 if q else 1.0; _sub.anchor_bottom = _sub.anchor_top; _sub.grow_vertical = Control.GROW_DIRECTION_END if q else Control.GROW_DIRECTION_BEGIN; _sub.offset_bottom = (150.0 if quest.in_fray(Net.me()) else 88.0 if quest.phase == "play" else 8.0) if q else -_sub.get_parent_area_size().y * 0.095; _sub.offset_top = _sub.offset_bottom
+	if quest.here():
+		var q: bool = quest.phase in ["play", "over"] or (quest.phase == "wait" and quest.ui.panel); _sub.anchor_top = 0.0 if q else 1.0; _sub.anchor_bottom = _sub.anchor_top; _sub.grow_vertical = Control.GROW_DIRECTION_END if q else Control.GROW_DIRECTION_BEGIN; _sub.offset_bottom = (150.0 if quest.in_fray(Net.me()) else 88.0 if quest.phase == "play" else 8.0) if q else -_sub.get_parent_area_size().y * 0.095; _sub.offset_top = _sub.offset_bottom
 	elif _sub.anchor_top != 1.0 or _sub.offset_bottom != -70.0: _sub.anchor_top = 1.0; _sub.anchor_bottom = 1.0; _sub.grow_vertical = Control.GROW_DIRECTION_END; _sub.offset_top = -120; _sub.offset_bottom = -70
 	_mic.text = "Микрофон выключен (%s)" % Settings.key("mic") if not Voice.on else "Зажмите %s, чтобы говорить" % Settings.key("talk") if Settings.v.ptt and not Voice.pressed() else "Микрофон включён" + ("" if Voice.level < 0.05 else ": " + ["шёпот", "говорите", "КРИК"][Voice.manner])
 	var m := me()
