@@ -6,6 +6,7 @@ var _l: SpotLight3D
 var _b: Node3D
 var _g: OmniLight3D
 var _t := 0.0
+var dip := 0.0               # 0..1 садится: рядом что-то не так
 var _lag := Vector2.ZERO
 static func shape() -> Node3D:
 	var n := Node3D.new(); var m := StandardMaterial3D.new(); m.albedo_color = Color("2a2c38"); m.metallic = 0.7; m.roughness = 0.35; var g := StandardMaterial3D.new(); g.albedo_color = Color("d8a040"); g.metallic = 0.8; g.roughness = 0.3; var w := StandardMaterial3D.new(); w.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; w.albedo_color = Color(2.2, 2.0, 1.5)
@@ -30,5 +31,6 @@ func _set_lit(v: bool) -> void:
 	if _l: _l.visible = v; _b.visible = v
 	if _g: _g.visible = v
 func sway(d: float, look: Vector2, step: float, sp: float) -> void:   # лапа чуть отстаёт от взгляда
-	_t += d; _lag.x = lerp_angle(_lag.x, look.x, 1.0 - exp(-12.0 * d)); _lag.y = lerpf(_lag.y, look.y, 1.0 - exp(-12.0 * d)); var g := Vector2(clampf(wrapf(look.x - _lag.x, -PI, PI), -0.35, 0.35), clampf(look.y - _lag.y, -0.35, 0.35))
+	_t += d; if mine: _l.light_energy = 30.0 * (1.0 - 0.85 * dip); dip = move_toward(dip, 0.0, d * 3.0)
+	_lag.x = lerp_angle(_lag.x, look.x, 1.0 - exp(-12.0 * d)); _lag.y = lerpf(_lag.y, look.y, 1.0 - exp(-12.0 * d)); var g := Vector2(clampf(wrapf(look.x - _lag.x, -PI, PI), -0.35, 0.35), clampf(look.y - _lag.y, -0.35, 0.35))
 	var k := clampf(sp / 5.0, 0.0, 1.0); position = Vector3(0.31 + sin(step) * 0.012 * k, -0.27 + absf(cos(step)) * 0.014 * k + sin(_t * 1.6) * 0.002, -0.42); rotation = Vector3(0.045 - g.y * 0.8 + sin(_t * 1.1) * 0.004, 0.055 - g.x * 0.8, 0)

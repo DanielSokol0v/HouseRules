@@ -67,6 +67,10 @@ var lock_third := false
 var quiet := 0.0            # медленнее этого шагов не слышно
 var leap := 6.0             # сила прыжка
 var punch := Vector2.ZERO    # отдача: на сколько увело взгляд, градусы [вправо, вверх]
+var tread := 0.0            # насколько громче или тише шаги, дБ
+var deep := 0.0              # высота шага, 0: сама по росту
+var _shk := 0.0
+func shake(k: float) -> void: _shk = maxf(_shk, k)
 var lens := 0.0             # свой угол обзора, 0: обычный
 static func make(i: int, k: String, n: String) -> Player:
 	var p := Player.new()
@@ -131,7 +135,7 @@ func wear(b: Animal, h: float, e: float) -> void:   # другое тело: м�
 	was.queue_free(); lit = lit
 func _stepped() -> void:
 	if low_walk or velocity.length() < quiet: return
-	_sh += 1; var g := velocity.length() > WALK + 0.4; Snd.at("%s%d" % [_floor(), _sh % 2 + 1], self, (-9.0 if mine else -5.0) + (3.0 if tall > 1.3 else 0.0) + (1.5 if g else -3.0), randf_range(0.9, 1.1) * (0.72 if tall > 1.3 else 1.0)); trod.emit(g)
+	_sh += 1; var g := velocity.length() > WALK + 0.4; Snd.at("%s%d" % [_floor(), _sh % 2 + 1], self, (-9.0 if mine else -5.0) + (3.0 if tall > 1.3 else 0.0) + (1.5 if g else -3.0) + tread, randf_range(0.9, 1.1) * (deep if deep > 0.0 else 0.72 if tall > 1.3 else 1.0)); trod.emit(g)
 signal trod(run: bool)
 func _set_lit(v: bool) -> void:
 	lit = v
@@ -244,6 +248,7 @@ func _process(d: float) -> void:
 	torch._b.visible = lit and near; body.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if body.first_person and not lit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lit and not body.first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	body.mesh.visible = not (body.first_person and lit)
 	_arm.spring_length = _dist
+	if _shk > 0.0: _shk = maxf(0.0, _shk - d * 0.8); cam.h_offset = sin(Time.get_ticks_msec() * 0.071) * _shk * 0.16; cam.v_offset = sin(Time.get_ticks_msec() * 0.093) * _shk * 0.16
 	cam.fov = lerpf(cam.fov, (lens if lens > 0.0 else 80.0 if first else 70.0) + body.speed * 0.8, 1.0 - exp(-8.0 * d))
 @rpc("authority", "call_remote", "unreliable_ordered", 1) func _state(p: Vector3, by: float, lk: Vector2, v: Vector3, air: bool, em: int, li := 0) -> void:
 	if bool(li & 1) != lit: lit = bool(li & 1)

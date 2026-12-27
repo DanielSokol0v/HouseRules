@@ -1,9 +1,11 @@
 class_name SlasherUI extends Control
 # экран «Маньяка»: роль, цели, состояние, полоса дела, карта, итоги
 const STATE := {Life.OK: ["цел", "8dffb0"], Life.HURT: ["ранен", "ffc060"], Life.DOWN: ["лежит", "ff7a5a"], Life.CARRY: ["несут!", "ff5a5a"], Life.CAGE: ["в клетке", "5affa0"], Life.DEAD: ["выбыл", "8a8a9a"], Life.OUT: ["сбежал", "ffe08a"]}
-const DO := {"fit": "Ставим деталь", "crank": "Заводим мотор", "lever": "Открываем ворота", "oars": "Вставляем вёсла", "save": "Открываем клетку", "raise": "Поднимаем", "heal": "Перевязываем", "lift": "Поднимаем жертву", "cage": "Запираем", "smash": "Ломаем заслон", "kick": "Выбиваем дверь", "peek": "Смотрим внутрь", "ride": "Садимся", "row": "Садимся", "take": "Берём"}
+const DO := {"fit": "Ставим деталь", "crank": "Заводим мотор", "lever": "Открываем ворота", "oars": "Вставляем вёсла", "save": "Открываем клетку", "raise": "Поднимаем", "heal": "Перевязываем", "lift": "Поднимаем жертву", "cage": "Запираем", "smash": "Ломаем заслон", "kick": "Выбиваем дверь", "peek": "Смотрим внутрь", "ride": "Садимся", "row": "Садимся", "take": "Берём", "untrap": "Разжимаем капкан", "disarm": "Обезвреживаем"}
 var d: Slasher
 var panel := true
+var book := false            # открыта галерея маньяков
+var _pg := 0
 var map := false
 var _hud: Control
 var _big: Control
@@ -43,7 +45,7 @@ func _ready() -> void:
 	_note = UI.label("", 26, UI.GOLD, 850); UI.pin(_note, "t", Vector2(0, 118)); _note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hud.add_child(_note)
 	var v := CampMap.new(); v.d = d; v.custom_minimum_size = Vector2(590, 570); UI.pin(v, "c"); v.offset_top += 34; v.offset_bottom += 34; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.visible = false; add_child(v); _view = v; visible = false
 func _layer() -> Control: var c := Control.new(); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(c); return c
-func busy() -> bool: return (d.phase == "wait" and panel and Net.is_host()) or d.phase == "over"
+func busy() -> bool: return (d.phase == "wait" and (book or panel and Net.is_host())) or d.phase == "over"
 func flash() -> void: _red.color.a = 0.6; create_tween().tween_property(_red, "color:a", 0.0, 1.1)
 func mark() -> void: _mark = 0.35
 func wave(p: Vector3) -> void: _waves.append([p, 1.6]); Snd.play("knock", -16.0, 0.7)
@@ -65,7 +67,7 @@ func _clean(c: Node) -> void: for q in c.get_children(): c.remove_child(q); q.qu
 func refresh() -> void:
 	visible = d.here(); if not visible: return
 	var ph := d.phase; _hud.visible = ph == "play"; _pin.visible = ph == "play"; if ph != "play": map = false
-	var sig := ph + str(panel) + (str(d.pub.get("opt")) + str(d.pub.get("came")) + str(d.pub.get("want")) + str(Net.players.size()) if ph == "wait" else str(d.pub.get("round", 0))); _roster()
+	var sig := ph + str(panel) + (str(book) + str(_pg) + str(d.pub.get("vote")) + str(d.pub.get("fav")) + str(d.pub.get("opt")) + str(d.pub.get("came")) + str(d.pub.get("want")) + str(Net.players.size()) if ph == "wait" else str(d.pub.get("round", 0))); _roster()
 	if sig == _sig: return
 	_sig = sig; _clean(_big); _clock = null; _waves.clear()
 	match ph:
@@ -77,36 +79,54 @@ func _card(w: float, c := Color("6a4a3a")) -> VBoxContainer:
 func _line(v: Node, t: String, z := 18, c := Color.WHITE, w := 600) -> Label:
 	var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l); return l
 func _dim(a := 0.55) -> void: var b := ColorRect.new(); b.color = Color(0.01, 0, 0.03, a); b.set_anchors_preset(Control.PRESET_FULL_RECT); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; _big.add_child(b)
-func _opt(k: String, x: int) -> String: return ["случайно", "кто вызвался"][x] if k == "pick" else str(x)
+func _opt(k: String, x: int) -> String: return {0: "случайно", 1: "кто вызвался", 3: "голосование"}.get(x, "") if k == "pick" else ("случайный" if x == 0 else "на выбор маньяка" if x == 6 else Killers.ALL[Killers.ORDER[x - 1]].name) if k == "kind" else str(x)
+func _vote_row(v: Node) -> void:   # голосование: кого поставить маньяком
+	var h := HFlowContainer.new(); h.alignment = FlowContainer.ALIGNMENT_CENTER; h.custom_minimum_size.x = 700; v.add_child(h); var vt: Dictionary = d.pub.get("vote", {})
+	for id: int in Net.players: var n := vt.values().count(id); h.add_child(UI.button("%s%s" % [Net.players[id].name, "  " + str(n) if n else ""], func() -> void: d._vote.rpc_id(1, id), Color("7a2a24") if vt.get(Net.me(), 0) == id else Color("3a2a34"), 15))
+func _book() -> void:   # галерея: кто такой, что умеет, чем силён и чем слаб
+	_dim(0.6); var k: String = Killers.ORDER[_pg]; var q: Dictionary = Killers.ALL[k]; var c := Color(q.color); var v := _card(1010, c); _line(v, "%d из %d" % [_pg + 1, Killers.ORDER.size()], 14, Color(1, 1, 1, 0.5)); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 22); v.add_child(h); h.add_child(Portrait.make(Vector2(370, 440), k, true)); var t := VBoxContainer.new(); t.add_theme_constant_override("separation", 8); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(t)
+	var row := func(s: String, z: int, col: Color, w: int) -> void: var l := UI.label(s, z, col, w); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 580; t.add_child(l)
+	row.call(q.name, 38, c, 900); row.call(q.about, 17, Color("e4dcff"), 550)
+	for a: Array in [["Всегда", q.pass], [Settings.key("sab"), q.q], [Settings.key("block"), q.w]]: row.call("%s   %s" % [a[0], a[1][0]], 19, UI.GOLD, 800); row.call(a[1][1], 16, Color(1, 1, 1, 0.88), 500)
+	row.call("Силён: " + q.plus, 16, Color("9affb8"), 650); row.call("Слаб: " + q.minus, 16, Color("ffa08a"), 650)
+	var e := HBoxContainer.new(); e.add_theme_constant_override("separation", 10); e.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(e); var mine_: bool = d.pub.get("fav", {}).get(Net.me(), "") == k
+	e.add_child(UI.button("‹", func() -> void: _pg = posmod(_pg - 1, 5); refresh(), Color("3a3070"), 20)); e.add_child(UI.button("Хочу играть этим" if not mine_ else "Вы выбрали его", func() -> void: d._fav.rpc_id(1, "" if mine_ else k), Color("7a2a24") if mine_ else Color("3a2a34"), 18)); e.add_child(UI.button("Закрыть", func() -> void: book = false; refresh(), Color("4a4460"), 18)); e.add_child(UI.button("›", func() -> void: _pg = posmod(_pg + 1, 5); refresh(), Color("3a3070"), 20))
 func _wait() -> void:
+	if book: _book(); return
 	var w: Array = d.pub.get("want", []); var me_in: bool = Net.me() in w
 	if not Net.is_host() or not panel:
 		var h := VBoxContainer.new(); UI.pin(h, "t", Vector2(0, 22)); _big.add_child(h); _line(h, "Погрейтесь у костра. %s" % ("Хозяин готовит матч" if not Net.is_host() else "%s у костра: настроить матч" % Settings.key("use")), 20, UI.GOLD, 650)
-		_line(h, "%s  %s" % [Settings.key("hit"), "вы вызвались быть маньяком" if me_in else "вызваться быть маньяком"], 16, Color("ff8a70") if me_in else Color(1, 1, 1, 0.8), 600); return
+		_line(h, "%s  %s" % [Settings.key("hit"), "вы вызвались быть маньяком" if me_in else "вызваться быть маньяком"], 16, Color("ff8a70") if me_in else Color(1, 1, 1, 0.8), 600); _line(h, "%s  кто бродит по лагерю" % Settings.key("map"), 16, Color(1, 1, 1, 0.8), 600)
+		return
 	var v := _card(800); _line(v, "Маньяк", 34, Color("ff7a5a"), 900); _line(v, "Летний лагерь закрыт много лет, но кто-то до сих пор точит тесак. Почините машину, откройте ворота и сбегите. Или сделайте так, чтобы никто не ушёл.", 16, Color("d8d0ff"), 550); var o: Dictionary = d.pub.opt
 	for a: Array in Slasher.OPTS:
 		var r := HBoxContainer.new(); v.add_child(r); var l := UI.label(a[1], 18); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l); var i: int = maxi(0, a[2].find(o[a[0]])); var n: int = a[2].size(); var x: int = o[a[0]]
 		r.add_child(UI.button("‹", func() -> void: d.set_opt(a[0], a[2][posmod(i - 1, n)]), Color("3a3070"), 16)); var t := UI.label(_opt(a[0], x), 18, UI.GOLD, 750); t.custom_minimum_size.x = 170; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(t); r.add_child(UI.button("›", func() -> void: d.set_opt(a[0], a[2][posmod(i + 1, n)]), Color("3a3070"), 16))
 	var hm := Net.players.size(); _line(v, "Нужен хотя бы ещё один человек: ботов здесь нет." if hm < 2 else "Игроков: %d. Один маньяк против %d." % [hm, hm - 1], 16, Color("a8ffc4"))
 	if w: _line(v, "Вызвались: " + ", ".join(w.map(func(i: int) -> String: return Net.players[i].name if i in Net.players else "?")), 15, Color("ff9a80"))
+	if int(o.pick) == 3: _vote_row(v)
+	v.add_child(UI.button("Кто бродит по лагерю: пять маньяков", func() -> void: book = true; refresh(), Color("3a2a50"), 17))
 	v.add_child(UI.button("Вы вызвались быть маньяком" if me_in else "Вызваться быть маньяком", func() -> void: d._wants.rpc_id(1, not me_in), Color("7a2a24") if me_in else Color("3a2a34"), 17)); var e := HBoxContainer.new(); e.add_theme_constant_override("separation", 10); v.add_child(e)
 	var s := UI.button("Погасить костёр" if d.enough() else "Ждём остальных", d.start, Color("b8421f"), 24); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.disabled = not d.enough(); e.add_child(s); e.add_child(UI.button("Осмотреться", func() -> void: panel = false; refresh(), Color("3a4a80"), 18)); e.add_child(UI.button("В холл", func() -> void: d.play.move_all("hall"), Color("4a4460"), 18))
-class Portrait extends SubViewportContainer:   # Мясник в рамке
-	static func make(z: Vector2) -> Portrait:
-		var f := Portrait.new(); f.custom_minimum_size = z; f.stretch = true; f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := SubViewport.new(); v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_4X; v.size = Vector2i(z); f.add_child(v); var a := Butcher.new(); a.solo = true; a.rotation.y = PI - 0.35; v.add_child(a); var c := Camera3D.new(); c.fov = 30; c.position = Vector3(0, 1.30, 2.9); v.add_child(c)
+class Portrait extends SubViewportContainer:   # маньяк в рамке
+	var _a: Butcher
+	var _turn := false
+	func _process(dt: float) -> void: if _turn: _a.rotation.y += dt * 0.5
+	static func make(z: Vector2, k := "butcher", full := false) -> Portrait:
+		var f := Portrait.new(); f.custom_minimum_size = z; f.stretch = true; f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := SubViewport.new(); v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_4X; v.size = Vector2i(z); f.add_child(v); var a := Butcher.born(k); a.solo = true; a.rotation.y = PI - 0.35; v.add_child(a); f._a = a; f._turn = full; var c := Camera3D.new(); c.fov = 30; c.position = Vector3(0, a.head_height() - 0.25, 2.9) if not full else Vector3(0, 1.12, 5.2); v.add_child(c)
 		for q: Array in [[Vector3(-0.6, 0.7, 0), Color("ffd0a0"), 1.5], [Vector3(-0.3, 3.6, 0), Color("ff4a30"), 2.2]]: var l := DirectionalLight3D.new(); l.rotation = q[0]; l.light_color = q[1]; l.light_energy = q[2]; v.add_child(l)
 		var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(0, 0, 0, 0); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color("6a6088"); v.add_child(e); return f
 func _intro() -> void:
 	_dim(0.80); var bad := d.bad(); var inn: bool = Net.me() in d.pub.cast; var v := _card(640, Color("ff4a30") if bad else Color("4dff8f")); var K: Dictionary = d.K(); _line(v, "Матч уже идёт" if not inn else "Вы маньяк" if bad else "Бегите", 46, Color("ff6a50") if bad else Color("8dffb0"), 900); var c := CenterContainer.new(); v.add_child(c)
-	if bad: c.add_child(Portrait.make(Vector2(300, 260))); _line(v, K.name, 26, UI.GOLD, 850); _line(v, K.about, 17); _line(v, "%s удар      %s рывок      %s поднять, запереть, сломать" % [Settings.key("hit"), Settings.key("sab"), Settings.key("use")], 16, Color("ffb0a0"), 650)
+	if bad: c.add_child(Portrait.make(Vector2(300, 260), d.pub.kind)); _line(v, K.name, 26, UI.GOLD, 850); _line(v, K.about, 17); _line(v, "%s удар      %s %s      %s %s      %s поднять, запереть, сломать" % [Settings.key("hit"), Settings.key("sab"), K.q[0].to_lower(), Settings.key("block"), K.w[0].to_lower(), Settings.key("use")], 16, Color("ffb0a0"), 650)
 	else:
-		c.add_child(DecoyUI.Face.make(d.who(Net.me())[1], 170)); var n: Dictionary = d.pub.need; _line(v, "Где-то рядом ходит маньяк. Найдите ключи, колесо, аккумулятор и канистр: %d. Почините машину, заведите мотор и откройте ворота. Есть и лодка, но без вёсел." % n.canister, 17); _line(v, "%s красться      %s бежать      %s действие      %s карта" % [Settings.key("duck"), Settings.key("run"), Settings.key("use"), Settings.key("map")], 16, Color("b0ffd0"), 650)
+		c.add_child(DecoyUI.Face.make(d.who(Net.me())[1], 170)); var n: Dictionary = d.pub.need; _line(v, "По лагерю ходит %s. Найдите ключи, колесо, аккумулятор и канистр: %d. Почините машину, заведите мотор и откройте ворота. Есть и лодка, но без вёсел." % [K.name, n.canister], 17); _line(v, "%s красться      %s бежать      %s действие      %s карта" % [Settings.key("duck"), Settings.key("run"), Settings.key("use"), Settings.key("map")], 16, Color("b0ffd0"), 650)
 	_clock = _line(v, "", 18, Color(1, 1, 1, 0.7))
 func _over() -> void:
-	_dim(0.5); var r: Dictionary = d.pub.result; var run: bool = r.win == "run"; var v := _card(860, Color("4dff8f") if run else Color("ff4a30")); _line(v, "Выжившие победили" if run else "Маньяк победил", 40, Color("8dffb0") if run else Color("ff6a50"), 900); _line(v, r.why, 18); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g)
+	_dim(0.5); var r: Dictionary = d.pub.result; var run: bool = r.win == "run"; var v := _card(860, Color("4dff8f") if run else Color("ff4a30")); _line(v, "Выжившие победили" if run else "%s победил" % d.K().name, 40, Color("8dffb0") if run else Color("ff6a50"), 900); _line(v, r.why, 18); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g)
 	for id: int in [r.killer] + d.runners():
 		if not id in r.score: continue
-		var w := d.who(id); var k: bool = id == r.killer; var s := d.st(id); var q: Dictionary = r.score[id]; var b := PanelContainer.new(); b.add_theme_stylebox_override("panel", UI.box(Color("4a1a14") if k else Color("1c2c2a") if s == Life.OUT else Color("201c2a"), 12, 2, Color("ff6a50") if k else Color(STATE[s][1]).darkened(0.3), 6)); b.custom_minimum_size.x = 197; g.add_child(b); var h := HBoxContainer.new(); b.add_child(h); h.add_child(Portrait.make(Vector2(66, 70)) if k else DecoyUI.Face.make(w[1], 66, s == Life.DEAD)); var t := VBoxContainer.new(); t.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(t)
+		var w := d.who(id); var k: bool = id == r.killer; var s := d.st(id); var q: Dictionary = r.score[id]; var b := PanelContainer.new(); b.add_theme_stylebox_override("panel", UI.box(Color("4a1a14") if k else Color("1c2c2a") if s == Life.OUT else Color("201c2a"), 12, 2, Color("ff6a50") if k else Color(STATE[s][1]).darkened(0.3), 6)); b.custom_minimum_size.x = 197; g.add_child(b); var h := HBoxContainer.new(); b.add_child(h); h.add_child(Portrait.make(Vector2(66, 70), d.pub.kind) if k else DecoyUI.Face.make(w[1], 66, s == Life.DEAD)); var t := VBoxContainer.new(); t.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(t)
 		var nm := UI.label(w[0], 16, Color.WHITE, 750); nm.clip_text = true; nm.custom_minimum_size.x = 110; t.add_child(nm); t.add_child(UI.label("маньяк" if k else STATE[s][0], 13, Color("ff9a80") if k else Color(STATE[s][1]))); t.add_child(UI.label("удары %d, клетки %d" % [q.hits, q.cage] if k else "ремонт %d, помощь %d" % [q.fix, q.save + q.heal], 12, Color(1, 1, 1, 0.65)))
 	_line(v, "Матч шёл %d:%02d" % [r.time / 60, r.time % 60], 16, Color("d8d0ff")); var e := HBoxContainer.new(); e.add_theme_constant_override("separation", 10); v.add_child(e)
 	if Net.is_host():
@@ -154,7 +174,23 @@ func _pins() -> void:   # метки поверх мира
 			elif d.pub.eng >= 1.0 and d.pub.gate < 1.0: put.call(c.lever.position + Vector3(0, 1.8, 0), "рычаг ворот", UI.GOLD)
 		if d._spy > 0.0 and d.killer() in d.folk: put.call(d.pos(d.killer()) + Vector3(0, 2.2, 0), "ОН", Color("ff4a30"))
 		if v_oars() and not d.pub.oars: put.call(c.boat.position + Vector3(0, 1.3, 0), "лодка", Color("9ad0ff"))
+	_foe(cam, z, put)
 	if _mark > 0.0: var o := _pin.size / 2; for a in 4: var u := Vector2.from_angle(PI / 4 + a * PI / 2); _pin.draw_line(o + u * 10, o + u * 24, Color(1, 0.4, 0.3, _mark * 3.0), 4.0, true)
+func _foe(cam: Camera3D, z: Vector2, put: Callable) -> void:   # что видит маньяк благодаря способностям
+	if not d.bad():
+		for id: int in d.pub.snared: if id != Net.me() and id in d.folk: put.call(d.pos(id) + Vector3(0, 1.6, 0), "капкан: " + d.who(id)[0], Color("ffb060"))
+		return
+	var w := d.pw; var o := _pin.size / 2
+	for q: Array in w.trail:
+		var p: Vector3 = q[0] + Vector3(0, 0.1, 0); if cam.is_position_behind(p): continue
+		var s := cam.unproject_position(p) * z; var a := clampf(1.0 - q[1] / 15.0, 0.15, 1.0) * minf(1.0, (7.0 - q[2]) * 0.8); _pin.draw_circle(s, 5.0 + 5.0 * a, Color(0.75, 1.0, 0.35, a * 0.85)); _pin.draw_arc(s, 10.0 + 8.0 * fposmod(q[2] * 0.7, 1.0), 0, TAU, 20, Color(0.75, 1.0, 0.35, a * 0.5), 2.0, true)
+	for i: int in d.pub.traps: if d.pub.traps[i][2] != 0: put.call(d.pub.traps[i][0] + Vector3(0, 0.8, 0), "попался", Color("b8ff5a"))
+	if d.pub.mark and d.pub.mark in d.folk: put.call(d.pos(d.pub.mark) + Vector3(0, 1.6, 0), "метка", Color("ffd06a"))
+	if d.pub.kind != "ranger": return
+	if w.steady(): for id: int in d.runners(): if d.able(id) and not id in d.pub.hid and id in d.folk and d.pos(id).distance_to(cam.global_position) > 9.0 and not cam.is_position_behind(d.pos(id)) and not d.wall(d.play.me().position, d.pos(id)): var s := cam.unproject_position(d.pos(id) + Vector3(0, 0.55, 0)) * z; _pin.draw_arc(s, 17, 0, TAU, 28, Color(1.0, 0.82, 0.4, 0.75), 2.5, true)
+	if w.aiming:
+		var u := clampf(w.ready_ / Killers.AIM, 0.0, 1.0); var r := lerpf(46.0, 9.0 if w.steady() else 17.0, u); var c := Color(1.0, 0.85, 0.45, 0.5 + 0.5 * u); for a in 4: var g := Vector2.from_angle(a * PI / 2); _pin.draw_line(o + g * r, o + g * (r + 13), c, 3.0, true)
+		_pin.draw_circle(o, 2.2, c); _pin.draw_arc(o, r + 22, -PI / 2, -PI / 2 + TAU * u, 40, Color(1, 0.85, 0.45, 0.35), 3.0, true)
 func v_oars() -> bool: return d.pub.inv.get(Net.me(), ["", ""])[1] == "oars"
 func _fit() -> bool: return d.pub.need.keys().all(func(q: String) -> bool: return d.pub.got[q] >= d.pub.need[q])
 func _process(dt: float) -> void:
@@ -169,8 +205,15 @@ func _process(dt: float) -> void:
 	for k: String in ["keys", "wheel", "battery", "canister"]: var ok: bool = p.got[k] >= p.need[k]; t.append([("✓ " if ok else "• ") + Slasher.PARTS[k][0] + (" %d/%d" % [p.got[k], p.need[k]] if p.need[k] > 1 else ""), G if ok else W])
 	t.append([("✓ " if p.eng >= 1.0 else "• ") + "Завести мотор", G if p.eng >= 1.0 else W if _fit() else Color(1, 1, 1, 0.4)]); t.append([("✓ " if p.gate >= 1.0 else "• ") + "Открыть ворота", G if p.gate >= 1.0 else W if p.eng >= 1.0 else Color(1, 1, 1, 0.4)]); if p.gate >= 1.0: t.append(["Машина уехала, бегите за ворота" if p.get("gone_car", false) else "Уезжайте или бегите за ворота", UI.GOLD]); if "go_car" in p and not p.get("gone_car", false): t.append(["Отъезд через %d с" % maxi(0, ceili(d.left - float(p.go_car))), Color("ffb060")])
 	t.append(["%s  карта" % Settings.key("map"), Color(1, 1, 1, 0.5)]); _fill(_goals, t, 16); _goals.queue_redraw(); var a: Array = []
-	if d.bad(): a.append(["%s  рывок%s" % [Settings.key("sab"), " через %d с" % ceili(d.dash_cool) if d.dash_cool > 0.0 else ""], Color(1, 1, 1, 0.5 if d.dash_cool > 0.0 else 1.0)]); a.append(["%s  удар" % Settings.key("hit"), Color(1, 0.45, 0.35, 0.5 if d.cool > 0.0 else 1.0)])
+	if d.bad():
+		var K := d.K(); var w := d.pw; var cq: float = d.dash_cool if p.kind == "butcher" else w.cq; a.append(["%s  %s%s" % [Settings.key("sab"), K.q[0].to_lower(), " через %d с" % ceili(cq) if cq > 0.0 else " (%d из %d)" % [p.traps.size(), Killers.TRAPS] if p.kind == "hunter" else ""], Color(1, 1, 1, 0.5 if cq > 0.0 else 1.0)])
+		var cw: float = w.load_ if p.kind == "ranger" else w.cw; a.append(["%s  %s%s" % [Settings.key("block"), K.w[0].to_lower(), (" перезарядка" if cw > 0.0 else " (держать), болтов %d" % p.bolts) if p.kind == "ranger" else " через %d с" % ceili(cw) if cw > 0.0 else ""], Color(1, 1, 1, 0.5 if cw > 0.0 or p.kind == "ranger" and p.bolts == 0 else 1.0)])
+		if p.veil: a.append(["Вас почти не видно, бить нельзя", Color("8ab8ff")])
+		if p.rage: a.append(["Двери и заслоны не удержат", Color("ff8a5a")])
+		a.append(["%s  удар" % Settings.key("hit"), Color(1, 0.45, 0.35, 0.5 if d.cool > 0.0 else 1.0)])
 	elif d.able(Net.me()):
+		if Net.me() in p.snared: a.append(["Капкан: выбираетесь", Color("ff7a5a")])
+		if p.mark == Net.me(): a.append(["На вас метка: скройтесь с глаз", Color("ffd06a")])
 		var v: Array = p.inv.get(Net.me(), ["", ""]); if v[0] != "": a.append(["Несёте: %s   (%s бросить)" % [Slasher.PARTS[v[0]][0].to_lower(), Settings.key("drop")], UI.GOLD])
 		if v[1] != "": a.append([Slasher.TOOLS[v[1]] + ("   (%s применить)" % Settings.key("hit") if v[1] in ["medkit", "cracker"] else "   (чинит быстрее)" if v[1] == "toolbox" else "   (отнесите к лодке)"), Color("9ad0ff")])
 		if Net.me() in p.hid: a.append(["Вас не видно. Дышите тише", Color("8dffb0")])

@@ -17,6 +17,13 @@ func _wallpal(i: int, v: bool) -> void:
 		return
 	var q: Dictionary = d.camp().pals[i]; var l := []; var x := Basis(Vector3.UP, q.yaw) * Vector3(1, 0, 0); for s in range(-9, 10): for z in [-0.3, 0.0, 0.3]: var c := nav.cell(q.p + x * (s * 0.16) + Basis(Vector3.UP, q.yaw) * Vector3(0, 0, z)); if nav.g.is_in_boundsv(c) and not nav.g.is_point_solid(c): nav.g.set_point_solid(c, true); l.append(c)
 	_pc[i] = l
+var _blk := []
+func block(w: Array, v: bool) -> void:   # глыбы громилы на сетке
+	if nav == null: return
+	for c: Vector2i in _blk: nav.g.set_point_solid(c, false)
+	_blk = []; if not v: return
+	var x := Basis(Vector3.UP, w[1]) * Vector3(1, 0, 0); var z := Basis(Vector3.UP, w[1]) * Vector3(0, 0, 1)
+	for s in range(-10, 11): for t in range(-3, 4): var c := nav.cell(w[0] + x * (s * 0.16) + z * (t * 0.25)); if nav.g.is_in_boundsv(c) and not nav.g.is_point_solid(c): nav.g.set_point_solid(c, true); _blk.append(c)
 func hurt(id: int) -> void: if id in B: B[id].scare = 7.0
 func _physics_process(dt: float) -> void:
 	if d == null or d.phase != "play" or not multiplayer.is_server() or nav == null: return
@@ -75,8 +82,10 @@ func _killer(id: int, b: Dictionary, p: Player, dt: float) -> void:
 		if d.st(r) == Life.DOWN and t == 0: _door(id, p); return
 	if t:
 		var g: Vector3 = d.pos(t) + d.folk[t].velocity * 0.18 - p.position; var y := atan2(-g.x, -g.z)
-		if tl < 1.75 and b.cool <= 0.0: p.yaw = y; b.cool = K.cool; b.hit = K.wind; if p.body is Butcher: (p.body as Butcher).chop(K.wind)
-		if tl > 3.5 and tl < 8.0 and b.dash <= 0.0 and b.slow <= 0.0 and absf(angle_difference(p.yaw, y)) < 0.35: b.dash = K.dash_cool; b.run = K.dash_t; if p.body is Butcher: (p.body as Butcher).act("dash", K.dash_t)
+		if tl < K.reach - 0.3 and b.cool <= 0.0 and not d.pub.veil: p.yaw = y; b.cool = K.cool; b.hit = K.wind; if p.body is Butcher: (p.body as Butcher).chop(K.wind)
+		if d.pub.kind == "butcher" and tl > 3.5 and tl < 8.0 and b.dash <= 0.0 and b.slow <= 0.0 and absf(angle_difference(p.yaw, y)) < 0.35: b.dash = K.dash_cool; b.run = K.dash_t; if p.body is Butcher: (p.body as Butcher).act("dash", K.dash_t)
+	p.rate *= d.pw.pace() if p.mine else 1.2 if d.pub.veil else 0.86 if d.S and d.S.pw.load > 0.0 else 1.0
+	if b.get("hit", -1.0) < 0.0 and d.pw.bot(id, b, p, t, tl, dt): return
 	if b.get("run", 0.0) > 0.0: b.run -= dt; p.push = Basis(Vector3.UP, p.yaw) * Vector3.FORWARD * float(K.dash); if b.run <= 0.0: b.slow = K.dash_after
 	if b.get("hit", -1.0) >= 0.0:
 		b.hit -= dt
@@ -109,8 +118,9 @@ func _killer(id: int, b: Dictionary, p: Player, dt: float) -> void:
 func _runner(id: int, b: Dictionary, p: Player, dt: float) -> void:
 	var c := d.camp(); var s: int = d.st(id); var K: Player = d.folk.get(d.killer()); var R: Dictionary = Killers.RUNNER; b.scare = maxf(0.0, b.scare - dt); p.low_walk = false; var inv: Array = d.pub.inv.get(id, ["", ""])
 	p.rate = (R.hurt_k if s == Life.HURT else R.crawl / R.walk if s == Life.DOWN else 1.0) * (R.part_k if inv[0] in ["wheel", "battery", "canister"] else 1.0) * (R.boost if b.scare > 7.0 - R.boost_t else 1.0)
-	if not s in [Life.OK, Life.HURT] or id in d.pub.car or id in d.pub.boat or K == null: p.wish = Vector2.ZERO; return
-	var kl := K.position.distance_to(p.position); var see := kl < 17.0 and not d.wall(K.position, p.position); if see and (kl < 10.0 or b.scare > 0.0): b.scare = maxf(b.scare, 3.0)
+	if not s in [Life.OK, Life.HURT] or id in d.pub.snared or id in d.pub.car or id in d.pub.boat or K == null: p.wish = Vector2.ZERO; return
+	var kp := K.position; var gp := d.pw.ghost_at(); var gh: bool = gp.distance_to(p.position) < 14.0 and gp.distance_to(p.position) < kp.distance_to(p.position); if gh: kp = gp   # обман работает и на ботов
+	var kl := kp.distance_to(p.position); var see := kl < (4.5 if d.pub.veil and not gh else 17.0) and not d.wall(kp, p.position); if see and (kl < 10.0 or b.scare > 0.0): b.scare = maxf(b.scare, 3.0)
 	if id in d.pub.hid:
 		p.wish = Vector2.ZERO; b.hide -= dt; if b.hide <= 0.0 and kl > 9.0: _want(id, "unhide", 0)
 		return
@@ -127,7 +137,7 @@ func _runner(id: int, b: Dictionary, p: Player, dt: float) -> void:
 			b.fl = 2.2; var best := -1e9
 			for i in 14:
 				var a := randf() * TAU; var q := p.position + Vector3(sin(a), 0, cos(a)) * randf_range(9.0, 20.0); q.x = clampf(q.x, -44, 44); q.z = clampf(q.z, -30, 41); if not nav.open(q): continue
-				var v := q.distance_to(K.position) - 5.0 * maxf(0.0, (q - p.position).normalized().dot((K.position - p.position).normalized())) * 3.0; if v > best: best = v; b.to = q
+				var v := q.distance_to(kp) - 5.0 * maxf(0.0, (q - p.position).normalized().dot((kp - p.position).normalized())) * 3.0; if v > best: best = v; b.to = q
 		_go(id, b, p, b.get("to", p.position), dt, true); _door(id, p); return
 	if _busy(id): p.wish = Vector2.ZERO; return
 	if kl < 20.0 and not see and s == Life.OK: p.low_walk = kl < 12.0
@@ -138,10 +148,11 @@ func _runner(id: int, b: Dictionary, p: Player, dt: float) -> void:
 	for r: int in d.runners():
 		if r == id or not r in d.folk: continue
 		var rs := d.st(r); var l := Slasher.flat(p.position, d.pos(r)); if _taken(id, "aid", r): continue
-		if rs == Life.CAGE and l < best: best = l; hp = r; how = "save"
+		if r in d.pub.snared and l < minf(best, 25.0) and kl > 6.0: best = l; hp = r; how = "untrap"
+		elif rs == Life.CAGE and l < best: best = l; hp = r; how = "save"
 		elif rs == Life.DOWN and kl > 7.0 and l < minf(best, 40.0): best = l; hp = r; how = "raise"
 		elif rs == Life.HURT and l < minf(best, 7.0) and not r in d.pub.hid: best = l; hp = r; how = "heal"
-	if hp and (how != "save" or d.pos(hp).distance_to(K.position) > 7.0):
+	if hp and (how != "save" or d.pos(hp).distance_to(kp) > 7.0):
 		b.plan = "aid"; b.on = hp; if _go(id, b, p, d.pos(hp) if how != "save" else _cage_front(hp), dt, true, 1.3 if how != "save" else 0.8): b.act = 0.35; _want(id, how, hp)
 		_door(id, p); return
 	b.plan = ""

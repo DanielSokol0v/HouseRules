@@ -83,5 +83,5 @@ W[W < .02] = 0; W /= W.sum(1, keepdims=True)
 eye = Body(); fr = [b.dist(np.stack([np.full(80, sx * EY[0]), np.full(80, EY[1]), np.linspace(-.34, -.10, 80)], -1)) for sx in (1, -1)]; ze = -.34 + .24 * np.argmax(fr[0] < 0) / 79
 for s in (1, -1): eye.ell((s * EY[0], EY[1], ze + .008), (.0135, .0115, .012), 'ff5a20', 'head', .002)
 VX = .003; pe, ne, te = shell(eye, np.array((-.08, 1.58, ze - .02)), np.array((.08, 1.645, ze + .04)), 700); we = np.zeros((len(pe), len(BONES))); we[:, BI['head']] = 1
-skin.write(f'{OUT}/butcher.bin', [('body', P[vi], N[vi], tg, np.c_[np.zeros(len(vi)), np.ones((len(vi), 3))], uv, W[vi], T_), ('glow', pe, ne, np.c_[np.ones((len(pe), 1)), np.zeros((len(pe), 2)), np.ones(len(pe))], np.ones((len(pe), 4)), np.zeros((len(pe), 2)), we, te)])
+skin.write(f'{OUT}/butcher.bin', [('body', P[vi], N[vi], tg, np.c_[np.zeros(len(vi)), (tgp[vi] == 'iron') * 1., np.zeros(len(vi)), np.ones(len(vi))], uv, W[vi], T_), ('glow', pe, ne, np.c_[np.ones((len(pe), 1)), np.zeros((len(pe), 2)), np.ones(len(pe))], np.ones((len(pe), 4)), np.zeros((len(pe), 2)), we, te)])
 json.dump([dict(name=a_, parent=q, at=c_) for a_, q, c_ in BONES], open(HERE + '/../art/bones_butcher.json', 'w')); print('МЯСНИК', len(vi), len(T_), 'глаз z', round(ze, 3))

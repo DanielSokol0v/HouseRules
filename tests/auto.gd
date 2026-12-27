@@ -307,7 +307,13 @@ func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч са�
 	var c := p.slash; if not c.here() or p.busy: return
 	if c.phase != _st.get("ph", ""): _st.ph = c.phase; print("SL ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " маньяк ", c.killer(), " ", c.pub.get("result", {})); _sw = 0.0
 	_sw += d
-	if has("host") and not has("trig") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")): _sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("sopt", "0,6,12").split(","); c.opt = {"pick": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.force = int(has("killer")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
+	if has("book") and c.phase == "wait":   # галерея и настройка матча
+		if _sw > 1.0 and not _st.has("bk"):
+			_st.bk = 1; _live = true; c.set_opt("pick", 3); await get_tree().create_timer(0.5).timeout; shot("bk_0"); await get_tree().create_timer(0.6).timeout; await _tap(KEY_TAB); _ok("галерея", c.ui.book)
+			for i in 5: c.ui._pg = i; c.ui.refresh(); await get_tree().create_timer(1.2).timeout; shot("bk_%d" % (i + 1)); await get_tree().create_timer(0.3).timeout
+			_bye()
+		return
+	if has("host") and not has("trig") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")): _sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("sopt", "0,6,12").split(","); c.opt = {"pick": int(o[0]), "fill": int(o[1]), "time": int(o[2]), "kind": int(arg("kind", "0"))}; c.force = int(has("killer")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
 	if has("host") and c.phase == "over" and _sw > 6.0:
 		if _sm < int(arg("matches", "1")): c.opening()
 		else: _bye(); return
@@ -323,7 +329,7 @@ func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч са�
 			_ec.current = true; var w := o.position + Basis(Vector3.UP, o.body.rotation.y + float(arg("side", "2.6"))) * Vector3(0, 1.7, -3.6); _ec.position = _ec.position.lerp(w, 1.0 - exp(-6.0 * d)); if _ec.position.distance_to(o.position) > 0.5: _ec.look_at(o.position + Vector3(0, 0.95, 0))
 	for id: int in c.pub.st: if c.pub.st[id][0] != _st.get(id, -1): _st[id] = c.pub.st[id][0]; if has("host") and c.phase == "play": print("SL   %d:%02d %s %s" % [int(c.left) / 60, int(c.left) % 60, c.who(id)[0], Life.NAMES[_st[id]]])
 	for k: String in ["got", "eng", "gate", "oars", "car", "boat"]: if str(c.pub[k]) != _st.get(k, ""): _st[k] = str(c.pub[k]); if has("host"): print("SL   %d:%02d " % [int(c.left) / 60, int(c.left) % 60], k, " ", _st[k])
-	if has("host") and c.phase == "over" and _sw < d * 1.5: print("SL застреваний ", c.brain.stucks)
+	if has("host") and c.phase == "over" and _sw < d * 1.5: print("SL застреваний ", c.brain.stucks, " ", c.pub.kind, " способности ", c.S.pw.used, " счёт ", c.pub.result.score[c.killer()])
 var _dbg := 0.0
 func _dbgk(c: Slasher, d: float) -> void:   # --kdbg: где маньяк и куда идёт
 	_dbg -= d; if _dbg > 0.0 or c.brain.nav == null: return
@@ -335,6 +341,20 @@ func _hold(sec: float) -> void:   # держать E
 	var e := InputEventKey.new(); e.physical_keycode = KEY_E; e.keycode = KEY_E; e.pressed = true; Input.parse_input_event(e); await get_tree().create_timer(sec).timeout
 	var u := InputEventKey.new(); u.physical_keycode = KEY_E; u.keycode = KEY_E; u.pressed = false; Input.parse_input_event(u); await get_tree().create_timer(0.35).timeout
 func _by(p: PlayHall, v: Vector3, off := Vector3(0, 0.1, 0.6)) -> void: p.me().place(v + off, 0.0); await get_tree().create_timer(0.35).timeout
+func _rmb(v: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_RIGHT; e.pressed = v; e.position = get_viewport().get_visible_rect().size / 2; Input.parse_input_event(e); await get_tree().create_timer(0.12).timeout
+func _skill(p: PlayHall, c: Slasher, v0: int, at: Vector3) -> void:   # обе способности настоящими клавишами
+	var m := p.me(); var w := c.pw; var v: int = c.runners()[1]; var h: Player = c.folk[v]; w.cq = 0.0; w.cw = 0.0; c.S.pw.q = 0.0; c.S.pw.w = 0.0; m.place(at + Vector3(0, 0.1, 0), 0.0); m.pitch = 0.0; await get_tree().create_timer(1.2).timeout; var kd: String = c.pub.kind
+	match kd:
+		"hunter":
+			c.S.pw.trail = {v: [[at + Vector3(2, 0, -5), c.S.tm - 3.0], [at + Vector3(3, 0, -7), c.S.tm - 1.0]]}
+			await _tap(KEY_Q); await get_tree().create_timer(1.0).timeout; _ok("капкан стоит", c.pub.traps.size() == 1); await get_tree().create_timer(1.3).timeout; shot("p_trap"); var q: Vector3 = c.pub.traps.values()[0][0] if c.pub.traps else at; m.place(at + Vector3(1.5, 0.1, 2.0), 0.4); h.place(q + Vector3(0, 0.1, 0), 0.0); await get_tree().create_timer(0.8).timeout; _ok("попался", v in c.pub.snared); shot("p_snap"); await _rmb(true); await _rmb(false); await get_tree().create_timer(0.9).timeout; _ok("следы видно", w.trail.size() >= 2); shot("p_smell"); await get_tree().create_timer(8.5).timeout; _ok("выбрался", not v in c.pub.snared and c.pub.traps.is_empty())
+		"wraith":
+			await _tap(KEY_Q); await get_tree().create_timer(1.0).timeout; _ok("исчез", c.pub.veil); shot("p_veil"); h.place(at + Vector3(0, 0.1, -1.3), 0.0); await _tap(-1); await get_tree().create_timer(0.8).timeout; _ok("невидимый не бьёт", c.st(v) == Life.OK); await get_tree().create_timer(6.0).timeout; _ok("проявился", not c.pub.veil); h.place(Vector3(20, 1, 40), 0.0); await _rmb(true); await _rmb(false); await get_tree().create_timer(1.0).timeout; _ok("силуэт", is_instance_valid(w._ghost)); shot("p_ghost"); await get_tree().create_timer(8.0).timeout; _ok("силуэт растаял", not is_instance_valid(w._ghost))
+		"brute":
+			h.place(at + Vector3(0, 0.1, -1.6), 0.0); await _tap(KEY_Q); await get_tree().create_timer(0.7).timeout; shot("p_wind"); await get_tree().create_timer(0.6).timeout; _ok("удар ранил", c.st(v) == Life.HURT); shot("p_slam"); await get_tree().create_timer(1.5).timeout; h.place(Vector3(20, 1, 40), 0.0); await _rmb(true); await _rmb(false); await get_tree().create_timer(1.3).timeout; _ok("завал", c.pub.wall.size() == 2); shot("p_wall"); var z := m.position; m.yaw = 0.0; Input.action_press("fwd"); await get_tree().create_timer(1.6).timeout; Input.action_release("fwd"); _ok("сквозь завал не пройти %.1f" % m.position.distance_to(z), m.position.distance_to(z) < 1.8); await get_tree().create_timer(11.0).timeout; _ok("завал рассыпался", c.pub.wall.is_empty())
+		"ranger":
+			h.place(at + Vector3(0, 0.1, -9), 0.0); await get_tree().create_timer(0.4).timeout; var aim := func() -> void: var g := h.position + Vector3(0, 0.6, 0) - m.cam.global_position; m.yaw = atan2(-g.x, -g.z); m.pitch = atan2(g.y, Vector2(g.x, g.z).length())
+			aim.call(); await get_tree().create_timer(0.2).timeout; aim.call(); await _tap(KEY_Q); await get_tree().create_timer(0.6).timeout; _ok("метка", c.pub.mark == v); aim.call(); await _rmb(true); await get_tree().create_timer(1.8).timeout; aim.call(); await get_tree().create_timer(0.1).timeout; shot("p_aim"); await _tap(-1); await get_tree().create_timer(0.5).timeout; await _rmb(false); _ok("болт попал", c.st(v) == Life.HURT and c.pub.bolts == 2); shot("p_shot"); await get_tree().create_timer(1.2).timeout; shot("p_load")
 func _skeys(p: PlayHall, c: Slasher) -> void:   # человек с клавиатурой: все действия по очереди
 	_live = true; var m := p.me(); m.bot = false; var L := c.camp(); var k := c.killer(); var me := Net.me()
 	for id: int in c.folk: if id < 0: c.folk[id].sim = false; c.folk[id].place(Vector3(-20 + id, 1, 44), 0.0)
@@ -346,6 +366,7 @@ func _skeys(p: PlayHall, c: Slasher) -> void:   # человек с клавиа
 			_ok("удар %d" % (n + 1), c.st(v) == [Life.HURT, Life.DOWN][n])
 		await get_tree().create_timer(1.8).timeout; await _hold(1.6); _ok("поднял", c.st(v) == Life.CARRY); shot("k_carry")
 		var cg: Dictionary = L.cages[0]; await _by(p, cg.p + Basis(Vector3.UP, cg.yaw) * Vector3(0, 0, 1.9), Vector3(0, 0.1, 0)); await _hold(1.5); _ok("запер", c.st(v) == Life.CAGE)
+		if c.pub.kind != "butcher": await _skill(p, c, v, at); t = 1e6; return
 		m.place(at, 0.0); await get_tree().create_timer(0.3).timeout; var z := m.position; await _tap(KEY_Q); await get_tree().create_timer(1.4).timeout; _ok("рывок %.1f м" % m.position.distance_to(z), m.position.distance_to(z) > 5.0)
 		t = 1e6; return
 	var q := {}; for i: int in c.pub.items: q[c.pub.items[i][0]] = c.pub.items[i][1]
