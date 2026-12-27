@@ -45,7 +45,7 @@ func struck(segs: Array, _k: String) -> void:   # пули по мишеням �
 var marks: Array = []
 var horses: Array = []
 func _lively() -> void:   # огонь, карусель, мишени, стойки с оружием
-	marks = []; horses = []
+	marks = []; horses = []; if map != "range": Snd.bed({"carnival": "b_fair"}.get(map, "b_" + map), -21.0, self)
 	for q: Array in look.get("fire", []): var k: float = q[3]; var fl := Gfx.bits(int(6 + 10 * k), 0.7, Vector3(0.16, 0.03, 0.16) * k, Vector3.UP, 0.9 * k + 0.2, Vector2(0.42, 0.55) * k, Color(2.4, 1.1, 0.35), "flame", Vector3(0, 1.2, 0), 12.0); fl.position = Vector3(q[0], q[1], q[2]); fl.visibility_range_end = 32.0; add_child(fl)
 	for q: Dictionary in look.get("spin", []):
 		var c := Node3D.new(); c.position = Vector3(q.p[0], q.p[1], q.p[2]); add_child(c); horses.append(c)
