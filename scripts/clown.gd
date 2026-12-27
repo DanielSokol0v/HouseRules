@@ -1,6 +1,6 @@
 class_name Clown extends Node3D
 # Призрак-клоун Хохотун. evil 0 весёлый, 1 страшный (другая модель, Horror).
-# pose: float talk laugh bow point_l point_r scare juggle. Рот: формы open/close/wide/round, их ведёт речь.
+# pose: float talk laugh bow point_l point_r scare juggle six7. Рот: формы open/close/wide/round, их ведёт речь.
 const SHAPES := ["open", "close", "wide", "round"]
 var evil := 0.0
 var target_evil := 0.0
@@ -25,6 +25,19 @@ var _w := [0.0, 1.0, 0.5, 0.0]
 var _t := randf() * 10.0
 var _bl := 2.0
 var _balls: Array[MeshInstance3D] = []
+var _nums: Array[MeshInstance3D] = []
+var _jt := 0.0             # время жонглирования: руки и мячи считаются от одних часов
+const JC := 0.66           # рука делает полный круг
+const JD := 0.36           # из него столько держит мяч
+const JF := JC * 1.5 - JD  # столько мяч летит
+static func _palm(s: int, t: float) -> Vector3:   # рука жонглёра: бросает изнутри, ловит снаружи, несёт снизу
+	var u := fposmod(t - s * JC * 0.5, JC); var sd := 1.0 if s == 0 else -1.0; var a := Vector3(0.17, 0.43, -0.33); var b := Vector3(0.37, 0.41, -0.29); var e := JC - JD
+	if u < e: var q := u / e; q = q * q * (3.0 - 2.0 * q); var p := a.lerp(b, q); p.y += 0.035 * sin(q * PI); return p * Vector3(sd, 1, 1)
+	var q := (u - e) / JD; var p := b.lerp(a, q * q * (3.0 - 2.0 * q)); p.y -= 0.115 * sin(q * PI) * (1.0 - 0.35 * q); return p * Vector3(sd, 1, 1)
+func _ball(i: int, t: float) -> Vector3:
+	var n := floori((t / (JC * 0.5) - i) / 3.0) * 3 + i; var u := t - n * JC * 0.5; var s := posmod(n, 2); var up := Vector3(0, 0.075, -0.045)
+	if u >= JF: return _palm(1 - s, t) + up
+	var t0 := n * JC * 0.5; var a := _palm(s, t0 + 0.0001 - 0.0002) + up; var b := _palm(1 - s, t0 + JF) + up; var q := u / JF; var p := a.lerp(b, q); p.y += 4.0 * 0.46 * q * (1.0 - q); return p
 var _flip := 0.0
 var _was := false
 var _gest := 0             # жест во время речи и время до следующего
@@ -61,7 +74,9 @@ func _ready() -> void:
 	for i in 3:
 		var b := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.06; sm.height = 0.12; b.mesh = sm
 		var bm := StandardMaterial3D.new(); bm.albedo_color = [Color("ff3f5a"), Color("ffd23a"), Color("4fe08a")][i]; bm.roughness = 0.25; bm.emission_enabled = true; bm.emission = bm.albedo_color; bm.emission_energy_multiplier = 0.5
-		b.material_override = bm; b.visible = false; add_child(b); _balls.append(b)
+		b.material_override = bm; b.visible = false; b.layers = 4; add_child(b); _balls.append(b)
+	for i in 2:
+		var b := Kit.kart(["c_lsix", "c_lseven"][i]); b.layers = 4; b.visible = false; add_child(b); _nums.append(b)
 	_wisp = Gfx.sparks(34, 1.6, Vector3(0.10, 0.12, 0.10), Vector3(0, -1, 0.3), 0.35, 0.05, Color(0.35, 1.0, 0.62, 0.9) * 1.6); _wisp.position = Vector3(0, 0.0, 0.08); _wisp.local_coords = false; _wisp.preprocess = 0.0; add_child(_wisp)   # след из огоньков
 	_last = global_position
 
@@ -93,8 +108,10 @@ func _process(d: float) -> void:
 	if not plain: horror.visible = scary and show > 0.01; skel.visible = not scary; horror.talk = talk; horror.rage = rage; horror.show = show; horror.yaw = _yaw
 	if not plain: light.light_color = Color("7dffb0").lerp(Color("ff4a3a"), evil); light.light_energy = 1.5 * show * (1.0 + 0.10 * sin(_t * 9.0) * sin(_t * 5.3))
 	for i in 3 if not plain else 0:
-		var bt := _t * 0.85 + i / 3.0; var fr := fposmod(bt, 1.0); var sd := 1.0 if int(floor(bt)) % 2 == 0 else -1.0
-		_balls[i].visible = pose == "juggle" and show > 0.5 and not scary; _balls[i].position = Vector3(lerpf(-0.40, 0.40, fr) * sd, 0.42 + 4.0 * fr * (1.0 - fr) * 0.26, -0.42)
+		_balls[i].visible = pose == "juggle" and show > 0.5 and not scary and _jt > 0.35; _balls[i].position = _ball(i, _jt) + _off; _balls[i].rotation = Vector3(_jt * 7.0 + i, _jt * 3.0, 0); _balls[i].scale = Vector3.ONE * smoothstep(0.35, 0.6, _jt)
+	_jt = _jt + d if pose in ["juggle", "six7"] else 0.0
+	for i in _nums.size():
+		_nums[i].visible = pose == "six7" and show > 0.5 and not scary and _jt > 0.2; var sd := 1.0 if i == 0 else -1.0; var hop := absf(sin(_jt * 5.2 + i * PI / 2)); _nums[i].position = _hand[i] + _off + Vector3(sd * 0.03, 0.07 + 0.05 * hop, -0.06); _nums[i].rotation = Vector3(0, 0.25 * sin(_jt * 2.6 + i), sd * -0.10 + 0.10 * sin(_jt * 5.2)); _nums[i].scale = Vector3.ONE * smoothstep(0.2, 0.5, _jt) * (1.0 + 0.10 * hop)
 	if not plain: _wisp.emitting = show > 0.4 and not scary
 	if scary: return
 	# речь: ударный слог даёт кивок, вскинутую бровь и новый жест
@@ -122,7 +139,8 @@ func _process(d: float) -> void:
 		"point_l": hl = Vector3(0.62, 0.62, -0.14); wl = Vector3.ZERO; curl = 0.0; p.spine.y += 0.22; p.head.z -= 0.06
 		"point_r": hr = Vector3(-0.62, 0.62, -0.14); wr = Vector3.ZERO; curl = 0.0; p.spine.y -= 0.22; p.head.z += 0.06
 		"scare": hl = Vector3(0.36, 0.78, -0.28); hr = Vector3(-0.36, 0.78, -0.28); wl = Vector3(0, 0, 0.9); wr = Vector3(0, 0, -0.9); mouth = 0.9; smile = 0.2; _brow = 1.0
-		"juggle": hl = Vector3(0.30, 0.38 + 0.05 * sin(_t * 9.0), -0.30); hr = Vector3(-0.30, 0.38 - 0.05 * sin(_t * 9.0), -0.30); wl = Vector3(1.2, 0, 0.2); wr = Vector3(1.2, 0, -0.2); p.head.x += 0.16; p.head.y += 0.12 * sin(_t * 5.3); happy = 0.4; smile = 0.9
+		"juggle": hl = _palm(0, _jt); hr = _palm(1, _jt); k = 40.0; curl = 0.12; wl = Vector3(1.15, 0, 0.15); wr = Vector3(1.15, 0, -0.15); p.head.x += 0.20 + 0.03 * sin(_jt * TAU / JC * 2.0); p.head.y = 0.10 * sin(_jt * TAU / JC); p.spine.z += 0.03 * sin(_jt * TAU / JC); off.y += 0.012 * sin(_jt * TAU / JC * 2.0); happy = 0.4; smile = 0.9
+		"six7": var w7 := sin(_jt * 5.2); hl = Vector3(0.36, 0.44 + 0.13 * w7, -0.31); hr = Vector3(-0.36, 0.44 - 0.13 * w7, -0.31); k = 24.0; curl = 0.05; wl = Vector3(1.2, 0, 0.1); wr = Vector3(1.2, 0, -0.1); p.head.z = 0.16 * w7; p.spine.z += 0.07 * w7; off.y += 0.02 * absf(w7); happy = 0.8; smile = 1.0; _brow = maxf(_brow, 0.5)
 	_more(p); if _own.size(): hl = _own[0]; hr = _own[1]; wl = _own[2]; wr = _own[3]; curl = _own[4]; k = _own[5]; off = _own[6]; happy = _own[7]; mouth = _own[8]; smile = 0.8
 	# колпак, волосы и хвост отстают от движения
 	var v := (global_position - _last) / d; _last = global_position; if v.length() > 12.0: v = Vector3.ZERO
@@ -144,4 +162,4 @@ func _process(d: float) -> void:
 	if _bl < -0.12: _bl = randf_range(1.2, 3.8)
 	for m in _m:
 		m.set_shader_parameter("show", show); m.set_shader_parameter("aura", _aura.lerp(Color("ff3a4a"), evil)); m.set_shader_parameter("blink", 1.0 if _bl < 0.0 else 0.0); m.set_shader_parameter("happy", happy); m.set_shader_parameter("wide", _brow)
-		m.set_shader_parameter("look", Vector2(-(yaw - _yaw * 0.6) * 0.9, 0.12 if pose != "juggle" else -0.6 + 0.3 * sin(_t * 9.0)))
+		m.set_shader_parameter("look", Vector2(-(yaw - _yaw * 0.6) * 0.9 if pose != "juggle" else 0.35 * sin(_jt * TAU / JC), 0.12 if pose != "juggle" else -0.55))

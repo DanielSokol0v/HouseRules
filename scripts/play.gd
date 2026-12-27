@@ -485,8 +485,8 @@ func _process(d: float) -> void:
 	if _line.size():
 		_line[1] += d; clown.voice(_line[0], _line[1])
 		if _line[1] > float(_line[0].len) + 0.5: _line = []
-	elif clown.pose == "float" and fmod(_clown_t, 22.0) > 16.0: clown.pose = "juggle"
-	elif clown.pose == "juggle" and fmod(_clown_t, 22.0) < 16.0: clown.pose = "float"
+	elif clown.pose == "float" and fmod(_clown_t, 22.0) > 14.0 and not _low: clown.pose = "six7" if int(_clown_t / 22.0) % 3 == 1 else "juggle"
+	elif clown.pose in ["juggle", "six7"] and (fmod(_clown_t, 22.0) < 14.0 or _low): clown.pose = "float"
 	var nd := near_door() if vote.is_empty() and not busy else {}
 	if nd.is_empty() and place == null and vote.is_empty() and not busy and lobby.hint() != "": _hint.text = lobby.hint()
 	else: _hint.text = Settings.key("use") + "  открыть дверь «%s»" % title(nd.id).capitalize() if nd and not nd.get("shut", false) else "Заколочено. Кто-то дышит с той стороны" if nd else decoy.hint() if decoy.on() else slash.hint() if slash.on() else haunt.hint() if haunt.on() else quest.hint() if quest.here() else Settings.key("use") + "  выйти из дома" if place == null and me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""

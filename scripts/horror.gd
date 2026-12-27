@@ -11,6 +11,7 @@ var _tw := Vector3.ZERO
 var _tn := 0.6
 var _m: Array[ShaderMaterial] = []
 var _jaw := 0.3
+var hair: Hair
 
 func _ready() -> void:
 	var bones: Array = JSON.parse_string(FileAccess.get_file_as_string("res://art/bones_horror.json")); add_child(skel); var at: Array[Vector3] = []; var sk := Skin.new()
@@ -25,6 +26,13 @@ func _ready() -> void:
 	for s in mi.mesh.get_surface_count():
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/horror.gdshader" if s == 0 else "res://shaders/horror_eye.gdshader"); mi.set_surface_override_material(s, m); _m.append(m)
 	var l := OmniLight3D.new(); l.position = Vector3(0.10, 0.45, -0.75); l.light_color = Color("ffc09a"); l.light_energy = 0.95; l.omni_range = 3.2; l.light_cull_mask = 4; add_child(l)   # снизу, как фонарик под лицом
+	var gd: Array[PackedVector3Array] = []; var g := RandomNumberGenerator.new(); g.seed = 31
+	for sd: float in [1.0, -1.0]:   # пряди от висков к затылку в два ряда, спутанные
+		for i in 30:
+			var u := (i % 10) / 9.0; var row := i / 10; var a := lerpf(-0.42, 1.52, u); var y: float = [0.150, 0.245, 0.075][row] + g.randf_range(-0.02, 0.02) + 0.02 * u; var k := sqrt(maxf(0.1, 1.0 - pow((y - 0.19) / 0.235, 2.0))); var n := Vector3(sd * cos(a), 0.0, sin(a)); var o := Vector3(n.x * 0.176 * k, y, -0.01 + n.z * 0.192 * k); var L: float = g.randf_range(0.30, 0.47) * [1.0, 0.8, 0.9][row]; var dir := (n + Vector3(g.randf_range(-0.3, 0.3), g.randf_range(-0.05, 0.35), g.randf_range(-0.2, 0.35))).normalized(); var c := PackedVector3Array(); var p := o
+			for q in Hair.N: c.append(p); dir = (dir + Vector3(n.x * 0.05, -0.36, n.z * 0.05) + Vector3(g.randf_range(-0.22, 0.22), 0, g.randf_range(-0.22, 0.22))).normalized(); p += dir * L / (Hair.N - 1)
+			gd.append(c)
+	hair = Hair.new(); hair.layers = 4; add_child(hair); hair.setup(gd, 52 if Gfx.high else 22)
 
 func _process(d: float) -> void:
 	_t += d; _tn -= d
@@ -41,4 +49,5 @@ func _process(d: float) -> void:
 	var e := 1.0 - exp(-(26.0) * d)
 	for i in 16: _p[i] = _p[i].lerp(p[i], e if i in [3, 5] else e * 0.45); skel.set_bone_pose_rotation(i, Basis.from_euler(_p[i]).get_rotation_quaternion())
 	skel.set_bone_pose_scale(2, Vector3(1, 1.0 + 0.22 * rage, 1)); skel.position = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.006 * (0.4 + rage) + Vector3(0, 0.03 * br, 0)
+	hair.head = skel.transform * skel.get_bone_global_pose(3); hair.fade(show); hair.gust = 0.25 + rage * 0.6
 	_m[0].set_shader_parameter("show", show); var burn := (0.0 if fmod(_t, 3.1) < 0.09 else 1.0) * show; _m[1].set_shader_parameter("burn", burn); _m[2].set_shader_parameter("burn", burn)

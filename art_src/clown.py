@@ -89,7 +89,8 @@ x, y, z = P.T; ax = np.abs(x); face = np.isin(tag, ('face',)); mid = (yu(x) + yl
 hd = np.isin(tag, ('face', 'up', 'low', 'tongue', 'lipu', 'lipl')) & (z < .02); nar = np.exp(-(((x / .185) ** 2 + ((y - .805) / .075) ** 2) ** 2)) * hd; gap = np.clip(yu(x) - yl(x) - .0150, 0, 1) * (ax < MX); k0 = np.clip(1 - (ax / MX) ** 2, 0, 1); V = lambda a, b_, c_: np.stack(np.broadcast_arrays(a, b_, c_), -1) * 1.
 corner = np.exp(-(((ax - MX) / .060) ** 2 + ((y - CY) / .055) ** 2)) * hd; chk = np.exp(-(((ax - .140) / .06) ** 2 + ((y - .872) / .055) ** 2)) * face * (z < 0)
 side = .35 + .65 * k0
-S_ = {'open': V(0, -.062 * low * side, .016 * low), 'close': V(0, gap * low, 0), 'wide': V(np.sign(x) * .020 * corner, .014 * corner + .010 * chk, -.010 * chk), 'round': V(-.42 * x * nar, .006 * nar * (yu(x) < y) - .010 * low * nar, -.026 * nar)}
+chinw = np.where(np.isin(tag, ('low', 'tongue', 'lipl')), 1., .10 + .90 * np.exp(-(np.clip(yl(x) - .012 - y, 0, 1) / .022) ** 2)); upw = np.where(np.isin(tag, ('up', 'lipu')), 1., np.where(face, ss(-.004, .010, y - mid) * np.exp(-(np.clip(y - yu(x), 0, 1) / .020) ** 2) * (z < -.02), 0.)) * (ax < MX)   # губы сходятся навстречу, подбородок почти на месте
+S_ = {'open': V(0, -.062 * low * side, .016 * low), 'close': V(0, gap * (.80 * low * chinw - .20 * upw), .004 * low * chinw), 'wide': V(np.sign(x) * .020 * corner, .014 * corner + .010 * chk, -.010 * chk), 'round': V(-.42 * x * nar, .006 * nar * (yu(x) < y) - .010 * low * nar, -.026 * nar)}
 def vn(P): f = np.cross(P[T[:, 2]] - P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]]); q = np.zeros_like(P); [np.add.at(q, T[:, i], f) for i in range(3)]; return unit(q)
 n0 = vn(P); forms = {k: ((P + d)[vi], unit(N + vn(P + d) - n0)[vi]) for k, d in S_.items()}; chin = (P + S_['open'])[face & (z < -.095)][:, 1].min(); rf = P[(tag == 'ruff') & (ax < .12) & (z < -.095)][:, 1].max(); print('ЗАЗОР между открытой челюстью и воротником, см:', round((chin - rf) * 100, 1))
 if chin - rf < .005: print('Error: челюсть заходит в воротник')
@@ -98,6 +99,6 @@ ident = np.zeros((1, len(BONES))); ident[0, BI['head']] = 1; vx = VX
 for nm, q in (('teeth', b.tee), ('tongue', b.ton)):
     VX = .0045; q.far = .10; p_, n_, t_ = shell(q, np.array((-.14, .72, -.26)), np.array((.14, .88, .02)), 2600 if nm == 'teeth' else 900); col = q.paint(p_)[0]; X, Y, Z_ = p_.T; na = np.exp(-(((X / .185) ** 2 + ((Y - .805) / .075) ** 2) ** 2)); lw = 1. if nm == 'tongue' else 0.; g_ = np.clip(yu(X) - yl(X) - .0150, 0, 1) * lw; sh = np.clip(.35 + .65 * np.clip((-.09 - Z_) / .08, 0, 1), 0, 1)
     if nm == 'tongue': col = col * (1 - .22 * np.exp(-(X / .005) ** 2))[:, None]
-    F2 = {'open': V(0, -.052 * lw, .012 * lw), 'close': V(0, g_ * .5, .010 * lw), 'wide': V(0 * X, 0, 0), 'round': V(-.42 * X * na, 0, .012 * na)}
+    F2 = {'open': V(0, -.058 * lw, .020 * lw), 'close': V(0, g_ * .85 if lw else 0 * X - .004, (.055 if lw else .026) + 0 * X), 'wide': V(0 * X, 0, 0), 'round': V(-.42 * X * na, 0, .012 * na)}
     out.append((nm, p_, n_, np.c_[np.ones((len(p_), 1)), np.zeros((len(p_), 2)), np.ones(len(p_))], np.c_[col * sh[:, None], np.ones(len(p_))], np.zeros((len(p_), 2)), np.repeat(ident, len(p_), 0), t_, {k: (p_ + d, n_) for k, d in F2.items()}))
 skin.write(f'{OUT}/clown.bin', out); json.dump([dict(name=a, parent=q, at=c) for a, q, c in BONES], open(HERE + '/../art/bones_clown.json', 'w')); print('КЛОУН', len(vi), len(T2_))
