@@ -4,7 +4,7 @@ from build import *
 arch = lambda w, h, n=12: [(-w / 2, 0)] + [(-w / 2 * np.cos(a), h - w * .32 + w * .32 * np.sin(a)) for a in np.linspace(0, pi, n)] + [(w / 2, 0)]
 def window(B, p, yaw, w=1.3, h=1.7, cur='velvetr', moon=70):   # p: середина подоконника
     K = B.K; K.at(p, yaw); a = arch(w, h); K.slab(P, 'window', a, 0, .03); o = arch(w + .30, h + .17)
-    for q, r, c, d in zip(o[:-1], o[1:], a[:-1], a[1:]): K.put(P, 'wood', [(*q, 0), (*r, 0), (*d, 0), (*c, 0), (*q, .14), (*r, .14), (*d, .14), (*c, .14)], [[4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7]])
+    for q, r, c, d in zip(o[:-1], o[1:], a[:-1], a[1:]): K.put(P, 'wood', [(*q, 0), (*r, 0), (*d, 0), (*c, 0), (*q, .14), (*r, .14), (*d, .14), (*c, .14)], [[4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [3, 2, 1, 0]])
     K.box(P, 'wood', (0, h / 2, .05), (.06, h, .07), .015).box(P, 'wood', (0, h * .5, .05), (w, .05, .07), .015).box(P, 'wood', (0, -.06, .12), (w + .4, .12, .30), .03); [K.lathe(P, cur, (s * (w / 2 + .20), -.55, .16), [(.05, 0), (.16, .05), (.11, .55), (.07, .85), (.14, 1.3), (.19, h + .60), (.05, h + .64)], 9, squash=.6) for s in (-1, 1)] if cur else None
     if cur: K.tube(P, 'gold', [(-w / 2 - .5, h + .14, .18), (w / 2 + .5, h + .14, .18)], .030, 7)
     q = K.T + K.M @ np.array([0, h * .55, .40]); d = K.M @ np.array([0, -.45, 1.]); K.at(); B.L.append(('area', tuple(q), ('6a80c8', '7f9cff'), moon * .35, moon, (w, h, tuple(d)))); B.I.setdefault('windows', []).append([*map(float, q), float(yaw)])
@@ -29,7 +29,7 @@ def covered(B, p, yaw, w, d, h, back=0.):   # мебель под простын
     for j in range(m):
         for i in range(n):
             u, v = i / (n - 1) * 2 - 1, j / (m - 1) * 2 - 1; e = max(abs(u), abs(v)); y = h * (1 - np.clip((e - .72) / .28, 0, 1) ** 1.3) + (back * np.clip((-v - .1) * 1.6, 0, 1) * (1 - np.clip((abs(u) - .72) / .28, 0, 1) ** 1.3) if back else 0) * (1 if e < .99 else 0); f = 1 + (.05 * np.sin(i * 2.3 + ph) + .05 * np.sin(j * 3.1 + ph)) * (e > .85); V.append((u * w / 2 * f * (1.08 if e > .95 else 1), max(y, .015) - .02 * np.cos(u * 5 + v * 4), v * d / 2 * f * (1.08 if e > .95 else 1)))
-    K.at(p, yaw).put(P, 'sheet', V, [[j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1] for j in range(m - 1) for i in range(n - 1)], True).solid((0, h / 2, 0), (w * .9, h, d * .9)).at()
+    K.at(p, yaw).put(P, 'sheet', V, [[j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1] for j in range(m - 1) for i in range(n - 1)], True, None, 'keep').solid((0, h / 2, 0), (w * .9, h, d * .9)).at()
 def armor(B, p, yaw):
     K = B.K; K.at(p, yaw).lathe(P, 'stone', (0, 0, 0), [(.42, 0), (.42, .14), (.36, .18), (0, .18)], 12).solid((0, .8, 0), (.6, 1.6, .5)); [K.lathe(P, 'steel', (s * .13, .18, 0), [(.12, 0), (.09, .10), (.075, .20), (.10, .26), (.115, .30), (.085, .36), (.11, .55)], 16).ball(P, 'steel', (s * .13, .22, .09), (.09, .07, .16)).ball(P, 'steel', (s * .32, 1.08, 0), (.145, .11, .14), 18).ball(P, 'steel', (s * .30, .64, .18), (.07, .065, .07), 14).tube(P, 'steel', [(s * .33, 1.04, 0), (s * .38, .82, .05), (s * .30, .66, .18)], [.07, .065, .07], 8) for s in (-1, 1)]
     K.lathe(P, 'steel', (0, .70, 0), [(.24, -.06), (.21, .0), (.165, .10), (.17, .13), (.25, .27), (.275, .34), (.25, .45), (.10, .52), (.10, .60)], 22).ball(P, 'steel', (0, 1.42, 0), (.20, .24, .21), 24).box(P, 'steel', (0, 1.50, .195), (.05, .26, .07), .02).box(P, 'gold', (0, 1.27, .0), (.30, .035, .32), .015).box(P, 'dark', (0, 1.43, .19), (.26, .045, .06), .01).tube(P, 'woodlight', [(.30, .18, .22), (.30, 2.05, .22)], .024, 7).slab(P, 'steel', [(.30, 2.42), (.38, 2.10), (.30, 2.0), (.22, 2.10)], .20, .24).at()
@@ -38,7 +38,10 @@ def plant(B, p, k=1., n=15, leaf='leaf', dead=False):
     for i in range(n):
         a = i * 2.4; hh = .55 + .13 * (i % 5); L = .42 + .05 * (i % 4); wd = .115 + .015 * (i % 3); d = np.array([np.cos(a), 0, np.sin(a)]); sd = np.array([-np.sin(a), 0, np.cos(a)]); b0 = np.array([0, .42, 0]) + d * .05; b1 = b0 + d * .10 + (0, hh * .62, 0); K.tube(P, 'pine', [b0, (b0 + b1) / 2 + d * .01, b1], [.012, .010, .007], 5); V, U = [], []
         for q in range(8): t = q / 7; c = b1 + d * L * t + np.array((0, .34 * L * np.sin(t * 2.2) - (1.3 if dead else .75) * L * t * t, 0)); w_ = wd * np.sin(np.pi * min(1, .06 + t * .94)) ** .75 * (1 - .25 * t) + .002; V += [c - sd * w_ + (0, w_ * .35, 0), c, c + sd * w_ + (0, w_ * .35, 0)]; U += [(.5 - .48 * w_ / wd, t), (.5, t), (.5 + .48 * w_ / wd, t)]
-        F_ = [[q * 3 + j, q * 3 + j + 1, q * 3 + j + 4, q * 3 + j + 3] for q in range(7) for j in (0, 1)]; V = np.array(V); up = np.array([0, .004, 0]); K.put(P, leaf, np.r_[V, V - up], F_ + [[24 + i_ for i_ in f[::-1]] for f in F_], True, U + U)
+        F_ = [[q * 3 + j, q * 3 + j + 1, q * 3 + j + 4, q * 3 + j + 3] for q in range(7) for j in (0, 1)]; V = np.array(V); up = np.array([0, .004, 0]); q_ = V * K.S @ K.M.T + K.T
+        for x0, x1, z0, z1 in getattr(B, 'lim', []):   # листья упираются в стену, а не проходят сквозь неё
+            if x0 < p[0] < x1 and z0 < p[2] < z1: q_[:, 0] = np.clip(q_[:, 0], x0 + .19, x1 - .19); q_[:, 2] = np.clip(q_[:, 2], z0 + .19, z1 - .19); V = (q_ - K.T) @ K.M / K.S; break
+        K.put(P, leaf, np.r_[V, V - up], [f[::-1] for f in F_] + [[24 + i_ for i_ in f] for f in F_], True, U + U, 'keep')
     K.at()
 def fireplace(B, p, yaw, k=0, fire=True):
     K = B.K; K.at(p, yaw); [K.box(P, 'stone', (s * 1.0, .75, .28), (.42, 1.5, .56), .06, True) for s in (-1, 1)]; K.box(P, 'stone', (0, 1.36, .28), (1.7, .30, .54), .05).box(P, 'wood', (0, 1.60, .34), (2.7, .16, .74), .05, True).box(P, 'dark', (0, .65, .06), (1.6, 1.3, .10), .01).box(P, 'stone', (0, .05, .66), (2.5, .10, .9), .03).solid((0, .7, .25), (2, 1.4, .45)); [K.tube(P, 'bark', [(-.42, .15 + .11 * i, .32 + .06 * (i % 2)), (.42, .18 + .10 * i, .28 + .08 * (i % 3))], .07, 8) for i in range(3)]
@@ -56,7 +59,7 @@ def bed(B, p, yaw, w=1.7, l=2.3, m='velvetr', post=True, h=2.3):
     K = B.K; K.at(p, yaw).box(P, 'wood', (0, .24, l / 2), (w, .30, l), .04).box(P, 'cream', (0, .46, l / 2), (w - .08, .22, l - .08), .08).box(P, m, (0, .52, l * .62), (w + .06, .22, l * .74), .09).box(P, 'wood', (0, .75, .05), (w + .1, 1.25, .10), .04).box(P, 'wood', (0, .42, l), (w + .1, .62, .09), .04).solid((0, .35, l / 2), (w, .7, l)); [K.box(P, 'sheet', (s * w * .23, .64, .36), (w * .40, .17, .38), .07) for s in (-1, 1)]
     if post:
         [K.lathe(P, 'wood', (s * w / 2, 0, z), [(.06, 0), (.045, .3), (.06, .7), (.035, 1.2), (.05, h - .1), (.07, h), (0, h + .08)], 10) for s in (-1, 1) for z in (.05, l)]; [K.box(P, 'wood', (0, h, z), (w, .07, .07), .02) for z in (.05, l)]; [K.box(P, 'wood', (s * w / 2, h, l / 2), (.07, .07, l), .02) for s in (-1, 1)]
-        V = [(x * w / 2, h + .02 - .12 * (1 - abs(x)) * np.sin(z * pi) , .05 + z * (l - .05)) for z in np.linspace(0, 1, 7) for x in np.linspace(-1, 1, 9)]; F = [[r * 9 + i, r * 9 + i + 1, r * 9 + i + 10, r * 9 + i + 9] for r in range(6) for i in range(8)]; K.put(P, m, V + [(a, b - .015, c) for a, b, c in V], F + [[63 + q for q in f[::-1]] for f in F], True)
+        V = [(x * w / 2, h + .02 - .12 * (1 - abs(x)) * np.sin(z * pi) , .05 + z * (l - .05)) for z in np.linspace(0, 1, 7) for x in np.linspace(-1, 1, 9)]; F = [[r * 9 + i, r * 9 + i + 1, r * 9 + i + 10, r * 9 + i + 9] for r in range(6) for i in range(8)]; K.put(P, m, V + [(a, b - .015, c) for a, b, c in V], [f[::-1] for f in F] + [[63 + q for q in f] for f in F], True, None, 'keep')
         for s in (-1, 1): K.lathe(P, m, (s * w / 2, .12, .16), [(.03, 0), (.15, .04), (.08, .9), (.13, 1.5), (.16, h - .15), (.02, h - .12)], 9, squash=.8)
     K.at()
 def wardrobe(B, p, yaw, w=1.2, m='wood', kind='wardrobe'):   # шкаф, в котором прячутся: щель между створками
@@ -88,7 +91,7 @@ def cobweb(B, p, sx, sz, k=.8):   # паутина в углу под потол
     for a in A: K.tube(P, 'sheet', [o, o + a * k], .0035, 3, False)
     for t in (.3, .55, .8, .97): [K.tube(P, 'sheet', [o + A[i] * k * t, o + (A[i] + A[i + 1]) / 2 * k * t * .93 - (0, .02, 0), o + A[i + 1] * k * t], .0028, 3, False) for i in range(4)]
 def stairs(B, x0, x1, z0, z1, ya, yb, ax, sg, n, m='floorwood', carpet=None, side='wood'):   # ступени от ya к yb, sg куда подъём; ноги идут по гладкому скату
-    K = B.K; hh = (yb - ya) / n; base = ya - .4
+    K = B.K; hh = (yb - ya) / n; base = ya - .385
     for i in range(n):
         y = ya + hh * (i + 1); L = (z1 - z0 if ax == 'z' else x1 - x0) / n; c = (z0 if ax == 'z' else x0) + L * ((i if sg > 0 else n - 1 - i) + .5)
         if ax == 'z': K.box(P, side, ((x0 + x1) / 2, (base + y - .06) / 2, c), (x1 - x0, y - .06 - base, L), .005).box(P, m, ((x0 + x1) / 2, y - .03, c + sg * -.02), (x1 - x0 + .04, .06, L + .05), .02); K.box(P, carpet, ((x0 + x1) / 2, y + .004, c), ((x1 - x0) * .62, .012, L + .03), .004).box(P, carpet, ((x0 + x1) / 2, y - hh / 2, c - sg * (L / 2 + .012)), ((x1 - x0) * .62, hh, .012), .003) if carpet else None
@@ -107,7 +110,7 @@ def counter(B, p, yaw, w, sink=False):
 def jars(B, p, yaw, w, n):   # полка с банками
     K = B.K; K.at(p, yaw).box(P, 'wood', (0, 0, .14), (w, .05, .28), .012); [K.box(P, 'wood', (s * w * .4, -.10, .10), (.05, .18, .18), .01) for s in (-1, 1)]; C = ('glass', 'pot', 'china', 'copper', 'cream', 'green'); [K.lathe(P, C[int(B.g.integers(6))], (-w / 2 + w / n * (i + .5), .025, .14), [(0, 0), (.06, 0), (.065, .02), (.065, k := B.g.uniform(.10, .20)), (.04, k + .03), (.045, k + .055), (0, k + .055)], 10) for i in range(n)]; K.at()
 def tub(B, p, yaw):
-    K = B.K; K.at(p, yaw); n = 28; prof = [(.62, .02), (.80, .16), (.92, .40), (1.0, .62), (1.05, .64), (1.05, .60 + .06), (.96, .62), (.86, .40), (.70, .20), (.0, .18)]; V = [(r * .85 * np.cos(a), y + .12, r * .42 * np.sin(a)) for r, y in prof for a in np.arange(n) / n * 2 * pi]; K.put(P, 'china', V, [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(len(prof) - 1) for j in range(n)], True).solid((0, .38, 0), (1.75, .76, .85)); [K.ball(P, 'brass', (x * .55, .07, z * .25), (.07, .09, .07), 9) for x in (-1, 1) for z in (-1, 1)]; K.lathe(P, 'petrol', (0, .44, 0), [(0, 0), (.33, 0)], 24, squash=1.).at() if 0 else K.at()
+    K = B.K; K.at(p, yaw); n = 28; prof = [(.62, .02), (.80, .16), (.92, .40), (1.0, .62), (1.05, .64), (1.05, .60 + .06), (.96, .62), (.86, .40), (.70, .20), (.0, .18)]; V = [(r * .85 * np.cos(a), y + .12, r * .42 * np.sin(a)) for r, y in prof for a in np.arange(n) / n * 2 * pi]; K.put(P, 'china', V, [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(len(prof) - 1) for j in range(n)] + [list(range(n))], True).solid((0, .38, 0), (1.75, .76, .85)); [K.ball(P, 'brass', (x * .55, .07, z * .25), (.07, .09, .07), 9) for x in (-1, 1) for z in (-1, 1)]; K.lathe(P, 'petrol', (0, .44, 0), [(0, 0), (.33, 0)], 24, squash=1.).at() if 0 else K.at()
 def basin(B, p, yaw):
     K = B.K; K.at(p, yaw).lathe(P, 'china', (0, 0, .30), [(.16, 0), (.09, .08), (.08, .55), (.20, .68), (.30, .78), (.31, .82), (.26, .82), (.18, .74), (0, .72)], 20).solid((0, .4, .3), (.5, .8, .5)).tube(P, 'brass', [(0, .80, .06), (0, .98, .08), (0, .98, .22)], .018, 7).at()
 def crib(B, p, yaw):

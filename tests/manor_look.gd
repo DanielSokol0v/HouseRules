@@ -5,6 +5,8 @@ func run() -> void:
 	var a := OS.get_cmdline_user_args(); var out := a[1]; get_tree().root.size = Vector2i(960, 540); Gfx.start(); var p := ManorPlace.create(); p.gloom = float(a[2]) if a.size() > 2 else 1.0; p._mood = p.gloom; add_child(p); var we := WorldEnvironment.new(); we.environment = p.env; add_child(we); var c := Camera3D.new(); c.fov = 78; add_child(c); c.current = true; p._storm = 99.0
 	var t := Torch.new(); t.mine = true; c.add_child(t); t.position = Vector3(0.3, -0.27, -0.42); t.lit = true; t._b.visible = false; for q: Dictionary in p.leaves.values(): q.node.rotation.y = q.yaw + 1.62
 	var ids := range(V.size()) if a.size() < 4 else Array(a[3].split(",")).map(func(q: String) -> int: return int(q)); if a.has("notorch"): t.lit = false
+	if a.has("backs"):   # изнанка розовым
+		var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, cull_disabled; void fragment() { ALBEDO = FRONT_FACING ? vec3(0.25 + 0.5 * NORMAL.y * 0.5 + 0.25 * NORMAL.x) : vec3(1.0, 0.0, 1.0); }"; var bm := ShaderMaterial.new(); bm.shader = sh; for q: Node in p.find_children("*", "MeshInstance3D", true, false): q.material_override = bm
 	for i: int in ids:
 		var q: Array = V[i]; c.position = Vector3(q[1], q[2], q[3]); c.rotation = Vector3(q[5], q[4], 0); for f in 14: await get_tree().process_frame
 		get_tree().root.get_texture().get_image().save_jpg("%s/v_%02d.jpg" % [out, i], 0.92)

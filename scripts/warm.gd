@@ -54,7 +54,8 @@ static func show(host: Node3D, what: String) -> void:   # what: hall, theatre
 			var u := TaskUI.make(k); u.quiet = true; u.visible = false; var l := CanvasLayer.new(); l.visible = false; l.add_child(u); box.add_child(l)
 			await tr.process_frame; await tr.process_frame; if is_instance_valid(l): l.queue_free()
 	elif what == "camp":
-		var b := Butcher.new(); box.add_child(b); b.view(cam); b.first_person = true
+		for k: String in Killers.ORDER: var b := Butcher.born(k); box.add_child(b); b.view(cam); b.first_person = true
+		for n: String in ["c_beartrap", "c_rockwall", "c_bolt"]: box.add_child(Kit.kart(n))
 		for q: String in Slasher.PARTS.keys() + Slasher.TOOLS.keys(): if ResourceLoader.exists("res://art/c_%s.res" % q): box.add_child(Kit.kart("c_" + q))
 		for k: String in Gfx.BITS: box.add_child(Gfx.bits(4, 0.5, Vector3.ONE, Vector3.UP, 1.0, Vector2.ONE, Color.WHITE, k))
 		Gfx.ring(box, 2.0, Color.WHITE, 2.0)

@@ -21,7 +21,7 @@ func _ready() -> void:
 	var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); cs.shape = load("res://art/manor_col.res"); b.add_child(cs); add_child(b); Kit.surround(Color("38406a"), Color("181428"), Vector3(-0.4, 0.4, 0.8))
 	for d: Dictionary in info.leaves:
 		var h := Node3D.new(); h.transform = Transform3D(Basis(Vector3.UP, d.yaw), v3(d.p)) * Transform3D(Basis(), Vector3(-0.71, 0, 0)); add_child(h); var m := Kit.model("manor_lf_" + d.id, false, true, "manor"); m.transform = h.transform.affine_inverse(); h.add_child(m)
-		var ab := AnimatableBody3D.new(); ab.sync_to_physics = false; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(1.42, 2.3, 0.12); c.shape = x; c.position = Vector3(0.71, 1.15, 0); ab.add_child(c); h.add_child(ab); leaves[d.id] = {"p": v3(d.p), "yaw": float(d.yaw), "node": h, "cs": c, "open": false, "zone": d.zone, "hid": d.hid, "tw": null}
+		var ab := AnimatableBody3D.new(); ab.sync_to_physics = false; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(1.42, 2.3, 0.12); c.shape = x; c.position = Vector3(0.71, 1.15, 0); ab.add_child(c); h.add_child(ab); leaves[d.id] = {"p": v3(d.p), "yaw": float(d.yaw), "node": h, "cs": c, "open": false, "zone": d.zone, "hid": d.hid, "sg": float(d.get("sg", 1)), "tw": null}
 	for h: Dictionary in info.hides: hides.append({"p": v3(h.p), "yaw": float(h.yaw), "kind": h.kind})
 	for s: Dictionary in info.spots: spots.append({"p": v3(s.p), "k": s.k, "zone": s.zone})
 	for q: Dictionary in info.mirrors: var m := Mirror.new(); m.size = Vector2(q.w, q.h); m.position = v3(q.p) + Basis(Vector3.UP, q.yaw) * Vector3(0, 0, 0.082); m.rotation.y = q.yaw; add_child(m); mirrors.append(m)
@@ -43,7 +43,7 @@ func reset() -> void:   # дом как в начале ночи
 func swing(k: String, v: bool, now := false) -> void:   # открыть или закрыть дверь
 	var q: Dictionary = leaves[k]; if q.open == v and not now: return
 	q.open = v; if q.tw: q.tw.kill()
-	(q.cs as CollisionShape3D).set_deferred("disabled", v); var h: Node3D = q.node; var a: float = q.yaw + (1.62 if v else 0.0); if now: h.rotation.y = a; return
+	(q.cs as CollisionShape3D).set_deferred("disabled", v); var h: Node3D = q.node; var a: float = q.yaw + (1.62 * q.get("sg", 1.0) if v else 0.0); if now: h.rotation.y = a; return
 	Snd.at("creak" if v else "slam", h, -3.0 if v else -7.0, randf_range(0.8, 1.1) if v else 1.4).max_distance = 22.0; var t := h.create_tween(); q.tw = t; t.tween_property(h, "rotation:y", a, 0.55 if v else 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if v else Tween.EASE_IN)
 func slam(k: String) -> void:
 	var q: Dictionary = leaves[k]; Snd.at("slam", q.node, 3.0, randf_range(0.8, 1.0)).max_distance = 45.0; var t: Tween = q.node.create_tween(); if q.tw: q.tw.kill()

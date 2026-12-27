@@ -62,7 +62,7 @@ class Build:
         for h0, h1 in sorted([(q[0] - .06, q[1] + .06) for q in holes]) + [(b, b)]:
             L = h0 - e
             if L > .3:
-                n = max(1, round(L / 1.1)); w = L / n; bx = lambda u, y, du, dy, d, bv: s.K.box(R, m, (u, y, c + side * d / 2) if ax == 'x' else (c + side * d / 2, y, u), (du, dy, d) if ax == 'x' else (d, dy, du), bv); bx(e + L / 2, h / 2, L, h, .03, .005)
+                n = max(1, round(L / 1.1)); w = L / n; bx = lambda u, y, du, dy, d, bv: s.K.box(R, m, (u, y, c + side * d / 2) if ax == 'x' else (c + side * d / 2, y, u), (du, dy, d) if ax == 'x' else (d, dy, du), bv); bx(e + L / 2, h / 2, L, h, .036, .005)
                 for i in range(n): bx(e + w * (i + .5), h * .54, w - .20, h * .62, .06, .025)
             e = h1
         return s

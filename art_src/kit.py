@@ -45,12 +45,13 @@ class Kit:
         R = [(P, z0), (P, z1 - bv * sg)] + ([(P - nr * bv, z1)] if bv else []); V = [(a, b, z) for p, z in R for a, b in p]; F = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(len(R) - 1) for j in range(n)] + [list(range(n)), list(range((len(R) - 1) * n, len(R) * n))]; return s.put(grp, mat, V, F, smooth)
     def quad(s, grp, mat, a, b, c, d, uv=None, ref=(0, 5, 6)): return s.put(grp, mat, [a, b, c, d], [[0, 1, 2, 3]], False, uv, ref)   # ref: точка, к которой обращена лицевая сторона
     def mesh(s, grp):   # -> объект Blender, UV0 по материалу
-        V, F, MI, SM, UV, mats, SW = [], [], [], [], [], [], []; o = 0; RF = {}
+        V, F, MI, SM, UV, mats, SW = [], [], [], [], [], [], []; o = 0; RF = {}; KP = {}
         for mat, W, L, Fs, sm, uv, ref, al, sw in s.g[grp]:
             ml = mat if isinstance(mat, list) else None   # материал на каждую грань
             for m_ in (dict.fromkeys(ml) if ml else [mat]): (mats.append(m_) if m_ not in mats else None)
             mat = ml[0] if ml else mat; k = s.sc.get(mat, 1.)
-            if ref is not None: RF.update((len(F) + q, np.array(ref, float)) for q in range(len(Fs)))
+            if isinstance(ref, str): KP.update((len(F) + q, sum((np.cross(W[f[i]] - W[f[0]], W[f[i + 1]] - W[f[0]]) for i in range(1, len(f) - 1)), np.zeros(3))) for q, f in enumerate(Fs))   # 'keep': сторона по порядку вершин
+            elif ref is not None: RF.update((len(F) + q, np.array(ref, float)) for q in range(len(Fs)))
             for fi, f in enumerate(Fs):
                 p = L[f]; nr = sum((np.cross(p[i] - p[0], p[(i + 1) % len(f)] - p[0]) for i in range(1, len(f) - 1)), np.zeros(3)); a = np.abs(nr).argmax(); F.append([o + i for i in f]); MI.append(mats.index(ml[fi] if ml else mat)); SM.append(sm)
                 if uv is not None: UV += [uv[i] for i in f]
@@ -66,6 +67,7 @@ class Kit:
         ob = bpy.data.objects.new(grp, me); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
         for i, r in RF.items(): q = me.polygons[i]; c, n = np.array(q.center), np.array(q.normal); (q.flip() if ((np.array([r[0], -r[2], r[1]]) - c) @ n < 0) == (len(r) == 3) else None)   # ref из четырёх чисел: смотреть ОТ этой точки
+        for i, r in KP.items(): q = me.polygons[i]; (q.flip() if np.array(q.normal) @ (r[0], -r[2], r[1]) < 0 else None)
         me.update(); me.set_sharp_from_angle(angle=.9); ob.select_set(False); return ob
 def bake(ob, far=.45, k=18):   # затенение в стыках и под навесами: лучи из каждой вершины
     from mathutils.bvhtree import BVHTree; from mathutils import Vector
