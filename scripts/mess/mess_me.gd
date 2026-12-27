@@ -142,6 +142,7 @@ func _physics_process(d: float) -> void:
 	if g.map().zone_at(q.position) == 3 and fl and not q.floor_kind.is_null(): _slip(q, d)
 	var lad := _ladder(q); if lad: _ladder_go(q, d)
 	elif not fl and q.stun <= 0.0: _mantle(q)
+	if fl and not lad: _step(q)
 	_rope(q, d); _hammer(q)
 	if _fly > 0.0: _fly -= d; q.velocity.x = _rv.x; q.velocity.z = _rv.z; q.push = Vector3(_rv.x, 0, _rv.z); if (fl and _fly < 1.6) or _fly <= 0.0: _fly = 0.0; q.push = Vector3.ZERO
 	_fall(q, d, lad); var a := "climb" if lad else "carry" if _toting() else "hold" if held else "crank" if _crank else "fly" if _fly > 0.0 or (not fl and q.velocity.y < -8.0) else "hang" if t and not fl else ""; _say(a)
@@ -172,6 +173,12 @@ func _ladder(q: Player) -> bool:
 func _ladder_go(q: Player, d: float) -> void:
 	var f := _fwd(q); var up := 2.7 if f.length() > 0.3 else 0.0; if q.pitch < -0.75 and up > 0.0: up = -2.7
 	q.velocity.y = up + (15.0 if up > 0 else 21.0) * d; _peak = q.position.y; q.velocity.x *= 0.6; q.velocity.z *= 0.6
+func _step(q: Player) -> void:   # невысокий порожек, край доски: шагаем, не прыгая
+	var f := _fwd(q); if f.length() < 0.3 or q.velocity.y > 0.5: return
+	f = f.normalized(); var a := q.position + f * 0.40 + Vector3(0, 0.42, 0); var h := _ray(a, a - Vector3(0, 0.46, 0), 33); if h.is_empty() or h.normal.y < 0.7: return
+	var up: float = h.position.y - q.position.y; if up < 0.03 or up > 0.36 or _ray(q.position + Vector3(0, 0.45, 0), q.position + f * 0.45 + Vector3(0, 0.45 + up, 0), 33): return
+	var n := q.get_floor_normal(); if up + n.dot(f) / maxf(n.y, 0.5) * 0.40 < 0.055: return   # просто уклон
+	q.move_and_collide(Vector3(0, up + 0.03, 0)); q.move_and_collide(f * 0.12)
 func _mantle(q: Player) -> void:   # подтянуться на край
 	var f := _fwd(q); if f.length() < 0.3 or q.velocity.y > 4.2 or held: return
 	f = f.normalized(); var w := _ray(q.position + Vector3(0, 0.75, 0), q.position + Vector3(0, 0.75, 0) + f * 0.68, 33); if w.is_empty(): w = _ray(q.position + Vector3(0, 0.25, 0), q.position + Vector3(0, 0.25, 0) + f * 0.68, 33)
