@@ -423,7 +423,7 @@ func arrived() -> void:
 func leave() -> void:
 	_clear(); for id: int in folk.keys(): if is_instance_valid(folk[id]): _plain(folk[id])
 	folk = {}; _was = "off"; _old = {}; _music = ""; _bul = {}; vit = {}
-func _plain(p: Player) -> void: p.strafe = false; p.side = 0.0; p.lock_third = false; p.lock_first = false; p.eye = 0.86; p.rate = 1.0; p.push = Vector3.ZERO; p.hop = true; p.frozen = false; p.pace = Vector2(Player.WALK, Player.RUN); p.wish = Vector2.ZERO
+func _plain(p: Player) -> void: p.strafe = false; p.side = 0.0; p.lens = 0.0; p.lock_third = false; p.lock_first = false; p.eye = 0.86; p.rate = 1.0; p.push = Vector3.ZERO; p.hop = true; p.frozen = false; p.pace = Vector2(Player.WALK, Player.RUN); p.wish = Vector2.ZERO
 func _clear() -> void:
 	for id: int in rigs.keys(): var p := body(id); if p: rigs[id].remove(p.body)
 	rigs = {}; _worn = {}; for id: int in folk.keys(): if id < 0 and is_instance_valid(folk[id]): folk[id].queue_free()
@@ -442,7 +442,7 @@ func _enter(ph: String) -> void:
 			for id: int in ids:
 				var p: Player = folk[id]; p.visible = true; p.pose = ""; _plain(p); p.hop = false; vit[id] = [100.0, 100.0]; if id in rigs: rigs[id].move = ""
 				if id in pub.where: p.place(pub.where[id][0], pub.where[id][1]); p.home = pub.where[id][0]; p.pitch = -0.16
-				else: var s := _seat(k); k += 1; p.place(s[0], s[1]); p.home = s[0]; p.pitch = -0.28
+				else: var s := _seat(k); k += 1; p.place(s[0], s[1]); p.home = s[0]; p.pitch = -0.24
 			if play.me(): play.me().cam.current = true
 			if int(pub.bout) == 1: _speak("a_go%d" % (int(pub.round) % 2)); a.roar(0.9, 3.0); Snd.play("d_cheer", -5.0)
 			else: _speak("a_n%d" % (int(pub.bout) % 3))
@@ -548,8 +548,9 @@ func _process(d: float) -> void:
 	_mine(d)
 func _mine(d: float) -> void:
 	var m := play.me(); if m == null: return
+	m.lens = 0.0; if phase in ["pick", "fight", "end"] and not fit(Net.me()): m.lens = 20.0 if not m.bot and not ui.busy() and Input.is_action_pressed("block") else 43.0
 	var r := rig(Net.me()); var ok: bool = r != null and (phase == "wait" or (phase == "fight" and live(Net.me()))); var seat: bool = phase in ["pick", "fight", "end"] and not fit(Net.me()); var stop := ui.busy() or play.stopped()
-	m.frozen = stop or phase in ["over"] or (phase in ["pick", "end"] and fit(Net.me())) or (fit(Net.me()) and dead(Net.me())); m.lock_first = seat; m.lock_third = not seat; m.eye = 1.16 if seat else 0.86; m.hop = false; m.lit = false
+	m.frozen = stop or phase in ["over"] or (phase in ["pick", "end"] and fit(Net.me())) or (fit(Net.me()) and dead(Net.me())); m.lock_first = seat; m.lock_third = not seat; m.eye = 1.85 if seat else 0.86; m.hop = false; m.lit = false
 	if not m.bot and DisplayServer.window_is_focused(): var want := Input.MOUSE_MODE_VISIBLE if stop else Input.MOUSE_MODE_CAPTURED; if Input.mouse_mode != want: Input.mouse_mode = want
 	if tgt and (body(tgt) == null or not (live(tgt) or phase == "wait")): tgt = _pick_t(0)
 	if r:
@@ -562,7 +563,7 @@ func _mine(d: float) -> void:
 		if phase == "fight" and tgt == 0 and _auto: tgt = _pick_t(0)
 		if tgt and body(tgt) and ok and not r.aim and not m.bot:
 			var v := body(tgt).position - m.position; m.yaw = lerp_angle(m.yaw, atan2(-v.x, -v.z), 1.0 - exp(-(5.0 if v.length() > 1.0 else 2.5) * d)); m.pitch = lerpf(m.pitch, -0.17 - 0.10 * clampf(1.6 - v.length(), 0.0, 1.0), 1.0 - exp(-2.0 * d))
-		m._zoom = lerpf(m._zoom, 1.45 if r.aim else 5.0 if dead(Net.me()) else 3.1, 1.0 - exp(-9.0 * d)); m.side = lerpf(m.side, 0.50 if r.aim else 0.38 if ok else 0.0, 1.0 - exp(-8.0 * d))
+		m._zoom = lerpf(m._zoom, 1.45 if r.aim else 4.0 if dead(Net.me()) else 2.35, 1.0 - exp(-9.0 * d)); m.side = lerpf(m.side, 0.50 if r.aim else 0.38 if ok else 0.0, 1.0 - exp(-8.0 * d))
 	else: m.strafe = false; m.side = 0.0
 	_shake = move_toward(_shake, 0.0, d * 2.4); var s := _shake * _shake * 0.10; m.cam.h_offset = randf_range(-s, s); m.cam.v_offset = randf_range(-s, s)
 var _auto := true            # взгляд сам держится на противнике

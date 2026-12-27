@@ -72,10 +72,10 @@ func _arsenal() -> void:
 	if d.phase != "wait": _line(v, "Новое снаряжение наденете перед следующим выходом", 15, Color(1, 1, 1, 0.7))
 	var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 10); v.add_child(r)
 	for w: String in Moves.SETS:
-		var b := _tile(d.kit[0] == w, func() -> void: d.choose([w, d.kit[1], d.kit[2]]), Vector2(214, 206)); r.add_child(b); var q := _in(b); var c := CenterContainer.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; q.add_child(c); c.add_child(Pic.make(w, Vector2(180, 104))); _line(q, Moves.NAMES[w], 18, UI.GOLD if d.kit[0] == w else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.ABOUT[w], 13, Color(1, 1, 1, 0.75), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var b := _tile(d.kit[0] == w, func() -> void: d.choose([w, d.kit[1], d.kit[2]]), Vector2(214, 204)); r.add_child(b); var q := _in(b); var c := CenterContainer.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; q.add_child(c); c.add_child(Pic.make(w, Vector2(180, 100))); _line(q, Moves.NAMES[w], 18, UI.GOLD if d.kit[0] == w else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.ABOUT[w], 13, Color(1, 1, 1, 0.75), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var r2 := HBoxContainer.new(); r2.add_theme_constant_override("separation", 10); v.add_child(r2)
-	for i in 3: var b := _tile(d.kit[1] == i, func() -> void: d.choose([d.kit[0], i, d.kit[2]]), Vector2(140, 66)); r2.add_child(b); var q := _in(b); _line(q, Moves.ARMOR[i] + " броня", 15, UI.GOLD if d.kit[1] == i else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.ARM_ABOUT[i], 11, Color(1, 1, 1, 0.7), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for k: String in Moves.TRICKS: var b := _tile(d.kit[2] == k, func() -> void: d.choose([d.kit[0], d.kit[1], k]), Vector2(140, 66)); r2.add_child(b); var q := _in(b); _line(q, Moves.TRICK[k], 15, UI.GOLD if d.kit[2] == k else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.TRICK_ABOUT[k], 11, Color(1, 1, 1, 0.7), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in 3: var b := _tile(d.kit[1] == i, func() -> void: d.choose([d.kit[0], i, d.kit[2]]), Vector2(140, 82)); r2.add_child(b); var q := _in(b); _line(q, Moves.ARMOR[i] + " броня", 15, UI.GOLD if d.kit[1] == i else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.ARM_ABOUT[i], 11, Color(1, 1, 1, 0.7), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for k: String in Moves.TRICKS: var b := _tile(d.kit[2] == k, func() -> void: d.choose([d.kit[0], d.kit[1], k]), Vector2(140, 82)); r2.add_child(b); var q := _in(b); _line(q, Moves.TRICK[k], 15, UI.GOLD if d.kit[2] == k else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.TRICK_ABOUT[k], 11, Color(1, 1, 1, 0.7), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var K := func(k: String) -> String: return Settings.key(k)
 	_line(v, "%s удар, держать: сильный     %s блок, вовремя: парирование, с пистолетом: прицел     %s кувырок     %s шаг\n%s пинок ломает блок     %s особый приём     %s перезарядка     %s держать взгляд, СКМ следующий" % [K.call("hit"), K.call("block"), K.call("jump"), K.call("duck"), K.call("sab"), K.call("use"), K.call("report"), K.call("map")], 14, Color("d8c8ff"), 600)
 	if d.phase == "wait" and Net.is_host():
@@ -138,7 +138,7 @@ func _paint() -> void:
 			if r.aim:
 				var q := Z / 2; for a in 4: var n := Vector2.from_angle(a * PI / 2); _hud.draw_line(q + n * 7, q + n * 16, Color(1, 0.95, 0.8, 0.95), 3.0, true)
 				_hud.draw_circle(q, 2.2, Color(1, 0.5, 0.3))
-	elif run and not d.fit(me): _txt(Vector2(Z.x / 2, Z.y - 52), "%s  бросить помидор     %s  арсенал" % [Settings.key("hit"), Settings.key("drop")], 18, Color(1, 1, 1, 0.85), 1)
+	elif run and not d.fit(me): _txt(Vector2(Z.x / 2, Z.y - 52), "%s  бросить помидор     %s  приблизить     %s  арсенал" % [Settings.key("hit"), Settings.key("block"), Settings.key("drop")], 18, Color(1, 1, 1, 0.85), 1)
 	if ph == "wait": _txt(Vector2(Z.x / 2, 46), "Разминка. %s  %s" % [Settings.key("drop"), "арсенал и начало боя" if Net.is_host() else "арсенал, бой начнёт хозяин"], 20, UI.GOLD, 1)
 	if run: _top(Z, m)
 	var cam := get_viewport().get_camera_3d(); var z := Z / get_viewport().get_visible_rect().size
@@ -146,7 +146,7 @@ func _paint() -> void:
 		for id: int in d.folk:
 			var p := d.body(id); if p == null or id == me or not d.live(id) or not run: continue
 			var h := p.position + Vector3(0, 1.32, 0); var l := cam.global_position.distance_to(h); if cam.is_position_behind(h) or l > 26.0 or l < 0.6: continue
-			var s := cam.unproject_position(h) * z; var foe := d.foes(me, id) or not d.fit(me); if m or not d.fit(me): _txt(s + Vector2(0, -8), d.who(id)[0], 13, Color("ffb0a0") if foe and m != 2 else Duel.SHIRT[d.team(id)].lightened(0.45) if m == 2 else Color.WHITE, 1)
+			var s := cam.unproject_position(h) * z; var foe := d.foes(me, id) or not d.fit(me); if (m or not d.fit(me)) and (l < 9.0 or id == d.tgt or not d.fit(me) or m == 2): _txt(s + Vector2(0, -8), d.who(id)[0], 13, Color("ffb0a0") if foe and m != 2 else Duel.SHIRT[d.team(id)].lightened(0.45) if m == 2 else Color.WHITE, 1)
 			if m: _bar(Rect2(s + Vector2(-34, 0), Vector2(68, 7)), _hp(id)[0] / 100.0, _hp(id)[1] / 100.0, Duel.SHIRT[d.team(id)] if m == 2 else Color("e04a3a"))
 		if d.tgt and d.body(d.tgt) and not (r and r.aim): var q := d.body(d.tgt).position + Vector3(0, 0.52, 0); if not cam.is_position_behind(q): var s := cam.unproject_position(q) * z; _hud.draw_circle(s, 6.0, Color(0, 0, 0, 0.4)); _hud.draw_circle(s, 4.0, Color(1, 0.95, 0.85, 0.95))
 		for q: Array in _pops:
@@ -163,14 +163,14 @@ func _top(Z: Vector2, m: int) -> void:
 	var c := Z.x / 2; var g := d.goal()
 	if m == 0 and d.pub.fit.size() == 2:
 		for i in 2:
-			var id: int = d.pub.fit[i]; var w := minf(400.0, Z.x * 0.32); var x := c - 56 - w if i == 0 else c + 56; var s := _hp(id); _bar(Rect2(x, 40, w, 20), s[0] / 100.0, s[1] / 100.0, [Color("e8432c"), Color("2f86ee")][i], i == 0); _bar(Rect2(x + (w * 0.4 if i == 0 else 0.0), 68, w * 0.6, 6), s[2] / 100.0, 0.0, Color("6adf6a"), i == 0)
+			var id: int = d.pub.fit[i]; var w := minf(400.0, Z.x * 0.285); var x := c - 56 - w if i == 0 else c + 56; var s := _hp(id); _bar(Rect2(x, 40, w, 20), s[0] / 100.0, s[1] / 100.0, [Color("e8432c"), Color("2f86ee")][i], i == 0); _bar(Rect2(x + (w * 0.4 if i == 0 else 0.0), 68, w * 0.6, 6), s[2] / 100.0, 0.0, Color("6adf6a"), i == 0)
 			_txt(Vector2(x + (w if i == 0 else 0.0), 31), d.who(id)[0], 19, UI.GOLD if id == Net.me() else Color.WHITE, 2 if i == 0 else 0, 850)
 			for k in g: var q := Vector2(x + (w - 10 - k * 20 if i == 0 else 10 + k * 20), 88); _hud.draw_circle(q, 7, Color(0.05, 0.02, 0.05, 0.8)); _hud.draw_circle(q, 5, UI.GOLD if k < d.pub.score[id] else Color(1, 1, 1, 0.18))
 		_txt(Vector2(c, 60), "%d" % maxi(0, int(d.tm)), 28, Color("7affb0") if d.tm > Duel.RING_AT else Color.WHITE, 1, 850)
 		if d.pub.get("next", []): _txt(Vector2(c, 116), "дальше: " + ", ".join(d.pub.next.slice(0, 3).map(func(i: int) -> String: return d.who(i)[0])), 14, Color(1, 1, 1, 0.7), 1)
 	elif m == 1:
-		_txt(Vector2(c, 46), "%d:%02d" % [int(d.left) / 60, int(d.left) % 60] if d.phase == "fight" else "", 28, Color.WHITE, 1, 850); var l: Array = d.pub.cast.duplicate(); l.sort_custom(func(a: int, b: int) -> bool: return d.pub.score[a] > d.pub.score[b]); _txt(Vector2(26, 70), "До %d побед" % g, 14, Color(1, 1, 1, 0.7))
-		for i in l.size(): _txt(Vector2(26, 94 + i * 22), "%d   %s" % [d.pub.score[l[i]], d.who(l[i])[0]], 17, UI.GOLD if l[i] == Net.me() else Color(1, 1, 1, 0.55 if d.dead(l[i]) else 0.95))
+		_txt(Vector2(c, 46), "%d:%02d" % [int(d.left) / 60, int(d.left) % 60] if d.phase == "fight" else "", 28, Color.WHITE, 1, 850); var l: Array = d.pub.cast.duplicate(); l.sort_custom(func(a: int, b: int) -> bool: return d.pub.score[a] > d.pub.score[b]); _txt(Vector2(26, 84), "До %d побед" % g, 14, Color(1, 1, 1, 0.7))
+		for i in l.size(): _txt(Vector2(26, 108 + i * 22), "%d   %s" % [d.pub.score[l[i]], d.who(l[i])[0]], 17, UI.GOLD if l[i] == Net.me() else Color(1, 1, 1, 0.55 if d.dead(l[i]) else 0.95))
 	elif m == 2:
 		for t in 2:
 			var s := -1.0 if t == 0 else 1.0; _txt(Vector2(c + s * 44, 58), str(d.pub.ts[t]), 44, Duel.SHIRT[t].lightened(0.25), 1, 900); var k := 0
@@ -178,7 +178,7 @@ func _top(Z: Vector2, m: int) -> void:
 		_txt(Vector2(c, 54), ":", 34, Color.WHITE, 1, 850); _txt(Vector2(c, 84), "до %d" % g, 14, Color(1, 1, 1, 0.7), 1)
 func _versus(Z: Vector2, m: int) -> void:
 	var y := Z.y * 0.30
-	if m == 0: _txt(Vector2(Z.x / 2, y), "%s  против  %s" % [d.who(d.pub.fit[0])[0], d.who(d.pub.fit[1])[0]], 40, UI.GOLD, 1, 900)
+	if m == 0: _txt(Vector2(Z.x / 2, y), "%s  ⚔  %s" % [d.who(d.pub.fit[0])[0], d.who(d.pub.fit[1])[0]], 40, UI.GOLD, 1, 900)
 	else: _txt(Vector2(Z.x / 2, y), ("Вы за красных" if d.team(Net.me()) == 0 else "Вы за синих") if m == 2 and d.team(Net.me()) >= 0 else "Каждый за себя", 40, Duel.SHIRT[d.team(Net.me())].lightened(0.3) if m == 2 and d.team(Net.me()) >= 0 else UI.GOLD, 1, 900)
 	_txt(Vector2(Z.x / 2, y + 34), "%s  сменить снаряжение" % Settings.key("drop"), 17, Color(1, 1, 1, 0.75), 1)
 func _result(Z: Vector2, m: int) -> void:

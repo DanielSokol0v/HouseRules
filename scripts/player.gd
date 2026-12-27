@@ -63,6 +63,7 @@ var stun := 0.0
 var strafe := false         # тело смотрит туда же, куда камера
 var side := 0.0             # камера за плечом
 var lock_third := false
+var lens := 0.0             # свой угол обзора, 0: обычный
 static func make(i: int, k: String, n: String) -> Player:
 	var p := Player.new()
 	p.id = i
@@ -223,13 +224,13 @@ func _process(d: float) -> void:
 	body.first_person = (near and first) or (not first and _arm.get_hit_length() < 1.25)
 	_eye = lerpf(_eye, 0.34 if pose == "crawl" else eye * 0.62 if low_walk else eye, 1.0 - exp(-9.0 * d)); _arm.position = Vector3(0, lerpf(1.12 * tall, _eye, clampf(1.0 - _dist / 1.5, 0, 1)), 0) + Basis(Vector3.UP, yaw) * Vector3(side, 0, 0)
 	_arm.rotation = Vector3(pitch, yaw, 0); var fp := clampf(1.0 - _dist, 0.0, 1.0) * clampf(body.speed / 4.0, 0.0, 1.0) * float(is_on_floor()); var st := body._step   # походка: взгляд покачивается, на шаге чуть проседает
-	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, 0.0); cam.rotation.z = sin(st) * 0.006 * fp
+	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, minf(_arm.get_hit_length(), _dist)); cam.rotation.z = sin(st) * 0.006 * fp
 	torch.sway(d, Vector2(yaw, pitch), st, body.speed)
 	if _dist > 0.45: torch.position = Vector3(0.0, 0.0, -_dist + 0.25)   # со стороны луч идёт от зверя
 	torch._b.visible = lit and near; body.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if body.first_person and not lit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lit and not body.first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	body.mesh.visible = not (body.first_person and lit)
 	_arm.spring_length = _dist
-	cam.fov = lerpf(cam.fov, (80.0 if first else 70.0) + body.speed * 0.8, 1.0 - exp(-8.0 * d))
+	cam.fov = lerpf(cam.fov, (lens if lens > 0.0 else 80.0 if first else 70.0) + body.speed * 0.8, 1.0 - exp(-8.0 * d))
 @rpc("authority", "call_remote", "unreliable_ordered", 1) func _state(p: Vector3, by: float, lk: Vector2, v: Vector3, air: bool, em: int, li := 0) -> void:
 	if bool(li & 1) != lit: lit = bool(li & 1)
 	low_walk = li & 2 != 0
