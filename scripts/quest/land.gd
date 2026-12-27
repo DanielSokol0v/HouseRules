@@ -115,6 +115,11 @@ func _village() -> void:
 	for q: Array in [["qhouse0", 0, 0.0, 13.8], ["qtavern", 1, 0.0, 14.6], ["qforge", 2, 0.0, 13.6], ["qstall", 3, 0.0, 12.0], ["qhouse1", 4, 0.0, 14.0], ["qhouse2", 5, 0.0, 14.6]]: var a: float = Atlas.face(q[1]) + q[2]; var p := Vector3(sin(a), 0, cos(a)) * float(q[3]); put(q[0], p, a); if not q[0] in ["qstall", "qforge"]: _lamp(p - Vector3(sin(a), 0, cos(a)) * 3.6 + Vector3(0, 2.0, 0), Color("ffb468"), 1.7, 7.0)
 	for q: Array in [["wagon", 0.42, 16.6, 0.9, 0.7], ["qhay", 1.0, 15.0, 0.4, 1.0], ["woodpile", 2.55, 16.6, 0.8, 0.8], ["qhay", 3.05, 9.0, 1.4, 0.9], ["picnic", 1.98, 8.6, 0.7, 0.8], ["signpost", 5.98, 6.4, 0.2, 0.8], ["stump", 4.2, 8.2, 0.2, 0.6]]: var p := Vector3(sin(q[1]), 0, cos(q[1])) * float(q[2]); p.y = high(p.x, p.z); put(q[0], p, q[3], q[4])
 	for i in 6: var a := i * TAU / 6 + 0.13; var p := Vector3(sin(a), 0, cos(a)) * 7.6; put("lamppost", p, a + PI, 0.75); _lamp(p + Basis(Vector3.UP, a + PI) * Vector3(0, 2.0, 0.4), Color("ffb060"), 1.6, 7.5)
+	for i in 6:   # гирлянды от фонаря к фонарю, клумбы и лавки между ними
+		var a := (i + 0.5) * TAU / 6 + 0.13; var u := Vector3(sin(a), 0, cos(a)); var o := put("qbunt", u * 7.6 * cos(PI / 6) + Vector3(0, 2.25, 0), a, 1.0, false); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var v := u.rotated(Vector3.UP, 0.36) * 9.3; if realm.road(v.x, v.z) > 1.5 and not _busy(v.x, v.z, -1.5): v.y = high(v.x, v.z); put("qbench" if i % 2 else "qbed", v, a + 0.36, 0.85)
+		v = u.rotated(Vector3.UP, -0.40) * 11.5; if realm.road(v.x, v.z) > 1.8 and not _busy(v.x, v.z, -1.5): v.y = high(v.x, v.z); put("qfence", v, a - 0.40, 0.95)
+	for i in 5: var a := i * TAU / 5 + 0.5; put("qbed", Vector3(sin(a), 0, cos(a)) * 17.2 + Vector3(0, high(sin(a) * 17.2, cos(a) * 17.2), 0), a, 0.8) if realm.road(sin(a) * 17.2, cos(a) * 17.2) > 2.0 else null
 	_lamp(Vector3(sin(Atlas.face(2)), 0, cos(Atlas.face(2))) * 13.6 + Vector3(0, 1.0, 0), Color("ff7a30"), 2.6, 6.0, true)
 # ---------- места ----------
 func _dress(s: Dictionary) -> void:
@@ -205,7 +210,12 @@ func _crypt(D: Dictionary) -> void:
 			match th:
 				"crypt": put("qcoffin", c + v * 4.9 + sd * 1.0, yaw, 1.0); put("p_candles", c + v * 5.4 - sd * 0.6, 0.0, 0.8, false); put("qrub", c + v * 5.2 - sd * 3.2, 0.4, 0.7, false)
 				"castle": put("arack" if (d.x + d.y) > 0 else "p_mchair", c + v * 5.4 + sd * 0.8, yaw + PI if (d.x + d.y) < 0 else yaw, 1.0); put("abanner", c + v * 5.8 - sd * 1.6 + Vector3(0, 3.2, 0), yaw, 0.8, false); put("p_books", c + v * 5.2 - sd * 3.4, 0.4, 0.7, false)
-				"cave": put("qicec", c + v * 5.2 + sd * 1.4, yaw, 0.55); put("rock0", c + v * 5.4 - sd * 2.4, 0.7, 0.8); put("p_shroom", c + v * 5.2 - sd * 0.8, yaw, 0.6, false)
+				"cave":
+					put("qglow", c + v * 5.2 + sd * 1.4, yaw, 1.05); _lamp(c + v * 4.4 + sd * 1.4 + Vector3(0, 1.0, 0), Color("60b8ff"), 3.4, 6.5); put("qgshroom", c + v * 5.0 - sd * 1.0, yaw, 1.0, false); _lamp(c + v * 4.4 - sd * 1.0 + Vector3(0, 0.9, 0), Color("60ffc0"), 2.0, 4.5)
+					put("qgshroom", c + v * 5.5 - sd * 3.6, yaw + 2.0, 0.7, false); put("fern", c + v * 5.4 + sd * 3.2, yaw, 1.1, false); put("fern", c + v * 5.3 - sd * 2.4, yaw + 1.0, 0.9, false); put("qroots", c + v * 3.6 + sd * 2.0 + Vector3(0, 3.9, 0), yaw, 1.1, false)
+	for q: Vector2i in D.kind:   # воздух подземелья: светлячки, туман у пола, столб света сверху
+		var c := c0 + Vector3(q.x, 0, q.y) * 16.0; var hue: Color = {"crypt": Color(0.5, 1.6, 1.1), "castle": Color(1.9, 1.3, 0.5), "cave": Color(0.5, 1.3, 1.9)}[th]; var fl := Gfx.sparks(16, 6.0, Vector3(4.6, 1.2, 4.6), Vector3.UP, 0.12, 0.045, hue); fl.position = c + Vector3(0, 1.6, 0); W.add_child(fl)
+		if Gfx.high: var mi := Gfx.bits(7, 9.0, Vector3(4.5, 0.05, 4.5), Vector3(1, 0, 0.3), 0.12, Vector2(3.4, 1.3), Color(hue.r * 0.3, hue.g * 0.3, hue.b * 0.3, 0.10), "smoke"); mi.position = c + Vector3(0, 0.45, 0); W.add_child(mi)
 	for n: String in M:
 		var m := "qf_crypt" if n == "ql" else n + "_" + th; _swarm(m, M[n], c0, false, false); for t: Transform3D in M[n]: _solid(m, t)
 	if D.has("lock"): var h := Node3D.new(); h.transform = Transform3D(Basis(Vector3.UP, D.lock[1]), D.lock[0]) * Transform3D(Basis(), Vector3(-0.98, 0, -0.14)); W.add_child(h); h.add_child(Kit.kart("c_qddoor")); var bd := AnimatableBody3D.new(); bd.sync_to_physics = false; var x := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1.96, 2.9, 0.16); x.shape = bx; x.position = Vector3(0.98, 1.45, 0); bd.add_child(x); h.add_child(bd); doors_[D.n].lock = h

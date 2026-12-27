@@ -17,6 +17,17 @@ def clothroof(K, w, d, y, h, over=.45, main=0, seed=1, rows=4, sag=.16):   # д�
         for u in (0, 1): K.tube('p', 'woodlight', [tuple(P(s, u, t, .0)) for t in np.linspace(0, 1, 7)], .060, 8)
         K.tube('p', 'woodlight', [tuple(P(s, 0, 1, .0)), tuple(P(s, 1, 1, .0))], .050, 8)
     K.tube('p', RF[(main + 2) % 5], [tuple(P(1, u, 0, .06)) for u in np.linspace(0, 1, 7)], .095, 10)
+def gable(K, x, y, D, rh, n=6):   # фронтон сеткой
+    V = [(x, y + rh * i / n, (j / n - .5) * D * (1 - i / n)) for i in range(n + 1) for j in range(n + 1)]; K.put('p', 'qwallw', V, [[i * (n + 1) + j, i * (n + 1) + j + 1, (i + 1) * (n + 1) + j + 1, (i + 1) * (n + 1) + j] for i in range(n - 1) for j in range(n)] + [[(n - 1) * (n + 1) + j, (n - 1) * (n + 1) + j + 1, n * (n + 1)] for j in range(n)], ref=(0, y, 0, 0))
+def slabw(K, m, c, z, step=.45):   # гладкая коробка, кладка лежит ровно; стены в сетку, чтобы тень в углах не заливала всю стену
+    c, z = np.array(c, float), np.array(z, float)
+    for ax in range(3):
+        u, v = [i for i in range(3) if i != ax]; a, b = max(1, int(np.ceil(z[u] / step))), max(1, int(np.ceil(z[v] / step)))
+        for s in (-1, 1):
+            V = []
+            for i in range(a + 1):
+                for j in range(b + 1): q = c.copy(); q[ax] += s * z[ax] / 2; q[u] += (i / a - .5) * z[u]; q[v] += (j / b - .5) * z[v]; V.append(tuple(q))
+            K.put('p', m, V, [[i * (b + 1) + j, i * (b + 1) + j + 1, (i + 1) * (b + 1) + j + 1, (i + 1) * (b + 1) + j] for i in range(a) for j in range(b)], False, ref=(*c, 0))
 def frame(K, w, d, y0, h, m='dwood', doors=(), wins=()):   # фахверк: стены, стойки, укосины
     slabw(K, 'qwallw', (0, y0 + h / 2, 0), (w, h, d)); t = .13
     for sx in (-1, 1):
@@ -31,12 +42,48 @@ def window(K, p, yaw, w=.7, h=.8, m='gwarm', box=True):   # окно: свет, 
 def hdoor(K, p, yaw, w=.95, h=1.75, m='dwood'):   # закрытая дверь с кованой петлёй и круглым верхом
     K.at(p, yaw); [K.box('p', m, (-w / 2 + (i + .5) * w / 5, h / 2 - (.06 if i in (0, 4) else 0), -.04), (w / 5 - .012, h - (.12 if i in (0, 4) else 0), .07), .012) for i in range(5)]; [K.box('p', 'iron', (-.05, y, -.085), (w * .8, .06, .02), .006) for y in (.35, h - .45)]; K.tube('p', 'bronze', [(w * .32 + .05 * cos(a), h * .5 + .05 * sin(a), -.10) for a in np.linspace(0, 2 * pi, 15)], .010, 6); [K.box('p', 'qwalls', (s * (w / 2 + .10), h / 2, -.03), (.17, h + .1, .14), .03) for s in (-1, 1)]; K.box('p', 'qwalls', (0, h + .12, -.03), (w + .42, .20, .16), .04).box('p', 'qwalls', (0, .04, -.22), (w + .3, .10, .36), .03); K.at()
 def chimney(K, x, y, z, h=1.1): K.box('p', 'brick', (x, y, z), (.42, h, .42), .02).box('p', 'qwalls', (x, y + h / 2, z), (.52, .10, .52), .02).lathe('p', 'copper', (x, y + h / 2 + .05, z), [(.10, 0), (.12, .22), (0, .22)], 12)
+def ivy(K, x, y0, y1, z, side, seed, nx=0., n=46):   # плющ по стене: лозы и листья. side: куда смотрит стена по Z, nx: по X
+    g = np.random.default_rng(seed)
+    for q in range(3):
+        P = []; u = g.uniform(-.15, .15)
+        for i in range(8): t = i / 7; u += g.uniform(-.10, .10); P.append((x + (0 if nx else u), y0 + (y1 - y0) * t * (1 - .18 * q), z + (u if nx else 0)))
+        P = [(a + nx * .03, b, c + side * .03) for a, b, c in P]; K.tube('p', 'bark', P, [.030 * (1 - .8 * i / 7) for i in range(8)], 5)
+        for i in range(n // 3):
+            t = g.uniform(.12, 1.) * 6.99; j = int(t); a = np.array(P[j]) + (np.array(P[j + 1]) - P[j]) * (t - j); o = g.uniform(-.17, .17); a = a + (nx * .04, g.uniform(-.06, .08), side * .04) + (np.array((0, 0, o)) if nx else np.array((o, 0, 0))); r = g.uniform(.055, .095); K.ball('p', 'qroofg' if g.random() < .3 else 'qivy', tuple(a), (r * (.35 if nx else 1), r * .9, r * (1 if nx else .35)), 6)
+def shutters(K, p, yaw, w=.7, h=.8, m='cblue'):   # ставни на петлях, чуть приоткрыты
+    for s in (-1, 1):
+        K.at(p, yaw); x = s * (w / 2 + .05 + .20); K.box('p', m, (x, 0, -.055), (.36, h + .04, .045), .012); [K.box('p', m, (x, y, -.085), (.32, .07, .03), .01) for y in (-h * .32, h * .32)]; btn(K, (x, .0, -.082), .055, 0, .2, 'ivory')
+    K.at()
+def stones(K, w, d, seed, y=.30):   # цоколь: камни разного размера вокруг дома
+    g = np.random.default_rng(seed)
+    for ax in (0, 1):
+        L, D = (w, d) if ax == 0 else (d, w)
+        for s in (-1, 1):
+            u = -L / 2 - .1
+            while u < L / 2: k = g.uniform(.24, .46); hh = g.uniform(.20, .34); c = (u + k / 2, .04 + hh / 2, s * (D / 2 + .10)); K.box('p', 'qwalls', c if ax == 0 else (c[2], c[1], c[0]), (k - .02, hh, .20) if ax == 0 else (.20, hh, k - .02), .05); u += k
+    for sx in (-1, 1):
+        for sz in (-1, 1): [K.box('p', 'qwalls', (sx * (w / 2 + .02), .40 + .24 * i, sz * (d / 2 + .02)), (.34 if i % 2 else .24, .21, .24 if i % 2 else .34), .05) for i in range(3)]
+def bunting(K, a, b, seed, n=9):   # верёвка с флажками
+    a, b = np.array(a, float), np.array(b, float); P = [a + (b - a) * t - np.array((0, .28 * sin(pi * t), 0)) for t in np.linspace(0, 1, 13)]; K.tube('p', 'coir', [tuple(q) for q in P], .012, 5)
+    for i in range(n): t = (i + .5) / n * 12; j = int(t); q = P[j] + (P[j + 1] - P[j]) * (t - j); e = (b - a) / np.linalg.norm(b - a) * .095; V = [tuple(q - e), tuple(q + e), tuple(q - (0, .24, 0))]; m = RF[(i + seed) % 5]; K.put('p', m, V, [[0, 1, 2]], ref=(q[0], q[1], q[2] - 9)); K.put('p', m, [(x, y, z + .004) for x, y, z in V], [[0, 1, 2]], ref=(q[0], q[1], q[2] + 9))
+def dormer(K, x, y, z, m, seed):   # слуховое окошко на крыше
+    K.box('p', 'qwallw', (x, y, z + .35), (.80, .80, .9), .02); window(K, (x, y + .02, z - .09), 0, .46, .50, box=False); K.put('p', 'qwallw', [(x - .42, y + .40, z - .10), (x + .42, y + .40, z - .10), (x, y + .82, z - .10)], [[0, 1, 2]], ref=(x, y, z - 9)); btn(K, (x, y + .56, z - .11), .09, 0, 0, 'cyel')
+    for s in (-1, 1): V = [(x + s * .60 * t, y + .92 - .60 * t - .05 * sin(pi * t) + k, zz) for k in (0,) for zz in (z - .30, z + .95) for t in np.linspace(0, 1, 5)]; K.put('p', RF[m], V, [[i, i + 1, i + 6, i + 5] for i in range(4)], True, ref=(x, y + 60, z)); K.put('p', 'wood', [(a, b - .04, c) for a, b, c in V], [[i, i + 1, i + 6, i + 5] for i in range(4)], True, ref=(x, y - 60, z)); K.tube('p', 'woodlight', V[:5], .045, 7)
+    K.tube('p', RF[(m + 2) % 5], [(x, y + .94, z - .34), (x, y + .94, z + .95)], .06, 8)
+def cosy(K, w, d, h, seed, two):   # обжитость: цоколь, ставни, плющ, навес над дверью, дрова, коврик
+    g = np.random.default_rng(seed); stones(K, w, d, seed); col = ('cblue', 'cred', 'cgreen')[seed % 3]; shutters(K, (w * .27, 1.35, -d / 2), 0, m=col); shutters(K, (w / 2, 1.35, 0), -pi / 2, m=col)
+    if two: [K.box('p', 'dwood', (s * (w / 2 + .10), .25 + h - .28, z), (.10, .50, .10), .02) for s in (-1, 1) for z in (-d / 2 + .1, d / 2 - .1)]
+    x = -w * .20; [K.tube('p', 'dwood', [(x + s * .62, 1.72, -d / 2 - .02), (x + s * .62, 2.06, -d / 2 - .42)], .035, 7) for s in (-1, 1)]; V = [(x + u, 2.34 - .28 * t - .04 * sin(pi * t) - .03 * cos(u * 9), -d / 2 - .62 * t) for t in np.linspace(0, 1, 4) for u in np.linspace(-.78, .78, 9)]; F = [[j * 9 + i, j * 9 + i + 1, j * 9 + i + 10, j * 9 + i + 9] for j in range(3) for i in range(8)]; K.put('p', RF[(seed + 1) % 5], V, F, True, ref=(x, 60, -d / 2)); K.put('p', 'qlinen', [(a, b - .03, c) for a, b, c in V], F, True, ref=(x, -60, -d / 2)); K.tube('p', 'woodlight', V[27:], .035, 7)
+    K.box('p', 'velvetr', (x, .035, -d / 2 - .72), (.80, .03, .46), .012); ivy(K, w / 2 - .16, .2, .25 + h + (.6 if two else .0), -d / 2 - .06, -1, seed); ivy(K, -w / 2 - .07, .2, .25 + h * .95, d * .22, 0, seed + 1, -1.)
+    for r in range(3): [K.lathe('p', 'woodlight', (0, 0, 0), [(0, -.24), (.085, -.24), (.09, -.22), (.09, .22), (.085, .24), (0, .24)], 9) for i in range(5 - r) if K.at((w / 2 + .42, .12 + r * .155, -d / 2 + .75 + (i + r * .5) * .185), 0, 0, pi / 2)]
+    K.at()
 def house(w, d, h, rh, main, seed, two=False):
     def f(K):
+        cosy(K, w, d, h, seed, two)
         K.box('p', 'qwalls', (0, .12, 0), (w + .22, .40, d + .22), .06); frame(K, w, d, .25, h); K.solid((0, (h + rh) / 2, 0), (w + .2, h + rh, d + .2)); y = .25 + h
         if two: frame(K, w + .45, d + .45, y, h * .82); [K.box('p', 'dwood', (x, y - .06, s * (d / 2 + .16)), (.12, .14, .4), .02) for s in (-1, 1) for x in np.linspace(-w / 2, w / 2, 5)]; [window(K, (x, y + h * .42, -d / 2 - .225), 0, .62, .72) for x in (-w * .28, w * .28)]; [window(K, (x, y + h * .42, d / 2 + .225), pi, .62, .72, box=False) for x in (0,)]; y += h * .82
-        W, D = (w + .45, d + .45) if two else (w, d); [K.put('p', 'qwallw', [(s * W / 2, y, -D / 2), (s * W / 2, y, D / 2), (s * W / 2, y + rh, 0)], [[0, 1, 2]], ref=(0, y, 0, 0)) for s in (-1, 1)]; [btn(K, (s * (W / 2 + .03), y + rh * .38, 0), .24, -s * pi / 2, 0, 'cred' if seed % 2 else 'cblue') for s in (-1, 1)]
-        clothroof(K, W, D, y, rh, main=main, seed=seed); hdoor(K, (-w * .20, .22, -d / 2), 0); window(K, (w * .27, 1.35, -d / 2), 0); window(K, (w / 2, 1.35, 0), -pi / 2); window(K, (-w / 2, 1.35, .1), pi / 2, box=False); window(K, (0, 1.35, d / 2), pi, box=False); chimney(K, w * .28, y + rh * .75, d * .22); lantern(K, -w * .20 + .75, 1.75, -d / 2 - .22, .5); K.tube('p', 'iron', [(-w * .20 + .75, 2.02, -d / 2), (-w * .20 + .75, 2.05, -d / 2 - .22)], .018, 6)
+        W, D = (w + .45, d + .45) if two else (w, d); [gable(K, s * W / 2, y, D, rh) for s in (-1, 1)]; [btn(K, (s * (W / 2 + .03), y + rh * .38, 0), .24, -s * pi / 2, 0, 'cred' if seed % 2 else 'cblue') for s in (-1, 1)]
+        clothroof(K, W, D, y, rh, main=main, seed=seed); dormer(K, -w * .16, y + rh * .52, -D / 2 + .42, (main + 1) % 5, seed); bunting(K, (-W / 2, y - .12, -D / 2 - .42), (W / 2, y - .12, -D / 2 - .42), seed); hdoor(K, (-w * .20, .22, -d / 2), 0); window(K, (w * .27, 1.35, -d / 2), 0); window(K, (w / 2, 1.35, 0), -pi / 2); window(K, (-w / 2, 1.35, .1), pi / 2, box=False); window(K, (0, 1.35, d / 2), pi, box=False); shutters(K, (0, 1.35, d / 2), pi, m='cgreen'); chimney(K, w * .28, y + rh * .75, d * .22); lantern(K, -w * .20 + .75, 1.75, -d / 2 - .22, .5); K.tube('p', 'iron', [(-w * .20 + .75, 2.02, -d / 2), (-w * .20 + .75, 2.05, -d / 2 - .22)], .018, 6)
     return f
 M['qhouse0'] = house(3.6, 3.0, 2.0, 1.6, 0, 3); M['qhouse1'] = house(3.0, 3.0, 1.9, 1.7, 1, 6, True); M['qhouse2'] = house(4.4, 3.2, 2.0, 1.8, 3, 9)
 @mdl
@@ -65,7 +112,7 @@ def qboard(K):   # доска заданий
     for i in range(7): x, y = -.65 + .43 * (i % 4), 1.42 - .52 * (i // 4) ; K.at((x + g.uniform(-.04, .04), y, -.052), 0, 0, g.uniform(-.12, .12)); K.box('p', 'page', (0, 0, 0), (.32, .42, .008), .002); [K.box('p', 'pit', (g.uniform(-.02, .02), .13 - .05 * j, -.006), (.22 - .05 * (j % 3), .010, .002), .0005) for j in range(6)]; K.ball('p', ('cred', 'cblue', 'cyel')[i % 3], (0, .18, -.02), .022, 9); K.at()
 @mdl
 def qmill(K):   # ветряная мельница: каменный низ, шатёр, ось крыльев на (0, 4.6, -1.75)
-    K.lathe('p', 'qwalls', (0, -.2, 0), [(2.0, 0), (1.9, 1.7), (1.95, 1.75), (1.95, 1.9), (1.75, 1.92)], 10, False); K.lathe('p', 'qwallw', (0, 1.7, 0), [(1.72, 0), (1.25, 2.6), (0, 2.6)], 10, False); [K.tube('p', 'dwood', [(1.74 * cos(a), 1.7, 1.74 * sin(a)), (1.27 * cos(a), 4.3, 1.27 * sin(a))], .07, 6, False) for a in np.arange(10) / 10 * 2 * pi]; K.lathe('p', 'dwood', (0, 4.2, 0), [(1.45, 0), (1.45, .14), (0, .16)], 10, False)
+    K.lathe('p', 'qwalls', (0, -.2, 0), [(2.0, 0), (1.9, 1.7), (1.95, 1.75), (1.95, 1.9), (1.75, 1.92)], 10, False); K.lathe('p', 'qwallw', (0, 1.7, 0), [(1.72 - .47 * i / 6, 2.6 * i / 6) for i in range(7)] + [(0, 2.6)], 30, False); [K.tube('p', 'dwood', [(1.74 * cos(a), 1.7, 1.74 * sin(a)), (1.27 * cos(a), 4.3, 1.27 * sin(a))], .07, 6, False) for a in np.arange(10) / 10 * 2 * pi]; K.lathe('p', 'dwood', (0, 4.2, 0), [(1.45, 0), (1.45, .14), (0, .16)], 10, False)
     for i in range(10): a0, a1 = i / 10 * 2 * pi, (i + 1) / 10 * 2 * pi; V = [(r * cos(a), y, r * sin(a)) for r, y in ((1.6, 4.25), (1.15, 5.0), (.6, 5.65), (.05, 6.05)) for a in (a0, (a0 + a1) / 2, a1)]; V = [(x * (1 + .03 * (k % 3 == 1)), y, z * (1 + .03 * (k % 3 == 1))) for k, (x, y, z) in enumerate(V)]; K.put('p', RF[(i * 2) % 5], V, [[j * 3 + q, j * 3 + q + 1, j * 3 + q + 4, j * 3 + q + 3] for j in range(3) for q in range(2)], True, ref=(0, 4, 0, 0))
     K.ball('p', 'cyel', (0, 6.1, 0), .12, 12); hdoor(K, (0, 0, -1.93), 0, 1.0, 1.7); window(K, (0, 3.0, -1.52), 0, .6, .7); window(K, (1.55, 2.8, 0), -pi / 2, .6, .7); K.tube('p', 'dwood', [(0, 4.6, 0), (0, 4.6, -1.75)], .13, 10); K.solid((0, 2.5, 0), (3.5, 5.4, 3.5))
 @mdl
@@ -84,8 +131,6 @@ def qscare(K):   # пугало
 @mdl
 def qwheat(K): g = np.random.default_rng(5); [(K.sway(.35, (0, 0, 0), g.random()), K.tube('p', 'qhay', [(x, 0, z), (x + dx * .4, .42, z + dz * .4), (x + dx, .80, z + dz)], [.012, .010, .008], 4), K.ball('p', 'qhay', (x + dx, .88, z + dz), (.034, .11, .034), 7)) for x, z, dx, dz in ((*g.uniform(-.5, .5, 2), *g.uniform(-.10, .10, 2)) for _ in range(22))]; K.sway()
 # ---------- замок ----------
-def slabw(K, m, c, z):   # гладкая коробка, кладка лежит ровно
-    V = [(c[0] + x * z[0] / 2, c[1] + y * z[1] / 2, c[2] + w * z[2] / 2) for x in (-1, 1) for y in (-1, 1) for w in (-1, 1)]; K.put('p', m, V, [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]], False, ref=(*c, 0))
 def merlon(K, x, y, z, w=.55, m='qstoneg'): K.box('p', m, (x, y + .28, z), (w, .56, .34), .04)
 def blocks(K, w, h, d, m, c, seed=0, bw=.95, bh=.48, amt=.35):   # кладка: гладкая стена и выступающие камни
     g = np.random.default_rng(seed); slabw(K, m, c, (w, h, d))
@@ -108,7 +153,7 @@ def qctower(K):   # башня: каменный ствол, лоскутный 
 def qcgate(K):   # ворота замка: проём 3 м, решётка поднята
     [blocks(K, 1.5, 4.6, 1.5, 'qstoneg', (s * 2.25, 2.1, 0), 5 + s) for s in (-1, 1)]; [K.solid((s * 2.25, 2.2, 0), (1.5, 5, 1.5)) for s in (-1, 1)]; P = [(-3.0, 3.0), (-3.0, 4.6), (3.0, 4.6), (3.0, 3.0), (1.5, 3.0)] + [(1.5 * cos(a), 2.6 + 1.0 * sin(a)) for a in np.linspace(.35, pi - .35, 9)] + [(-1.5, 3.0)]
     for a in np.linspace(0, pi, 10): K.at((1.62 * cos(a), 2.55 + 1.25 * sin(a), 0), 0, 0, a); K.box('p', 'qstonew', (0, 0, 0), (.36, .52, 1.62), .05)
-    K.at(); K.box('p', 'qstoneg', (0, 4.25, 0), (3.2, .9, 1.4), .04); [merlon(K, -2.6 + 1.04 * i, 4.55, s * .5) for i in range(6) for s in (-1, 1)]; [K.box('p', 'iron', (-1.2 + .4 * i, 3.45, -.1), (.07, 1.0, .07), .01) for i in range(7)]; [K.lathe('p', 'iron', (-1.2 + .4 * i, 2.8, -.1), [(0, 0), (.05, .16), (0, .17)], 6) for i in range(7)]; btn(K, (0, 4.2, -.75), .42, 0, 0, 'gold'); [lantern(K, s * 2.25, 2.3, -.98, .7) for s in (-1, 1)]; [K.box('p', 'iron', (s * 2.25, 2.72, -.85), (.06, .06, .3), .01) for s in (-1, 1)]
+    K.at(); K.box('p', 'qstoneg', (0, 4.25, 0), (3.2, .9, 1.4), .04); [merlon(K, -2.6 + 1.04 * i, 4.66 if abs(i - 2.5) < 2 else 4.38, s * .5) for i in range(6) for s in (-1, 1)]; [K.box('p', 'iron', (-1.2 + .4 * i, 3.45, -.1), (.07, 1.0, .07), .01) for i in range(7)]; [K.lathe('p', 'iron', (-1.2 + .4 * i, 2.8, -.1), [(0, 0), (.05, .16), (0, .17)], 6) for i in range(7)]; btn(K, (0, 4.2, -.75), .42, 0, 0, 'gold'); [lantern(K, s * 2.25, 2.3, -.98, .7) for s in (-1, 1)]; [K.box('p', 'iron', (s * 2.25, 2.72, -.85), (.06, .06, .3), .01) for s in (-1, 1)]
 @mdl
 def qkeep(K):   # донжон: крыльцо, большая дверь, две башенки
     blocks(K, 7.0, 5.0, 5.0, 'qstoneg', (0, 2.4, 0), 9); K.solid((0, 2.6, 0), (7.2, 5.6, 5.2)); [merlon(K, -3.2 + 1.06 * i, 4.9, s * 2.4) for i in range(7) for s in (-1, 1)]; [K.box('p', 'qstoneg', (s * 3.35, 5.18, z), (.34, .56, .55), .04) for s in (-1, 1) for z in (-1.4, -.4, .6, 1.6)]; hdoor(K, (0, .32, -2.55), 0, 1.7, 2.3); [K.box('p', 'qstonew', (0, .06 + .1 * i, -2.95 + .22 * i - .2), (3.0 - .3 * i, .12, 1.3 - .3 * i), .02) for i in range(3)]
@@ -257,3 +302,42 @@ def qdie(K):   # D20 радиусом 1: грани чуть утоплены, �
     V, F = ico(); U = [np.array(v) for v in V]; E = set()
     for f in F: c = sum(U[i] for i in f) / 3; K.put('p', 'qdie', [tuple(c + (U[i] - c) * .93) for i in f], [[0, 1, 2]], ref=(0, 0, 0, 0)); [E.add(tuple(sorted((f[i], f[(i + 1) % 3])))) for i in range(3)]
     [K.tube('p', 'gold', [tuple(U[a] * .985), tuple(U[b] * .985)], .036, 7) for a, b in E]; [K.ball('p', 'gold', tuple(u * .985), .052, 9) for u in U]
+# ---------- обжитая деревня и живые пещеры ----------
+@mdl
+def qbunt(K):   # гирлянда флажков между фонарями: 7.6 м вдоль X, концы на высоте 0
+    P = [np.array((-3.8 + 7.6 * t, -.62 * sin(pi * t), 0)) for t in np.linspace(0, 1, 25)]; K.tube('p', 'coir', [tuple(q) for q in P], .016, 5)
+    for i in range(19):
+        t = (i + .5) / 19 * 24; j = int(t); q = P[j] + (P[j + 1] - P[j]) * (t - j); e = np.array((.15, 0, 0)); K.sway(.25, tuple(q), i * .37)
+        for z, r in ((0, -9), (.006, 9)): V = [tuple(q + (u * .15 * (1 - v), -.36 * v, z + .03 * sin(3 * v + i))) for v in (0, .33, .66, 1) for u in (-1, 1)]; K.put('p', RF[i % 5], V, [[k * 2, k * 2 + 1, k * 2 + 3, k * 2 + 2] for k in range(3)], True, ref=(q[0], q[1], r))
+    K.sway(); [K.ball('p', 'gwarm', tuple(P[i] - (0, .05, 0)), .045, 8) for i in range(2, 24, 4)]
+@mdl
+def qbed(K):   # клумба: камни кольцом, цветы-пуговицы
+    g = np.random.default_rng(4); [K.box('p', 'qwalls', (0, 0, 0), (.34, .24, .22), .07) for i in range(16) if K.at((1.0 * cos(i / 16 * 2 * pi), .10, 1.0 * sin(i / 16 * 2 * pi)), -i / 16 * 2 * pi + pi / 2, g.uniform(-.1, .1))]; K.at(); K.lathe('p', 'dhay' if 0 else 'qrockb', (0, .0, 0), [(.95, .10), (.6, .22), (0, .27)], 18)
+    for i in range(34):
+        a, r = i * 2.39996, .86 * np.sqrt((i + .5) / 34); x, z = r * cos(a), r * sin(a); y = .27 - .14 * r; h = g.uniform(.22, .44); m = ('cred', 'cyel', 'cpink', 'cblue', 'ccream')[i % 5]; K.sway(.3, (x, y, z), g.random()); K.tube('p', 'qivy', [(x, y - .04, z), (x + .02, y + h, z)], .012, 5); [K.ball('p', m, (x + .02 + .050 * cos(b), y + h + .01, z + .050 * sin(b)), (.036, .018, .036), 7) for b in np.arange(5) / 5 * 2 * pi]; K.ball('p', 'cyel' if m != 'cyel' else 'cred', (x + .02, y + h + .02, z), .026, 7); [K.ball('p', 'qivy', (x + s * .05, y + h * .4, z), (.05, .012, .024), 6) for s in (-1, 1)]
+    K.sway(); K.solid((0, .15, 0), (1.9, .4, 1.9))
+@mdl
+def qbench(K): [K.box('p', 'woodlight', (0, .45, -.12 + .15 * i), (1.6, .055, .13), .015) for i in range(3)]; [K.box('p', 'woodlight', (0, .70 + .17 * i, .30 + .03 * i), (1.6, .13, .05), .015) for i in range(2)]; [(K.box('p', 'iron', (s * .62, .42, .04), (.07, .04, .46), .01), K.tube('p', 'iron', [(s * .62, .42, -.16), (s * .66, .2, -.24), (s * .62, .02, -.20)], .028, 8), K.tube('p', 'iron', [(s * .62, .02, .26), (s * .62, .42, .24), (s * .62, .95, .37)], .028, 8), K.ball('p', 'gold', (s * .62, .97, .375), .045, 9)) for s in (-1, 1)]; K.box('p', 'velvetr', (-.42, .52, .02), (.44, .10, .40), .05); K.solid((0, .4, .05), (1.6, .9, .55))
+@mdl
+def qfence(K):   # плетень 2.4 м с горшком
+    [log(K, (x, -.25, 0), (x, .95, 0), .05, 'dwood', 7) for x in (-1.15, -.4, .4, 1.15)]
+    for j in range(7): K.tube('p', 'qhay' if j % 3 else 'woodlight', [(-1.25 + 2.5 * t, .10 + .105 * j + .012 * sin(t * 9 + j), .055 * sin((t * 3.2 + j) * pi)) for t in np.linspace(0, 1, 21)], .040, 6)
+    K.lathe('p', 'brick', (.4, .86, 0), [(.0, .24), (.09, .24), (.13, .10), (.09, .01), (.11, 0), (.08, 0)], 14); K.solid((0, .45, 0), (2.5, 1.0, .16))
+@mdl
+def qglow(K):   # светящиеся кристаллы пещеры
+    g = np.random.default_rng(12); [K.ball('p', 'qrockb', (g.uniform(-.55, .55), .02, g.uniform(-.35, .35)), g.uniform(.18, .32), 7, False) for _ in range(8)]
+    for i in range(13):
+        a = g.uniform(0, 2 * pi); r = g.uniform(.05, .5); h = g.uniform(.35, 1.35) * (1.15 - r); w = .07 + .07 * h; t = r * .75; K.at((r * cos(a), .05, r * sin(a) * .7), -a, 0, -t); K.lathe('p', ('qgcy', 'qgcy', 'qgvi')[i % 3], (0, 0, 0), [(w * .75, 0), (w, h * .62), (0, h)], 6, False)
+    K.at(); K.solid((0, .5, 0), (1.1, 1.0, .8))
+@mdl
+def qgshroom(K):   # грибы-ночники
+    g = np.random.default_rng(3)
+    for x, z, h, r in ((0, 0, .85, .34), (.42, .12, .52, .22), (-.38, .10, .60, .25), (.15, -.34, .30, .15), (-.20, -.30, .24, .12), (.58, -.20, .20, .10)): K.tube('p', 'ivory', [(x, -.03, z), (x + .04, h * .5, z), (x, h, z)], [r * .26, r * .17, r * .22], 10); K.lathe('p', 'qgmu', (x, h - r * .16, z), [(0, 0), (r * .96, .0), (r, r * .10), (r * .82, r * .48), (r * .42, r * .72), (0, r * .80)], 20); [K.ball('p', 'white', (x + r * .72 * cos(b), h + r * .24, z + r * .72 * sin(b)), (r * .11, r * .09, r * .11), 7) for b in np.arange(6) / 6 * 2 * pi + h]
+@mdl
+def qroots(K):   # корни с потолка, начало в нуле, вниз
+    g = np.random.default_rng(8)
+    for i in range(9):
+        x, z = g.uniform(-.8, .8), g.uniform(-.5, .5); L = g.uniform(.6, 1.7); P = [(x, .15, z)]; q = np.array((x, 0., z))
+        for j in range(6): q = q + (g.uniform(-.14, .14), -L / 6, g.uniform(-.14, .14)); P.append(tuple(q))
+        K.sway(.2, (x, 0, z), g.random()); K.tube('p', 'bark', P, [.07 * (1 - k / 7.5) for k in range(7)], 6)
+    K.sway()
