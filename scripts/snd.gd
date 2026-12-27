@@ -17,6 +17,8 @@ func get_s(n: String, loop := false) -> AudioStream:
 	var s: AudioStreamWAV = load("res://audio/%s.wav" % n)
 	if loop: s = s.duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(s.get_length() * s.mix_rate)
 	_c[n] = s; return s
+func forget() -> void:   # музыка и фон мест, где нас уже нет
+	for k: String in _c.keys(): if (_c[k] as Resource).get_reference_count() <= 1: _c.erase(k)
 func play(n: String, db := 0.0, pitch := 1.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = get_s(n); p.bus = "Fx"

@@ -7,6 +7,7 @@ var t := 0.0
 var dir := Vector3.FORWARD   # куда катится или шагает, в осях тела
 var block := false
 var aim := false
+var hip := false             # стреляет от бедра, без прицела
 var pitch := 0.0
 var charge := false          # держит замах
 var hold_t := 0.0

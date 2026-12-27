@@ -320,13 +320,15 @@ func _fit(p: Player) -> void:   # игрок под новое место
 	p.grabbed = false; p.visible = place == null or place.id != "race"; p.process_mode = PROCESS_MODE_DISABLED if place and place.id == "race" else PROCESS_MODE_INHERIT; p.indoors = place == null; p.lock_first = place != null and place.id == "theatre"; p.low = -8.0; p.box = AABB(Vector3(-9.5, 0, -13.5), Vector3(19, 9, 27)) if place == null else AABB(Vector3(-55, -6, -46), Vector3(110, 30, 110)) if place.id == "camp" else AABB(Vector3(-15, -3.4, -10), Vector3(30, 14, 20)) if place.id == "manor" else AABB(Vector3(-17, 0, -17), Vector3(34, 12, 34)) if place.id == "arena" else AABB(place.position + Vector3(-6, 0, -10.5), Vector3(12, 4, 18)) if place.id == "cellar" else AABB(place.position + Vector3(-19, 0, -15), Vector3(38, 8, 38)); p.home = _start(0, 1)[0] if place else Vector3(0, 0.5, 10); p.tag(true)
 	p.floor_kind = Callable() if place == null else slash._sole if place.id == "camp" else haunt._sole if place.id == "manor" else duel._sole if place.id == "arena" else (func(_q: Vector3) -> String: return "step") if place.id == "cellar" else (func(q: Vector3) -> String: q -= AT.theatre; return "wood" if q.y > 0.3 or absf(q.x) > 8.0 or q.z < -12.0 else "soft")
 func land(n: String) -> void:   # вся компания оказывается в другом месте; экран в это время чёрный
+	busy = true; _flash.color = Color(0, 0, 0, 1); await get_tree().process_frame; await get_tree().process_frame   # сначала чернота, потом разборка
 	if place and place.id == "theatre": decoy.leave()
 	if place and place.id == "race": race.leave()
 	if place and place.id == "camp": slash.leave()
 	if place and place.id == "manor": haunt.leave()
 	if place and place.id == "arena": duel.leave()
 	if place and place.id == "quest": quest.leave()
-	if place: remove_child(place); place.queue_free(); place = null
+	if place: remove_child(place); place.queue_free(); place = null; await get_tree().process_frame; await get_tree().process_frame
+	Warm.leave(n)
 	var up := n == "hall"; hall.visible = up; hall.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED; clown.visible = up
 	if up: hall.we.environment = hall.env; hall.mood(0.6); hall.fx.set_process(true)
 	else: place = RacePlace.create() if n == "race" else CampPlace.create() if n == "camp" else ManorPlace.create() if n == "manor" else ArenaPlace.create() if n == "arena" else QuestPlace.create() if n == "quest" else Place.make(n); place.position = AT[n]; add_child(place); hall.we.environment = place.env

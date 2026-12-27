@@ -2,28 +2,44 @@ class_name Warm
 # чтобы не дёргалось: модели читаются с диска заранее, в фоне, а редкие вещи один раз рисуются крошечными, пока экран чёрный
 static var _keep := {}      # что уже прочитано
 static var _ask: Array[String] = []
+static var _here := "hall"
+static var _shaders := []   # шейдеры живут всегда: иначе видеокарта собирала бы их заново после каждого возвращения
+static func home(n: String) -> String:   # чьё это: в памяти держим общее и то место, где сейчас игроки
+	if n.begins_with("trk_"): return "-"   # трассы читаются на своём экране загрузки
+	for q: Array in [["race", ["it_", "ka_", "kb_", "kg_", "kw_", "p_"]], ["theatre", ["g_", "theatre_", "lm_theatre"]], ["manor", ["manor_", "lm_manor", "stalker"]], ["quest", ["c_q", "i_"]], ["arena", ["c_d", "c_a"]], ["camp", ["butcher"]]]: for p: String in q[1]: if n.begins_with(p) and not n in ["c_dock", "c_door", "c_doorbits", "c_deadlog"]: return q[0]
+	if n.trim_suffix("_fur") in ["beaver", "bog", "drag", "dummy", "hedge", "mole", "moth", "owl", "pin", "queen", "sheet", "shroom", "slime", "sock", "spool", "tailor", "toad", "wolf"]: return "quest"
+	if n.begins_with("c_h") and n != "c_hood": return "manor"
+	return "camp" if n.begins_with("c_") else ""
 static func load_all() -> void:
-	if _ask or DisplayServer.get_name() == "headless": return
-	for f in ResourceLoader.list_directory("res://art"):
-		var n := f.get_basename(); if not f.ends_with(".res"): continue
-		if n.begins_with("trk_"): continue   # трассы читаются на своём экране загрузки
-		_ask.append("res://art/" + f)
-	_pump.call_deferred()
+	if DisplayServer.get_name() == "headless": return
+	for f in ResourceLoader.list_directory("res://shaders"): if f.ends_with(".gdshader"): _shaders.append(load("res://shaders/" + f))
+	_want("hall")
+static func _want(n: String) -> void:   # дочитать в фоне общее и своё
+	_ask.clear(); for f in ResourceLoader.list_directory("res://art"): if f.ends_with(".res") and home(f.get_basename()) in ["", n] and not "res://art/" + f in _keep: _ask.append("res://art/" + f)
+	if not _busy: _pump()
+static func leave(n: String) -> void:   # пришли в новое место: всё, что было нужно только старому, из памяти вон
+	_here = n; if DisplayServer.get_name() == "headless": return
+	for p: String in _keep.keys(): if not home(p.get_file().get_basename()) in ["", n]: _keep.erase(p)
+	for d: Dictionary in [Kit._m, RacePlace._mats]: for k: Variant in d.keys(): if d[k] is RefCounted and (d[k] as RefCounted).get_reference_count() <= 1: d.erase(k)
+	Snd.forget(); _want(n)
+static var _busy := false
 static func _pump() -> void:   # по четыре файла за раз
-	var tr: SceneTree = Engine.get_main_loop(); var i := 0; var run: Array[String] = []
-	while i < _ask.size() or run:
-		while run.size() < 4 and i < _ask.size():
-			if not ResourceLoader.has_cached(_ask[i]) and ResourceLoader.load_threaded_request(_ask[i]) == OK: run.append(_ask[i])
-			i += 1
+	_busy = true; var tr: SceneTree = Engine.get_main_loop(); await tr.process_frame; var run: Array[String] = []
+	while _ask or run:
+		while run.size() < 4 and _ask:
+			var q: String = _ask.pop_front(); if ResourceLoader.has_cached(q): _keep[q] = load(q)
+			elif ResourceLoader.load_threaded_request(q) == OK: run.append(q)
 		for p: String in run.duplicate():
 			var s := ResourceLoader.load_threaded_get_status(p)
-			if s == ResourceLoader.THREAD_LOAD_LOADED: _keep[p] = ResourceLoader.load_threaded_get(p); run.erase(p)
+			if s == ResourceLoader.THREAD_LOAD_LOADED:
+				var r := ResourceLoader.load_threaded_get(p); run.erase(p); if home(p.get_file().get_basename()) in ["", _here]: _keep[p] = r
 			elif s != ResourceLoader.THREAD_LOAD_IN_PROGRESS: run.erase(p)
 		await tr.process_frame
+	_busy = false
 static func _grow(p: Place) -> void: if p is QuestPlace: (p as QuestPlace).build(3, "tailor")
 static var _done := {}
 static func show(host: Node3D, what: String) -> void:   # what: hall, theatre
-	if what in _done or DisplayServer.get_name() == "headless": return
+	if (what == "hall" and what in _done) or DisplayServer.get_name() == "headless": return
 	_done[what] = true; var cam := host.get_viewport().get_camera_3d(); if cam == null: return
 	var box := Node3D.new(); cam.add_child(box); box.position = Vector3(0, 0, -0.6); box.scale = Vector3.ONE * 0.004; var tr := host.get_tree()
 	if what == "hall":

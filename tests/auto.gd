@@ -104,7 +104,8 @@ func _process(d: float) -> void:
 		asked = true; if arg("door") in ["camp", "manor", "arena", "quest"]: p.move_all(arg("door"))
 		else: p.ask(arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
-	if p.place: _mode(p, d)
+	if arg("hop") != "": _hop(p, d)
+	elif p.place: _mode(p, d)
 	_ns -= d
 	if arg("shots") != "" and _ns < 0.0: _ns = float(arg("every", "1.0")); shot("h_%02d" % _k); _k += 1
 var _dt := 0.0
@@ -116,6 +117,7 @@ var _round := 0
 var _tour := -1
 func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подмену» честными просьбами к хозяину
 	var c := p.decoy; var me := p.me(); var id := Net.me()
+	if arg("hop") != "": _hop(p, d); return
 	if has("film") and has("host"):
 		if not _live and not p.busy: _live = true; var f := Node.new(); f.set_script(load("res://tests/film.gd")); f.p = p; f.dir = arg("film"); add_child(f); f.run()
 		return
@@ -358,7 +360,7 @@ func _skeys(p: PlayHall, c: Slasher) -> void:   # человек с клавиа
 
 var _db := {}
 func _duel(p: PlayHall, d: float) -> void:   # «Дуэль»: --door=arena --dopt=режим,счёт,добить --play (за меня бьётся бот) --eye
-	var c := p.duel; if not c.here() or p.busy: return
+	var c := p.duel; if not c.here() or p.busy or has("bout"): return
 	if c.phase != _st.get("ph", "") or c.pub.get("bout", 0) != _st.get("bt", 0): _st.ph = c.phase; _st.bt = c.pub.get("bout", 0); _sw = 0.0; print("DU ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " бой ", _st.bt, " ", c.pub.get("fit", []).map(func(i: int) -> String: return "%s/%s" % [c.who(i)[0], c.pub.kit.get(i, ["?"])[0]]), " счёт ", c.pub.get("score", {}).values(), c.pub.get("ts", []), " ", c.pub.get("res", {}), " tm ", snappedf(c.tm, 0.1)); if c.phase == "over": print("DU итог ", c.pub.final, "\nDU удары ", c.log_)
 	_sw += d
 	if has("dbg") and c.phase == "end" and int(_sw * 10) % 5 == 0: for i: int in c.pub.fit: var r := c.rig(i); var b := c.body(i).body; print("DU тело ", c.who(i)[0], " ", r.move, " ", snappedf(r.t, 0.01), " ", b.mood, " ", b.force, " air ", b.in_air, " on ", r.on, " мертв ", c.dead(i), " stop ", r.stop, " x ", snappedf(b.model.rotation.x if "model" in b else 0.0, 0.01))
@@ -368,6 +370,7 @@ func _duel(p: PlayHall, d: float) -> void:   # «Дуэль»: --door=arena --do
 	if has("host") and c.phase == "over" and _sw > 4.0:
 		if _sm < int(arg("matches", "1")): c.opening()
 		else: _bye(); return
+	if has("trig") and c.phase == "wait" and _sw > 3.0: p.me().bot = false; c.ui.panel = false; var ev := InputEventAction.new(); ev.action = "hit"; ev.pressed = fmod(_sw, 4.0) < 2.0; if ev.pressed != _st.get("tg", false): _st.tg = ev.pressed; Input.parse_input_event(ev)
 	if has("play") and c.phase == "fight" and c.live(Net.me()): _spar(p, c, d)
 	else: p.me().wish = Vector2.ZERO
 	if has("eye") and c.phase in ["pick", "fight", "end"]:
@@ -384,3 +387,21 @@ func _spar(p: PlayHall, c: Duel, d: float) -> void:   # проверка сво�
 	if c.has_gun(m.id) and l > 1.6: r.aim = true; m.pitch = atan2(-0.16, l); m.cam.look_at(o.position + Vector3(0, 0.55, 0)); c._fire(); _db.w = 0.0 if r.w == "rifle" else 0.4; return
 	if l < Moves.reach(r.w) + 0.3: c._want("h" if q < 0.15 else "trick" if q < 0.25 else "kick" if q < 0.35 else "l"); if q < 0.15: get_tree().create_timer(0.5).timeout.connect(func() -> void: c._heavy = false; r.charge = false; c._let.rpc_id(1))
 	elif q < 0.2: c._want("roll", Vector3(1, 0, -1).normalized())
+
+var _hp := -1
+var _hpt := 6.0
+func _hop(p: PlayHall, d: float) -> void:   # по кругу между местами: --hop=arena,hall,quest,hall --stay=8, печатает память
+	if has("bout") and p.duel.here() and not p.busy: _bout(p, d); return
+	_hpt -= d; if _hpt > 0.0 or p.busy or not Net.all_here(): return
+	var L := arg("hop").split(","); _hpt = float(arg("stay", "8")); _hp += 1
+	print("ХОП %d из %s: память %d МБ, видео %d МБ, узлов %d, сирот %d, объектов %d, ресурсов %d" % [_hp, p.place.id if p.place else "hall", OS.get_static_memory_usage() >> 20, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) >> 20, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)])
+	p.move_all(L[_hp % L.size()])
+var _bt := 0.0
+func _bout(p: PlayHall, d: float) -> void:   # бой целиком и настоящий щелчок по кнопке «В холл»
+	var c := p.duel; _bt += d
+	if c.phase == "wait" and c.ready_all() and _bt > 2.0: _bt = 0.0; c.opt = {"mode": randi() % 2, "goal": 1, "fill": 4}; c.start(); Engine.time_scale = float(arg("speed", "3"))
+	if c.phase == "fight" and c.live(Net.me()): _spar(p, c, d)
+	if c.phase != "over": _st.ov = 0.0; return
+	_st.ov = _st.get("ov", 0.0) + d; if _st.ov < 5.0: return
+	Engine.time_scale = 1.0; _st.ov = -99.0; _bt = 0.0; _hpt = float(arg("stay", "8")); print("ХОП бой кончился, жму кнопку")
+	for b: Button in c.ui.find_children("*", "Button", true, false): if b.text == "В холл" and b.is_visible_in_tree(): for q in 2: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = q == 0; e.position = b.get_global_transform_with_canvas() * (b.size / 2.0); e.global_position = e.position; get_viewport().push_input(e, true)

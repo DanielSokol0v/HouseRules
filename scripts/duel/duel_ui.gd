@@ -86,7 +86,8 @@ func _arsenal() -> void:
 	for i in 3: var b := _tile(d.kit[1] == i, func() -> void: d.choose([d.kit[0], i, d.kit[2]]), Vector2(140, 82)); r2.add_child(b); var q := _in(b); _line(q, Moves.ARMOR[i] + " броня", 15, UI.GOLD if d.kit[1] == i else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.ARM_ABOUT[i], 11, Color(1, 1, 1, 0.7), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for k: String in Moves.TRICKS: var b := _tile(d.kit[2] == k, func() -> void: d.choose([d.kit[0], d.kit[1], k]), Vector2(140, 82)); r2.add_child(b); var q := _in(b); _line(q, Moves.TRICK[k], 15, UI.GOLD if d.kit[2] == k else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.TRICK_ABOUT[k], 11, Color(1, 1, 1, 0.7), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var K := func(k: String) -> String: return Settings.key(k)
-	_line(v, "%s удар, держать: сильный     %s блок, вовремя: парирование, с пистолетом: прицел     %s кувырок     %s шаг\n%s пинок ломает блок     %s особый приём     %s перезарядка     %s держать взгляд, СКМ следующий" % [K.call("hit"), K.call("block"), K.call("jump"), K.call("duck"), K.call("sab"), K.call("use"), K.call("report"), K.call("map")], 14, Color("d8c8ff"), 600)
+	if d.kit[0] in Moves.GUN: _line(v, "%s стрелять%s     %s прицелиться, так точнее     %s перезарядка     %s %s\n%s кувырок     %s шаг     %s особый приём     %s держать взгляд, СКМ следующий" % [K.call("hit"), ", держать: очередь" if d.kit[0] == "rifle" else "", K.call("block"), K.call("report"), K.call("sab"), "удар прикладом" if d.kit[0] == "rifle" else "удар кинжалом", K.call("jump"), K.call("duck"), K.call("use"), K.call("map")], 14, Color("d8c8ff"), 600)
+	else: _line(v, "%s удар, держать: сильный     %s блок, вовремя: парирование     %s кувырок     %s шаг\n%s пинок ломает блок     %s особый приём     %s держать взгляд, СКМ следующий" % [K.call("hit"), K.call("block"), K.call("jump"), K.call("duck"), K.call("sab"), K.call("use"), K.call("map")], 14, Color("d8c8ff"), 600)
 	if d.phase == "wait" and Net.is_host():
 		var o: Dictionary = d.pub.get("opt", d.opt); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); v.add_child(h)
 		for a: Array in Duel.OPTS:
@@ -97,7 +98,7 @@ func _arsenal() -> void:
 	var e2 := HBoxContainer.new(); e2.add_theme_constant_override("separation", 10); v.add_child(e2)
 	if d.phase == "wait" and Net.is_host(): var s := UI.button("Открыть ворота" if d.enough() else "Нужен соперник" if d.ready_all() else "Ждём остальных", d.start, Color("b8421f"), 22); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.disabled = not d.enough(); e2.add_child(s)
 	var z := UI.button("Размяться" if d.phase == "wait" else "Закрыть", func() -> void: panel = false; refresh(true), Color("3a4a80"), 18); z.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e2.add_child(z)
-	if d.phase == "wait" and Net.is_host(): e2.add_child(UI.button("В подвал", func() -> void: d.play.move_all("cellar"), Color("4a4460"), 18))
+	if d.phase == "wait" and Net.is_host(): e2.add_child(UI.button("В холл", func() -> void: d.play.move_all("hall"), Color("4a4460"), 18))
 func _over() -> void:
 	var F: Dictionary = d.pub.final; var m := int(d.pub.opt.mode); var v := _card(820, UI.GOLD); _line(v, ("Победили красные" if F.win == 0 else "Победили синие") if m == 2 else "Чемпион: %s" % d.who(F.win)[0], 38, Duel.SHIRT[F.win].lightened(0.3) if m == 2 else UI.GOLD, 900)
 	if m == 2: _line(v, "%d : %d" % [d.pub.ts[0], d.pub.ts[1]], 26, Color.WHITE, 800)
@@ -143,12 +144,15 @@ func _paint() -> void:
 		var w := 380.0; var o := Vector2(Z.x / 2 - w / 2, Z.y - 74); var s := _hp(me); if ph != "wait": _bar(Rect2(o, Vector2(w, 18)), s[0] / 100.0, s[1] / 100.0, Color("e03a3a").lerp(Color("ff7a40"), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)) if s[0] < 28.0 else Color("d83434"))
 		_bar(Rect2(o + Vector2(0, 26), Vector2(w, 10)), s[2] / 100.0, 0.0, Color("ff6a50") if _no > 0.0 and fmod(_no, 0.12) > 0.06 else Color("6adf6a"))
 		var k := d.r_trick(); var c := Vector2(o.x + w + 44, o.y + 16); var u: float = 1.0 - d.cool / Moves.TRICK_COOL; _hud.draw_circle(c, 25, Color(0.05, 0.02, 0.05, 0.75)); _hud.draw_arc(c, 23, -PI / 2, -PI / 2 + TAU * u, 40, UI.GOLD if u >= 1.0 else Color(0.8, 0.7, 0.5, 0.7), 5.0, true); _txt(c + Vector2(0, 7), Settings.key("use") if u >= 1.0 else str(ceili(d.cool)), 20, Color.WHITE if u >= 1.0 else Color(1, 1, 1, 0.6), 1, 850); _txt(c + Vector2(34, 6), Moves.TRICK[k], 15, Color(1, 1, 1, 0.8))
+		var tip := ""; if d.has_gun(me): tip = "%s стрелять     %s прицел     %s перезарядка     %s %s" % [Settings.key("hit"), Settings.key("block"), Settings.key("report"), Settings.key("sab"), "приклад" if r.w == "rifle" else "кинжал"]
+		elif d.has_blade(me): tip = "%s удар, держать: сильный     %s блок     %s кувырок     %s пинок" % [Settings.key("hit"), Settings.key("block"), Settings.key("jump"), Settings.key("sab")]
+		if tip != "" and (ph == "wait" or d.tm < 14.0): _txt(Vector2(Z.x / 2, o.y - 16), tip, 17, Color(1, 0.96, 0.86, 0.95), 1)
 		if d.has_gun(me):
 			if Moves.GUN[r.w].auto: _txt(Vector2(o.x - 30, o.y + 28), str(d.ammo), 34, Color("f0b860") if d.ammo > 6 else Color("ff7a5a"), 2, 850); _txt(Vector2(o.x - 26, o.y + 28), "/30", 15, Color(1, 1, 1, 0.6))
 			else: for i in 6: _hud.draw_style_box(UI.box(Color("f0b860") if i < d.ammo else Color(1, 1, 1, 0.16), 4, 0, Color.WHITE, 0), Rect2(o.x - 112 + i * 15, o.y + 4, 9, 24))
 			if r.move == "reload": _txt(Vector2(o.x - 68, o.y - 6), "перезарядка", 13, UI.GOLD, 1)
-			if r.aim:
-				var q := Z / 2; for a in 4: var n := Vector2.from_angle(a * PI / 2); _hud.draw_line(q + n * 7, q + n * 16, Color(1, 0.95, 0.8, 0.95), 3.0, true)
+			if r.move != "reload":
+				var q := Z / 2; var gp := 7.0 if d._up.get(me, false) else 14.0; for a in 4: var n := Vector2.from_angle(a * PI / 2); _hud.draw_line(q + n * gp, q + n * (gp + 9), Color(0.05, 0.02, 0.05, 0.6), 5.0, true); _hud.draw_line(q + n * gp, q + n * (gp + 9), Color(1, 0.95, 0.8, 0.95), 3.0, true)
 				_hud.draw_circle(q, 2.2, Color(1, 0.5, 0.3))
 	elif run and not d.fit(me): _txt(Vector2(Z.x / 2, Z.y - 52), "%s  бросить помидор     %s  другой боец     %s  арсенал" % [Settings.key("hit"), Settings.key("map"), Settings.key("drop")], 18, Color(1, 1, 1, 0.85), 1)
 	if ph == "wait": _txt(Vector2(Z.x / 2, 46), "Разминка. %s  %s" % [Settings.key("drop"), "арсенал и начало боя" if Net.is_host() else "арсенал, бой начнёт хозяин"], 20, UI.GOLD, 1)

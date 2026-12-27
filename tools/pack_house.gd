@@ -14,7 +14,7 @@ func _init() -> void:
 		if q != "lm" and not q.begins_with("lm_"): continue
 		for md: String in ["warm", "dark"]:
 			var m := md if q == "lm" else q.substr(3) + "_" + md
-			var im := Image.load_from_file("res://art_src/lm_%s.exr" % m); im.clear_mipmaps(); im.convert(Image.FORMAT_RGBE9995); ResourceSaver.save(ImageTexture.create_from_image(im), "res://art/lm_%s.res" % m, ResourceSaver.FLAG_COMPRESS)
+			var im := Image.load_from_file("res://art_src/lm_%s.exr" % m); im.clear_mipmaps(); im.convert(Image.FORMAT_RGBH); im.compress(Image.COMPRESS_BPTC); ResourceSaver.save(ImageTexture.create_from_image(im), "res://art/lm_%s.res" % m, ResourceSaver.FLAG_COMPRESS)
 	for n in a:
 		var f := FileAccess.open("res://art_src/%s.bin" % n, FileAccess.READ)
 		if f == null: continue

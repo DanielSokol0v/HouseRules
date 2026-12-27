@@ -552,7 +552,7 @@ func _drive_all(d: float) -> void:
 		elif "push" in q and r.t > q.push[0] and r.t < q.push[1]:
 			v = f * Vector3(0, 0, -q.push[2]); for o: int in folk: if o != id and body(o) and live(o): var g := body(o).position - p.position; g.y = 0.0; if g.length() < 0.95 and g.normalized().dot(f * Vector3.FORWARD) > 0.5: v = Vector3(0.001, 0, 0)
 		if id in _kn: _kn[id][1] -= d; v = _kn[id][0]; if _kn[id][1] <= 0.0: _kn.erase(id)
-		p.push = v; p.rate = k * (0.52 if r.move == "" and (r.block or r.aim) else 1.0 if r.move == "" else 0.7 if r.move == "shot" else 0.5 if r.move == "reload" else 0.0 if r.move in ["die", "down", "guardbreak", "win"] else 0.18)
+		p.push = v; p.rate = k * (0.52 if r.move == "" and (r.block or (r.aim and _up.get(id, false))) else 1.0 if r.move == "" else 0.7 if r.move == "shot" else 0.5 if r.move == "reload" else 0.0 if r.move in ["die", "down", "guardbreak", "win"] else 0.18)
 		if r.charge: p.rate = k * 0.35
 		var lg := legs(id); p.rate *= [0.34, 0.62, 1.0][lg]; p.pace = Vector2(3.0, 5.0 if lg == 2 else 3.0)
 		if not r.move in ["roll", "down", "die"]:   # бойцы не проходят друг сквозь друга
@@ -569,14 +569,14 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_MIDDLE and e.pressed and ok: tgt = _pick_t(tgt)
 	elif e.is_action_pressed("map") and ok: _auto = tgt == 0; tgt = _pick_t(0) if _auto else 0
 	elif e.is_action_pressed("hit"):
-		if ok and r.aim: _fire(); _trig = true
+		if ok and has_gun(Net.me()): _raise = 1.4; _trig = true; _fire()   # из огнестрела стреляет обычный удар, прицел по желанию
 		elif ok and able(Net.me(), "l"): _dn = 0.0; _want("l")
 		elif ok: _want("kick")
 	elif e.is_action_released("hit"):
 		_trig = false; _dn = -1.0; if _heavy: _heavy = false; if r: r.charge = false; _let.rpc_id(1)
 		used = false
 	elif not ok: used = false
-	elif e.is_action_pressed("sab"): _want("kick")
+	elif e.is_action_pressed("sab"): _want("l" if has_gun(Net.me()) and able(Net.me(), "l") else "kick")   # с ружьём в лапах: приклад или кинжал
 	elif e.is_action_pressed("use"): _want("trick")
 	elif e.is_action_pressed("report") and has_gun(Net.me()) and ammo < mag(): _want("reload")
 	elif e.is_action_pressed("jump"): var w := Input.get_vector("left", "right", "fwd", "back"); _want("roll" if w.length() > 0.2 else "step", Vector3(w.x, 0, w.y).normalized() if w.length() > 0.2 else Vector3.BACK)
@@ -603,6 +603,7 @@ func _fire() -> void:
 	if ammo <= 0: Snd.play("click", -6.0, 0.7); _want("reload"); return
 	ammo -= 1; var c := m.cam.global_position; var f := -m.cam.global_basis.z; var to := c + f * 40.0; var h := m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c, to, 1)); if h: to = h.position
 	var n := near_line(c + f * 0.2, to, Net.me(), 0.34); if n: to = n[1]
+	if not _up.get(Net.me(), false): to += (m.cam.global_basis.x * randf_range(-1, 1) + m.cam.global_basis.y * randf_range(-1, 1)) * c.distance_to(to) * 0.018   # от бедра пули разлетаются
 	var from := m.position + Vector3(0, 0.58, 0); r.play("shot"); _shake = maxf(_shake, 0.16 if Moves.GUN[r.w].auto else 0.3); m.pitch += 0.010 if Moves.GUN[r.w].auto else 0.03; m.yaw += randf_range(-0.008, 0.008); _shoot.rpc_id(1, (to - from).normalized())
 func _toss() -> void:
 	if _tomc > 0.0: return
@@ -612,6 +613,7 @@ func _toss() -> void:
 var _spec: Camera3D          # зритель смотрит со стороны
 var _eye_on := 0
 var _trig := false
+var _raise := 0.0            # после выстрела ствол ещё поднят
 func _next_eye() -> void: var l: Array = pub.fit.filter(func(i: int) -> bool: return live(i) and body(i) != null); if l: _eye_on = l[(l.find(_eye_on) + 1) % l.size()]
 func _look_on(d: float) -> void:
 	var m := play.me()
@@ -643,14 +645,14 @@ func _process(d: float) -> void:
 		var p := body(id); var r := rig(id); if p == null: continue
 		if p.puppet or not p.mine: p.tag(false)
 		if r == null: continue
-		var g: bool = _up.get(id, false) and not dead(id); r.block = g and not r.w in Moves.GUN and has_blade(id); r.aim = g and has_gun(id) and r.move in ["", "shot"]; r.fp = p.mine and p.lock_first and p.body.first_person and not watching(); r.pitch = p.pitch; r.vel = Basis(Vector3.UP, p.body.rotation.y).inverse() * p.velocity; r.shown = not (p.mine and p.body.first_person) or r.fp
+		var g: bool = _up.get(id, false) and not dead(id); r.block = g and not r.w in Moves.GUN and has_blade(id); r.aim = (g or (id == Net.me() and _raise > 0.0)) and has_gun(id) and r.move in ["", "shot"]; r.hip = not g; r.fp = p.mine and p.lock_first and p.body.first_person and not watching(); r.pitch = p.pitch; r.vel = Basis(Vector3.UP, p.body.rotation.y).inverse() * p.velocity; r.shown = not (p.mine and p.body.first_person) or r.fp
 		if r.fp and not is_instance_valid(r.eyes): r.eyes = FightHands.new(p.body, r); p.cam.add_child(r.eyes)
 	_mine(d)
 func _mine(d: float) -> void:
 	var m := play.me(); if m == null or m.cam == null: return
 	var w_ := watching(); _look_on(d)
 	var r := rig(Net.me()); var ok: bool = r != null and (phase == "wait" or (phase == "fight" and live(Net.me()))); var stop := ui.busy() or play.stopped()
-	m.frozen = stop or phase in ["over"] or (phase in ["pick", "end"] and not w_); m.lock_first = not w_ and phase != "over"; m.lock_third = not m.lock_first; m.lens = 0.0 if not r else 56.0 if r.aim else 82.0; m.eye = 0.74 if not r else 0.34 if r.move == "down" else 0.52 if r.move == "roll" else 0.58 if legs(Net.me()) == 0 else 0.74; m.hop = false; m.lit = false
+	m.frozen = stop or phase in ["over"] or (phase in ["pick", "end"] and not w_); m.lock_first = not w_ and phase != "over"; m.lock_third = not m.lock_first; m.lens = 0.0 if not r else 56.0 if r.aim and _up.get(Net.me(), false) else 82.0; m.eye = 0.74 if not r else 0.34 if r.move == "down" else 0.52 if r.move == "roll" else 0.58 if legs(Net.me()) == 0 else 0.74; m.hop = false; m.lit = false
 	if not m.bot and DisplayServer.window_is_focused(): var want := Input.MOUSE_MODE_VISIBLE if stop else Input.MOUSE_MODE_CAPTURED; if Input.mouse_mode != want: Input.mouse_mode = want
 	if tgt and (body(tgt) == null or not (live(tgt) or phase == "wait")): tgt = _pick_t(0)
 	if r:
@@ -663,7 +665,8 @@ func _mine(d: float) -> void:
 		if phase == "fight" and tgt == 0 and _auto: tgt = _pick_t(0)
 		if tgt and body(tgt) and ok and not r.aim and not m.bot:
 			var v := body(tgt).position - m.position; m.yaw = lerp_angle(m.yaw, atan2(-v.x, -v.z), 1.0 - exp(-(5.0 if v.length() > 1.0 else 2.5) * d)); m.pitch = lerpf(m.pitch, atan2(-0.16, maxf(0.6, v.length())), 1.0 - exp(-4.0 * d))
-		if _trig and r.aim and ok and not stop and Moves.GUN[r.w].auto: _fire()
+		_raise = maxf(0.0, _raise - d)
+		if _trig and ok and not stop and has_gun(Net.me()) and Moves.GUN[r.w].auto: _raise = 1.4; _fire()
 	else: m.strafe = false; m.side = 0.0
 	_shake = move_toward(_shake, 0.0, d * 2.4); var s := _shake * _shake * 0.10; m.cam.h_offset = randf_range(-s, s); m.cam.v_offset = randf_range(-s, s)
 var _auto := false           # взгляд сам держится на противнике
