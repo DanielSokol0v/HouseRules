@@ -204,6 +204,7 @@ func _process(d: float) -> void:
 	body.speed = 0.0 if grabbed else Vector2(velocity.x, velocity.z).length()
 	body.in_air = (_air or grabbed)
 	body.rise = velocity.y
+	if body.rig and body.rig.on and body.rig.move != "": _emote = ""   # удар, кувырок или падение обрывают эмоцию
 	body.mood = "startle" if grabbed else pose if pose != "" else _emote if _emote != "" else "duck" if low_walk else "idle"
 	body.talk = _talk
 	body.manner = _manner

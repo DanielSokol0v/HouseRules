@@ -12,9 +12,9 @@ void fragment() {
 	vec3 n0 = NORMAL; vec3 m = texture(orm, UV).rgb; vec3 a = texture(tex, UV).rgb * tint;
 	vec3 p1 = dFdx(VERTEX), p2 = dFdy(VERTEX); vec2 u1 = dFdx(UV), u2 = dFdy(UV); vec3 q1 = cross(p2, n0), q2 = cross(n0, p1); vec3 T = q1 * u1.x + q2 * u2.x, B = q1 * u1.y + q2 * u2.y; float iv = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
 	vec3 tn = texture(nrm, UV).xyz * 2.0 - 1.0; tn.xy *= bump; tn.z = sqrt(max(0.0, 1.0 - dot(tn.xy, tn.xy))); vec3 n = normalize(mat3(T * iv, -B * iv, n0) * tn); NORMAL = n;
-	float r = clamp(rough + (0.5 - m.g) * 0.55 * (1.0 - rough * 0.6), 0.06, 1.0);
+	float r = clamp(rough + (0.5 - m.g) * 0.55 * (1.0 - rough * 0.6), 0.15, 1.0);
 	vec3 wn = abs((INV_VIEW_MATRIX * vec4(n0, 0.0)).xyz); vec2 gu = wn.y > 0.6 ? wp.xz : vec2(wp.x + wp.z, wp.y); float g1 = texture(grime, gu * 0.075).r, g2 = texture(grime, gu * vec2(0.41, 0.17) + 0.37).r; float gr = smoothstep(0.30, 0.66, g1 * 0.6 + g2 * 0.4);
-	a *= mix(1.0, mix(0.60, 1.05, gr), age); r = clamp(r + (0.45 - gr) * 0.30 * age, 0.06, 1.0); if (wn.y < 0.5) a *= mix(1.0, 0.62 + 0.38 * smoothstep(0.0, 0.8, wp.y + g2 * 0.5), age * step(-0.1, wp.y));
+	a *= mix(1.0, mix(0.60, 1.05, gr), age); r = clamp(r + (0.45 - gr) * 0.30 * age, 0.15, 1.0); if (wn.y < 0.5) a *= mix(1.0, 0.62 + 0.38 * smoothstep(0.0, 0.8, wp.y + g2 * 0.5), age * step(-0.1, wp.y));
 	ALBEDO = a; ROUGHNESS = r; METALLIC = metal; AO = m.r; AO_LIGHT_AFFECT = 0.7; SPECULAR = 0.5;
 	if (baked) {
 		vec3 W = lw, D = ld; if (mapped) { W = texture(lm_warm, UV2).rgb; D = texture(lm_dark, UV2).rgb; }

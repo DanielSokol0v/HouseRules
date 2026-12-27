@@ -29,7 +29,7 @@ void fragment() {
 	ALBEDO = a; ROUGHNESS = r; METALLIC = metal; AO = m.r * ao; AO_LIGHT_AFFECT = 0.5; SPECULAR = 0.5;
 	EMISSION = vec3(0.0); if (coat + metal > 0.0) {
 	vec3 vn = mix(n, n0, coat * 0.75); vec3 d = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, vn), 0.0)).xyz; float f = 0.05 + 0.95 * pow(1.0 - clamp(dot(vn, VIEW), 0.0, 1.0), 5.0); vec3 e = around(d) * ao;
-	EMISSION = e * (f * coat * (1.0 - dirt * 0.7) * 0.9 + metal * a * (1.0 - r * 0.8) * 0.9); if (coat > 0.0) { CLEARCOAT = coat; CLEARCOAT_ROUGHNESS = 0.06; } }
+	EMISSION = e * (f * coat * (1.0 - dirt * 0.7) * 0.9 + metal * a * (1.0 - r * 0.8) * 0.9); if (coat > 0.0) { CLEARCOAT = coat; CLEARCOAT_ROUGHNESS = 0.10; } }
 	float bl = blink > 0.0 ? smoothstep(-0.2, 0.5, sin(TIME * 9.0 + step(0.0, lp.x) * 3.1416)) * 1.6 + 0.12 : 1.0; EMISSION += tint * emit * bl;
 	if (soul > 0.0) { float s = texture(grime, lp.zy * 0.55 + vec2(TIME * 0.05, -TIME * 0.12)).r; float rim = pow(1.0 - clamp(dot(n0, VIEW), 0.0, 1.0), 2.2); EMISSION += tint * soul * (0.12 + 0.9 * smoothstep(0.42, 0.72, s) * ao + 1.5 * rim); }
 }

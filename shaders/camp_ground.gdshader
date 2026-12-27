@@ -12,5 +12,5 @@ void fragment() {
 	a = mix(a, vec3(lum) * vec3(1.35, 0.92, 0.60) * 1.15, needle * 0.8); vec3 d = texture(dirt, p / 2.6).rgb; float dl = dot(d, vec3(0.33)); vec3 path = vec3(dl) * vec3(0.98, 0.72, 0.52) * (0.62 + 0.5 * n2); a = mix(a, path, way); a = mix(a, vec3(dl) * vec3(0.95, 0.86, 0.72) * (0.65 + 0.4 * n2), shore);
 	float pud = smoothstep(0.62, 0.70, texture(noise, p * 0.11 + 0.71).r) * way * (1.0 - shore); float wet = max(pud, shore * 0.6);
 	vec3 na = texture(grass_n, p / 3.1).xyz * 2.0 - 1.0, nb = texture(dirt_n, p / 2.6).xyz * 2.0 - 1.0; vec2 t = mix(na.xy * 1.2, nb.xy * 1.4, max(way, shore)) * (1.0 - pud * 0.95); vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz); wn = normalize(wn + vec3(t.x, 0.0, -t.y) * 0.8); NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	ALBEDO = a * (1.0 - wet * 0.55); ROUGHNESS = mix(mix(0.95, 0.80, way), 0.06, wet); SPECULAR = 0.5; float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0); EMISSION = sky * (0.05 + 0.75 * f) * pud;
+	ALBEDO = a * (1.0 - wet * 0.55); ROUGHNESS = mix(mix(0.95, 0.80, way), 0.10, wet); SPECULAR = 0.5; float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0); EMISSION = sky * (0.05 + 0.75 * f) * pud;
 }
