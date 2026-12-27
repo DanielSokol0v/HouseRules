@@ -525,7 +525,7 @@ func _enter(ph: String) -> void:
 			if play.me(): play.me().cam.current = true
 			if int(pub.bout) == 1: _speak("a_go%d" % (int(pub.round) % 2)); a.roar(0.9, 3.0); Snd.play("d_cheer", -5.0)
 			else: _speak("a_n%d" % (int(pub.bout) % 3))
-		"fight": Snd.play("d_gong", 0.0); a.roar(1.0, 2.0)
+		"fight": Snd.play("d_gong", -2.0); Snd.play("v_nfight", 1.0); a.roar(1.0, 2.0)
 		"end":
 			Snd.play("d_cheer", 0.0); a.roar(1.0, 5.0); for id: int in pub.fit: if not dead(id) and id in rigs and (int(pub.opt.mode) == 2 and team(id) == pub.res.win or int(pub.opt.mode) != 2 and id == pub.res.win): rigs[id].play("win")
 	_tune(["m_duel", "m_duel2", "m_duel3"][(int(pub.get("bout", 1)) + int(pub.get("round", 0)) - 1) % 3] if ph in ["fight", "end"] else "m_result" if ph == "over" else "m_arena")
@@ -634,6 +634,8 @@ func _process(d: float) -> void:
 	if not here(): return
 	if phase == "fight": tm += d
 	if not multiplayer.is_server(): left = maxf(0.0, left - d)
+	if phase == "pick": Snd.count("pick", left, 3, false)
+	elif phase == "fight" and left > 0.0: Snd.count("duel", left)
 	var a := arena(); a.fire_r = ring_at(tm) if phase == "fight" and int(pub.opt.mode) != 1 else 99.0; _tomc = maxf(0.0, _tomc - d); _st_t = maxf(0.0, _st_t - d); cool = maxf(0.0, cool - d)
 	a.clown.pose = play.clown.pose; a.clown.talk = play.clown.talk; a.clown.vow = play.clown.vow; a.clown.target_evil = play.clown.target_evil
 	for k: int in _bul.keys():

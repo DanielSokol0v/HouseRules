@@ -314,6 +314,7 @@ func _hear(id: int, p: Node, mn: int) -> bool:   # как слышно чужо�
 # у каждого
 func _process(d: float) -> void:
 	if not on(): return
+	if phase == "meet": Snd.count("meet", left, 5, false)
 	left = maxf(0.0, left - d); cool = maxf(0.0, cool - d) if phase == "play" else cool; sab_cool = maxf(0.0, sab_cool - d) if phase == "play" else sab_cool
 	bell_cool = maxf(0.0, bell_cool - d)
 	if multiplayer.is_server(): _serve(d)

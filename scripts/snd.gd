@@ -28,6 +28,12 @@ func play(n: String, db := 0.0, pitch := 1.0) -> AudioStreamPlayer:
 	p.finished.connect(p.queue_free)
 	p.play()
 	return p
+var _cnt := {}
+func count(key: String, left: float, top := 10, marks := true) -> void:   # диктор считает вслух: одна минута, тридцать секунд, последние top секунд
+	var c := ceili(left); var o: int = _cnt.get(key, c); _cnt[key] = c
+	if c >= o or o - c > 2: return
+	if c <= top and c >= 1 and c <= 10: play("v_n%d" % c, -1.0)
+	elif marks and c in [60, 30]: play("v_n%d" % c, -1.0)
 func at(n: String, node: Node3D, db := 0.0, pitch := 1.0, loop := false) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.stream = get_s(n, loop); p.volume_db = db; p.pitch_scale = pitch; p.unit_size = 6.0; p.bus = "Hall"; p.max_distance = 50; node.add_child(p); p.play()
 	if not loop: p.finished.connect(p.queue_free)

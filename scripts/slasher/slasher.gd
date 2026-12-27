@@ -562,6 +562,7 @@ func dash() -> void:
 func _process(d: float) -> void:
 	if not on(): return
 	for id: int in folk.keys(): if not is_instance_valid(folk[id]): folk.erase(id)   # кто-то вышел
+	if phase == "play": Snd.count("camp", left, 10, false)
 	left = maxf(0.0, left - d) if phase in ["intro", "play"] else left; if multiplayer.is_server(): _serve(d)
 	if not here() or play.me() == null: return
 	var m := play.me(); cool = maxf(0.0, cool - d); dash_cool = maxf(0.0, dash_cool - d); _slow = maxf(0.0, _slow - d); _fast = maxf(0.0, _fast - d); _spy = maxf(0.0, _spy - d); if job: job.t += d

@@ -1,11 +1,14 @@
-"""voice.py : голос призрака. Фразы читает голос Windows, а высоту, интонацию и тембр перестраивает этот файл (сшивка по периодам, PSOLA).
-Весёлый: звонкий, с большим размахом интонации и подпрыгиванием. Страшный: низкий, с хрипом и встречным эхом. -> ../audio/v_*.wav, lines.json"""
-import os, sys, json, numpy as np, dsp
+"""voice.py : голос призрака. Фразы читает нейросетевой синтез Silero v5.6 (папка TTS), а высоту, интонацию и тембр подправляет этот файл (PSOLA).
+Весёлый: живой мужской голос, театральный, с размахом. Страшный: низкий, близкий, с шёпотом и рыком под ним. Диктор: обычный женский голос для счёта. -> ../audio/v_*.wav, lines.json"""
+import os, sys, json, subprocess, tempfile, numpy as np, dsp
 from concurrent.futures import ThreadPoolExecutor
 SR = dsp.SR; T = 2 * np.pi; OUT = os.path.dirname(os.path.abspath(__file__)) + '/../audio'; STEP = .03
 # фраза: (текст, высота, темп, интонация, пауза после). Интонация: up вверх, down вниз, arc горкой, hop вприпрыжку, sly хитро, flat ровно
-M, E = 'merry', 'evil'
+M, E, D = 'merry', 'evil', 'desk'; TTS = os.environ.get('TTS', 'F:/FunHouse_tmp/tts')
 LINES = [
+ *[('n' + str(i), D, [(t, 1.04, 1.12, 'flat', 0)]) for i, t in ((1, 'Один!'), (2, 'Два!'), (3, 'Три!'), (4, 'Четыре!'), (5, 'Пять!'), (6, 'Шесть!'), (7, 'Семь!'), (8, 'Восемь!'), (9, 'Девять!'), (10, 'Десять!'))], ('ngo', D, [('Вперёд!', 1.10, 1.08, 'up', 0)]), ('nfight', D, [('Бой!', 1.08, 1.06, 'up', 0)]),
+ ('n60', D, [('Осталась одна минута.', 1.0, 1.06, 'flat', 0)]), ('n30', D, [('Осталось тридцать секунд.', 1.0, 1.08, 'flat', 0)]), ('nstop', D, [('Время вышло.', 1.0, 1.04, 'flat', 0)]), ('nlap', D, [('Последний круг.', 1.0, 1.06, 'flat', 0)]),
+ ('i6', M, [('Шесть!', 1.12, 1.04, 'hop', .16), ('Семь!', 1.26, 1.02, 'hop', .30), ('Сам не знаю, почему смешно.', .98, 1.06, 'sly', 0)]),
  ('q_hi', M, [('Садитесь, садитесь!', 1.18, 1.08, 'hop', .22), ('Сегодня я ваш ведущий.', 1.02, 1.04, 'arc', .26), ('Вот карта, вот кубик, вот вы.', 1.08, 1.06, 'arc', .28), ('Выбирайте, кем будете.', 1.0, 1.04, 'arc', .22), ('Живыми будете недолго!', .92, 1.02, 'sly', 0)]),
  ('q_rules', M, [('Правила простые.', 1.10, 1.06, 'up', .20), ('Задумали что-то?', 1.06, 1.08, 'up', .12), ('Бросайте кубик.', 1.0, 1.04, 'arc', .22), ('Двадцать это чудо, единица это цирк.', 1.12, 1.06, 'hop', .26), ('Я болею за единицу.', .90, .98, 'sly', 0)]),
  ('q_s1', M, [('Жила-была страна Лоскутово.', 1.04, .98, 'arc', .22), ('Тёплая, мягкая, вся из заплаток.', 1.0, 1.0, 'arc', .34), ('Но однажды ночью кто-то начал её есть.', .92, .96, 'sly', .34), ('Сначала ковёр.', 1.02, 1.0, 'arc', .20), ('Потом короля!', 1.22, 1.02, 'up', .38), ('Говорят, под Каменными Подушками шуршат крылья', .94, .98, 'arc', .06), ('размером с парус.', .86, .92, 'sly', 0)]),
@@ -38,7 +41,7 @@ LINES = [
  ('c5', E, [('А в подвале.', 1., .82, 'flat', .60), ('В подвале живёт то,', .95, .84, 'flat', .25), ('чего боюсь даже я.', .86, .74, 'down', 0)]),
  ('c6', M, [('Открыли дверь,', 1.04, 1.10, 'up', .10), ('проголосовали,', 1.10, 1.10, 'up', .10), ('и мои руки вас проводят.', 1., 1.02, 'sly', .32), ('Бежать можно.', 1.12, 1.06, 'arc', .28), ('Убежать нельзя!', .92, .96, 'down', 0)]),
  ('c7', M, [('Выход?', 1.30, 1.04, 'up', .28), ('Будет вам выход!', 1.10, 1.06, 'arc', .30), ('Как только мне станет весело.', .90, .96, 'sly', 0)]),
- ('laugh', M, [("Ха-ха-ха-ха!", 1.30, .92, "giggle", .05), ("Ха-ха-ха!", 1.12, .86, "giggle", 0)]), ('laugh2', E, [('Ха. Ха. Ха. Ха.', .95, .84, 'down', 0)]),
+ ('laugh', M, [('Ха!', 1.34 - .055 * i + (.10 if i == 4 else 0), 1.30 - .03 * i, 'down', .012 + .006 * i) for i in range(8)]), ('laugh2', E, [('Ха.', 1.10 - .06 * i, 1.0 - .04 * i, 'down', .10 + .05 * i) for i in range(5)]),
  ('go', M, [('Решено!', 1.18, 1.08, 'up', .20), ('Руки, взять их!', 1.06, 1.06, 'arc', 0)]), ('nogo', M, [('Струсили?', 1.26, 1.04, 'up', .22), ('Ну и ладно!', .96, 1.04, 'sly', 0)]),
  ('soon', M, [('Ой!', 1.40, 1.05, 'down', .26), ('Эта комната ещё не готова.', 1.06, 1.08, 'arc', .22), ('Я тут не прибрался.', .92, 1.04, 'sly', .28), ('Кыш обратно!', 1.24, 1.10, 'hop', 0)]),
  ('soon_horror', E, [('Рано.', .95, .80, 'down', .55), ('Оно ещё не проголодалось.', 1., .82, 'flat', .45), ('Приходите позже.', .90, .78, 'down', 0)]),
@@ -95,37 +98,45 @@ def pitch(x):   # высота голоса каждые 10 мс, 0 где её 
 def contour(kind, u, t):   # множитель высоты вдоль фразы, u от 0 до 1
     s = np.sin; pi = np.pi
     return 2 ** (dict(up=-.10 + .42 * u ** 1.6, down=.18 - .46 * u, arc=-.08 + .30 * s(pi * np.minimum(1, u * 1.1)) - .10 * u, hop=.10 + .15 * s(T * 3.1 * t) - .06 * u, sly=.12 - .30 * u + .10 * s(T * 1.7 * t) + .22 * np.clip(u - .82, 0, 1) / .18, flat=.03 * s(T * .7 * t) - .08 * u, giggle=.34 - .60 * u + .10 * s(T * 5.5 * t))[kind])
-def psola(x, base, kind, form, wide, rough=0.):
+def psola(x, base, kind, form, wide, rough=0., tempo=1., sway=.6):   # высота, темп и тембр по отдельности; sway: насколько слушаться рисунка фразы, остальное живая интонация чтеца
     f, md = pitch(x); n = len(x); h = SR // 100; at = lambda t: f[min(len(f) - 1, max(0, int(t / h) - 2))]; mk, pr = [], []; t = 0
     while t < n - 1:   # метки периодов по пикам
-        F = at(t); p = int(SR / F) if F else SR // 105
+        F = at(t); p = int(SR / F) if F else SR // 170
         if F: a, b = max(0, t - p // 5), min(n, t + p // 5 + 1); t = a + int(np.argmax(x[a:b]))
-        if mk and t <= mk[-1]: t = mk[-1] + p // 2
+        if mk and t <= mk[-1]: t = mk[-1] + max(8, p // 2)
         mk.append(t); pr.append((p, F > 0)); t += p
-    mk = np.array(mk); out = np.zeros(n + SR // 10); wsum = np.zeros(n + SR // 10); t = 0; k = 0
-    while t < n - 1:
-        i = int(np.argmin(np.abs(mk - t))); p, v = pr[i]; u = t / n; F = at(t); q = int(p * .9) if v else p // 2; r = np.arange(-q, q + 1); src = np.clip(mk[i] + r * (form if v else 1. + (form - 1) * .5), 0, n - 1); g = np.interp(src, np.arange(n), x) * np.hanning(2 * q + 1); amp = 1 - rough * (k % 2) if v else 1.
-        a = int(t) - q; j0 = max(0, -a); m = slice(a + j0, a + 2 * q + 1); L = len(out[m]); out[m] += g[j0:j0 + L] * amp; wsum[m] += np.hanning(2 * q + 1)[j0:j0 + L]
-        t += max(30, SR / (base * contour(kind, u, t / SR) * ((F or md) / md) ** wide)) if v else p // 2; k += 1
-    return out / np.maximum(wsum, .55)
+    mk = np.array(mk); N = int(n / tempo); out = np.zeros(N + SR // 5); wsum = np.zeros(N + SR // 5); t = 0; k = 0; ax = np.arange(n); fm = np.convolve(np.where(f > 0, f, md), np.ones(5) / 5, 'same')
+    while t < N - 1:
+        ts = t * tempo; i = int(np.argmin(np.abs(mk - ts))); p, v = pr[i]; u = t / N; q = p; r = np.arange(-q, q + 1); src = mk[i] + r * (form if v else 1. + (form - 1) * .5) + (0 if v else np.random.default_rng(k).integers(-p // 3, p // 3 + 1)); w = np.hanning(2 * q + 1); g = np.interp(src, ax, x, 0, 0) * w; amp = 1 - rough * (k % 2) if v else 1.
+        a = int(t) - q; j0 = max(0, -a); m = slice(a + j0, a + 2 * q + 1); L = len(out[m]); out[m] += g[j0:j0 + L] * amp; wsum[m] += w[j0:j0 + L]
+        t += max(60, SR / (base * contour(kind, u, t / SR) ** sway * (fm[min(len(fm) - 1, max(0, int(ts / h) - 2))] / md) ** wide)) if v else p; k += 1
+    return out[:N + 600] / np.maximum(wsum[:N + 600], .6)
+def breath(x, k=1.):   # шёпот с той же дикцией: шум, которому придан спектр речи
+    n, h = 1024, 256; w = np.hanning(n); y = np.r_[np.zeros(n), x, np.zeros(n)]; F = np.stack([np.fft.rfft(y[i:i + n] * w) for i in range(0, len(y) - n, h)]); A = np.abs(F); c = np.ones(9) / 9; A = np.stack([np.convolve(a, c, 'same') for a in A]); g = np.random.default_rng(5); Z = A * np.exp(1j * g.uniform(0, T, A.shape)); o = np.zeros(len(y)); [o.__setitem__(slice(i * h, i * h + n), o[i * h:i * h + n] + np.fft.irfft(Z[i], n) * w) for i in range(len(Z))]
+    return dsp.filt(o[n:n + len(x)] / 1.5, 700, 9000) * k
+VO = {'merry': dict(sp='aidar', base=136, form=1.045, wide=1.25, rough=0., tempo=1.13), 'evil': dict(sp='eugene', base=77, form=.90, wide=.9, rough=.16, tempo=.80), 'desk': dict(sp='xenia', base=205, form=1., wide=1., rough=0., tempo=1.)}
 def shape(x):   # губы: -1 вытянуты (о, у), 1 растянуты (и, э)
     h = int(SR * STEP); w = h * 2; r = []; x = np.r_[x, np.zeros(w)]
     for i in range(0, len(x) - w, h): S = np.abs(np.fft.rfft(x[i:i + w] * np.hanning(w))) ** 2; q = np.fft.rfftfreq(w, 1 / SR); r.append(np.log((S[(q > 1500) & (q < 3200)].sum() + 1e-6) / (S[(q > 250) & (q < 1100)].sum() + 1e-6)))
     r = np.array(r); return r
 def one(L, raw):
-    n, k, ph = L; parts = []; sh = []; dry = []
+    n, k, ph = L; parts = []; sh = []; dry = []; o = VO[k]
     for (tx, hp, tempo, kind, pause), v in zip(ph, raw):
-        v = dsp.norm(v, .12); y = psola(v, (212 if k == M else 74) * hp, kind, 1.17 if k == M else .84, 1.75 if k == M else 1.1, 0. if k == M else .34); y = y[:len(v) + 600]; e = np.ones(len(y)); e[-500:] = np.linspace(1, 0, 500); z = np.zeros(int(pause * SR)); dry.append(np.r_[y * e, z]); sh.append(np.r_[v, np.zeros(len(dry[-1]) - len(v))])
-    y = np.concatenate(dry); s = shape(np.concatenate(sh)); e = np.sqrt(np.convolve(y ** 2, np.ones(1200) / 1200, 'same')); dur = len(y) / SR
-    if k == M: y = dsp.norm(dsp.filt(y, 150, 12000), .16); y = np.tanh((y + .5 * dsp.filt(y, 2200, 5200)) * 1.5) * .7; gh = dsp.resample(np.r_[y, np.zeros(200)], 1.008)[:, 0]; gh = np.r_[gh, np.zeros(max(0, len(y) - len(gh)))][:len(y)]; y = y + .28 * np.roll(gh, 520); x = dsp.hall(y, 1.1, .11, 6500, .02)
+        v = dsp.norm(v, .12); hp = 1 + (hp - 1) * (.85 if k == M else .6); y = v if k == D else psola(v, o['base'] * hp, kind, o['form'], o['wide'], o['rough'], o['tempo'] * (tempo if k == M else .55 + .5 * tempo)); on = np.nonzero(np.abs(y) > .004)[0]; y = y[:on[-1] + 900]; e = np.ones(len(y)); e[-700:] = np.linspace(1, 0, 700); e[:120] = np.linspace(0, 1, 120); dry.append(np.r_[y * e, np.zeros(int(pause * SR))])
+    y = np.concatenate(dry); s = shape(y); e = np.sqrt(np.convolve(y ** 2, np.ones(1200) / 1200, 'same')); dur = len(y) / SR
+    if k == M: y = dsp.norm(dsp.filt(y, 80, 15000), .15); y = np.tanh((y + .22 * dsp.filt(y, 2600, 6000)) * 1.15) * .8; gh = dsp.resample(np.r_[y, np.zeros(200)], 1.004)[:, 0]; gh = np.r_[gh, np.zeros(max(0, len(y) - len(gh)))][:len(y)]; y = y + .13 * np.roll(gh, 620); x = dsp.hall(y, .8, .055, 7000, .018)
+    elif k == D: y = dsp.norm(dsp.filt(y, 110, 15000), .16); y = np.tanh((y + .15 * dsp.filt(y, 2500, 6500)) * 1.2) * .8; x = dsp.hall(y, .9, .05, 7500, .012)
     else:
-        y = dsp.norm(dsp.filt(y, 45, 7500), .2); y = np.tanh(y * 2.1) * .55; low = dsp.filt(y, 40, 140); pre = dsp.hall(y[::-1], 1.6, .5, 2600)[::-1]; pre = pre / np.abs(pre).max(); x = dsp.hall(y + .5 * low, 2.6, .30, 3200); m = min(len(x), len(pre)); x[:m] += .16 * pre[-m:] if len(pre) > m else .16 * pre[:m]
+        w = breath(y, .55); y = dsp.norm(dsp.filt(y, 48, 12000), .17); w = w * .17 * .42 / (np.sqrt((w[np.abs(w) > .02 * np.abs(w).max()] ** 2).mean()) + 1e-6); low = dsp.filt(y, 45, 150); y = np.tanh((y + .18 * dsp.filt(y, 2200, 6000)) * 1.35) * .7 + w; pre = dsp.hall(y[::-1], 1.2, .5, 2600)[::-1]; pre = pre / np.abs(pre).max(); x = dsp.hall(y + .45 * low, 2.2, .13, 3400); m = min(len(x), len(pre)); x[:m] += .055 * (pre[-m:] if len(pre) > m else pre[:m])
     x = x / np.abs(x).max() * .93; x[-2400:] *= np.linspace(1, 0, 2400)[:, None]; dsp.write(f'{OUT}/v_{n}.wav', x.mean(1) if 0 else x); h = int(SR * STEP); a = np.array([e[i:i + h].mean() for i in range(0, len(e), h)]); a = np.clip(a / (np.percentile(a[a > a.max() * .1], 85)), 0, 1.15); a = np.clip((a - .10) / .90, 0, 1); q = s[:len(a)]; q = np.r_[q, np.zeros(len(a) - len(q))]; on = a > .15; c, d = np.median(q[on]), np.std(q[on]) + .1; q = np.clip((q - c) / d / 1.2, -1, 1) * on; q = np.convolve(q, (.25, .5, .25), 'same')
     f0 = pitch(np.concatenate(dry))[0]; f0 = f0[f0 > 0]; print(n, round(dur, 2), 'с; высота', int(np.percentile(f0, 10)), int(np.median(f0)), int(np.percentile(f0, 90)), 'Гц', flush=True)
     return n, dict(text=' '.join(p[0] for p in ph), len=round(dur, 2), kind=k, step=STEP, env=[round(float(v), 2) for v in a], shape=[round(float(v), 2) for v in q])
 if __name__ == '__main__':
     if len(sys.argv) > 1: LINES = [q for q in LINES if q[0] in sys.argv[1:]]
-    flat = [(tx, tempo, 1. if k == M else .9) for n, k, ph in LINES for tx, hp, tempo, kind, pause in ph]; v = dsp.say(flat); raw = []; i = 0
+    d = tempfile.mkdtemp(dir=TTS); js = [dict(out=f'{d}/{i}.wav', text=tx, sp=VO[k]['sp']) for i, (k, tx) in enumerate([(k, q[0]) for n, k, ph in LINES for q in ph])]; json.dump(js, open(d + '/j.json', 'w', encoding='utf8'), ensure_ascii=False); subprocess.run([TTS + '/env/Scripts/python.exe', TTS + '/say.py', d + '/j.json'], check=True)
+    v = []
+    for l in js: x = dsp.read(l['out'])[:, 0]; on = np.nonzero(np.abs(x) > .006)[0]; v.append(x[max(0, on[0] - 300):on[-1] + 1500])
+    raw = []; i = 0
     for n, k, ph in LINES: raw.append([v[i + j] for j in range(len(ph))]); i += len(ph)
     with ThreadPoolExecutor(6) as ex: L = dict(ex.map(one, LINES, raw))
     t = json.load(open(OUT + '/lines.json', encoding='utf8')) if os.path.exists(OUT + '/lines.json') else {}; json.dump({**t, **L}, open(OUT + '/lines.json', 'w', encoding='utf8'), ensure_ascii=False)

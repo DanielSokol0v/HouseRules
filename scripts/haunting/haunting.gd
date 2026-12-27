@@ -565,7 +565,7 @@ func close_riddle() -> void:
 func _process(d: float) -> void:
 	if not on(): return
 	for id: int in folk.keys(): if not is_instance_valid(folk[id]): folk.erase(id)
-	left = maxf(0.0, left - d) if phase in ["intro", "play"] else left
+	left = maxf(0.0, left - d) if phase in ["intro", "play"] else left; if phase == "play" and secs_left(): Snd.count("manor", left)
 	if not here() or play.me() == null: return
 	var m := play.me(); _fast = maxf(0.0, _fast - d); if job: job.t += d
 	if riddle and (STN.any(func(s: String) -> bool: return riddle is Riddle and riddle.kind == s and s in pub.solved) or (riddle.kind == "wires" and pub.power)): close_riddle()
