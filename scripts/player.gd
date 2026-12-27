@@ -30,6 +30,8 @@ var _net_vel := Vector3.ZERO
 var _air := false
 var _tag: Label3D
 var _dip := 0.0
+var _eye := 0.86
+var dash_run := false       # бот бежит
 var _talk := 0.0
 var _manner := 1
 var _shape: CollisionShape3D
@@ -44,6 +46,20 @@ var box := AABB(Vector3(-9.5, 0, -13.5), Vector3(19, 9, 27))
 var _sh := 0
 var fallen := false         # призрак в «Подмене»
 var hush := {}              # кому не рассказывать, где я
+# всё, чем управляют режимы
+var pace := Vector2(WALK, RUN)   # шаг и бег
+var rate := 1.0             # множитель от режима: рана, ноша, рывок
+var sneak := false          # режим разрешает красться
+var low_walk := false       # крадётся
+var hop := true             # можно ли прыгать
+var pose := ""              # поза, которую задаёт режим
+var pin := Callable()       # положение задаёт режим: несут, в клетке, в шкафу
+var eye := 0.86             # высота глаз
+var tall := 1.0             # во сколько раз выше зверя
+var push := Vector3.ZERO    # рывок
+var puppet := false         # бот: ходит у хозяина, остальные видят по сети
+var sim := false            # двигаем здесь
+var stun := 0.0
 static func make(i: int, k: String, n: String) -> Player:
 	var p := Player.new()
 	p.id = i
@@ -52,8 +68,8 @@ static func make(i: int, k: String, n: String) -> Player:
 	p.name = "P%d" % i
 	return p
 func _ready() -> void:
-	set_multiplayer_authority(id)
-	mine = id == multiplayer.get_unique_id()
+	set_multiplayer_authority(1 if puppet else id)
+	mine = id == multiplayer.get_unique_id() and not puppet; sim = mine or (puppet and multiplayer.is_server())
 	_shape = CollisionShape3D.new()
 	var c := CapsuleShape3D.new()
 	c.radius = 0.31
@@ -71,7 +87,7 @@ func _ready() -> void:
 	rotation = Vector3.ZERO
 	_net_pos = position
 	_net_yaw = yaw
-	body.stepped.connect(func() -> void: _sh += 1; Snd.at("%s%d" % [_floor(), _sh % 2 + 1], self, -9.0 if mine else -5.0, randf_range(0.9, 1.1)))
+	body.stepped.connect(_stepped)
 	_tag = Label3D.new()
 	_tag.text = nick
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -95,10 +111,20 @@ func _ready() -> void:
 		cam.fov = 72
 		cam.near = 0.04
 		_arm.add_child(cam); torch = Torch.new(); torch.mine = true; cam.add_child(torch)
-	else: collision_layer = 2; collision_mask = 0; Voice.attach(id, self)
-	if not mine: torch = Torch.new(); var ba := BoneAttachment3D.new(); body.skel.add_child(ba); ba.bone_name = body.skel.get_bone_name(Animal.FORER); ba.add_child(torch); torch.position = Vector3(0.13, 0, -0.03); torch.rotation.y = -PI / 2
+	else:
+		collision_layer = 2; collision_mask = 1 if sim else 0; if not puppet: Voice.attach(id, self)
+	if not mine: _hand_torch()
 	lit = false
 	Voice.heard.connect(func(i: int, lv: float, mn: int) -> void: if i == id: _talk = lv; _manner = mn)
+func _hand_torch() -> void: torch = Torch.new(); var ba := BoneAttachment3D.new(); body.skel.add_child(ba); ba.bone_name = body.skel.get_bone_name(Animal.FORER); ba.add_child(torch); torch.position = Vector3(0.13, 0, -0.03); torch.rotation.y = -PI / 2
+func wear(b: Animal, h: float, e: float) -> void:   # другое тело: маньяк вместо зверя
+	var was := body; add_child(b); b.rotation.y = was.rotation.y; body = b; b.mesh.layers = 2; tall = h; eye = e; (_shape.shape as CapsuleShape3D).height = minf(1.05 * h, 1.85); (_shape.shape as CapsuleShape3D).radius = 0.31 * minf(h, 1.2); _shape.position.y = (_shape.shape as CapsuleShape3D).height / 2 + 0.005; b.stepped.connect(_stepped); _tag.position.y = 1.48 * h
+	if not mine: _hand_torch()
+	was.queue_free(); lit = lit
+func _stepped() -> void:
+	if low_walk: return
+	_sh += 1; var g := velocity.length() > WALK + 0.4; Snd.at("%s%d" % [_floor(), _sh % 2 + 1], self, (-9.0 if mine else -5.0) + (3.0 if tall > 1.3 else 0.0) + (1.5 if g else -3.0), randf_range(0.9, 1.1) * (0.72 if tall > 1.3 else 1.0)); trod.emit(g)
+signal trod(run: bool)
 func _set_lit(v: bool) -> void:
 	lit = v
 	if torch: torch.lit = v
@@ -128,21 +154,26 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.is_action("torch") and not fallen: lit = not lit; Snd.play("click", -10.0, 1.6 if lit else 1.2)
 		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_8: emote(EMOTES[e.physical_keycode - KEY_1])
 func _physics_process(d: float) -> void:
-	if grabbed: velocity = Vector3.ZERO
-	elif mine:
+	stun = maxf(0.0, stun - d)
+	if pin.is_valid():
+		var q: Transform3D = pin.call(); global_position = q.origin; _net_pos = position; velocity = Vector3.ZERO; body.rotation.y = q.basis.get_euler().y; _air = false
+	elif grabbed: velocity = Vector3.ZERO
+	elif sim:
 		var w := wish
 		if not bot and not frozen and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: w = Vector2(Input.get_axis("left", "right"), Input.get_axis("fwd", "back"))
-		if frozen: w = Vector2.ZERO
+		if frozen or stun > 0.0: w = Vector2.ZERO
+		if sneak and not bot and not puppet: low_walk = Input.is_action_pressed("duck") and not frozen
 		var dir := Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y)
 		if dir.length() > 1.0: dir = dir.normalized()
-		var sp := RUN if (Input.is_action_pressed("run") and not bot) else WALK
+		var sp := (pace.x * 0.62 if low_walk else pace.y if (dash_run if bot or puppet else Input.is_action_pressed("run")) else pace.x) * rate
 		var ac := 14.0 if is_on_floor() else 5.0
 		var hv := Vector3(velocity.x, 0, velocity.z).lerp(dir * sp, 1.0 - exp(-ac * d))
+		if push != Vector3.ZERO: hv = push
 		if gust != Vector3.ZERO: hv = gust; gust = gust.move_toward(Vector3.ZERO, 26.0 * d)
 		velocity.x = hv.x
 		velocity.z = hv.z
 		if not is_on_floor(): velocity.y -= (15.0 if velocity.y > 0 else 21.0) * d
-		elif not frozen and not bot and Input.is_action_pressed("jump"): velocity.y = 6.0; Snd.at("jump", self, -10.0, randf_range(0.9, 1.15)); _emote = ""
+		elif hop and not frozen and not bot and not puppet and Input.is_action_pressed("jump"): velocity.y = 6.0; Snd.at("jump", self, -10.0, randf_range(0.9, 1.15)); _emote = ""
 		if dir.length() > 0.1: _emote = ""
 		var was := is_on_floor()
 		var vy := velocity.y
@@ -154,9 +185,11 @@ func _physics_process(d: float) -> void:
 		if first or bot: body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-14.0 * d))
 		elif flat.length() > 0.4: body.rotation.y = lerp_angle(body.rotation.y, atan2(-flat.x, -flat.z), 1.0 - exp(-12.0 * d))
 		_send -= d
-		if _send <= 0.0 and Net.players.size() > 1:
+		if puppet:
+			if _send <= 0.0: _send = 0.066; for o: int in Net.here: if o != 1: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, -1, int(lit) + 2 * int(low_walk))
+		elif _send <= 0.0 and Net.players.size() > 1:
 			_send = 0.05
-			for o: int in Net.here: if o != id and not o in hush: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, EMOTES.find(_emote), lit)
+			for o: int in Net.here: if o != id and not o in hush: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, EMOTES.find(_emote), int(lit) + 2 * int(low_walk))
 	else:
 		_net_pos += _net_vel * d * 0.8
 		var g := _net_pos - position
@@ -167,7 +200,7 @@ func _process(d: float) -> void:
 	body.speed = 0.0 if grabbed else Vector2(velocity.x, velocity.z).length()
 	body.in_air = (_air or grabbed)
 	body.rise = velocity.y
-	body.mood = "startle" if grabbed else _emote if _emote != "" else "idle"
+	body.mood = "startle" if grabbed else pose if pose != "" else _emote if _emote != "" else "duck" if low_walk else "idle"
 	body.talk = _talk
 	body.manner = _manner
 	body.position.y = lerpf(body.position.y, -0.22 if body.mood in ["sit", "sleep"] else 0.0, 1.0 - exp(-12.0 * d))   # сидит на полу
@@ -184,7 +217,7 @@ func _process(d: float) -> void:
 	_dist = lerpf(_dist, 0.0 if first else _zoom, 1.0 - exp(-10.0 * d))
 	var near := _dist < 0.45
 	body.first_person = (near and first) or (not first and _arm.get_hit_length() < 1.25)
-	_arm.position = Vector3(0, lerpf(1.12, 0.86, clampf(1.0 - _dist / 1.5, 0, 1)), 0)
+	_eye = lerpf(_eye, 0.34 if pose == "crawl" else eye * 0.62 if low_walk else eye, 1.0 - exp(-9.0 * d)); _arm.position = Vector3(0, lerpf(1.12 * tall, _eye, clampf(1.0 - _dist / 1.5, 0, 1)), 0)
 	_arm.rotation = Vector3(pitch, yaw, 0); var fp := clampf(1.0 - _dist, 0.0, 1.0) * clampf(body.speed / 4.0, 0.0, 1.0) * float(is_on_floor()); var st := body._step   # походка: взгляд покачивается, на шаге чуть проседает
 	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, 0.0); cam.rotation.z = sin(st) * 0.006 * fp
 	torch.sway(d, Vector2(yaw, pitch), st, body.speed)
@@ -193,8 +226,9 @@ func _process(d: float) -> void:
 	body.mesh.visible = not (body.first_person and lit)
 	_arm.spring_length = _dist
 	cam.fov = lerpf(cam.fov, (80.0 if first else 70.0) + body.speed * 0.8, 1.0 - exp(-8.0 * d))
-@rpc("authority", "call_remote", "unreliable_ordered", 1) func _state(p: Vector3, by: float, lk: Vector2, v: Vector3, air: bool, em: int, li := false) -> void:
-	if li != lit: lit = li
+@rpc("authority", "call_remote", "unreliable_ordered", 1) func _state(p: Vector3, by: float, lk: Vector2, v: Vector3, air: bool, em: int, li := 0) -> void:
+	if bool(li & 1) != lit: lit = bool(li & 1)
+	low_walk = li & 2 != 0
 	_net_pos = p
 	_net_yaw = by
 	yaw = lk.x

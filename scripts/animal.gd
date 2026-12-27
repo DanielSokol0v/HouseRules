@@ -86,6 +86,17 @@ func _ready() -> void:
 	_t = randf() * 10.0
 	if solo: _blob.queue_free(); _blob = null; if fur: fur.queue_free(); fur = null
 
+var _lo := Vector3.ZERO
+func _low(p: Array[Vector3], d: float, mv: float) -> void:   # пригнувшись, хромая, ползком
+	_step += d * (3.0 + speed * 2.6) * (mv if mood != "hurt" else 1.0); var s := sin(_step); var c := cos(_step)
+	if mood == "crawl":
+		_lo = Vector3(0, -0.20, 0); p[HIPS] = Vector3(-1.32, s * 0.10 * mv, c * 0.08 * mv); p[SPINE].x = 0.22; p[HEAD] = Vector3(0.95 + 0.05 * sin(_t * 2.0), sin(_t * 1.3) * 0.2, 0); p[ARML] = Vector3(2.3 + s * 0.5 * mv, 0, -0.35); p[ARMR] = Vector3(2.3 - s * 0.5 * mv, 0, 0.35); p[LEGL].x = -0.10 - s * 0.35 * mv; p[LEGR].x = -0.10 + s * 0.35 * mv; p[TAIL1].x = -0.3
+	elif mood == "duck":
+		_lo = Vector3(0, -0.085 + absf(c) * 0.012 * mv, 0); p[HIPS] = Vector3(-0.42, s * 0.08 * mv, 0); p[SPINE].x = -0.28; p[HEAD].x += 0.55; p[LEGL] = Vector3(0.85 + s * 0.45 * mv, 0, 0.05); p[LEGR] = Vector3(0.85 - s * 0.45 * mv, 0, -0.05); p[FOOTL].x = -0.75; p[FOOTR].x = -0.75; p[ARML] = Vector3(0.55 - s * 0.3 * mv, 0, -0.55); p[ARMR] = Vector3(0.55 + s * 0.3 * mv, 0, 0.55); p[EARL].z = -0.35; p[EARR].z = 0.35
+	else:   # хромает и держится за бок
+		var a := lerpf(0.5, 0.85, clampf(speed / 5.0, 0, 1)); _lo = Vector3(0, absf(c) * 0.03 - 0.03 * maxf(0.0, s), 0); p[LEGL].x = s * a; p[LEGR].x = -s * a * 0.45; p[FOOTL].x = -maxf(0, -c) * a * 0.8; p[HIPS] = Vector3(-0.24, s * 0.08, 0.10 * s - 0.06); p[SPINE] = Vector3(-0.18, 0, -0.10); p[ARML] = Vector3(-s * 0.7, 0, -0.7); p[ARMR] = Vector3(0.75, -0.9, 0.25); p[FORER].y = -1.2; p[HEAD].x += 0.18
+	var h := floorf(_step / PI); if h != _hs: _hs = h; if mv > 0.4 and mood != "crawl": stepped.emit()
+var _hs := 0.0
 func _coat(m: ShaderMaterial, sh: String) -> void:
 	m.shader = load("res://shaders/%s.gdshader" % sh)
 	for q: Array in [["tex", ""], ["nrm", "_n"], ["orm", "_m"]]: m.set_shader_parameter(q[0], load("res://art/skins/%s%s.res" % [kind, q[1]]))
@@ -108,6 +119,7 @@ func _process(d: float) -> void:
 	var run := clampf(speed / 5.0, 0.0, 1.0); var mv := clampf(speed / 1.2, 0.0, 1.0)
 	p[SPINE].x = br * 0.02; p[ARML].z = -0.45 + br * 0.03; p[ARMR].z = 0.45 - br * 0.03; p[HEAD] = Vector3(look.y, look.x, 0) * 0.8; p[SPINE].y = look.x * 0.2
 	p[TAIL1].y = sin(_t * 2.6) * 0.25; p[TAIL2].y = sin(_t * 2.6 - 0.9) * 0.35; p[EARL].z = -0.05 + maxf(0, sin(_t * 0.9 + 1.0) - 0.96) * 6.0 * sin(_t * 30.0) * 0.4; p[EARR].z = 0.05
+	if mood == "duck" or (mood in ["hurt", "tote"] and speed > 0.15) or mood == "crawl": _low(p, d, mv); k = 14.0; off = _lo
 	if mood in ["idle", "wave", "fear"] and speed > 0.15 and not in_air:   # шаг: ноги, встречные руки, подскок, покачивание головы
 		_step += d * (5.5 + speed * 1.75); var s := sin(_step); var c := cos(_step); var a := lerpf(0.55, 1.05, run) * mv; k = 22.0
 		p[LEGL].x = s * a; p[LEGR].x = -s * a; p[FOOTL].x = -maxf(0, -c) * a * 0.9; p[FOOTR].x = -maxf(0, c) * a * 0.9
@@ -197,6 +209,9 @@ func _process(d: float) -> void:
 		"angry": var u := maxf(0.0, sin(_t * 8.0)); p[HIPS].x = -0.10; p[HEAD].x = -0.12; p[HEAD].z = sin(_t * 36.0) * 0.02; p[ARML] = Vector3(-0.35, 0, -0.55); p[ARMR] = Vector3(-0.35, 0, 0.55); p[FOREL].y = 0.6; p[FORER].y = -0.6; p[LEGR].x = 0.65 * u; p[FOOTR].x = -0.4 * u; p[EARL] = Vector3(-0.5, 0, 0.1); p[EARR] = Vector3(-0.5, 0, -0.1); p[TAIL1].y = sin(_t * 12.0) * 0.4
 		"dead": p.fill(Vector3.ZERO); p[ARML] = Vector3(0, 0, 0.15); p[ARMR] = Vector3(0, 0, -0.55); p[FORER].z = -0.5; p[LEGL] = Vector3(-0.05, 0, -0.22); p[LEGR] = Vector3(0.25, 0, 0.18); p[HEAD] = Vector3(0, 0.55, 0.12); p[EARL].z = 0.3; p[EARR].z = -0.2; k = 30.0
 		"fear": p[HEAD].z += sin(_t * 40.0) * 0.02; p[EARL].x = -0.5; p[EARR].x = -0.5
+		"work": p[HIPS].x = -0.30; p[SPINE].x = -0.25; p[ARML] = Vector3(1.15 + sin(_t * 11.0) * 0.18, 0, -0.35); p[ARMR] = Vector3(1.15 + cos(_t * 13.0) * 0.18, 0, 0.35); p[FOREL].y = 0.5; p[FORER].y = -0.5; p[HEAD] = Vector3(-0.12, sin(_t * 1.7) * 0.25, 0)
+		"slung": off = Vector3(0, 0, 0); p[HIPS].x = 0.10; p[SPINE].x = -0.55; p[HEAD] = Vector3(-0.35 + sin(_t * 3.0) * 0.1, sin(_t * 2.0) * 0.3, 0); p[ARML] = Vector3(1.9 + sin(_t * 9.0) * 0.35, 0, -0.2); p[ARMR] = Vector3(1.9 + cos(_t * 8.0) * 0.35, 0, 0.2); p[LEGL].x = 0.7 + sin(_t * 10.0) * 0.4; p[LEGR].x = 0.7 - sin(_t * 10.0) * 0.4
+		"hands": off.y = 0.02; p[ARML] = Vector3(0, 0, 0.95 + sin(_t * 2.0) * 0.05); p[ARMR] = Vector3(0, 0, -0.95 + sin(_t * 2.0) * 0.05); p[LEGL].x = sin(_t * 2.2) * 0.12; p[LEGR].x = -sin(_t * 2.2) * 0.12; p[HEAD] = Vector3(-0.25, sin(_t * 0.9) * 0.45, 0)
 		"torn": var j := sin(_t * 43.0) * 0.04 * (0.3 + pull); k = 20.0; p[ARML] = Vector3(0, 0, 0.12 + j); p[ARMR] = Vector3(0, 0, -0.12 + j); p[LEGL] = Vector3(0.15, 0, 0.55 + j); p[LEGR] = Vector3(0.15, 0, -0.55 + j); p[HEAD] = Vector3(0.10 + j, sin(_t * 3.0) * 0.25 * (1.0 - pull), sin(_t * 21.0) * 0.05); p[TAIL1].x = 0.6; p[EARL].z = 0.4; p[EARR].z = -0.4
 		"startle": off.y = 0.02; p[ARML] = Vector3(0, 0, 0.75 + sin(_t * 50.0) * 0.05); p[ARMR] = -p[ARML]; p[HIPS].x = 0.12; p[HEAD].x += 0.12; p[EARL].z = 0.35; p[EARR].z = -0.35; k = 26.0
 	if torch and mood in ["idle", "fear"]: p[ARMR] = Vector3(0.05 + look.y * 0.5, -1.30, 0.30 + absf(sin(_step)) * 0.05); p[FORER] = Vector3(0, -0.1, 0)
@@ -231,7 +246,7 @@ func _process(d: float) -> void:
 		skel.set_bone_pose_scale(TAIL1, Vector3.ONE + Vector3(-0.1, -0.1, 0.7) * pull); skel.set_bone_pose_position(HEAD, skel.get_bone_rest(HEAD).origin + Vector3(0, 0.13 * pull, 0)); skel.set_bone_pose_scale(SPINE, Vector3(1.0 + 0.12 * pull, 1.0 + 0.22 * pull, 1.0))
 	_blink -= d
 	if _blink < -0.13: _blink = randf_range(1.4, 4.5)
-	var scared := mood in ["cower", "fear", "startle", "drivehit", "torn"]
+	var scared := mood in ["cower", "fear", "startle", "drivehit", "torn", "slung", "hands", "crawl"]
 	_fear = lerpf(_fear, 1.0 if scared else 0.0, 1.0 - exp(-14.0 * d))
 	_happy = lerpf(_happy, 1.0 if mood in ["cheer", "dance", "wave", "clap", "laugh", "flex", "spin", "bow", "drivewin"] or mood.begins_with("trick") else 0.0, 1.0 - exp(-10.0 * d))
 	_open = lerpf(_open, maxf(clampf(_tk * (1.35 if manner == 2 else 0.85 if manner == 1 else 0.35) * (0.75 + 0.25 * sin(_t * 27.0)), 0, 1), 0.9 if mood in ["cheer", "startle", "laugh", "drivewin", "drivehit", "torn"] else 0.7 if mood == "cry" else 0.30 + 0.12 * sin(_t * 1.5) if mood == "sleep" else 0.45 if scared else 0.0), 1.0 - exp(-25.0 * d))
