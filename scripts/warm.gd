@@ -57,7 +57,7 @@ static func first(main: Node) -> void:   # первый запуск: видео
 		var s: String = steps[i]; var box := Node3D.new(); main.add_child(box); var cam := Camera3D.new(); cam.far = 700.0; cam.fov = 75.0; var we := WorldEnvironment.new(); cam.position = Vector3(0, 1.7, 6)
 		if s == "hall": var h := Hall.new(); box.add_child(h); cam.position = Vector3(0, 2.2, 9)
 		elif s == "out": var o := Outside.new(); box.add_child(o); cam.position = Vector3(0, 2.0, 24)
-		elif s in ["cellar", "theatre", "camp"]: var p := Place.make(s); box.add_child(p); we.environment = p.env; cam.position = Vector3(0, 1.6, 5)
+		elif s in ["cellar", "theatre", "camp"]: var p: Place = CampPlace.new() if s == "camp" else Place.make(s); box.add_child(p); we.environment = p.env; cam.position = Vector3(0, 1.6, 5)
 		else: var r := RacePlace.create(); box.add_child(r); r.load_map(s); we.environment = r.env; var a := r.track.spot(0, 2.0); cam.position = a.p + Vector3(0, 3, 0); cam.rotation.y = atan2(-a.t.x, -a.t.z)
 		if we.environment: box.add_child(we)
 		box.add_child(cam); cam.current = true; await tr.process_frame

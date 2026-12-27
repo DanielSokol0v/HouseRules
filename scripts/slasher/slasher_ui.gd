@@ -55,7 +55,7 @@ func felt(s: int, was: int) -> void:   # что со мной стало
 			if was == Life.OK: say("Вы ранены. Аптечка или друг вылечат", Color("ffc060"))
 			elif was == Life.CAGE: say("Вас выпустили, бегите!", Color("8dffb0"))
 			elif was == Life.CARRY: say("Вырвались!", Color("8dffb0"))
-		Life.OK: say("Вы здоровы", Color("8dffb0"))
+		Life.OK: if was == Life.HURT: say("Вы здоровы", Color("8dffb0"))
 		Life.DOWN: say("Вы упали. Ползите к своим, вас могут поднять", Color("ff7a5a"), 5.0)
 		Life.CARRY: say("Вас несут к клетке", Color("ff5a5a"))
 		Life.CAGE: say("Ждите друзей: клетку можно открыть снаружи", Color("5affa0"), 5.0)
