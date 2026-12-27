@@ -124,12 +124,13 @@ func _swarm(n: String, l: Array, at: Vector3, small := false, wind := true) -> v
 # ---------- деревня ----------
 func _village() -> void:
 	for q: Array in [["qhouse0", 0, 0.0, 13.8], ["qtavern", 1, 0.0, 14.6], ["qforge", 2, 0.0, 13.6], ["qstall", 3, 0.0, 12.0], ["qhouse1", 4, 0.0, 14.0], ["qhouse2", 5, 0.0, 14.6]]: var a: float = Atlas.face(q[1]) + q[2]; var p := Vector3(sin(a), 0, cos(a)) * float(q[3]); put(q[0], p, a); solid_.append([p.x, p.z, 3.3 if not q[0] in ["qstall", "qforge"] else 2.5]); if not q[0] in ["qstall", "qforge"]: _lamp(p - Vector3(sin(a), 0, cos(a)) * 3.6 + Vector3(0, 2.0, 0), Color("ffb468"), 1.7, 7.0)
-	for q: Array in [["wagon", 0.42, 16.6, 0.9, 0.7], ["qhay", 1.0, 15.0, 0.4, 1.0], ["woodpile", 2.55, 16.6, 0.8, 0.8], ["qhay", 3.05, 9.0, 1.4, 0.9], ["picnic", 1.98, 8.6, 0.7, 0.8], ["signpost", 5.98, 6.4, 0.2, 0.8], ["stump", 4.2, 8.2, 0.2, 0.6]]: var p := Vector3(sin(q[1]), 0, cos(q[1])) * float(q[2]); p.y = high(p.x, p.z); put(q[0], p, q[3], q[4]); solid_.append([p.x, p.z, 1.3 if q[0] in ["wagon", "picnic"] else 0.9])
+	for q: Array in [["wagon", 0.42, 16.6, 0.9, 0.7], ["qhay", 1.0, 15.0, 0.4, 1.0], ["woodpile", 2.55, 16.6, 0.8, 0.8], ["qhay", 3.05, 9.0, 1.4, 0.9], ["picnic", 0.72, 8.4, 0.7, 0.8], ["signpost", 5.98, 6.4, 0.2, 0.8], ["stump", 4.2, 8.2, 0.2, 0.6]]: var p := Vector3(sin(q[1]), 0, cos(q[1])) * float(q[2]); p.y = high(p.x, p.z); put(q[0], p, q[3], q[4]); solid_.append([p.x, p.z, 1.3 if q[0] in ["wagon", "picnic"] else 0.9])
 	for i in 6: var a := i * TAU / 6 + 0.13; var p := Vector3(sin(a), 0, cos(a)) * 7.6; put("lamppost", p, a + PI, 0.75); solid_.append([p.x, p.z, 0.45]); _lamp(p + Basis(Vector3.UP, a + PI) * Vector3(0, 2.0, 0.4), Color("ffb060"), 1.6, 7.5)
 	for i in 6:   # гирлянды от фонаря к фонарю, клумбы и лавки между ними
 		var a := (i + 0.5) * TAU / 6 + 0.13; var u := Vector3(sin(a), 0, cos(a)); var o := put("qbunt", u * 7.6 * cos(PI / 6) + Vector3(0, 2.25, 0), a, 1.0, false); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; bunt = o if i == 0 else bunt
 		var v := u.rotated(Vector3.UP, 0.36) * 9.3; if realm.road(v.x, v.z) > 1.5 and not _busy(v.x, v.z, -1.5): v.y = high(v.x, v.z); put("qbench" if i % 2 else "qbed", v, a + 0.36, 0.85); solid_.append([v.x, v.z, 0.8]); if i % 2: benches.append(Transform3D(Basis(Vector3.UP, a + 0.36), v))
 		v = u.rotated(Vector3.UP, -0.40) * 11.5; if realm.road(v.x, v.z) > 1.8 and not _busy(v.x, v.z, -1.5): v.y = high(v.x, v.z); put("qfence", v, a - 0.40, 0.95)
+	for a: float in [2.70, 3.76, 4.75]: var v := Vector3(sin(a), 0, cos(a)) * 6.9; v.y = high(v.x, v.z); put("qbench", v, a, 0.85); solid_.append([v.x, v.z, 0.75]); benches.append(Transform3D(Basis(Vector3.UP, a), v))
 	for i in 5: var a := i * TAU / 5 + 0.5; put("qbed", Vector3(sin(a), 0, cos(a)) * 17.2 + Vector3(0, high(sin(a) * 17.2, cos(a) * 17.2), 0), a, 0.8) if realm.road(sin(a) * 17.2, cos(a) * 17.2) > 2.0 else null
 	_lamp(Vector3(sin(Atlas.face(2)), 0, cos(Atlas.face(2))) * 13.6 + Vector3(0, 1.0, 0), Color("ff7a30"), 2.6, 6.0, true)
 # ---------- места ----------
@@ -174,10 +175,10 @@ func _dress(s: Dictionary) -> void:
 		"altar": on.call("qcoffin", Vector3.ZERO, PI / 2); for q in [-0.7, 0.7]: on.call("hcandle", Vector3(q, 0.78, 0.0)); _lamp(s.p + Vector3(0, 1.5, -0.5), Color("d050ff"), 2.0, 6.0)
 		"secret": var g := Gfx.bits(10, 2.0, Vector3(0.6, 0.8, 0.1), Vector3(0, 0, -1), 0.6, Vector2(0.35, 0.35), Color(0.7, 0.8, 1.0, 0.16), "smoke"); g.position = Vector3(0, 1.1, 0.8); n.add_child(g)
 		"mark": s.lid = Die.make(0.22); (s.lid as Die).still(13); s.lid.position.y = 0.55; n.add_child(s.lid); _bob.append(s.lid); s.lid.set_meta("y", 0.55); _lamp(s.p + Vector3(0, 0.9, 0), Color("ff3050"), 1.6, 4.0)
-		"trap": on.call("qspikes")
+		"trap": on.call("qspikes", Vector3(0, 0.13 if s.tile < 0 and plan.deeps[s.deep_n].th == "cave" else 0.03, 0))
 		"prisoner": on.call("cage", Vector3.ZERO, 0.0, 0.8); s.lid = Kit.kart("c_cagegate"); s.lid.position = Vector3(-0.25, 0, 0.55); s.lid.scale = Vector3.ONE * 0.8; n.add_child(s.lid); s.pup = _doll(n, "hedge", 0.85, Vector3.ZERO, 0.0)
 		"boss": s.boss = Tale.STORIES[plan.story].boss; if plan.deeps[s.deep_n].th == "castle": on.call("qthrone", Vector3(0, 0, 1.4))
-		"out": on.call("p_mdoor" if false else "qddoor", Vector3(-0.98, 0, -0.9), 0.0); _lamp(s.p + Vector3(0, 1.8, 0), Color("a0c8ff"), 2.0, 6.0)
+		"out": on.call("qexit", n.basis.inverse() * Vector3(0.3, 0.0, -1.34 if plan.deeps[s.deep_n].th == "cave" else -1.70), -s.yaw); _lamp(s.p + Vector3(0, 1.8, 0), Color("a0c8ff"), 2.0, 6.0)
 	if s.get("boss", "") != "": s.pup = _doll(n, s.boss, 1.0, Vector3(0, 0.42 if plan.deeps[s.deep_n].th == "castle" and false else 0.0, 0.0), 0.0)
 	var sk := Gfx.sparks(9, 2.2, Vector3(0.5, 0.25, 0.5), Vector3.UP, 0.35, 0.05, Color(1.9, 1.4, 0.5)); sk.position.y = 0.9; s.mark = sk; sk.visible = s.sc != "foe"; n.add_child(sk)
 func _doll(n: Node3D, k: String, z: float, p: Vector3, yaw: float) -> Puppet: var o := Puppet.make(k, z); o.position = p; o.rotation.y = yaw; n.add_child(o); return o
@@ -216,7 +217,7 @@ func _crypt(D: Dictionary) -> void:
 		for d in Atlas.DIR:   # факелы и утварь у глухих стен
 			if cells.get(q * 4 + d * 2, 0): continue
 			var v := Vector3(d.x, 0, d.y); var sd := Vector3(v.z, 0, -v.x); var yaw := atan2(-v.x, -v.z)
-			for u in [-2.0, 2.0]: if (u < 0) == ((q.x + q.y) % 2 == 0): var p: Vector3 = c + v * 5.86 + sd * u + Vector3(0, 1.75, 0); put("qtorch", p, yaw, 1.15, false); _lamp(p + (-v) * 0.5 + Vector3(0, 0.4, 0), Color("ff9040"), 3.0, 7.0, true)
+			for u in [-2.0, 2.0]: if (u < 0) == ((q.x + q.y) % 2 == 0): var p: Vector3 = c + v * (5.88 if th == "cave" else 5.965) + sd * u + Vector3(0, 1.75, 0); put("qtorch", p, yaw, 1.15, false); _lamp(p + (-v) * 0.5 + Vector3(0, 0.4, 0), Color("ff9040"), 3.0, 7.0, true)
 			if k in ["boss", "secret"] and d == Vector2i(0, 1): continue
 			match th:
 				"crypt": put("qcoffin", c + v * 4.9 + sd * 1.0, yaw, 1.0); put("p_candles", c + v * 5.4 - sd * 0.6, 0.0, 0.8, false); put("qrub", c + v * 5.2 - sd * 3.2, 0.4, 0.7, false)

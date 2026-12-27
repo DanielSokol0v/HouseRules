@@ -60,14 +60,14 @@ func _process(dt: float) -> void:
 	if land.where != "world" or not is_instance_valid(d.stage) or land.realm == null: visible = false; return
 	visible = true; var me := d.pos(d.me()); var near := Vector2(me.x, me.z).length() < 34.0; for f: Dictionary in folk: if not f.get("in", false): f.p.visible = near
 	_beasts(dt, me); if not near: return
-	_hi -= dt; _gab -= dt; var bad: bool = land.mood == "storm"; var night: bool = land.mood == "night"; var dance: bool = d.play.me() != null and d.play.me()._emote in ["dance", "robot", "spin"]
+	_hi -= dt; _gab -= dt; var bad: bool = land.mood == "storm" or (d.fighting() and Vector2(d.pub.fray.at.origin.x, d.pub.fray.at.origin.z).length() < 30.0); var night: bool = land.mood == "night"; var dance: bool = d.play.me() != null and d.play.me()._emote in ["dance", "robot", "spin"]
 	for i in folk.size():
 		var f: Dictionary = folk[i]; var p: Puppet = f.p; f.t -= dt; f.cool = maxf(0.0, f.cool - dt); p.pose = "idle"; var home: bool = bad or (night and i % 2 == 0); var gap := Vector2(me.x - p.position.x, me.z - p.position.z).length()
 		if f.get("in", false):
 			if not home and f.t < 0.0: f["in"] = false; p.visible = true; f.do = "tag" if f.kid else "stand"; f.t = randf_range(1.0, 3.0)
 			continue
 		if home:
-			if f.do != "home": f.do = "home"; p.position.y = land.high(p.position.x, p.position.z); _go(f, _door(p.position)); if randf() < 0.6: _say(f, (WET if bad else NIGHT).pick_random())
+			if f.do != "home": f.do = "home"; p.position.y = land.high(p.position.x, p.position.z); _go(f, _door(p.position)); if randf() < 0.6: _say(f, (WET if land.mood == "storm" else ["Драка! Прячься!", "Ой, мамочки!", "Бей их, герои!"] if bad else NIGHT).pick_random())
 			if _step(f, dt, 2.9 if bad else 1.4) and Vector2(p.position.x - f.to.x, p.position.z - f.to.z).length() < 0.6: f["in"] = true; p.visible = false; f.t = randf_range(2.0, 9.0)
 			elif f.v == 0.0: _go(f, _door(p.position))
 		elif dance and gap < 5.5: _face(f, me, dt); f.v = 0.0; p.pose = "dance" if i % 3 else "clap"; f.do = "stand" if f.do == "bench" else f.do; p.position.y = land.high(p.position.x, p.position.z)

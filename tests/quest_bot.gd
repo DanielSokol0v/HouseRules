@@ -21,6 +21,7 @@ func _process(dt: float) -> void:
 	if d.phase != ph: ph = d.phase; th = 1.5; print("КВЕСТ ", a.arg("name"), " ", snappedf(t, 0.1), " ", ph, " ", d.pub.get("story", ""), " ", d.pub.get("seed", ""), " ", d.pub.get("result", ""))
 	if not d.talk.is_empty() or d.fighting(): stay += dt
 	dbg -= dt; if a.has("dbg") and dbg < 0.0: dbg = 20.0; print("СТОИТ? ", a.arg("name"), " ", snappedf(t, 1), " fps ", Engine.get_frames_per_second(), " бой ", d.pub.get("fray", {}).get("turn", "-"), " кто ", d.pub.get("fray", {}).get("who", []), " did ", d.pub.get("fray", {}).get("did", []), " враги ", d.pub.get("fray", {}).get("foes", []).map(func(q: Dictionary) -> int: return q.hp), " hp ", d.crew().map(func(i: int) -> int: return d.hero(i).hp), " разговор ", d.talk.get("n", "-"), " бросок ", d.roll.get("by", 0), " голос ", d.pub.get("vote", {}).get("t", "-"), " done ", d.pub.get("done", []).size(), " поз ", d.pos(me).round(), " жизни ", d.pub.get("lives", 0))
+	if a.arg("spy") != "" and d.phase == "play" and d.land().life: _spy(d, me, m, dt); return
 	if th > 0.0: return
 	th = float(a.arg("pace", "0.5"))
 	match d.phase:
@@ -135,3 +136,22 @@ func _cost(d: Quest) -> void:
 		while Time.get_ticks_usec() - t0 < 1500000: await get_tree().process_frame; n += 1; ph += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
 		print("ЦЕНА %s: кадр %.2f мс" % [q[0], 1500.0 / n]); q[1].call(true)
 	get_tree().quit()
+
+var _sc: Camera3D
+var _sn := -1
+var _st := 0.0
+func _spy(d: Quest, me: int, m: Player, dt: float) -> void:   # --spy=folk|spots|deep: камера обходит жителей или все места подряд, --each=сек
+	_st -= dt; var l := d.land(); var L: Array = []; if _sc == null: _sc = Camera3D.new(); _sc.fov = 55; add_child(_sc); d.ui.visible = false
+	match a.arg("spy"):
+		"folk": for f: Dictionary in l.life.folk: L.append(f.p)
+		"names": for s: Dictionary in l.spots: if s.get("folk", "") != "": L.append(s.pup)
+		"spots": for s: Dictionary in l.spots: if s.tile >= 0 and s.has("node"): L.append(s.node)
+		"deep": for s: Dictionary in l.spots: if s.tile < 0 and s.has("node"): L.append(s.node)
+	if _st < 0.0:
+		_st = float(a.arg("each", "2")); _sn = (_sn + 1) % L.size(); var q: Vector3 = L[_sn].global_position
+		if a.arg("spy") == "folk":
+			var A: Array = l.life.folk.filter(func(f: Dictionary) -> bool: return not f.kid); if _sn == 0: A[0].do = "sweep"; A[0].t = 99.0
+			if _sn == 1: for i in 2: var f: Dictionary = A[1 + i]; f.b = l.benches[0]; f.bx = -0.38 + 0.76 * i; f.do = "sit"; f.bk = i; f.p.position = l.on_land(f.b * Vector3(f.bx, 0, -0.9)); f.to = f.p.position
+		else: m.place(q + Vector3(0, 0.3, 0) + L[_sn].global_basis * Vector3(1.9, 0, -5.2), 0.0)
+		for s: Dictionary in l.spots: if s.get("node") == L[_sn]: print("МЕСТО ", _sn, " ", s.sc, " ", d.land().plan.tiles[s.tile] if s.tile >= 0 else "подземелье")
+	var o: Node3D = L[_sn]; var k: float = float(a.arg("far", "2.6")); var p0 := o.global_position + Vector3(0, 0.75, 0); var w := o.global_basis.orthonormalized() * Vector3(sin(0.6), 0.28, -cos(0.6)) * k; _sc.global_position = p0 + w; _sc.look_at(p0); _sc.make_current()

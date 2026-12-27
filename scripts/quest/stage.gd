@@ -407,7 +407,21 @@ func _side(me: Player) -> void:   # с какой стороны ничего н
 			for a: Vector3 in [mid + Vector3(0, 0.9, 0), me.position + Vector3(0, 0.75, 0), s.p + Vector3(0, 0.80, 0)]: var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(c, a, 1)); open += 1.0 if h.is_empty() or a.distance_to(h.position) < 0.35 else 0.3 * c.distance_to(h.position) / c.distance_to(a)
 			if open > best + 0.01: best = open; ps = q; pick = _duo_a
 	_duo_a = pick; _duo_side = ps
-func _duo_off(me: Player) -> void: if _duo_on: _duo_on = false; _duo_i = -1; me.body.visible = true; me.lock_third = false; me.first = _duo_first
+var _hid: Array[Node3D] = []
+func _aside_off() -> void:
+	for n in _hid: if is_instance_valid(n): n.visible = true
+	_hid.clear()
+func _aside(me: Player) -> void:   # кто встал между камерой и говорящими, на время разговора не рисуется
+	for n in _hid: if is_instance_valid(n): n.visible = true
+	_hid.clear(); if not _duo_on or _duo_i < 0: return
+	var L: Array[Node3D] = []; for id: int in d.play.players: if id != d.me(): L.append(P(id))
+	if land().life: for f: Dictionary in land().life.folk: L.append(f.p)
+	var c := cam.global_position; var N: Vector3 = land().spots[_duo_i].p
+	for n in L:
+		if not n.visible: continue
+		var q := n.global_position; for t: Vector3 in [me.position, N]:
+			var u := Vector2(t.x - c.x, t.z - c.z); var w := Vector2(q.x - c.x, q.z - c.z); var k := w.dot(u) / maxf(0.01, u.length_squared()); if k < 0.93 and k > -0.2 and (w - u * k).length() < 0.62 and not n in _hid: _hid.append(n); n.visible = false
+func _duo_off(me: Player) -> void: if _duo_on: _aside_off(); _duo_on = false; _duo_i = -1; me.body.visible = true; me.lock_third = false; me.first = _duo_first
 func _view(dt: float, me: Player) -> void:
 	var use := false; var p := Vector3.ZERO; var to := Vector3.ZERO; var k := 4.0; var fov := 62.0
 	if d.phase == "tale" and tt >= 0.0: tt += dt; _film(); return
@@ -430,7 +444,7 @@ func _view(dt: float, me: Player) -> void:
 	_eye = _eye.interpolate_with(T2, 1.0 - exp(-k * dt)); cam.global_transform = _eye; cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-4.0 * dt)); if _shake > 0.0: cam.h_offset = sin(_spin * 91.0) * 0.05 * _shake; cam.v_offset = cos(_spin * 77.0) * 0.05 * _shake
 	else: cam.h_offset = 0.0; cam.v_offset = 0.0
 	if _duo_on: me.body.visible = cam.global_position.distance_to(me.position + Vector3(0, 0.8, 0)) > 0.75   # выезжаем из своих глаз, не сквозь затылок
-	_duo_f = cam.fov; if not cam.current: cam.current = true
+	_aside(me); _duo_f = cam.fov; if not cam.current: cam.current = true
 # ---------- вступление: стол, карта, облака, долина ----------
 func _film() -> void:
 	var s := QuestPlace.STUDY; var T := tt; var st: Dictionary = Tale.STORIES[d.pub.story]; var p: Vector3; var to: Vector3; var fov := 58.0; var tale_: float = Snd.lines[st.voice].len; var A := 1.2; var B := A + tale_ + 0.4; var E := B + 2.9

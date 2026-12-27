@@ -145,7 +145,7 @@ func refresh(force := false) -> void:
 		"wait": sig += str(d.pub.opt) + str(d.pub.came) + str(d.pub.pick) + str(Net.players.size()) + _look
 		"play": sig += str(d.pub.get("vote", {}).get("yes")) + str(d.pub.get("vote", {}).get("no")) + (str(d.hero(d.me())) + str(d.pub.gold) + str(d.pub.sides) + str(d.pub.keys) if book != "" or shop else "")
 	if sig == _sig and not force: return
-	_sig = sig; _clean(_big); _type = null
+	_sig = sig; _clean(_big); _type = null; _items.visible = not shop and book == ""   # карточки находок не лезут под книгу и лавку
 	match d.phase:
 		"wait": if panel: _choose()
 		"tale": pass
