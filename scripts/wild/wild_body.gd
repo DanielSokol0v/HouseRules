@@ -203,10 +203,12 @@ func _ledge() -> void:   # падая мимо края, цепляемся: в�
 		return
 func _hung() -> Transform3D: return (hang[0] as Node3D).global_transform * (hang[1] as Transform3D) if hang and is_instance_valid(hang[0]) else p.global_transform
 func _hanging(d: float) -> void:
+	if not is_instance_valid(hang[0]): hang = []; p.pin = Callable(); say(""); return
 	hang[2] += d; sta = maxf(0.0, sta - 7.0 * d); var c: Node3D = hang[0]; var lost: bool = not is_instance_valid(c) or (c.has_meta("tile") and g.map().tiles[int(c.get_meta("tile"))].st > 1.2)
 	if lost or sta <= 0.0 or duck: hang = []; p.pin = Callable(); hcd = 0.8; say(""); return
 	if hang[2] > 0.25 and fwd().dot(-_hung().basis.z) > 0.4: _mantle()
 func _mantle() -> void:
+	if hang.is_empty() or not is_instance_valid(hang[0]): hang = []; p.pin = Callable(); return
 	var c: Node3D = hang[0]; var to: Vector3 = c.global_transform * (hang[3] as Vector3) + Vector3(0, 0.05, 0); climb = [p.position, Vector3(p.position.x, to.y, p.position.z), to, 0.0, c, c.global_transform.affine_inverse()]; hang = []; p.pin = _rise; say("mantle"); g.sound(p, "o_climb", -7.0, randf_range(0.95, 1.1))
 func _rise() -> Transform3D:
 	var t: float = climb[3]; var x: Vector3 = (climb[0] as Vector3).lerp(climb[1], smoothstep(0.0, 0.62, t)).lerp(climb[2], smoothstep(0.55, 1.0, t)); if is_instance_valid(climb[4]): x = (climb[4] as Node3D).global_transform * (climb[5] as Transform3D) * x
