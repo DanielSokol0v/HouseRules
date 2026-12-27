@@ -233,7 +233,7 @@ func _haunt(p: PlayHall, d: float) -> void:   # «Поместье»: --door=man
 		if c.phase == "over" and has("host"): print("HA явления ", c.omens.count, " он ", c.mind.log_, " охот ", c.mind.hunts, " застреваний ", c.brain.stucks, " худший кадр мс ", _worst)
 	_sw += d
 	if has("host") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")):
-		_sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("hopt", "1,4,30").split(","); c.opt = {"diff": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.sd = int(arg("seed", "0")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
+		_sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("hopt", "1,4,30").split(","); c.opt = {"diff": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.sd = int(arg("seed", "0")); c.brain.ease = float(arg("ease", "0.1")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
 	if has("host") and c.phase == "over" and _sw > 6.0:
 		if _sm < int(arg("matches", "1")): c.opening()
 		else: _bye(); return
@@ -247,11 +247,39 @@ func _haunt(p: PlayHall, d: float) -> void:   # «Поместье»: --door=man
 			_ec.current = true; var y := tg.rotation.y if arg("eye") == "mob" else (tg as Player).body.rotation.y; var a := tg.position + Vector3(0, 1.4, 0); var w := tg.position + Basis(Vector3.UP, y + float(arg("side", "2.6"))) * Vector3(0, 1.9, -3.0); var h := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, w, 1)); if h: w = h.position.lerp(a, 0.15)
 			_ec.position = _ec.position.lerp(w, 1.0 - exp(-8.0 * d)); if _ec.position.distance_to(a) > 0.3: _ec.look_at(a)
 	if not has("host"): return
+	if has("hdemo"): _hdemo(p, c)
 	var tm := "HA   %d:%02d " % [int(c.S.tm) / 60, int(c.S.tm) % 60]
 	for id: int in c.pub.st: if c.pub.st[id][0] != _hk.get(id, -1): _hk[id] = c.pub.st[id][0]; if c.S.tm > 0.5: print(tm, c.who(id)[0], " ", Life.NAMES[_hk[id]])
 	for k: String in ["keys", "free", "fuses", "power", "solved", "put", "stage", "toy"]: if str(c.pub[k]) != _hk.get(k, ""): _hk[k] = str(c.pub[k]); print(tm, k, " ", _hk[k])
+	if has("dbg") and fmod(c.S.tm, 60.0) < d and has("where"): print(tm, "ОСТАЛОСЬ ", c.lore.relics, " вещи ", c.pub.items.keys().map(func(i: int) -> String: return "%d %s%s %s%s" % [i, c.pub.items[i][0], c.pub.items[i][3] if c.pub.items[i][0] == "hnote" else "", c.manor().room_at(c.pub.items[i][1]), "*" if i in c.brain.seen else ""]), " подсказки ", c.brain._docs(), " инв ", c.pub.inv)
 	if has("dbg") and fmod(c.S.tm, 20.0) < d: print(tm, "страх ", int(c.S.fear), " он ", c.mind.st, " ", c.manor().room_at(c.mind.p), " цель ", c.mind.tgt, " записок ", c.pub.docs.size(), " круг ", snappedf(c.pub.hold, 0.01), " | ", c.brain.B.keys().map(func(i: int) -> String: return "%s:%s/%s %s" % [c.who(i)[0], c.brain.B[i].plan, c.brain.B[i].on, c.manor().room_at(c.pos(i)) + (" [%.1f %.1f %.1f] к [%.1f %.1f %.1f] путь %d/%d застр %d" % [c.pos(i).x, c.pos(i).y, c.pos(i).z, c.brain.B[i].goal.x, c.brain.B[i].goal.y, c.brain.B[i].goal.z, c.brain.B[i].i, c.brain.B[i].path.size(), c.brain.B[i].jam] if has("where") else "")]))
 var _worst := 0
+var _dm := -1
+func _hdemo(p: PlayHall, c: Haunting) -> void:   # --hdemo: каждые 6 с одна сцена
+	var k := int(c.S.tm / 6.0) + int(arg("from", "0")); if k == _dm: return
+	_dm = k; c.brain.rest = true; var me := p.me(); var m := c.manor(); me.lit = true; var put := func(x: float, y: float, z: float, yw: float, pi_ := 0.0) -> void: me.place(Vector3(x, y, z), yw); me.yaw = yw; me.pitch = pi_
+	if k < 14: c.mind.on = false; c._all(&"_mon", [Vector3(0, -30, 0), 0.0, "gone", "stand", 0.0, 0.0, 0.0, 0])
+	var j := 0
+	for id: int in c.pub.bots: j += 1; if k == 0 or k >= 10: c.folk[id].place(Vector3(-9 + j * 1.0, -3.4, -2.4) if k >= 10 else Vector3(-1.5 + j, 0.05, 1.0 + j * 0.3), 0.0)
+	match k:
+		0: put.call(0.0, 0.05, 8.0, 0.0); c._all(&"_mon", [Vector3(0.5, 0, 3.0), PI, "watch", "stand", 1.0, 0.0, 0.0, 1]); 
+		1: put.call(-7.0, 0.05, 6.0, 1.2); c._all(&"_mon", [Vector3(-10.0, 0, 5.0), -1.9, "hunt", "hunt", 1.0, 1.0, 0.0, 1])
+		2: put.call(0.0, 0.05, 6.0, 0.0); var w := c.omens._where("words", 1); print("слова ", w); if w: c.omens._fire("words", w, 1)
+		3: var r: Node3D = m.mirrors[0]; var q := r.global_position + r.global_basis.z * 2.0; put.call(q.x, floorf(q.y / 3.8 + 0.1) * 3.8 + 0.05, q.z, atan2(r.global_basis.z.x, r.global_basis.z.z)); var w := c.omens._where("mirror", 1); print("зеркало ", w); if w: c.omens._fire("mirror", w, 1)
+		4: var f: Vector3 = ManorPlace.v3(m.info.falls[0]); put.call(f.x * 0.75, floorf(f.y / 3.8 + 0.01) * 3.8 + 0.05, f.z * 0.7, atan2(-f.x * 0.25, -f.z * 0.3)); c.omens.show("fall", f, 1.0, 0)
+		5: put.call(-9.6, 3.85, -6.6, 0.0); c.omens.show("ball", Vector3(-9.6, 3.85, -8.0), PI, 0)
+		6: put.call(0, 0.05, 6.0, 0.6); c.ui.boo()
+		7: c.pub.docs = range(c.lore.docs.size() - 1); c.pub.keys = ["master", "attic"]; c._push(); c.ui._pg = c._docs_at("sym") if c.has_method("_docs_at") else 5; c.ui.open_book()
+		8: c.ui.shut(); put.call(9.5, 0.05, 6.4, 0.0); c.open_riddle("dinner")
+		9: c.close_riddle(); put.call(-9.0, -3.35, -0.6, 0.0); c.pub.free.append("crypt"); c.pub.put = c.lore.relics.duplicate(); c.pub.stage = "ritual"; c._push()
+		10: c.pub.fl = [true, true, false, true, true, true]; c.pub.sym = 5; c.pub.stage = "hold"; c.pub.hold = 0.4; c._push()
+		11: put.call(-6.5, -3.35, -2.0, 0.75); c._all(&"_fx", ["puff", 0, 1])
+		12: c.pub.toy = true; c.pub.stage = "free"; c._push(); put.call(-9.0, -3.35, -1.0, 0.0, 0.1); c._all(&"_mon", [Vector3(-9, -3.4, -2.6), PI, "peace", "wave", 1.0, 0.0, 0.0, 1])
+		13: c.omens.show("free", Vector3(-9, -3.4, -2.6), 0.0, 0)
+		14: put.call(0.0, 0.05, 5.0, PI)
+		15:
+			for q: int in c.S.life: c._out(q, Life.OUT if q >= 0 else Life.DEAD)
+			c._check()
 func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч сам собой. --door=camp --sopt=кто,добить,минут --killer --speed=4
 	var c := p.slash; if not c.here() or p.busy: return
 	if c.phase != _st.get("ph", ""): _st.ph = c.phase; print("SL ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " маньяк ", c.killer(), " ", c.pub.get("result", {})); _sw = 0.0

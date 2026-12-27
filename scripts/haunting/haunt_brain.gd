@@ -5,7 +5,8 @@ var B := {}
 var stucks := 0
 var known := {}              # места, которые кто-то уже осмотрел
 var seen := {}               # замеченные вещи
-var said := ""
+var rest := false            # проверки: боты стоят
+var ease := 1.0              # насколько боты неторопливы; для быстрых проверок 0.1
 func fresh() -> void: B = {}; known = {}; seen = {}; _sd = {}; stucks = 0
 func scare(id: int) -> void: if id in B: B[id].scare = 7.0
 func _physics_process(dt: float) -> void:
@@ -22,7 +23,7 @@ func _go(id: int, b: Dictionary, p: Player, to: Vector3, dt: float, run := true,
 	if b.path.is_empty(): p.wish = Vector2.ZERO; return false
 	while b.i < b.path.size() - 1 and Slasher.flat(p.position, b.path[b.i]) < 0.36: b.i += 1
 	var q: Vector3 = b.path[b.i]; if b.i >= b.path.size() - 1 and Slasher.flat(p.position, q) < 0.35: p.wish = Vector2.ZERO; return absf(p.position.y - to.y) < 1.5
-	var g := q - p.position; var y := atan2(-g.x, -g.z); p.yaw = lerp_angle(p.yaw, y, 1.0 - exp(-11.0 * dt)); p.wish = Vector2(0, -1) if absf(angle_difference(p.yaw, y)) < 0.8 else Vector2(0, -0.2); p.dash_run = run; _door(id, b, p, g); b.stuck += dt
+	var g := q - p.position; var y := atan2(-g.x, -g.z); p.yaw = lerp_angle(p.yaw, y, 1.0 - exp(-11.0 * dt)); p.wish = Vector2(0, -1) if absf(angle_difference(p.yaw, y)) < 0.8 else Vector2(0, -0.2); p.dash_run = run and (ease < 0.5 or b.scare > 0.0 or d.stage() != "find" or b.plan in ["aid", "put"]); _door(id, b, p, g); b.stuck += dt
 	if b.stuck > 0.6:
 		b.stuck = 0.0
 		if b.last.distance_to(p.position) < 0.18 and not _busy(id):
@@ -37,6 +38,7 @@ func _door(id: int, b: Dictionary, p: Player, g: Vector3) -> void:
 		var o: Vector3 = m.leaves[L[i]].p - p.position; if absf(o.y) > 1.0 or Vector2(o.x, o.z).length() > 1.35: continue
 		if not d.pub.open[L[i]] and not d.locked(L[i]) and o.dot(g) > 0.0: b.dr = 0.7; _want(id, "door", i); return
 func _think(id: int, dt: float) -> void:
+	if rest: d.folk[id].wish = Vector2.ZERO; return
 	if not id in B: B[id] = {"path": PackedVector3Array(), "i": 0, "goal": Vector3.INF, "re": 0.0, "stuck": 0.0, "last": Vector3.ZERO, "jam": 0, "dr": 0.0, "scare": 0.0, "act": randf() * 2.0, "plan": "", "on": -1, "hide": 0.0, "solve": 0.0, "to": Vector3.INF, "fl": 0.0, "bad": {}, "tt": 0.0}
 	var b: Dictionary = B[id]; var p: Player = d.folk[id]; var s := d.st(id); b.act = maxf(0.0, b.act - dt); b.scare = maxf(0.0, b.scare - dt); p.low_walk = false; if id < 0: p.lit = true; p.rate = 0.88 if s == Life.HURT else 0.30 if s == Life.DOWN else 1.0
 	if not s in [Life.OK, Life.HURT]: p.wish = Vector2.ZERO; return
@@ -71,7 +73,7 @@ func _think(id: int, dt: float) -> void:
 		if n == "fuse" and d.pub.fuses < 3 or n == "radio" and not d.pub.power or n == "shelf" and "crypt" in d.pub.free: continue
 		if n != "fuse" and _docs().count(n) < (2 if n == "piano" else 1): continue
 		if n == "dolls" and not "nursery" in d.pub.free: continue
-		b.plan = "solve"; b.on = i; if _go(id, b, p, m.at(n), dt, true, 1.0): b.solve += dt; if b.solve > 7.0: b.solve = 0.0; b.act = 0.6; _want(id, "solve", i)
+		b.plan = "solve"; b.on = i; if _go(id, b, p, m.at(n), dt, true, 1.0): b.solve += dt; if b.solve > 55.0 * ease: b.solve = 0.0; b.act = 0.6; _want(id, "solve", i)
 		return
 	if not "crypt" in d.pub.free and "cellar" in d.pub.free: for i in 2: if not d.pub.val[i] and not _taken(id, "valve", i): b.plan = "valve"; b.on = i; _reach(id, b, p, m.at(["valA", "valB"][i]), "valve", i, dt, 0.9); return
 	var bi := -1; var best := 1e9
@@ -91,8 +93,9 @@ func _think(id: int, dt: float) -> void:
 			var l: float = m.spots[i].p.distance_to(p.position) * randf_range(0.7, 1.4); if l < best: best = l; b.on = i
 	if b.on >= 0:
 		b.tt += dt; if _go(id, b, p, m.spots[b.on].p, dt, true, 1.3) or b.tt > 30.0: known[b.on] = true; if b.tt > 30.0: b.bad[b.on] = true
-		if b.on in known: b.act = randf_range(0.3, 1.0)
+		if b.on in known: b.act = randf_range(3.0, 7.0) * ease
 		return
+	if known.size() >= m.spots.size() - 6: known = {}; b.bad = {}; b.act = 3.0 * ease   # обошли всё: ищут заново
 	if b.to == Vector3.INF or _go(id, b, p, b.to, dt, false, 1.2): b.to = m.nav.some(p.position, 4.0, 15.0, 60)
 var _sd := {}
 func _side(p: Player, k: String) -> Vector3:   # с какой стороны к запертой двери можно подойти

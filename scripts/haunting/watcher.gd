@@ -113,7 +113,7 @@ func tick(dt: float) -> void:
 		"hunt": _chase(dt, K, late)
 		"grab": if t <= 0.0: _to("fade", 0.7); act = "scream"
 		"fade":
-			if t <= 0.0: next_hunt = K.gap * (0.45 if late else 1.0) * randf_range(0.85, 1.2) if next_hunt < K.gap * 0.4 else next_hunt; vanish(8.0 if late else randf_range(16.0, 30.0))
+			if t <= 0.0: d.S.fear = minf(d.S.fear, maxf(18.0, d.S.fear - 45.0)); next_hunt = K.gap * (0.45 if late else 1.0) * randf_range(0.85, 1.2) if next_hunt < K.gap * 0.4 else next_hunt; vanish(8.0 if late else randf_range(16.0, 30.0))
 			elif t < 0.6: fade = 0.0
 		"peace": act = "wave" if t > 4.0 else "stand"; fade = 1.0 if t > 2.5 else 0.0; if t <= 0.0: on = false; d._all(&"_omen", ["free", p, 0.0, 0])
 	_send -= dt; if _send <= 0.0: _send = 0.066; _tell()

@@ -33,7 +33,7 @@ func _where(k: String, id: int) -> Array:   # подходит ли это яв�
 		"figure":
 			for i in 20: var q := m.nav.some(p, 8.0, 15.0, 40); if q != Vector3.INF and absf(q.y - p.y) < 1.0 and d.mind.faced(id, q) > 0.6 and d.mind.clear(q, p) and d.mind.st == "gone": return [q, atan2(-(p - q).x, -(p - q).z), 0]
 		"mirror":
-			for i in m.mirrors.size(): var g: Vector3 = m.mirrors[i].global_position - p; g.y -= 1.2; if g.length() < 4.5 and f.dot(g.normalized()) > 0.4 and m.mirrors[i].global_basis.z.dot(-g) > 0.3: return [p + m.mirrors[i].global_basis.z * 1.9 + m.mirrors[i].global_basis.x * 0.5, atan2(g.x, g.z) + PI, i]
+			for i in m.mirrors.size(): var g: Vector3 = m.mirrors[i].global_position - p; g.y -= 1.2; if g.length() < 4.5 and f.dot(g.normalized()) > 0.4 and m.mirrors[i].global_basis.z.dot(-g) > 0.3: return [p + Vector3(0, clampf(m.mirrors[i].global_position.y - p.y - 1.05, 0.0, 1.1), 0) + m.mirrors[i].global_basis.z * 0.75 + m.mirrors[i].global_basis.x * 0.5, atan2(g.x, g.z) + PI, i]
 		"flick", "dark": return [p, 0.0, 0]
 		"words":
 			for a in 12:
@@ -80,6 +80,7 @@ func _steps(p: Vector3, y: float) -> void:   # кто-то идёт следом
 func _figure(p: Vector3, y: float, glass: bool) -> void:
 	var s := Stalker.new(); s.figure = true; s.fade = 0.0; s.position = p; s.rotation.y = y; d.manor().add_child(s); if glass: s.mesh.layers = Mirror.GHOST; s._smoke.layers = Mirror.GHOST; s._blob.layers = Mirror.GHOST
 	else: s._eye.albedo_color = Color.BLACK
+	if glass: var gl := OmniLight3D.new(); gl.light_color = Color("a0ffc8"); gl.light_energy = 1.6; gl.omni_range = 1.6; gl.light_cull_mask = Mirror.GHOST; gl.position = Vector3(0, 2.0, -0.7); s.add_child(gl)
 	Snd.at("h_appear", s, -9.0 if glass else -5.0, 1.1); var u := 0.0; var long := 3.4 if glass else 2.2
 	while u < long:
 		await get_tree().process_frame; if not is_instance_valid(s): return

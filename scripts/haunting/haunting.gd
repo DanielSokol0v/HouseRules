@@ -111,7 +111,7 @@ func start() -> void:
 func _hide(n: int) -> Dictionary:   # разложить вещи так, чтобы каждый ключ лежал там, куда уже можно войти
 	var m := manor(); var by := {}
 	for s: Dictionary in m.spots:
-		var z := zone_of(s.p)
+		var z := zone_of(s.p); if Slasher.flat(s.p, Vector3(-14.5, 0, 5.0)) < 0.4 and s.p.y > 1.0 and s.p.y < 2.5: continue   # за каминную полку не дотянуться
 		if m.nav.near(s.p - Vector3(0, 0.0 if s.k == "low" else 0.9, 0), 6) < 0: continue
 		by.get_or_add(z, []).append(s)
 	for z: String in by: by[z].shuffle()
@@ -286,7 +286,7 @@ func _finish(id: int, key: String) -> void:
 			pub.fl[k] = true; _all(&"_fx", ["lit", id, k]); if stage() == "ritual": pub.sym += 1; _step(5.0); if pub.sym >= 6: pub.stage = "hold"; S.blow = 8.0; _say("h_hold"); mind.siege()
 func _crypt(by: int) -> void: pub.free.append("crypt"); pub.open.crypt = true; pub.open.books = "shelf" in pub.solved; S.val = [0.0, 0.0]; pub.val = [true, true]; _all(&"_fx", ["stone", by, manor().leaves.keys().find("books" if "shelf" in pub.solved else "crypt")]); _say("h_crypt"); _step(10.0)
 func _relic(id: int, n: String) -> void:
-	_all(&"_news", ["Найдено: %s" % (Lore.RELICS[n].to_lower() if n in Lore.RELICS else "погремушка"), id]); if n in Lore.RELICS: _say("h_relic", 40.0)
+	_all(&"_news", ["Найдено: %s" % (Lore.small(n) if n in Lore.RELICS else "погремушка"), id]); if n in Lore.RELICS: _say("h_relic", 40.0)
 func _solve(by: int, n: String) -> void:
 	if n == "fuse": if pub.fuses < 3: return
 	if n == "radio" and not pub.power: return
@@ -518,7 +518,7 @@ func label(n: String, a := -1) -> String:
 		"hnote": return "записка"
 		"hfuse": return "предохранитель"
 		"hrattle": return "погремушка"
-	return (TOOLS[n] if n in TOOLS else Lore.RELICS[n]).to_lower()
+	return (TOOLS[n].to_lower() if n in TOOLS else Lore.small(n))
 func hint() -> String:
 	if riddle or ui.busy(): return ""
 	if phase == "play" and watching(): return "%s  смотреть за другим" % Settings.key("hit")
@@ -570,7 +570,7 @@ func _process(d: float) -> void:
 	m.rate = 1.0 if phase != "play" else (0.88 if s == Life.HURT else 0.30 if s == Life.DOWN else 1.0) * (1.25 if _fast > 0.0 else 1.0); if s == Life.DOWN: m.lit = false; m.low_walk = false; m.sneak = false
 	else: m.sneak = phase == "play"
 	if phase == "play" and m.lit: charge = maxf(0.0, charge - d / D().batt)
-	if m.torch and m.torch._l: var u := 1.0 if charge > 0.12 else 0.35 + 0.65 * charge / 0.12 * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.021)) if charge > 0.0 else 0.13; if mst == "hunt" and mob.position.distance_to(m.position) < 9.0: u *= 0.55 + 0.45 * absf(sin(Time.get_ticks_msec() * 0.017) * sin(Time.get_ticks_msec() * 0.0053)); m.torch._l.light_energy = 30.0 * u
+	if m.torch and m.torch._l: var u := 1.0 if charge > 0.12 else 0.35 + 0.65 * charge / 0.12 * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.021)) if charge > 0.0 else 0.13; if mst == "hunt" and mob.position.distance_to(m.position) < 9.0: u *= 0.55 + 0.45 * absf(sin(Time.get_ticks_msec() * 0.017) * sin(Time.get_ticks_msec() * 0.0053)); _torch(m, d, u)
 	if phase == "play" and m.bot: brain.play_me(d)
 	if Voice.on and Voice.level > 0.08 and phase == "play": _yell -= d; if _yell <= 0.0: _yell = 1.0; _noise.rpc_id(1, [2.0, 8.0, 22.0][clampi(Voice.manner, 0, 2)])
 	_body(d); _feel(m, d)
@@ -581,6 +581,10 @@ func _process(d: float) -> void:
 	elif _spec and phase == "play" and Engine.get_process_frames() % 30 == 0: _spec_next()
 	for id: int in folk: var p: Player = folk[id]; if is_instance_valid(p) and not p.mine: p.tag(p.visible and (phase != "play" or p.position.distance_to(m.position) < 8.0))
 	var free_ := ui.busy() or riddle != null or play.stopped(); if not m.bot and DisplayServer.window_is_focused(): var want := Input.MOUSE_MODE_VISIBLE if free_ else Input.MOUSE_MODE_CAPTURED; if Input.mouse_mode != want: Input.mouse_mode = want
+var _near := 1.0
+func _torch(m: Player, d: float, u: float) -> void:   # вблизи луч мягче, чтобы не слепил
+	var a := m.cam.global_position; var q := PhysicsRayQueryParameters3D.create(a, a - m.cam.global_basis.z * 5.0, 3, [m.get_rid()]); var h := play.get_world_3d().direct_space_state.intersect_ray(q); var l := a.distance_to(h.position) if h else 5.0
+	_near = lerpf(_near, clampf(l / 4.5, 0.16, 1.0), 1.0 - exp(-9.0 * d)); m.torch._l.light_energy = 30.0 * u * _near
 func _physics_process(d: float) -> void: if on() and multiplayer.is_server(): _serve(d)
 func _body(d: float) -> void:   # тело Наблюдателя плавно идёт за тем, что решил хозяин
 	if mob == null: return
