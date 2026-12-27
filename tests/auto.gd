@@ -90,7 +90,7 @@ func _process(d: float) -> void:
 	elif _hold_: pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
-	m.first = has("first") or (p.place != null and not p.duel.here()); m.lit = m.lit if _live else has("torch")
+	m.first = has("first") or p.place != null; m.lit = m.lit if _live else has("torch")
 	if has("voice"):
 		var x := PackedVector2Array(); x.resize(int(48000 * d)); var man := int(th / 2.0) % 3; var am: float = [0.012, 0.10, 0.55][man]; var on := fmod(th, 2.0) < 1.5
 		for q in x.size(): var v := ((randf() * 2.0 - 1.0) * am if man == 0 else sin((th + q / 48000.0) * 1300.0) * am * (0.7 + 0.3 * sin(th * 20.0))) if on else randf() * 0.001; x[q] = Vector2(v, v)

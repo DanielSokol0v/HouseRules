@@ -468,6 +468,7 @@ func _jolt(p: Vector3, k: float) -> void: var m := play.me(); if m: _shake = max
 	if not here(): return
 	var p := body(id); var r := rig(id); if p: Snd.at("d_shot", p, 5.0, randf_range(0.95, 1.05)).max_distance = 70.0
 	var m := r.muzzle() if r and r.other else from; var s := _spot(m, 1.2); s.add_child(Gfx.burst(Gfx.bits(7, 0.14, Vector3.ONE * 0.02, v.normalized(), 2.5, Vector2(0.24, 0.24), Color(3.4, 2.0, 0.8), "star", Vector3.ZERO, 20.0))); s.add_child(Gfx.burst(Gfx.bits(6, 0.9, Vector3.ONE * 0.03, v.normalized(), 1.6, Vector2.ONE * 0.32, Color(0.75, 0.72, 0.7, 0.35), "smoke", Vector3(0, 0.4, 0), 18.0))); Gfx.flash(s, Color("ffc070"), 4.0, 5.0, 0.12, 0.0)
+	for n in s.get_children(): if n is Light3D: n.light_cull_mask &= ~2   # свою лапу не засвечивать
 	var b := MeshInstance3D.new(); var c := CapsuleMesh.new(); c.radius = 0.022; c.height = 0.62; b.mesh = c; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(3.0, 2.0, 0.9); b.material_override = mt; b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; arena().add_child(b); b.global_position = m; _aim(b, v); _bul[k] = [b, v, 0.0]
 static func _aim(b: Node3D, v: Vector3) -> void: var y := v.normalized(); var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT).normalized(); b.global_basis = Basis(x, y, x.cross(y))
 @rpc("authority", "call_local", "reliable") func _bend(k: int, p: Vector3, v: Vector3, by: int) -> void:
@@ -641,7 +642,8 @@ func _process(d: float) -> void:
 		var p := body(id); var r := rig(id); if p == null: continue
 		if p.puppet or not p.mine: p.tag(false)
 		if r == null: continue
-		var g: bool = _up.get(id, false) and not dead(id); r.block = g and not r.w in Moves.GUN and has_blade(id); r.aim = g and has_gun(id) and r.move in ["", "shot"]; r.fp = p.mine and p.first and p.body.first_person; r.pitch = p.pitch; r.vel = Basis(Vector3.UP, p.body.rotation.y).inverse() * p.velocity; r.shown = not (p.mine and p.body.first_person) or r.fp
+		var g: bool = _up.get(id, false) and not dead(id); r.block = g and not r.w in Moves.GUN and has_blade(id); r.aim = g and has_gun(id) and r.move in ["", "shot"]; r.fp = p.mine and p.lock_first and p.body.first_person and not watching(); r.pitch = p.pitch; r.vel = Basis(Vector3.UP, p.body.rotation.y).inverse() * p.velocity; r.shown = not (p.mine and p.body.first_person) or r.fp
+		if r.fp and not is_instance_valid(r.eyes): r.eyes = FightHands.new(p.body, r); p.cam.add_child(r.eyes)
 	_mine(d)
 func _mine(d: float) -> void:
 	var m := play.me(); if m == null or m.cam == null: return

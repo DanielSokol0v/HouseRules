@@ -16,7 +16,8 @@ var k := 26.0
 var on := true               # оружие в лапах
 var shown := true            # не показывать себе, когда камера прижата вплотную
 var stop := 0.0              # миг удара
-var fp := false              # свой вид из глаз: оружие повыше
+var fp := false              # свой вид из глаз: лапы с оружием рисует FightHands, от тела только тень
+var eyes: FightHands
 var lost: Array = []         # чего уже нет: r l лапы, p q ноги, h голова, t хвост, e f уши
 const LIMB := {"r": [Animal.ARML, Animal.SPINE, Vector3(1, -.55, 0), .050], "l": [Animal.ARMR, Animal.SPINE, Vector3(-1, -.55, 0), .050], "p": [Animal.LEGL, Animal.HIPS, Vector3(.1, -1, 0), .064], "q": [Animal.LEGR, Animal.HIPS, Vector3(-.1, -1, 0), .064], "h": [Animal.HEAD, Animal.SPINE, Vector3(0, 1, 0), .088], "t": [Animal.TAIL1, Animal.HIPS, Vector3(0, .1, 1), .034], "e": [Animal.EARL, Animal.HEAD, Vector3(.35, 1, 0), .050], "f": [Animal.EARR, Animal.HEAD, Vector3(-.35, 1, 0), .050]}
 const KIDS := {"r": [Animal.ARML, Animal.FOREL], "l": [Animal.ARMR, Animal.FORER], "p": [Animal.LEGL, Animal.FOOTL], "q": [Animal.LEGR, Animal.FOOTR], "h": [Animal.HEAD, Animal.JAW, Animal.EARL, Animal.EARR], "t": [Animal.TAIL1, Animal.TAIL2], "e": [Animal.EARL], "f": [Animal.EARR]}
@@ -61,10 +62,10 @@ static func _lay(n: Node, l: int) -> void:
 	if n is VisualInstance3D: n.layers = l
 	for c in n.get_children(): _lay(c, l)
 func strip() -> void:
-	for n: Node in [main, other, _trail]: if is_instance_valid(n): n.queue_free()
+	for n: Node in [main, other, _trail, eyes]: if is_instance_valid(n): n.queue_free()
 	for n in _parts: if is_instance_valid(n): n.queue_free()
 	for n in _att.values(): if is_instance_valid(n): n.queue_free()
-	_parts.clear(); _att.clear(); _wear.clear(); lost = []; main = null; other = null; _trail = null
+	_parts.clear(); _att.clear(); _wear.clear(); lost = []; main = null; other = null; _trail = null; eyes = null
 func remove(a: Animal) -> void: strip(); a.rig = null; a.skel.rotation = Vector3.ZERO; a.skel.position = Vector3.ZERO; for i in 16: a.skel.set_bone_pose_scale(i, Vector3.ONE)
 func play(m: String, at := 0.0, d := Vector3.FORWARD) -> void: move = m; t = at; dir = d; charge = false; hold_t = 0.0
 func spec() -> Dictionary: return Moves.get_move(w, move) if move != "" else {}
@@ -118,8 +119,7 @@ func pose(a: Animal, d: float, p: Array[Vector3]) -> void:   # тело цели
 	else: _turn = Vector3.ZERO
 	a.skel.basis = (Basis(_turn.normalized(), _turn.length()) if _turn.length() > 0.001 else Basis()); var c0 := Vector3(0, 0.34, 0); a.skel.position = (c0 - a.skel.basis * c0) * _mid
 	if move == "roll": a.skel.position.y -= 0.10 * _mid
-	var e2 := 1.0 - exp(-k * d); if fp and not "k" in q: key[2] += 0.09; key[3] -= 0.05
-	var goal := Moves.grip(key, n)
+	var e2 := 1.0 - exp(-k * d); var goal := Moves.grip(key, n)
 	if w == "rifle" and (aim or move == "shot"): var kk := (1.0 - smoothstep(0.0, 0.12, t)) if move == "shot" else 0.0; var pa := pitch + 0.05 * kk; goal = _chest_inv(p) * Transform3D(Moves.frame(Vector3(0, sin(pa), -cos(pa)), Vector3.RIGHT), Vector3(.085, .545, -.27 + 0.045 * kk)); e2 = 1.0 - exp(-60.0 * d)
 	if w != "rifle" and goal.basis.z.dot(_g.basis.z) < 0.0: goal.basis = goal.basis * Basis(Vector3.UP, PI)   # клинок обоюдоострый: не проворачивать
 	_g = Transform3D(Basis(_g.basis.get_rotation_quaternion().slerp(goal.basis.get_rotation_quaternion(), e2)), _g.origin.lerp(goal.origin, e2))
@@ -160,7 +160,8 @@ func lose(a: Animal, part: String, fly := true) -> Array:   # отрезать: 
 	if part in ["r", "l"] and w == "shield": w = "sword"
 	return out
 func _loose(n: Node3D) -> RigidBody3D:   # выпавшее оружие
-	var b := RigidBody3D.new(); b.collision_layer = 0; b.collision_mask = 1; b.transform = n.global_transform.orthonormalized(); var bb := AABB(); var o: Node3D = n.duplicate(); o.transform = Transform3D.IDENTITY; _lay(o, 1); b.add_child(o); if o is MeshInstance3D: bb = o.mesh.get_aabb()
+	var b := RigidBody3D.new(); b.collision_layer = 0; b.collision_mask = 1; b.transform = n.global_transform.orthonormalized(); var bb := AABB(); var o: Node3D = n.duplicate(); o.transform = Transform3D.IDENTITY; if o is MeshInstance3D: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_lay(o, 1); b.add_child(o); if o is MeshInstance3D: bb = o.mesh.get_aabb()
 	var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = bb.size.max(Vector3.ONE * 0.03); c.shape = s; c.position = bb.get_center(); b.add_child(c); return b
 func _piece(a: Animal, part: String, j: Vector3, had: Array) -> RigidBody3D:   # та же сетка зверя, в которой все чужие кости стянуты в шов
 	var b := RigidBody3D.new(); b.collision_layer = 0; b.collision_mask = 1; b.mass = 0.4; b.angular_damp = 0.7; b.transform = (a.skel.global_transform * a.skel.get_bone_global_pose(LIMB[part][0])).orthonormalized(); var sk := Skeleton3D.new(); b.add_child(sk); var own: Array = KIDS[part]
@@ -182,6 +183,7 @@ func wound(a: Animal, at: Vector3, g: Vector3, cut: bool) -> Vector3:   # дыр
 	var jr := a.skel.get_bone_global_rest(best).origin; var iv := Transform3D(Basis(), jr) * (a.skel.global_transform * a.skel.get_bone_global_pose(best)).affine_inverse(); var dr := (iv.basis * g).normalized(); var fr := iv * (at - g.normalized() * 0.5); var h: Dictionary = _tri[a.kind].intersect_ray(fr, dr)
 	if h.is_empty(): dr = (jr + Vector3(0, .24 if best == Animal.HEAD else .05, 0) - fr).normalized(); h = _tri[a.kind].intersect_ray(fr, dr)
 	if h.is_empty(): return at
+	if best == Animal.HEAD and h.normal.z < -0.25 and h.position.y < 0.92: var up: Dictionary = _tri[a.kind].intersect_ray(Vector3(randf_range(-0.13, 0.13), randf_range(0.93, 1.0), -0.9), Vector3(0, 0, 1)); if up: h = up   # лицо не портим: рана уходит на лоб
 	var nr: Vector3 = h.normal.normalized(); if nr.dot(dr) > 0.0: nr = -nr
 	var o := Kit.kart("c_dslash" if cut else "c_dhole"); o.basis = _up(nr) * Basis(Vector3.UP, randf_range(-0.5, 0.5) if cut else randf() * TAU) * Basis.from_scale(Vector3.ONE * randf_range(0.9, 1.25)); var out := 0.004 if best != Animal.SPINE or armor < 0 else 0.013; o.position = h.position - jr + nr * out; _lay(o, 2); _on(a, best).add_child(o); _wear.append(o)
 	if _wear.size() > 16: _wear.pop_front().queue_free()
@@ -190,8 +192,9 @@ func _finish(a: Animal, d: float) -> void:   # после костей тела:
 	if other == null and main == null: return
 	var sk := a.skel; var g0 := sk.get_bone_global_pose(Animal.SPINE); var ch := g0 * Transform3D(Basis(), Vector3(0, -0.4, 0)); if main: main.visible = on and shown
 	if other: other.visible = on and shown
-	for o in _parts: o.visible = shown
-	for o: Node3D in _att.values(): o.visible = shown
+	for o in _parts: o.visible = shown and not fp
+	for o: Node3D in _att.values(): o.visible = shown and not fp
+	for o: Node3D in [main, other]: if o is MeshInstance3D: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if fp else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not on: return
 	var g := ch * _g
 	if main and lefty(): g = ch * mirror(_g); g.origin = _near(ch, -1.0, g.origin); main.transform = g; reach(sk, g0, Animal.ARMR, Animal.FORER, -1.0, g.origin)
@@ -204,12 +207,12 @@ func _finish(a: Animal, d: float) -> void:   # после костей тела:
 		if w == "pistol": var f := -o.basis.z; other.transform = Transform3D(Basis(-o.basis.y, f, o.basis.x), o.origin)
 		else: other.transform = o
 	if main == null: return
-	var q := spec(); var live: bool = "k" in q and t > q.a[0] - 0.03 and t < q.a[1] + 0.03 and not q.get("bash", false); var gt := main.global_transform; _trail.add(gt * Vector3(0, Moves.BLADE[w][0], 0), gt * Vector3(0, Moves.BLADE[w][1], 0), live)
+	var q := spec(); var live: bool = "k" in q and t > q.a[0] - 0.03 and t < q.a[1] + 0.03 and not q.get("bash", false); var gt: Transform3D = eyes.main.global_transform if fp and is_instance_valid(eyes) and is_instance_valid(eyes.main) else main.global_transform; _trail.add(gt * Vector3(0, Moves.BLADE[w][0], 0), gt * Vector3(0, Moves.BLADE[w][1], 0), live)
 static func _near(ch: Transform3D, s: float, p: Vector3) -> Vector3: var sh := ch * Vector3(0.135 * s, 0.5, 0); var v := p - sh; var l := v.length(); return p if l < 0.355 else sh + v * 0.355 / l
 static func reach(sk: Skeleton3D, g0: Transform3D, arm: int, fore: int, s: float, to: Vector3) -> void:   # две кости до цели, при нужде лапа чуть вытягивается
 	var ua := Vector3(0.10 * s, -0.07, 0); var fa := Vector3(0.090 * s, -0.064, 0); var sh := g0 * sk.get_bone_rest(arm).origin; var v := to - sh; var l := maxf(v.length(), 0.03); var z := clampf(l / 0.222, 1.14, 1.55); var a := ua.length() * z; var b := fa.length() * z; l = clampf(l, absf(a - b) + 0.004, a + b - 0.002); var f := v.normalized()
 	var x := (a * a + l * l - b * b) / (2.0 * l); var h := sqrt(maxf(0.0, a * a - x * x)); var pole := g0.basis * Vector3(0.75 * s, -0.75, 0.25); pole = (pole - f * pole.dot(f)).normalized(); var el := f * x + pole * h
 	var b0 := g0.basis.orthonormalized(); var r1 := Basis(Quaternion((b0 * ua).normalized(), el.normalized())) * b0; var r2 := Basis(Quaternion((r1 * fa).normalized(), (f * l - el).normalized())) * r1
 	sk.set_bone_pose_rotation(arm, (b0.inverse() * r1).get_rotation_quaternion()); sk.set_bone_pose_scale(arm, Vector3.ONE * z); sk.set_bone_pose_rotation(fore, (r1.inverse() * r2).get_rotation_quaternion())
-func muzzle() -> Vector3: return main.global_transform * Vector3(-0.026, 0.50, 0) if w == "rifle" and main else other.global_transform * Vector3(-0.04, 0.34, 0) if other else Vector3.ZERO
+func muzzle() -> Vector3: return eyes.muzzle() if fp and is_instance_valid(eyes) and eyes.visible else main.global_transform * Vector3(-0.026, 0.50, 0) if w == "rifle" and main else other.global_transform * Vector3(-0.04, 0.34, 0) if other else Vector3.ZERO
 func tip() -> Vector3: return main.global_transform * Vector3(0, Moves.BLADE[w][1] * 0.6, 0) if main else Vector3.ZERO
