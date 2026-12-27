@@ -1,20 +1,31 @@
 class_name SlasherBrain extends Node
 # боты «Маньяка»: думают только у хозяина, ходят по сетке. Умеют играть за обе стороны
 var d: Slasher
+var stucks := 0
 var nav: Nav
 var B := {}                  # id -> что в голове
 var auto := false            # для проверок: за людей у этой машины тоже играет бот
 func fresh() -> void:
-	B = {}; var c := d.camp(); nav = Nav.make(Rect2(-47, -34, 94, 82), c.boxes, c.trunks)
-	for v: Array in [[3, -36.8, 1.0], ]: pass
+	B = {}; _pal = {}; _pc = {}; stucks = 0; var c := d.camp(); nav = Nav.make(Rect2(-47, -34, 94, 82), c.boxes, c.trunks)
+var _pal := {}               # заслон: лежит или сломан
+var _pc := {}                # какие клетки он занял
+func _wallpal(i: int, v: bool) -> void:
+	if not v:
+		for c: Vector2i in _pc.get(i, []): nav.g.set_point_solid(c, false)
+		return
+	var q: Dictionary = d.camp().pals[i]; var l := []; var x := Basis(Vector3.UP, q.yaw) * Vector3(1, 0, 0); for s in range(-9, 10): for z in [-0.3, 0.0, 0.3]: var c := nav.cell(q.p + x * (s * 0.16) + Basis(Vector3.UP, q.yaw) * Vector3(0, 0, z)); if nav.g.is_in_boundsv(c) and not nav.g.is_point_solid(c): nav.g.set_point_solid(c, true); l.append(c)
+	_pc[i] = l
 func hurt(id: int) -> void: if id in B: B[id].scare = 7.0
 func _physics_process(dt: float) -> void:
 	if d == null or d.phase != "play" or not multiplayer.is_server() or nav == null: return
+	for i: int in d.pub.pals: if d.pub.pals[i] != _pal.get(i, 0): _pal[i] = d.pub.pals[i]; _wallpal(i, d.pub.pals[i] == 1)
 	for id: int in d.pub.bots: if id in d.folk and is_instance_valid(d.folk[id]): _think(id, dt)
 func play_me(dt: float) -> void:   # проверки: человек управляется ботом
 	if nav == null: var c := d.camp(); nav = Nav.make(Rect2(-47, -34, 94, 82), c.boxes, c.trunks)
 	_think(Net.me(), dt)
-func _want(id: int, do: String, k: int) -> void: if id < 0: d.wish(id, do, k) else: d._wish.rpc_id(1, do, k)
+func _want(id: int, do: String, k: int) -> void:
+	if id < 0: d.wish(id, do, k)
+	else: d._wish.rpc_id(1, do, k)
 func _think(id: int, dt: float) -> void:
 	if not id in B: B[id] = {"path": PackedVector3Array(), "i": 0, "goal": Vector3.INF, "re": 0.0, "stuck": 0.0, "last": Vector3.ZERO, "scare": 0.0, "seen": Vector3.INF, "lost": 0.0, "wait": randf() * 1.5, "plan": "", "cool": 0.0, "dash": 8.0, "slow": 0.0, "patrol": 0, "hide": 0.0, "fast": 0.0, "act": 0.0, "bad": {}}
 	var b: Dictionary = B[id]; var p: Player = d.folk[id]; b.act = maxf(0.0, b.act - dt); b.fast = maxf(0.0, b.fast - dt); b.slow = maxf(0.0, b.slow - dt); b.cool = maxf(0.0, b.cool - dt); b.dash = maxf(0.0, b.dash - dt)
@@ -30,7 +41,8 @@ func _go(id: int, b: Dictionary, p: Player, to: Vector3, dt: float, run := true,
 	var q: Vector3 = b.path[b.i]; if b.i >= b.path.size() - 1 and Slasher.flat(p.position, q) < 0.4: p.wish = Vector2.ZERO; return true
 	var g := q - p.position; var y := atan2(-g.x, -g.z); p.yaw = lerp_angle(p.yaw, y, 1.0 - exp(-10.0 * dt)); p.wish = Vector2(0, -1) if absf(angle_difference(p.yaw, y)) < 0.9 else Vector2(0, -0.25); p.dash_run = run
 	b.stuck += dt
-	if b.stuck > 0.5: b.stuck = 0.0; if b.last.distance_to(p.position) < 0.18 and not _busy(id): b.jam = int(b.get("jam", 0)) + 1; b.re = 0.0; if b.jam > 2: p.wish = Vector2(randf_range(-1, 1), randf_range(-1, 1)); b.path = PackedVector3Array(); d.stucks += 1; _unjam(id, p)
+	if b.stuck > 0.5:
+		b.stuck = 0.0; if b.last.distance_to(p.position) < 0.18 and not _busy(id): b.jam = int(b.get("jam", 0)) + 1; b.re = 0.0; if b.jam > 2: p.wish = Vector2(randf_range(-1, 1), randf_range(-1, 1)); b.path = PackedVector3Array(); stucks += 1; _unjam(id, p)
 		else: b.jam = 0
 		b.last = p.position
 	return false
@@ -40,41 +52,54 @@ func _door(id: int, p: Player) -> bool:   # закрытая дверь на п�
 	return false
 func _killer(id: int, b: Dictionary, p: Player, dt: float) -> void:
 	var c := d.camp(); var K := d.K(); p.rate = (K.wipe_k if b.slow > 0.0 else 1.0) * (1.0 + K.bonus * smoothstep(3.0, 14.0, b.lost)); p.push = Vector3.ZERO
-	if d.S.stun > 0.0 or _busy(id): p.wish = Vector2.ZERO; return
-	var ho: int = d.hold()
+	if p.stun > 0.0 or _busy(id): p.wish = Vector2.ZERO; return
+	var ho := 0
+	for r: int in d.runners():
+		if d.st(r) == Life.CARRY: ho = r
 	if ho:
 		p.rate *= K.carry_k; var bi := -1; var bl := 1e9; for i in c.cages.size(): if not i in d.pub.cage: var l := Slasher.flat(p.position, c.cages[i].p); if l < bl: bl = l; bi = i
 		if bi < 0: _want(id, "put", 0); return
 		var at: Vector3 = c.cages[bi].p + Basis(Vector3.UP, c.cages[bi].yaw) * Vector3(0, 0, 1.9); if _go(id, b, p, at, dt, true, 1.0) and b.act <= 0.0: b.act = 0.4; _want(id, "cage", bi)
 		_door(id, p); return
 	var t := 0; var tl := 1e9   # кого вижу
-	for r: int in d.S.life:
-		if not d.S.life[r].free() or r in d.pub.hid or r in d.pub.car or r in d.pub.boat: continue
+	for r: int in d.runners():
+		if not d.able(r) or not r in d.folk or r in d.pub.hid or r in d.pub.car or r in d.pub.boat: continue
 		var g := d.pos(r) - p.position; var l := g.length(); var f := Basis(Vector3.UP, p.yaw) * Vector3.FORWARD; var far := 24.0 if not d.folk[r].low_walk else 8.0
 		if l < far and l < tl and (l < 3.0 or f.dot(g.normalized()) > 0.1) and (l < 1.5 or not d.wall(p.position, d.pos(r))): t = r; tl = l
 	if t: b.seen = d.pos(t); b.tm = 4.0; b.lost = minf(14.0, b.lost + dt); b.who = t
 	else: b.lost = maxf(0.0, b.lost - dt)
-	for r: int in d.S.life: if d.S.life[r].st == Life.DOWN and (t == 0 or Slasher.flat(p.position, d.pos(r)) < 3.5): if _go(id, b, p, d.pos(r), dt, true, 1.3) and b.act <= 0.0: b.act = 0.3; _want(id, "lift", r)
-		if d.S.life[r].st == Life.DOWN and t == 0: _door(id, p); return
+	for r: int in d.runners():
+		if d.st(r) == Life.DOWN and (t == 0 or Slasher.flat(p.position, d.pos(r)) < 3.5): if _go(id, b, p, d.pos(r), dt, true, 1.3) and b.act <= 0.0: b.act = 0.3; _want(id, "lift", r)
+		if d.st(r) == Life.DOWN and t == 0: _door(id, p); return
 	if t:
-		var g := d.pos(t) + d.folk[t].velocity * 0.18 - p.position; var y := atan2(-g.x, -g.z)
+		var g: Vector3 = d.pos(t) + d.folk[t].velocity * 0.18 - p.position; var y := atan2(-g.x, -g.z)
 		if tl < 1.75 and b.cool <= 0.0: p.yaw = y; b.cool = K.cool; b.hit = K.wind; if p.body is Butcher: (p.body as Butcher).chop(K.wind)
 		if tl > 3.5 and tl < 8.0 and b.dash <= 0.0 and b.slow <= 0.0 and absf(angle_difference(p.yaw, y)) < 0.35: b.dash = K.dash_cool; b.run = K.dash_t; if p.body is Butcher: (p.body as Butcher).act("dash", K.dash_t)
 	if b.get("run", 0.0) > 0.0: b.run -= dt; p.push = Basis(Vector3.UP, p.yaw) * Vector3.FORWARD * float(K.dash); if b.run <= 0.0: b.slow = K.dash_after
-	if b.get("hit", -1.0) >= 0.0: b.hit -= dt; if b.hit < 0.0: d.strike(id, p.position, p.yaw); b.slow = K.wipe if d.S.kcool > 0.0 and t and d.S.life[t].safe > 0.0 else 0.5
+	if b.get("hit", -1.0) >= 0.0:
+		b.hit -= dt
+		if b.hit < 0.0:
+			if id < 0: d.strike(id, p.position, p.yaw)
+			else: d._strike.rpc_id(1, p.position, p.yaw)
+			b.slow = K.wipe if t and tl < 2.0 else K.miss
 	for i: int in d.pub.pals: if d.pub.pals[i] == 1 and Slasher.flat(p.position, c.pals[i].p) < 1.7 and t: _want(id, "smash", i); return
 	if _door(id, p): return
-	if t: if tl < 2.2 and not d.wall(p.position, d.pos(t)): var g := d.pos(t) - p.position; p.yaw = lerp_angle(p.yaw, atan2(-g.x, -g.z), 1.0 - exp(-12.0 * dt)); p.wish = Vector2(0, -1) if tl > 0.9 else Vector2.ZERO; p.dash_run = true
+	if t:
+		if tl < 2.2 and not d.wall(p.position, d.pos(t)): var g := d.pos(t) - p.position; p.yaw = lerp_angle(p.yaw, atan2(-g.x, -g.z), 1.0 - exp(-12.0 * dt)); p.wish = Vector2(0, -1) if tl > 0.9 else Vector2.ZERO; p.dash_run = true
 		else: _go(id, b, p, d.pos(t), dt, true, 0.6)
 		return
-	b.tm = maxf(0.0, b.get("tm", 0.0) - dt); if b.seen != Vector3.INF: if _go(id, b, p, b.seen, dt, true, 1.2) or b.tm <= 0.0:   # потерял: смотрит шкафы рядом
+	b.tm = maxf(0.0, b.get("tm", 0.0) - dt)
+	if b.seen != Vector3.INF:
+		if _go(id, b, p, b.seen, dt, true, 1.2) or b.tm <= 0.0:   # потерял: смотрит шкафы рядом
 			b.seen = Vector3.INF; b.peek = -1; for i in c.hides.size(): if Slasher.flat(p.position, c.hides[i].p) < 7.0 and randf() < 0.45: b.peek = i
 		return
-	if int(b.get("peek", -1)) >= 0: var h: Dictionary = c.hides[b.peek]; if _go(id, b, p, h.p + Basis(Vector3.UP, h.yaw) * Vector3(0, 0, 1.1), dt, true, 0.8): _want(id, "peek", b.peek); b.peek = -1
+	if int(b.get("peek", -1)) >= 0:
+		var h: Dictionary = c.hides[b.peek]; if _go(id, b, p, h.p + Basis(Vector3.UP, h.yaw) * Vector3(0, 0, 1.1), dt, true, 0.8): _want(id, "peek", b.peek); b.peek = -1
 		return
-	var nz: Dictionary = d.S.noise.best(p.position); if nz and nz.by != id: b.ear = nz.p; b.et = 9.0
+	var nz: Dictionary = d.S.noise.best(p.position) if d.S else {}; if nz and nz.by != id: b.ear = nz.p; b.et = 9.0
 	b.et = maxf(0.0, b.get("et", 0.0) - dt)
-	if b.et > 0.0: if _go(id, b, p, b.ear, dt, true, 2.0): b.et = 0.0; p.yaw += dt * 3.0
+	if b.et > 0.0:
+		if _go(id, b, p, b.ear, dt, true, 2.0): b.et = 0.0; p.yaw += dt * 3.0
 		return
 	var pt: Array = [c.car.position + Vector3(-3.0, 0, 0), Vector3(-10, 0, 4), Vector3(24, 0, 1), Vector3(6, 0, -22), Vector3(-25, 0, -12), Vector3(19, 0, -10), Vector3(17, 0, 16), Vector3(-6, 0, -16)]; if d.pub.cage: pt = d.pub.cage.keys().map(func(i: int) -> Vector3: return c.cages[i].p + Vector3(3 + i % 3, 0, 4)) + [pt[randi() % 8]]
 	if b.wait > 0.0: b.wait -= dt; p.wish = Vector2.ZERO; p.yaw += dt * 1.6; return
@@ -84,17 +109,22 @@ func _runner(id: int, b: Dictionary, p: Player, dt: float) -> void:
 	p.rate = (R.hurt_k if s == Life.HURT else R.crawl / R.walk if s == Life.DOWN else 1.0) * (R.part_k if inv[0] in ["wheel", "battery", "canister"] else 1.0) * (R.boost if b.scare > 7.0 - R.boost_t else 1.0)
 	if not s in [Life.OK, Life.HURT] or id in d.pub.car or id in d.pub.boat or K == null: p.wish = Vector2.ZERO; return
 	var kl := K.position.distance_to(p.position); var see := kl < 17.0 and not d.wall(K.position, p.position); if see and (kl < 10.0 or b.scare > 0.0): b.scare = maxf(b.scare, 3.0)
-	if id in d.pub.hid: p.wish = Vector2.ZERO; b.hide -= dt; if b.hide <= 0.0 and kl > 9.0: _want(id, "unhide", 0)
+	if id in d.pub.hid:
+		p.wish = Vector2.ZERO; b.hide -= dt; if b.hide <= 0.0 and kl > 9.0: _want(id, "unhide", 0)
 		return
 	if b.scare > 0.0:   # бежать
-		if _busy(id): if id < 0: d.S.jobs.stop(id); d._all(&"_busy", [id, "", 0.0])
+		if _busy(id):
+			if id < 0: d.S.jobs.stop(id); d._all(&"_busy", [id, "", 0.0])
 			else: d._stop.rpc_id(1)
-		for i in c.pals.size(): var z: int = d.pub.pals.get(i, 0); var pl := Slasher.flat(p.position, c.pals[i].p); if pl < 1.5 and z == 0 and kl < 5.0 and b.act <= 0.0: b.act = 1.0; _want(id, "fell", i); return
+		for i in c.pals.size():
+			var z: int = d.pub.pals.get(i, 0); var pl := Slasher.flat(p.position, c.pals[i].p); if pl < 1.5 and z == 0 and kl < 5.0 and b.act <= 0.0: b.act = 1.0; _want(id, "fell", i); return
 			elif pl < 1.4 and z == 1 and b.act <= 0.0: b.act = 1.5; _want(id, "hurdle", i); return
 		if not see and kl > 9.0 and b.act <= 0.0: for i in c.hides.size(): if Slasher.flat(p.position, c.hides[i].p) < 2.0 and not i in d.pub.hid.values(): b.hide = randf_range(6.0, 12.0); b.act = 1.0; _want(id, "hide", i); return
 		b.fl = b.get("fl", 0.0) - dt
 		if b.fl <= 0.0 or b.get("to", Vector3.INF) == Vector3.INF or Slasher.flat(p.position, b.to) < 2.0:
-			b.fl = 2.2; var best := -1e9; for i in 14: var a := randf() * TAU; var q := p.position + Vector3(sin(a), 0, cos(a)) * randf_range(9.0, 20.0); q.x = clampf(q.x, -44, 44); q.z = clampf(q.z, -30, 41); if not nav.open(q): continue
+			b.fl = 2.2; var best := -1e9
+			for i in 14:
+				var a := randf() * TAU; var q := p.position + Vector3(sin(a), 0, cos(a)) * randf_range(9.0, 20.0); q.x = clampf(q.x, -44, 44); q.z = clampf(q.z, -30, 41); if not nav.open(q): continue
 				var v := q.distance_to(K.position) - 5.0 * maxf(0.0, (q - p.position).normalized().dot((K.position - p.position).normalized())) * 3.0; if v > best: best = v; b.to = q
 		_go(id, b, p, b.get("to", p.position), dt, true); _door(id, p); return
 	if _busy(id): p.wish = Vector2.ZERO; return
@@ -129,9 +159,11 @@ func _runner(id: int, b: Dictionary, p: Player, dt: float) -> void:
 		if _go(id, b, p, d.pub.items[bi][1], dt, kl > 22.0 or true, 1.1): b.act = 0.7; b.tt = 0.0; _want(id, "take", bi)
 		_door(id, p); return
 	_go(id, b, p, Vector3(sin(id * 2.3 + d.left * 0.05) * 14.0, 0, 6 + cos(id * 1.7 + d.left * 0.05) * 14.0), dt, false, 1.5); _door(id, p)
-func _cage_front(r: int) -> Vector3: var c := d.camp(); for i: int in d.pub.cage: if d.pub.cage[i] == r: return c.cages[i].p + Basis(Vector3.UP, c.cages[i].yaw) * Vector3(0, 0, 1.5)
+func _cage_front(r: int) -> Vector3:
+	var c := d.camp(); for i: int in d.pub.cage: if d.pub.cage[i] == r: return c.cages[i].p + Basis(Vector3.UP, c.cages[i].yaw) * Vector3(0, 0, 1.5)
 	return d.pos(r)
-func _taken(id: int, plan: String, k: int) -> bool: for o: int in B: if o != id and B[o].plan == plan and B[o].get("on", -1) == k and d.free(o): return true
+func _taken(id: int, plan: String, k: int) -> bool:
+	for o: int in B: if o != id and B[o].plan == plan and B[o].get("on", -1) == k and d.able(o): return true
 	return false
 func _reach(id: int, b: Dictionary, p: Player, at: Vector3, do: String, dt: float) -> void:
 	var n := B.keys().find(id); var a := n * 1.3; var to := at + (Vector3(sin(a) * 1.8, 0, cos(a) * 3.0) if do != "lever" else Vector3(0.0, 0, -1.0)); if _go(id, b, p, to, dt, true, 0.9) or Slasher.flat(p.position, at) < (3.2 if do != "lever" else 1.6): p.wish = Vector2.ZERO; b.act = 0.5; _want(id, do, 0)

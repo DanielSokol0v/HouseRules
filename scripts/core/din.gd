@@ -1,4 +1,4 @@
-class_name Noise
+class_name Din
 # шум: где и на сколько метров слышно. Живёт пару секунд, по нему ходят боты и маньяк видит волну
 var l: Array = []            # {p, r, t, by}
 func make(p: Vector3, r: float, by := 0) -> Dictionary: var q := {"p": p, "r": r, "t": 2.5, "by": by}; l.append(q); return q

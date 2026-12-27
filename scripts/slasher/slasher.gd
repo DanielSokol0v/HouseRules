@@ -17,6 +17,7 @@ var cool := 0.0
 var dash_cool := 0.0
 var _use := {}
 var _held := false
+var _ub := 9.0
 var _slow := 0.0
 var _slow_k := 1.0
 var _fast := 0.0
@@ -48,7 +49,7 @@ func killer() -> int: return pub.get("killer", 0)
 func bad() -> bool: return phase in ["intro", "play", "over"] and killer() == Net.me()
 func st(id: int) -> int: return pub.st[id][0] if "st" in pub and id in pub.st else Life.DEAD
 func mine() -> int: return st(Net.me())
-func free(id: int) -> bool: return st(id) in [Life.OK, Life.HURT]
+func able(id: int) -> bool: return st(id) in [Life.OK, Life.HURT]
 func runners() -> Array: return pub.get("st", {}).keys()
 func who(id: int) -> Array: return pub.get("names", {}).get(id, ["Кто-то", "rat"])
 func K() -> Dictionary: return Killers.ALL.butcher
@@ -89,7 +90,7 @@ func start() -> void:
 	for id: int in ids: _turns[id] = maxi(0, _turns.get(id, 0) - 1)
 	_turns[k] = 3 if ids.size() > 1 else 1
 	var run: Array = ids + bl; run.erase(k); run.shuffle(); var n := run.size(); var c := camp(); c.reset()
-	S = {"life": {}, "jobs": Jobs.new(), "noise": Noise.new(), "hits": Hits.new(), "kcool": 0.0, "stun": 0.0, "t0": Time.get_ticks_msec(), "ping": {}, "pt": 0.0, "lag": {}, "score": {}, "aid": false, "alone": false, "go": {"car": -1.0, "boat": -1.0}, "tm": 0.0, "crack": []}
+	S = {"life": {}, "jobs": Jobs.new(), "noise": Din.new(), "hits": Hits.new(), "kcool": 0.0, "stun": 0.0, "t0": Time.get_ticks_msec(), "ping": {}, "pt": 0.0, "lag": {}, "score": {}, "aid": false, "alone": false, "go": {"car": -1.0, "boat": -1.0}, "tm": 0.0, "crack": []}
 	for id: int in run: S.life[id] = Life.new(); S.score[id] = {"fix": 0, "save": 0, "heal": 0, "hits": 0}
 	S.score[k] = {"hits": 0, "cage": 0, "down": 0}
 	var need := {"keys": 1, "wheel": 1, "battery": 1, "canister": 1 if n <= 3 else 2 if n <= 7 else 3}; var fl: Array = c.spots.floor.duplicate(); fl.shuffle(); var tp: Array = c.spots.top.duplicate(); tp.shuffle(); var it := {}; var i := 0
@@ -120,7 +121,7 @@ func _serve(d: float) -> void:
 	if phase != "play": return
 	S.tm += d; var now := Time.get_ticks_msec() / 1000.0; var dirty := false; S.kcool = maxf(0.0, S.kcool - d); S.stun = maxf(0.0, S.stun - d); S.noise.tick(d)
 	for id: int in folk: if is_instance_valid(folk[id]): S.hits.note(id, now, folk[id].position)
-	var hope := false; for id: int in S.life: if S.life[id].free(): hope = true
+	var hope := false; for id: int in S.life: if S.life[id].able(): hope = true
 	for id: int in S.life.keys():
 		var l: Life = S.life[id]; var was := l.t; var fast := 1.0 if hope or l.st == Life.CARRY else 5.0
 		if id in S.jobs.on: fast = 0.0 if l.st == Life.DOWN else fast
@@ -138,7 +139,7 @@ func _serve(d: float) -> void:
 	for c: Array in S.crack.duplicate(): c[1] -= d; if c[1] <= 0.0: S.crack.erase(c); _bang(c[0], c[2])
 	for v: String in ["car", "boat"]:
 		if S.go[v] > 0.0: S.go[v] -= d; if S.go[v] <= 0.0 or _full(v): S.go[v] = -1.0; _leave(v); dirty = true
-	if pub.gate >= 1.0: for id: int in S.life.keys(): if S.life[id].free() and pos(id).z > 46.0 and absf(pos(id).x) < 5.0: _out(id, Life.OUT); _say("s_out", 9.0); dirty = true
+	if pub.gate >= 1.0: for id: int in S.life.keys(): if S.life[id].able() and pos(id).z > 46.0 and absf(pos(id).x) < 5.0: _out(id, Life.OUT); _say("s_out", 9.0); dirty = true
 	if not S.aid and S.tm > sec_all() * 0.42: S.aid = true; _all(&"_hint", []); _say("s_aid")
 	if int(left) != int(left + d) and int(left) in [120, 30]: _say("s_time")
 	if left <= 0.0: for id: int in S.life: if not S.life[id].gone(): _out(id, Life.DEAD)
@@ -180,8 +181,9 @@ func _release(id: int) -> void:
 	l.safe = Killers.RUNNER.safe; for i: int in pub.cage.keys(): if pub.cage[i] == id: pub.cage.erase(i); _all(&"_fx", ["open", id, i])
 func _full(v: String) -> bool:
 	if v == "boat": return pub.boat.size() >= 2
-	return S.life.keys().all(func(i: int) -> bool: return S.life[i].gone() or i in pub.car or not S.life[i].free())
-func _leave(v: String) -> void: var l: Array = pub[v].duplicate(); for id: int in l: if id in S.life: _out(id, Life.OUT)
+	return S.life.keys().all(func(i: int) -> bool: return S.life[i].gone() or i in pub.car or not S.life[i].able())
+func _leave(v: String) -> void:
+	var l: Array = pub[v].duplicate(); for id: int in l: if id in S.life: _out(id, Life.OUT)
 	_all(&"_fx", ["go_" + v, l[0] if l else 0, 0]); pub[v] = []; pub["gone_" + v] = true; S.score.merge({}); _say("s_out", 6.0)
 # чего хочет игрок: проверка и начало дела
 func wish(by: int, do: String, k: int) -> void:
@@ -190,7 +192,8 @@ func wish(by: int, do: String, k: int) -> void:
 	if by in S.jobs.on: return
 	if evil:
 		if S.stun > 0.0: return
-		var ho := hold(); match do:
+		var ho := hold()
+		match do:
 			"lift": if ho == 0 and k in S.life and S.life[k].st == Life.DOWN and flat(p, pos(k)) < 3.0: _begin(by, key, K().lift)
 			"cage": if ho and k < c.cages.size() and not k in pub.cage and flat(p, c.cages[k].p) < 3.4: _begin(by, key, K().cage)
 			"smash": if pub.pals.get(k, 0) == 1 and flat(p, c.pals[k].p) < 3.2: _begin(by, key, K().pallet); loud(p, 26.0, by)
@@ -199,9 +202,10 @@ func wish(by: int, do: String, k: int) -> void:
 			"peek": if flat(p, c.hides[k].p) < 3.0 and ho == 0: _begin(by, key, K().peek)
 			"put": if ho: S.life[ho].to(Life.DOWN, Killers.RUNNER.bleed); S.life[ho].by = 0; _push()
 		return
-	if l == null or not l.free() or by in pub.car or by in pub.boat: return
+	if l == null or not l.able() or by in pub.car or by in pub.boat: return
 	var v: Array = pub.inv.get(by, ["", ""]); var fast := 1.5 if v[1] == "toolbox" else 1.0
-	if by in pub.hid: if do == "unhide": pub.hid.erase(by); _all(&"_fx", ["creak", by, 0]); _push()
+	if by in pub.hid:
+		if do == "unhide": pub.hid.erase(by); _all(&"_fx", ["creak", by, 0]); _push()
 		return
 	match do:
 		"take": if k in pub.items and p.distance_to(pub.items[k][1]) < 3.2: _begin(by, key, 0.45)
@@ -217,15 +221,19 @@ func wish(by: int, do: String, k: int) -> void:
 		"hide": if flat(p, c.hides[k].p) < 2.8 and not k in pub.hid.values(): pub.hid[by] = k; _all(&"_fx", ["creak", by, 0]); _push()
 		"vault": if flat(p, c.vaults[k].p) < 2.8: _all(&"_leap", [by, _over_to(c.vaults[k], p), 0.55]); loud(p, 16.0, by)
 		"hurdle": if pub.pals.get(k, 0) == 1 and flat(p, c.pals[k].p) < 2.8: _all(&"_leap", [by, _over_to(c.pals[k], p), 0.6]); loud(p, 14.0, by)
-		"fell": if pub.pals.get(k, 0) == 0 and flat(p, c.pals[k].p) < 3.0:
-			pub.pals[k] = 1; loud(p, 22.0, by); var kp := pos(killer()); if flat(kp, c.pals[k].p) < 1.7: _stun(K().stun)
-			_push()
-		"door": if pub.doors.get(k, 0) != 2 and flat(p, c.leaves[k].p) < 3.0:
-			if flat(pos(killer()), c.leaves[k].p) > 0.7: pub.doors[k] = 1 - int(pub.doors.get(k, 0)); loud(p, 9.0, by); _push()
+		"fell":
+			if pub.pals.get(k, 0) == 0 and flat(p, c.pals[k].p) < 3.0:
+				pub.pals[k] = 1; loud(p, 22.0, by); var kp := pos(killer()); if flat(kp, c.pals[k].p) < 1.7: _stun(K().stun)
+				_push()
+		"door":
+			if pub.doors.get(k, 0) != 2 and flat(p, c.leaves[k].p) < 3.0:
+				if flat(pos(killer()), c.leaves[k].p) > 0.7: pub.doors[k] = 1 - int(pub.doors.get(k, 0)); loud(p, 9.0, by); _push()
 		"drop": _drop(by, 0 if v[0] != "" else 1); _push()
-		"tool": if v[1] == "cracker": v[1] = ""; pub.inv[by] = v; var f: Vector3 = p + Basis(Vector3.UP, folk[by].yaw) * Vector3(0, 0, -4.5); f.y = c.high(f.x, f.z) + 0.05; S.crack.append([f, 2.6, by]); _all(&"_toss", [p + Vector3(0, 0.8, 0), f]); _push()
+		"tool":
+			if v[1] == "cracker": v[1] = ""; pub.inv[by] = v; var f: Vector3 = p + Basis(Vector3.UP, folk[by].yaw) * Vector3(0, 0, -4.5); f.y = c.high(f.x, f.z) + 0.05; S.crack.append([f, 2.6, by]); _all(&"_toss", [p + Vector3(0, 0.8, 0), f]); _push()
 			elif v[1] == "medkit" and l.st == Life.HURT: _begin(by, "heal:%d" % by, 4.5)
-func hold() -> int: for id: int in S.life: if S.life[id].st == Life.CARRY: return id
+func hold() -> int:
+	for id: int in S.life: if S.life[id].st == Life.CARRY: return id
 	return 0
 func _fitted() -> bool: return pub.need.keys().all(func(q: String) -> bool: return pub.got[q] >= pub.need[q])
 static func _over_to(v: Dictionary, p: Vector3) -> Vector3:   # точка по другую сторону окна
@@ -265,7 +273,7 @@ func _bang(p: Vector3, by: int) -> void: loud(p, 60.0, by); _all(&"_boom", [p]);
 func strike(by: int, from: Vector3, yaw: float) -> void:
 	if phase != "play" or by != killer() or S.kcool > 0.0 or S.stun > 0.0 or hold(): return
 	S.kcool = K().cool - 0.25; if from.distance_to(pos(by)) > 1.8: from = pos(by)
-	var ids := S.life.keys().filter(func(i: int) -> bool: return S.life[i].free() and S.life[i].safe <= 0.0 and not i in pub.hid and not i in pub.car and not i in pub.boat); var lag: float = 0.0 if by <= 1 else S.lag.get(by, 0.1); var now := Time.get_ticks_msec() / 1000.0; var h: int = S.hits.swing(from, yaw, ids, now, lag, K().reach, K().cone)
+	var ids: Array = S.life.keys().filter(func(i: int) -> bool: return S.life[i].able() and S.life[i].safe <= 0.0 and not i in pub.hid and not i in pub.car and not i in pub.boat); var lag: float = 0.0 if by <= 1 else S.lag.get(by, 0.1); var now := Time.get_ticks_msec() / 1000.0; var h: int = S.hits.swing(from, yaw, ids, now, lag, K().reach, K().cone)
 	if h and wall(from, S.hits.at(h, now - lag)): h = 0
 	_all(&"_hit", [by, h]); if h == 0: return
 	var l: Life = S.life[h]; _unhand(h); S.score[by].hits += 1; loud(pos(h), 24.0, h)
@@ -315,7 +323,8 @@ func _enter(ph: String) -> void:
 			for id: int in pub.where:
 				if not id in folk: continue
 				var p: Player = folk[id]; p.place(pub.where[id][0], pub.where[id][1]); p.pitch = 0.0; p.hop = false; p.lock_first = true; p.sneak = id != killer(); p.home = pub.where[id][0]; p.trod.connect(_track.bind(id)) if not p.trod.is_connected(_track) else null
-				if id == killer(): p.wear(Butcher.new(), K().tall, K().eye); p.pace = Vector2(K().walk, K().run)
+				if id == killer(): var bt := Butcher.new(); p.wear(bt, K().tall, K().eye); if p.mine: bt.view(p.cam)
+				if id == killer(): p.pace = Vector2(K().walk, K().run)
 				else: p.pace = Vector2(Killers.RUNNER.walk, Killers.RUNNER.run)
 			if play.me(): play.me().cam.current = true; play.me().frozen = true
 			Snd.play("thunder", -4.0); c.flicker(1.4); play.speak("s_go%d" % (1 + int(pub.round) % 2), "scare", 1.0) if "s_go1" in Snd.lines else null
@@ -331,14 +340,18 @@ func _sole(p: Vector3) -> String: return "wood" if camp() and camp().inside(p) e
 func _tune(n: String) -> void: if _music != n: _music = n; Snd.music(n, {"m_camp": -15.0, "m_chase": -9.0}.get(n, -12.0), 1.2 if n != "m_chase" else 0.5)
 func _dress(old: Dictionary) -> void:   # привести мир в соответствие с тем, что сказал хозяин
 	var c := camp(); if not "items" in pub: return
-	var now := old.get("round", 0) != pub.round
+	var now: bool = old.get("round", 0) != pub.round
 	for k: int in _things.keys(): if not k in pub.items: _things[k].queue_free(); _things.erase(k)
 	for k: int in pub.items:
 		if k in _things: continue
 		var n := Node3D.new(); n.position = pub.items[k][1]; n.rotation.y = pub.items[k][2]; var m := Kit.kart("c_" + pub.items[k][0]); if pub.items[k][0] == "wheel": m.rotation.z = PI / 2; m.position.y = 0.10
 		n.add_child(m); var s := Gfx.sparks(5, 2.2, Vector3(0.18, 0.05, 0.18), Vector3.UP, 0.25, 0.045, Color(1.6, 1.2, 0.5)); s.position.y = 0.15; n.add_child(s); c.add_child(n); _things[k] = n
-	for i: int in pub.doors: if pub.doors[i] == 2: c.kick(i, now) else: c.door(i, pub.doors[i] == 0, now)
-	for i: int in pub.pals: if pub.pals[i] == 2: c.smash(i, now) elif pub.pals[i] == 1: c.drop(i, now)
+	for i: int in pub.doors:
+		if pub.doors[i] == 2: c.kick(i, now)
+		else: c.door(i, pub.doors[i] == 0, now)
+	for i: int in pub.pals:
+		if pub.pals[i] == 2: c.smash(i, now)
+		elif pub.pals[i] == 1: c.drop(i, now)
 	for i in c.cages.size(): c.cages[i].leaf.rotation.y = 0.0 if i in pub.cage else -1.9; c.cages[i].fire.set_meta("e", 2.6 if i in pub.cage else 1.1)
 	c.fitted(pub.got); if pub.gate >= 1.0 and old.get("gate", 0.0) < 1.0: c.create_tween().tween_method(c.gates_open, 0.0, 1.0, 0.05 if now else 2.2).set_trans(Tween.TRANS_CUBIC); c.get_node("GateWall").process_mode = Node.PROCESS_MODE_DISABLED
 	if pub.eng >= 1.0 and _car_on == null and not pub.get("gone_car", false): _car_on = Snd.at("s_motor", c.car, 0.0, 1.0, true); _car_on.max_distance = 70.0; c.beams(true)
@@ -355,7 +368,10 @@ func _dress(old: Dictionary) -> void:   # привести мир в соотв�
 			Life.CAGE:
 				p.pose = "hands"; for i: int in pub.cage: if pub.cage[i] == id: var t := Transform3D(Basis(Vector3.UP, c.cages[i].yaw + PI), c.cages[i].p + Vector3(0, 0.27, 0)); p.pin = func() -> Transform3D: return t
 				if p.mine: p.yaw = p.pin.call().basis.get_euler().y
-		if id in pub.hid: var h: Dictionary = c.hides[pub.hid[id]]; var t := Transform3D(Basis(Vector3.UP, h.yaw + PI), h.p + Basis(Vector3.UP, h.yaw) * Vector3(0, 0, 0.44)); p.pin = func() -> Transform3D: return t; p.visible = false; if p.mine: p.yaw = h.yaw + PI; p.lit = false
+		if id in pub.hid:
+			var h: Dictionary = c.hides[pub.hid[id]]; var t := Transform3D(Basis(Vector3.UP, h.yaw + PI), h.p + Basis(Vector3.UP, h.yaw) * Vector3(0, 0, 0.44)); p.pin = func() -> Transform3D: return t
+			p.visible = false
+			if p.mine: p.yaw = h.yaw + PI; p.lit = false
 		elif was_pin and s in [Life.OK, Life.HURT, Life.DOWN] and p.sim: p.place(_drop_at(p.position, id, ow, old), p.yaw)
 		if id in pub.car: var i: int = pub.car.find(id); p.pose = "sit"; p.pin = func() -> Transform3D: return c.car.global_transform * Transform3D(Basis(), Vector3(-0.42 + 0.84 * (i % 2), 0.72, 0.15 + 0.85 * (i / 2) + (0.35 if i > 1 else 0.0)))
 		if id in pub.boat: var i: int = pub.boat.find(id); p.pose = "sit"; p.pin = func() -> Transform3D: return c.boat.global_transform * Transform3D(Basis(), Vector3(0, 0.22, 0.15 + i * 0.95))
@@ -371,7 +387,9 @@ func _shoulder(k: int) -> Transform3D:
 @rpc("authority", "call_local", "reliable") func _busy(id: int, key: String, sec: float, got := 0.0) -> void:
 	var p: Player = folk.get(id); if p == null or not is_instance_valid(p): return
 	var do := key.get_slice(":", 0)
-	if key == "": jobs.erase(id); if p.pose == "work": p.pose = "hurt" if st(id) == Life.HURT else ""
+	if key == "":
+		jobs.erase(id)
+		if p.pose == "work": p.pose = "hurt" if st(id) == Life.HURT else ""
 	else: jobs[id] = do; if id != killer() and not do in ["take", "ride", "row"]: p.pose = "work"
 	if id == Net.me(): job = {} if key == "" else {"do": do, "t": got, "need": sec, "k": int(key.get_slice(":", 1))}
 	if key != "" and p.body is Butcher: (p.body as Butcher).act(do, sec)
@@ -384,11 +402,12 @@ func _racket(id: int, do: String) -> void:   # пока чинят, слышно
 	Snd.at("jump", p, -4.0, 0.8 if id == killer() else 1.1); if not p.sim: return
 	var a := p.position; var t0 := Time.get_ticks_msec(); var y := atan2(-(to - a).x, -(to - a).z); to.y = maxf(camp().high(to.x, to.z), 0.05 if camp().inside(to) else -9.0) + 0.06
 	p.pin = func() -> Transform3D: var u := clampf((Time.get_ticks_msec() - t0) / 1000.0 / sec, 0.0, 1.0); return Transform3D(Basis(Vector3.UP, y), a.lerp(to, smoothstep(0.0, 1.0, u)) + Vector3(0, sin(u * PI) * (0.95 if id != killer() else 0.55), 0))
-	await get_tree().create_timer(sec).timeout; if is_instance_valid(p) and (id == killer() or free(id)) and not id in pub.hid: p.pin = Callable(); p.velocity = Vector3.ZERO
+	await get_tree().create_timer(sec).timeout; if is_instance_valid(p) and (id == killer() or able(id)) and not id in pub.hid: p.pin = Callable(); p.velocity = Vector3.ZERO
 @rpc("authority", "call_local", "reliable") func _hit(by: int, h: int) -> void:
 	var k: Player = folk.get(by); if k == null: return
 	if not k.mine and k.body is Butcher: (k.body as Butcher).chop(0.10)
-	if h == 0 or not h in folk: if k.mine: _slow = K().miss; _slow_k = K().miss_k
+	if h == 0 or not h in folk:
+		if k.mine: _slow = K().miss; _slow_k = K().miss_k
 		return
 	if by == Net.me(): _slow = K().wipe; _slow_k = K().wipe_k; Snd.play("s_chop", 0.0); ui.mark()
 	if h == Net.me(): _fast = Killers.RUNNER.boost_t; ui.flash(); Snd.play("s_chop", 0.0, 1.1); job = {}
@@ -439,7 +458,7 @@ func _ride(car: bool) -> void:   # уезжает вместе с пассажи
 		Snd.at("r_blast", n, 2.0 - i, randf_range(1.3, 1.9)).max_distance = 80.0; Gfx.flash(n, [Color("ff5a5a"), Color("ffe060"), Color("60a0ff")][i % 3], 7.0, 14.0, 0.25, 0.5); var g := Gfx.bits(26, 0.7, Vector3(0.1, 0.1, 0.1), Vector3.UP, 7.0, Vector2(0.05, 0.4), [Color(3, 0.7, 0.5), Color(3, 2.2, 0.5), Color(0.7, 1.4, 3)][i % 3], "streak", Vector3(0, -7, 0), 80.0); n.add_child(g); Gfx.burst(g); await get_tree().create_timer(randf_range(0.10, 0.22)).timeout
 		if not is_instance_valid(n): return
 @rpc("authority", "call_local", "unreliable") func _ping_at(p: Vector3) -> void: ui.wave(p)
-@rpc("authority", "call_local", "reliable") func _hint() -> void: _spy = 6.0; Snd.play("laugh" if false else "ask", -4.0, 1.4)
+@rpc("authority", "call_local", "reliable") func _hint() -> void: _spy = 6.0; Snd.play("ask", -4.0, 1.4)
 func _track(run: bool, id: int) -> void:   # следы бегущих видит только маньяк, клочки ваты за раненым видят все
 	if phase != "play" or not id in folk: return
 	if id == killer(): return
@@ -471,7 +490,7 @@ func _look() -> void:
 	if m == null: return
 	if phase == "wait": if Net.is_host() and not ui.panel and flat(m.position, Vector3.ZERO) < 5.0: _use = {"do": "panel", "k": 0, "text": "настроить матч"}
 	if phase != "play" or job: return
-	var c := camp(); var p := m.position; var b := 9.0; var take := func(l: float, r: float, do: String, k: int, t: String) -> void: if l < r and l / r < b: b = l / r; _use = {"do": do, "k": k, "text": t}
+	var c := camp(); var p := m.position; _ub = 9.0; var take := func(l: float, r: float, do: String, k: int, t: String) -> void: if l < r and l / r < _ub: _ub = l / r; _use = {"do": do, "k": k, "text": t}
 	if bad():
 		if m.stun > 0.0: return
 		var ho := 0; for id: int in runners(): if st(id) == Life.CARRY: ho = id
@@ -485,7 +504,7 @@ func _look() -> void:
 		for i: int in pub.doors: if pub.doors[i] == 1: take.call(flat(p, c.leaves[i].p), 1.7, "kick", i, "выбить дверь")
 		return
 	if Net.me() in pub.hid: _use = {"do": "unhide", "k": 0, "text": "вылезти"}; return
-	if not free(Net.me()) or Net.me() in pub.car or Net.me() in pub.boat: return
+	if not able(Net.me()) or Net.me() in pub.car or Net.me() in pub.boat: return
 	var v: Array = pub.inv.get(Net.me(), ["", ""]); var near_car := flat(p, c.car.position) < 3.6
 	for i: int in pub.cage: if pub.cage[i] != Net.me(): take.call(flat(p, c.cages[i].p) * 0.6, 1.5, "save", pub.cage[i], "освободить: " + who(pub.cage[i])[0])
 	for id: int in runners():
@@ -513,7 +532,8 @@ const HOLD := ["fit", "crank", "lever", "oars", "save", "raise", "heal", "lift",
 func _input(e: InputEvent) -> void:
 	if not here() or play.me() == null or play.me().bot or e.is_echo() or play.stopped(): return
 	var esc: bool = e is InputEventKey and e.physical_keycode == KEY_ESCAPE and e.is_pressed(); var done := true
-	if e.is_action_released("use"): if job and job.do in HOLD: _stop.rpc_id(1)
+	if e.is_action_released("use"):
+		if job and job.do in HOLD: _stop.rpc_id(1)
 		done = false
 	elif not e.is_pressed(): return
 	elif esc and ui.panel and phase == "wait": ui.panel = false; ui.refresh()
@@ -521,8 +541,8 @@ func _input(e: InputEvent) -> void:
 	elif watching() and e.is_action("hit"): _spec_next()
 	elif phase == "play" and bad() and e.is_action("hit"): swing()
 	elif phase == "play" and bad() and e.is_action("sab"): dash()
-	elif phase == "play" and not bad() and free(Net.me()) and e.is_action("hit"): _wish.rpc_id(1, "tool", 0)
-	elif phase == "play" and not bad() and free(Net.me()) and e.is_action("drop"): _wish.rpc_id(1, "drop", 0)
+	elif phase == "play" and not bad() and able(Net.me()) and e.is_action("hit"): _wish.rpc_id(1, "tool", 0)
+	elif phase == "play" and not bad() and able(Net.me()) and e.is_action("drop"): _wish.rpc_id(1, "drop", 0)
 	elif e.is_action("map") and phase == "play": ui.map = not ui.map
 	else: done = false
 	if done and not ui.busy(): get_viewport().set_input_as_handled()
@@ -543,8 +563,11 @@ func _process(d: float) -> void:
 	m.frozen = phase in ["intro", "over"] or ui.busy() or (job.size() > 0 and not job.do in ["take"]); _look(); _pace(m, d)
 	if phase == "play" and m.bot: brain.play_me(d)
 	if _swing >= 0.0: _swing -= d; if _swing < 0.0: _strike.rpc_id(1, m.position, m.yaw)
-	if m.talk_loud() and phase == "play" and not bad(): _yell -= d; if _yell <= 0.0: _yell = 1.2; _shout.rpc_id(1, 26.0)
-	_mood(m, d); if _spec and _spec_id in folk and is_instance_valid(folk[_spec_id]): var o: Player = folk[_spec_id]; var y := m.yaw; var at := o.global_position + Vector3(0, 1.1 * minf(o.tall, 1.5), 0); var w := at + Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, clampf(m.pitch, -1.0, 0.1)) * Vector3(0, 0.3, 3.0); var q := play.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, w, 1)); if q: w = q.position.lerp(at, 0.12)
+	if Voice.on and Voice.level > 0.10 and Voice.manner == 2 and phase == "play" and not bad(): _yell -= d; if _yell <= 0.0: _yell = 1.2; _shout.rpc_id(1, 26.0)
+	if killer() in folk and is_instance_valid(folk[killer()]) and folk[killer()].body is Butcher: var bt: Butcher = folk[killer()].body; bt.carry = runners().any(func(i: int) -> bool: return st(i) == Life.CARRY); bt.rage = lerpf(bt.rage, 1.0 if _chase > 2.0 or _hunt > 1.0 else 0.0, d * 2.0)
+	_mood(m, d)
+	if _spec and _spec_id in folk and is_instance_valid(folk[_spec_id]):
+		var o: Player = folk[_spec_id]; var y := m.yaw; var at := o.global_position + Vector3(0, 1.1 * minf(o.tall, 1.5), 0); var w := at + Basis(Vector3.UP, y) * Basis(Vector3.RIGHT, clampf(m.pitch, -1.0, 0.1)) * Vector3(0, 0.3, 3.0); var q := play.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, w, 1)); if q: w = q.position.lerp(at, 0.12)
 		_spec.global_position = _spec.global_position.lerp(w, 1.0 - exp(-10.0 * d)); if _spec.global_position.distance_to(at) > 0.1: _spec.look_at(at)
 	elif _spec and phase == "play" and Engine.get_process_frames() % 30 == 0: _spec_next()
 	for id: int in folk:
@@ -556,7 +579,7 @@ func _pace(m: Player, d: float) -> void:   # с какой скоростью я
 	if phase != "play": m.rate = 1.0; m.push = Vector3.ZERO; return
 	var r := 1.0; var k := K()
 	if bad():
-		var see := false; for id: int in runners(): if free(id) and not id in pub.hid and id in folk: var g := pos(id) - m.position; if g.length() < 15.0 and g.normalized().dot(Basis(Vector3.UP, m.yaw) * Vector3.FORWARD) > 0.3 and not wall(m.position, pos(id)): see = true
+		var see := false; for id: int in runners(): if able(id) and not id in pub.hid and id in folk: var g := pos(id) - m.position; if g.length() < 15.0 and g.normalized().dot(Basis(Vector3.UP, m.yaw) * Vector3.FORWARD) > 0.3 and not wall(m.position, pos(id)): see = true
 		_chase = minf(k.bonus_t, _chase + d) if see else maxf(0.0, _chase - d * 2.0); r = 1.0 + k.bonus * smoothstep(3.0, k.bonus_t, _chase)
 		if runners().any(func(i: int) -> bool: return st(i) == Life.CARRY): r *= k.carry_k
 		if _slow > 0.0: r *= _slow_k
@@ -574,5 +597,5 @@ func _mood(m: Player, d: float) -> void:   # сердце, музыка пого
 	if phase != "play" or bad() or watching() or not killer() in folk: Gfx.dread(0.0); _tune("m_chase" if phase == "play" and bad() and _chase > 4.0 else "m_result" if phase == "over" else "m_camp"); _near_k = 99.0; return
 	var kp := pos(killer()); _near_k = m.position.distance_to(kp); var h := clampf(1.0 - (_near_k - 5.0) / 23.0, 0.0, 1.0); _beat -= d * lerpf(0.9, 2.5, h)
 	if h > 0.02 and _beat <= 0.0: _beat = 1.0; Snd.play("s_heart", lerpf(-22.0, -1.0, sqrt(h)), lerpf(0.9, 1.1, h))
-	var f := Basis(Vector3.UP, folk[killer()].yaw) * Vector3.FORWARD; var hot := _near_k < 13.0 and f.dot((m.position - kp).normalized()) > 0.4 and free(Net.me()) and not Net.me() in pub.hid and not wall(kp, m.position); _hunt = clampf(_hunt + (d if hot else -d * 0.4), 0.0, 5.0); Gfx.dread(maxf(0.0, h - 0.45) * 0.5); _tune("m_chase" if _hunt > 0.8 else "m_camp")
+	var f := Basis(Vector3.UP, folk[killer()].yaw) * Vector3.FORWARD; var hot: bool = _near_k < 13.0 and f.dot((m.position - kp).normalized()) > 0.4 and able(Net.me()) and not Net.me() in pub.hid and not wall(kp, m.position); _hunt = clampf(_hunt + (d if hot else -d * 0.4), 0.0, 5.0); Gfx.dread(maxf(0.0, h - 0.45) * 0.5); _tune("m_chase" if _hunt > 0.8 else "m_camp")
 var _hunt := 0.0

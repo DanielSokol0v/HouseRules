@@ -28,9 +28,10 @@ func near(p: Vector3, far := 12) -> Vector2i:   # ближайшая свобо�
 	var c := cell(p); if g.is_in_boundsv(c) and not g.is_point_solid(c): return c
 	for r in range(1, far): 
 		var b := Vector2i(-1, -1); var bl := 1e9
-		for j in range(-r, r + 1): for i in range(-r, r + 1): 
-			if maxi(absi(i), absi(j)) != r: continue
-			var q := c + Vector2i(i, j); if g.is_in_boundsv(q) and not g.is_point_solid(q) and Vector2(i, j).length() < bl: bl = Vector2(i, j).length(); b = q
+		for j in range(-r, r + 1):
+			for i in range(-r, r + 1):
+				if maxi(absi(i), absi(j)) != r: continue
+				var q := c + Vector2i(i, j); if g.is_in_boundsv(q) and not g.is_point_solid(q) and Vector2(i, j).length() < bl: bl = Vector2(i, j).length(); b = q
 		if b.x >= 0: return b
 	return Vector2i(-1, -1)
 func path(a: Vector3, b: Vector3) -> PackedVector3Array:

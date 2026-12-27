@@ -21,6 +21,33 @@ var pals: Array = []         # заслоны: {p, yaw, node, state}
 var cages: Array = []        # {p, yaw, node, leaf, fire}
 var boxes: Array = []        # все твёрдые коробки: Transform3D с размером в базисе, для сетки ходов
 var trunks: Array = []       # [x, z, r]
+var _junk: Array[Node] = []  # щепки, убираются перед новым матчем
+var _wheel: Node3D
+var _oars: Node3D
+var _head: Array[SpotLight3D] = []
+var _tail: Array[Node3D] = []
+var _home0: Transform3D
+var _boat0: Transform3D
+func inside(p: Vector3) -> bool:   # под крышей
+	for q: Array in _homes: var s: Vector2 = SIZE[q[0]]; var v := Basis(Vector3.UP, q[3]).inverse() * Vector3(p.x - q[1], 0, p.z - q[2]); if absf(v.x) < s.x and absf(v.z) < s.y: return true
+	return p.z < Z0 + 0.6 and absf(p.x - 3.0) < 2.5
+func reset() -> void:   # лагерь как в начале матча
+	for n in _junk: if is_instance_valid(n): n.queue_free()
+	_junk.clear(); car.transform = _home0; boat.transform = _boat0; car.visible = true; boat.visible = true; gates_open(0.0); get_node("GateWall").process_mode = Node.PROCESS_MODE_INHERIT; lever.get_node("Arm").rotation.x = -0.5; beams(false); fitted({}); oared(false)
+	for q: Dictionary in pals: q.state = 0; q.cs.set_deferred("disabled", true); q.node.visible = true; _pal_pose(q, 0.0)
+	for q: Dictionary in leaves: q.gone = false; q.open = true; q.cs.set_deferred("disabled", true); q.node.visible = true; q.node.rotation.y = q.yaw + 1.75
+	for q: Dictionary in cages: q.leaf.rotation.y = -1.9; q.fire.set_meta("e", 1.1)
+func fitted(got: Dictionary) -> void: _wheel.visible = got.get("wheel", 0) > 0
+func oared(v: bool) -> void: _oars.visible = v
+func beams(v: bool) -> void:
+	for l in _head: l.visible = v
+	for m in _tail: m.visible = v
+func _rig() -> void:   # что появляется на машине и лодке по ходу матча
+	_home0 = car.transform; _boat0 = boat.transform; _wheel = Kit.kart("c_wheel"); _wheel.position = Vector3(0.92, 0.42, -1.45); car.add_child(_wheel); _oars = Kit.kart("c_oars"); _oars.position = Vector3(0, 0.28, -0.1); boat.add_child(_oars)
+	for s in [-1, 1]:
+		var l := SpotLight3D.new(); l.position = Vector3(s * 0.62, 0.86, -2.25); l.rotation.x = -0.06; l.light_color = Color("ffe6b0"); l.light_energy = 9.0; l.spot_range = 24.0; l.spot_angle = 27.0; l.light_volumetric_fog_energy = 2.5; l.shadow_enabled = Gfx.high and s > 0; car.add_child(l); _head.append(l)
+		var m := MeshInstance3D.new(); var b := SphereMesh.new(); b.radius = 0.10; b.height = 0.06; m.mesh = b; m.rotation.x = PI / 2; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(3.0, 2.5, 1.5); m.material_override = mt; m.position = Vector3(s * 0.62, 0.86, -2.20); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; car.add_child(m); _tail.append(m)
+	reset()
 var car: Node3D
 var boat: Node3D
 var gate_l: Node3D
@@ -59,7 +86,7 @@ func _ready() -> void:
 	info = {"doors": [], "gates": [], "rooms": [], "signs": []}; if _cols.is_empty(): _cols = JSON.parse_string(FileAccess.get_file_as_string("res://art/camp_col.json"))
 	Kit.surround(Color("4a4c86"), Color("1c1a3c"), Vector3(-0.45, 0.42, -0.79)); _air(); _bodies = StaticBody3D.new(); _bodies.collision_layer = 1; add_child(_bodies)
 	_flat = [[-20, 6, 11], [23, -14, 5.5], [30, 4, 5.5], [20, 21, 5.5], [-6, -20, 5.5], [-30, -17, 5.5], [36, -22, 4], [9.5, 38, 4], [10, -28, 5], [0, 0, 5], [0, 27, 7], [0, 44, 6]]
-	_houses(); _yard(); _forest(); _ground(); _water()
+	_houses(); _yard(); _forest(); _ground(); _water(); _rig()
 func _air() -> void:
 	_sm = ShaderMaterial.new(); _sm.shader = load("res://shaders/race_sky.gdshader"); _sm.set_shader_parameter("noise", Gfx.noise())
 	for q: Array in [["top", Color("070a24")], ["low", Color("3c4682")], ["mid", Color("151a48")], ["moon", Color("fff0cc")], ["moon_dir", Vector3(-0.45, 0.42, -0.79)], ["size", 0.986], ["stars", 1.0], ["clouds", 0.8], ["milky", 0.25], ["eye", 0.0]]: _sm.set_shader_parameter(q[0], q[1])
@@ -129,7 +156,7 @@ func smash(i: int, now := false) -> void:
 	var q: Dictionary = pals[i]; if q.state == 2: return
 	q.state = 2; q.cs.disabled = true; q.node.visible = false; if not now: _bits(q.p, q.yaw)
 func _bits(p: Vector3, yaw: float) -> void:
-	var o := Kit.kart("c_doorbits"); o.position = Vector3(p.x, maxf(p.y, high(p.x, p.z)) + 0.01, p.z); o.rotation.y = yaw; add_child(o); Snd.at("wood1", o, 4.0, 0.6); Snd.at("slam", o, 2.0, 1.2); for k in [["smoke", Vector2(0.9, 0.9), Color(0.5, 0.42, 0.34, 0.5), 10], ["dot", Vector2(0.12, 0.05), Color(0.8, 0.55, 0.3), 26]]: var g := Gfx.bits(k[3], 0.9, Vector3(0.5, 0.6, 0.2), Vector3.UP, 3.0, k[1], k[2], k[0], Vector3(0, -6 if k[0] == "dot" else 0, 0), 80.0); g.position.y = 0.8; o.add_child(g); Gfx.burst(g)
+	var o := Kit.kart("c_doorbits"); o.position = Vector3(p.x, maxf(p.y, high(p.x, p.z)) + 0.01, p.z); o.rotation.y = yaw; add_child(o); _junk.append(o); Snd.at("wood1", o, 4.0, 0.6); Snd.at("slam", o, 2.0, 1.2); for k in [["smoke", Vector2(0.9, 0.9), Color(0.5, 0.42, 0.34, 0.5), 10], ["dot", Vector2(0.12, 0.05), Color(0.8, 0.55, 0.3), 26]]: var g := Gfx.bits(k[3], 0.9, Vector3(0.5, 0.6, 0.2), Vector3.UP, 3.0, k[1], k[2], k[0], Vector3(0, -6 if k[0] == "dot" else 0, 0), 80.0); g.position.y = 0.8; o.add_child(g); Gfx.burst(g)
 func door(i: int, open: bool, now := false) -> void:
 	var q: Dictionary = leaves[i]; if q.gone or q.open == open: return
 	q.open = open; q.cs.disabled = open; var to: float = q.yaw + (1.75 if open else 0.0)

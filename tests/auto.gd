@@ -77,7 +77,7 @@ var _k := 0
 func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
-	if p: _racing(p, d)
+	if p: _racing(p, d); _slash(p, d)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
 		for k in 3: await get_tree().create_timer(1.1).timeout; shot("i_%s_%d" % [last, k])
@@ -85,6 +85,7 @@ func _process(d: float) -> void:
 	if p == null or p.me() == null: return
 	th += d; fps.append(d); var m := p.me(); m.bot = not _live or has("film")
 	if _live: pass
+	elif p.slash.here(): pass
 	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
 	elif _hold_: pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
@@ -95,7 +96,9 @@ func _process(d: float) -> void:
 		for q in x.size(): var v := ((randf() * 2.0 - 1.0) * am if man == 0 else sin((th + q / 48000.0) * 1300.0) * am * (0.7 + 0.3 * sin(th * 20.0))) if on else randf() * 0.001; x[q] = Vector2(v, v)
 		if not Voice.on: Voice.on = true
 		Voice.feed(x, 48000.0)
-	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")): asked = true; p.ask(arg("door"))
+	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")):
+		asked = true; if arg("door") == "camp": p.move_all("camp")
+		else: p.ask(arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
 	if p.place: _mode(p, d)
 	_ns -= d
@@ -217,3 +220,19 @@ func _uniq() -> int:
 	var s := {}
 	for p: Dictionary in Net.players.values(): s[p.kind] = 1
 	return s.size()
+
+var _st := {}
+var _sw := 0.0
+var _sm := 0
+func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч сам собой. --door=camp --sopt=кто,добить,минут --killer --speed=4
+	var c := p.slash; if not c.here() or p.busy: return
+	if c.phase != _st.get("ph", ""): _st.ph = c.phase; print("SL ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " маньяк ", c.killer(), " ", c.pub.get("result", {})); _sw = 0.0
+	_sw += d
+	if has("host") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")): _sm += 1; var o := arg("sopt", "0,6,12").split(","); c.opt = {"pick": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.force = int(has("killer")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
+	if has("host") and c.phase == "over" and _sw > 6.0:
+		if _sm < int(arg("matches", "1")): c.opening()
+		else: _bye(); return
+	if not "st" in c.pub: return
+	for id: int in c.pub.st: if c.pub.st[id][0] != _st.get(id, -1): _st[id] = c.pub.st[id][0]; if has("host") and c.phase == "play": print("SL   %d:%02d %s %s" % [int(c.left) / 60, int(c.left) % 60, c.who(id)[0], Life.NAMES[_st[id]]])
+	for k: String in ["got", "eng", "gate", "oars", "car", "boat"]: if str(c.pub[k]) != _st.get(k, ""): _st[k] = str(c.pub[k]); if has("host"): print("SL   %d:%02d " % [int(c.left) / 60, int(c.left) % 60], k, " ", _st[k])
+	if has("host") and c.phase == "over" and _sw < d * 1.5: print("SL застреваний ", c.brain.stucks)
