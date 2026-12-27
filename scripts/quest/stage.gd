@@ -221,6 +221,7 @@ func blow(e: Dictionary) -> void:
 	if sk == "storm": for h: Array in aimed: _bolt(at(h[0]))
 	for h: Array in hits: _land(h, by, col, sk)
 	for w: int in e.get("dead", []):
+		if body_of(w) == null: continue
 		if w < 0: _foe_act(w, "die"); Snd.at("rip", body_of(w), 0.0, 1.1); _dead_t[w] = 0.0
 		else: Snd.at("gasp", P(w), 2.0, 0.9); boom(P(w).position + Vector3(0, 0.6, 0), Color("fff4e0"), "dot", 30)
 	if e.get("gold", 0) > 0: Snd.at("q_coin", who); d.ui.pop(chest + Vector3(0, 0.8, 0), "+%d монет" % e.gold, Color("ffd24a"))
@@ -271,7 +272,7 @@ func _process(dt: float) -> void:
 		for n: Node3D in gear.get(id, {}).get("n", []): if is_instance_valid(n): n.visible = not p.body.first_person
 	if ready_(): land().feet = ft
 	_people(dt, me); _fighters(dt); _host(dt); _view(dt, me)
-	var ph := d.phase; var free: bool = d.ui.busy() or d.in_fray(d.me()) or d.play.stopped(); me.frozen = ph in ["tale", "over"] or d.in_fray(d.me()) or d.ui.busy(); me.lock_third = d.in_fray(d.me()); me.pace = Vector2(Player.WALK, Player.RUN) * (1.28 if d.hero(d.me()).get("buff", {}).has("wind") else 1.12)
+	var ph := d.phase; var free: bool = d.ui.busy() or d.in_fray(d.me()) or d.play.stopped(); me.frozen = ph in ["tale", "over"] or d.in_fray(d.me()) or d.ui.busy(); me.lock_third = d.in_fray(d.me()) or ph in ["tale", "over"]; me.pace = Vector2(Player.WALK, Player.RUN) * (1.28 if d.hero(d.me()).get("buff", {}).has("wind") else 1.12)
 	if ph == "tale": free = d.play.stopped()
 	if not me.bot and DisplayServer.window_is_focused(): var want := Input.MOUSE_MODE_VISIBLE if free or ph == "over" else Input.MOUSE_MODE_CAPTURED; if Input.mouse_mode != want: Input.mouse_mode = want
 	if ph == "play" and me.position.y > -60.0 and ready_() and not me.pin.is_valid() and me.position.y < land().high(me.position.x, me.position.z) - 4.0: me.place(land().on_land(me.position) + Vector3(0, 0.6, 0), me.yaw)
@@ -315,6 +316,7 @@ func _view(dt: float, me: Player) -> void:
 			p = T * Vector3(S.x * 0.55 + 1.7, 2.35, S.z + (2.7 if not deep else 2.3)); to = T * Vector3(S.x * 0.2, 1.1 if big else 0.75, -1.6); fov = 64.0
 		else: var sd := 1.0 if sin(_spin * 0.12) > 0.0 else -1.0; p = T * Vector3(sd * (4.7 + 0.3 * sin(_spin * 0.4)), 2.3, 2.7); to = _focus.lerp(T * Vector3(0, 0.8, -0.4), 0.45) + Vector3(0, 0.6, 0) if _foc > 0.0 else T * Vector3(0, 0.8, -0.5); k = 3.0; fov = 58.0
 		if p.y > -50.0: p.y = maxf(p.y, land().high(p.x, p.z) + 1.3)
+		p = _clear(T * Vector3(0, 1.7, 0.4), p)
 		f = f
 	elif d.phase == "play" and d.talk and spot():
 		var s := spot(); use = true; var v: Vector3 = (s.p - me.position).normalized(); v.y = 0; var hh := 0.85; if s.has("pup") and is_instance_valid(s.pup) and s.pup.is_visible_in_tree(): hh = clampf(s.pup.tall() * 0.72, 0.6, 2.4)

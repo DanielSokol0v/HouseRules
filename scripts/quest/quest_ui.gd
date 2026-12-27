@@ -174,7 +174,7 @@ func _roll() -> void:
 		bd.modulate.a = 0.0; b.die.roll(R.n, 1.35); b.die.stopped.connect(func() -> void:
 			if is_instance_valid(bd): bd.create_tween().tween_property(bd, "modulate:a", 1.0, 0.2); Snd.play("q_win" if R.g == "crit" else "q_lose" if R.g == "fumble" else "h_chime" if R.g in ["ok", "part"] else "no", -6.0 if R.g in ["crit", "fumble"] else -9.0))
 func _vote() -> void:
-	var V: Dictionary = d.pub.vote; var v := _sheet(440, "br", Vector2(20, 90), 24); line(v, "Решает компания", 21, RED, 800, true); line(v, "%s предлагает: «%s» (%s)" % [d.who(V.by)[0], V.t, V.w], 17, INK, 500, true); line(v, "За %d, против %d" % [V.yes.size(), V.no.size()], 17, INK, 700, true)
+	var V: Dictionary = d.pub.vote; var v := _sheet(440, "r", Vector2(20, 0), 24); line(v, "Решает компания", 21, RED, 800, true); line(v, "%s предлагает: «%s» (%s)" % [d.who(V.by)[0], V.t, V.w], 17, INK, 500, true); line(v, "За %d, против %d" % [V.yes.size(), V.no.size()], 17, INK, 700, true)
 	if not d.me() in V.yes and not d.me() in V.no: line(v, "%s за      %s против" % [Settings.key("yes"), Settings.key("no")], 19, RED, 700, true)
 # ---------- книга ----------
 func _book() -> void:
