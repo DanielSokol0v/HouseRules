@@ -1273,5 +1273,110 @@
   "color": "b87878",
   "avg": "744c50",
   "rough": 0.6
+ },
+ "travsm": {
+  "tex": "travsm",
+  "scale": 2.0,
+  "avg": "d8bf92",
+  "rough": 0.78,
+  "bump": 1.0,
+  "age": 0.5
+ },
+ "traver": {
+  "tex": "traver",
+  "scale": 2.4,
+  "avg": "cbb084",
+  "rough": 0.82,
+  "bump": 1.1,
+  "age": 0.7
+ },
+ "travd": {
+  "tex": "travsm",
+  "scale": 2.0,
+  "color": "b89c80",
+  "avg": "a08868",
+  "rough": 0.85,
+  "bump": 1.2,
+  "age": 0.8
+ },
+ "sandm": {
+  "tex": "sand",
+  "scale": 3.0,
+  "avg": "d0aa70",
+  "rough": 0.95,
+  "bump": 1.0,
+  "age": 0.1
+ },
+ "bronze": {
+  "tex": "bronze",
+  "scale": 1.2,
+  "avg": "b08850",
+  "rough": 0.36,
+  "metal": 0.85,
+  "bump": 1.0,
+  "age": 0.3
+ },
+ "mosaic": {
+  "tex": "mosaic",
+  "scale": 6.0,
+  "avg": "c0a880",
+  "rough": 0.42,
+  "bump": 1.2,
+  "age": 0.15
+ },
+ "ban": {
+  "tex": "fabric",
+  "scale": 1.0,
+  "color": "b8242c",
+  "avg": "a02028",
+  "rough": 0.85,
+  "bump": 1.0,
+  "age": 0.3
+ },
+ "sail": {
+  "tex": "fabric",
+  "scale": 1.6,
+  "color": "f0dcb4",
+  "avg": "e0c8a0",
+  "rough": 0.9,
+  "bump": 0.8,
+  "age": 0.4
+ },
+ "sailr": {
+  "tex": "fabric",
+  "scale": 1.6,
+  "color": "c4483a",
+  "avg": "b04034",
+  "rough": 0.9,
+  "bump": 0.8,
+  "age": 0.4
+ },
+ "blade": {
+  "tex": "metal",
+  "scale": 0.6,
+  "color": "f4f7ff",
+  "avg": "b0b8c8",
+  "rough": 0.16,
+  "metal": 0.92,
+  "bump": 0.5,
+  "age": 0.05
+ },
+ "dleat": {
+  "tex": "leather",
+  "scale": 0.35,
+  "color": "7a4a2c",
+  "avg": "6a4028",
+  "rough": 0.5,
+  "bump": 1.0,
+  "age": 0.2
+ },
+ "dleatd": {
+  "tex": "leather",
+  "scale": 0.35,
+  "color": "3c2620",
+  "avg": "34221c",
+  "rough": 0.5,
+  "bump": 1.0,
+  "age": 0.2
  }
 }
