@@ -1,6 +1,6 @@
 shader_type spatial;
 // полотно, обочины, земля и ограда гоночных трасс: один шейдер, вид задаёт style
-render_mode specular_schlick_ggx;
+render_mode specular_schlick_ggx, cull_disabled;
 uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic; uniform sampler2D nrm : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic; uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform int style = 0; uniform vec3 c1 : source_color = vec3(1.0); uniform vec3 c2 : source_color = vec3(1.0); uniform vec3 c3 : source_color = vec3(1.0); uniform float scale = 1.0; uniform float rough = 0.7; uniform float bump = 1.0; uniform float glow = 0.0; uniform float wide = 7.0; uniform float water = -99.0; uniform vec3 sky_c : source_color = vec3(0.25, 0.22, 0.45);
 #include "res://shaders/warp.gdshaderinc"
