@@ -110,7 +110,9 @@ func page(i: int, mine: bool) -> void:   # нашли записку: нашед
 	if mine and d.riddle == null and d.mst != "hunt" and not d.play.me().bot: _pg = d.pub.docs.find(i) if i in d.pub.docs else d.pub.docs.size(); open_book()
 	else: say("Новая запись в книжке: %s" % d.lore.docs[i][0])
 func open_book() -> void: book = true; _draw_book.call_deferred()
-func shut() -> void: book = false; _clean(_bk)
+func shut() -> void:
+	if book: d.omens.sprung("page")
+	book = false; _clean(_bk)
 func _draw_book() -> void:
 	_clean(_bk); if not book: return
 	_dim(0.5, _bk); var L: Array = d.pub.docs; _pg = clampi(_pg, 0, maxi(0, L.size() - 1)); var p := PanelContainer.new(); var bx := UI.box(Color("d8c49a"), 10, 6, Color("5a3a2a"), 22); p.add_theme_stylebox_override("panel", bx); UI.pin(p, "c"); _bk.add_child(p); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 26); p.add_child(h)

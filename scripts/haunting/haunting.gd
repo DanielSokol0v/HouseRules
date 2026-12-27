@@ -318,6 +318,7 @@ func wall(a: Vector3, b: Vector3) -> bool: return not play.get_world_3d().direct
 	if mob == null or not here(): return
 	if p.distance_to(_mp) > 3.0 or not mob.visible: mob.position = p; mob.rotation.y = y
 	_mv = p - _mp; _mp = p; _my = y; mst = s; tgt = id; mob.go(a); mob.set_meta("f", fade); mob.set_meta("r", rage); mob.set_meta("s", stoop)
+@rpc("authority", "call_local", "reliable") func _trap(k: String) -> void: if here() and phase == "play": omens.arm(k)
 @rpc("authority", "call_local", "reliable") func _omen(n: String, p: Vector3, y: float, k: int) -> void: if here() and phase == "play": omens.show(n, p, y, k)
 @rpc("authority", "call_local", "reliable") func _ring(k: int, p: Vector3, v: bool) -> void:
 	if not here(): return
@@ -398,7 +399,9 @@ func _dress(old: Dictionary) -> void:
 	for k: int in pub.items:
 		if k in _things: continue
 		var n := Node3D.new(); n.position = pub.items[k][1]; n.rotation.y = pub.items[k][2]; n.add_child(Kit.kart(thing(pub.items[k][0]))); var hot: bool = not pub.items[k][0] in TOOLS; var s := Gfx.sparks(5 if hot else 3, 2.2, Vector3(0.14, 0.05, 0.14), Vector3.UP, 0.25, 0.04, Color(1.8, 1.3, 0.5) if hot else Color(0.6, 1.0, 1.6)); s.position.y = 0.12; n.add_child(s); m.add_child(n); _things[k] = n
-	for k: String in pub.open: if m.leaves[k].open != pub.open[k]: m.swing(k, pub.open[k], now)
+	for k: String in pub.open:
+		if m.leaves[k].open == pub.open[k]: continue
+		m.swing(k, pub.open[k], now); if pub.open[k] and not now and play.me() and play.me().position.distance_to(m.leaves[k].p) < 2.0: omens.sprung("door")
 	for k: String in m.leaves: var b := locked(k); if m.leaves[k].get("bar", null) != b or now: m.leaves[k].bar = b; m.nav.block(m.leaves[k].p, 0.62, b)
 	if phase in ["play", "over"]: m.gloom = 0.0 if stage() == "free" else 0.72 if pub.power else 1.0   # со светом в доме чуть спокойнее
 	for i in 6:
@@ -557,7 +560,7 @@ func act() -> void:
 func open_riddle(s: String) -> void:
 	close_riddle(); var k := STN.find(s); riddle = TaskUI.make("wires") if s == "fuse" else Riddle.ask(s, lore); ui.add_child(riddle); riddle.closed.connect(close_riddle); riddle.finished.connect(func() -> void: close_riddle(); _wish.rpc_id(1, "solve", k)); if riddle is Riddle: (riddle as Riddle).loud.connect(func(r: float) -> void: _noise.rpc_id(1, r))
 func close_riddle() -> void:
-	if riddle and is_instance_valid(riddle): riddle.queue_free()
+	if riddle and is_instance_valid(riddle): riddle.queue_free(); omens.sprung("page")
 	riddle = null
 func _process(d: float) -> void:
 	if not on(): return
@@ -589,7 +592,7 @@ func _torch(m: Player, d: float, u: float) -> void:   # вблизи луч мя
 	for id: int in folk:
 		if folk[id] == m or not folk[id].visible: continue
 		var g: Vector3 = folk[id].position + Vector3(0, 0.75, 0) - a; if g.length() < l + 0.4 and g.normalized().dot(-m.cam.global_basis.z) > 0.82: l = maxf(0.3, g.length() * 0.6 - 0.2)
-	_near = lerpf(_near, clampf(l / 4.5, 0.09, 1.0), 1.0 - exp(-9.0 * d)); m.torch._l.light_energy = 30.0 * u * _near
+	_near = lerpf(_near, clampf(l / 4.5, 0.09, 1.0), 1.0 - exp(-9.0 * d)); m.torch._l.light_energy = 0.0 if omens.dead_torch > 0.0 else 30.0 * u * _near
 func _physics_process(d: float) -> void: if on() and multiplayer.is_server(): _serve(d)
 func _body(d: float) -> void:   # тело Наблюдателя плавно идёт за тем, что решил хозяин
 	if mob == null: return

@@ -6,10 +6,13 @@ var d: Haunting
 var t := 20.0
 var last := {}               # когда явление было в последний раз
 var count := {}
-func fresh() -> void: t = 16.0; last = {}; count = {}
+func fresh() -> void: t = 16.0; last = {}; count = {}; next_trap = randf_range(110.0, 220.0); had = {}; trap = ""
 func tick(dt: float) -> void:
 	var S := d.S; var busy := d.mind.st in ["hunt", "alert", "grab"]; S.fear = clampf(S.fear + dt * ((0.30 + 0.35 * d.pub.put.size() / maxf(1.0, d.lore.relics.size())) if not busy else -1.2), 0.0, 100.0)
 	if busy: t = maxf(t, 12.0); return
+	next_trap -= dt
+	if next_trap <= 0.0 and not d.stage() in ["hold", "run", "free"]:   # ловушка на одного человека: сработает от его же движения, поэтому её не угадать
+		next_trap = randf_range(120.0, 270.0) / (1.0 + 0.25 * (d.S.life.size() - 1)); var v: int = d.mind.pick(); if v in Net.players: var l := TRAPS.filter(func(q: String) -> bool: return q != had.get(v, "")); had[v] = l.pick_random(); d._trap.rpc_id(v, had[v])
 	t -= dt; if t > 0.0 or d.stage() in ["hold", "run", "free"]: return
 	t = lerpf(34.0, 13.0, S.fear / 100.0) * randf_range(0.7, 1.3); var id: int = d.mind.pick(); if id == 0: return
 	var pool := []; var w := 0.0
@@ -47,7 +50,44 @@ func _where(k: String, id: int) -> Array:   # подходит ли это яв�
 		"ball":
 			for i in 14: var q := m.nav.some(p, 4.5, 8.0, 40); if q != Vector3.INF and absf(q.y - p.y) < 0.3 and d.mind.faced(id, q) > 0.3 and d.mind.clear(q, p): return [q, atan2(-(p - q).x, -(p - q).z), 0]
 	return []
+const TRAPS := ["behind", "door", "page", "blackout"]
+var next_trap := 150.0
+var had := {}                # какая ловушка была у человека в прошлый раз
 # ---------- у каждого ----------
+var trap := ""               # чего ждёт моя ловушка
+var _tt := 0.0
+var _ty := 0.0
+var _slow_yaw := 0.0
+var dead_torch := 0.0        # фонарик не горит
+func arm(k: String) -> void:
+	trap = k; _tt = 90.0; _slow_yaw = d.play.me().yaw if d.play.me() else 0.0
+	if k == "blackout": _tt = 0.1
+func sprung(k: String) -> void:   # человек сделал то, чего ждала ловушка
+	if trap != k: return
+	trap = ""; await get_tree().create_timer({"door": 0.28, "page": 0.22}.get(k, 0.0)).timeout; _rush()
+func _process(dt: float) -> void:
+	dead_torch = maxf(0.0, dead_torch - dt); if trap == "" or not d.here() or d.phase != "play": return
+	var m := d.play.me(); if m == null or not d.able(m.id): trap = ""; return
+	_tt -= dt; _slow_yaw = lerp_angle(_slow_yaw, m.yaw, 1.0 - exp(-1.6 * minf(dt, 0.04)))
+	if trap == "behind" and absf(angle_difference(_slow_yaw, m.yaw)) > 1.5: sprung("behind"); return
+	if _tt > 0.0: return
+	if trap == "blackout": trap = ""; _blackout(); return
+	trap = ""   # не дождалась
+func _blackout() -> void:   # фонарик гаснет, тишина, вздох, и он уже перед вами
+	dead_torch = 2.1; Snd.play("click", -4.0, 0.7); await get_tree().create_timer(0.9).timeout; if not d.here(): return
+	Snd.play("h_breath", 2.0, 0.9); await get_tree().create_timer(1.15).timeout; _rush()
+func _rush() -> void:   # бросок в лицо
+	var m := d.play.me(); if not d.here() or d.phase != "play" or m == null or m.cam == null or d.watching() or d.mst == "hunt": return
+	var s := Stalker.new(); s.figure = true; s.rage = 1.0; s.solo = true; d.manor().add_child(s); s.go("grab"); for i in 14: s._process(0.05)
+	s.set_process(false); s._smoke.visible = false; dead_torch = 0.95   # поза готова заранее, чтобы лицо не дрожало мимо кадра
+	var l := OmniLight3D.new(); l.light_color = Color("ff8a60"); l.light_energy = 1.3; l.omni_range = 2.4; l.position = Vector3(0.35, 1.55, -0.95); s.add_child(l); var k := OmniLight3D.new(); k.light_color = Color("8fb0ff"); k.light_energy = 0.9; k.omni_range = 2.4; k.position = Vector3(-0.5, 2.7, -0.7); s.add_child(k)
+	Snd.play("h_scream", 4.0, 1.06); Snd.play("slam", -2.0, 0.6); d.ui.flash(); var u := 0.0
+	while u < 1.0:
+		var c := get_viewport().get_camera_3d(); if not is_instance_valid(s) or c == null: return
+		var z := lerpf(1.9, 0.36, 1.0 - pow(1.0 - clampf(u / 0.17, 0.0, 1.0), 3.0)); var y := c.global_basis.get_euler().y; var j := 0.03 * (1.0 - u)
+		s.global_rotation = Vector3(0, y + PI, 0); var hd: Vector3 = s.skel.global_transform * s.skel.get_bone_global_pose(s.skel.find_bone("head")).origin; s.global_position += c.global_position + c.global_basis * Vector3(randf_range(-j, j), -0.15 + randf_range(-j, j), -z) - hd; s.fade = 1.0 - smoothstep(0.68, 1.0, u); s.mesh.transparency = 1.0 - s.fade; s._aura.set_shader_parameter("power", s.fade); l.light_energy = 1.3 * s.fade; k.light_energy = 0.9 * s.fade; m.pitch = lerpf(m.pitch, 0.0, 0.12); 
+		await get_tree().process_frame; u += get_process_delta_time()
+	s.queue_free(); Snd.play("h_breath", -4.0, 0.8)
 func _spot(p: Vector3, sec: float) -> Node3D: var n := Node3D.new(); n.position = p; d.manor().add_child(n); get_tree().create_timer(sec).timeout.connect(func() -> void: if is_instance_valid(n): n.queue_free()); return n
 func show(k: String, p: Vector3, y: float, i: int) -> void:
 	var m := d.manor(); var L: Array = m.leaves.keys()

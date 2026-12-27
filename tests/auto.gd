@@ -274,6 +274,8 @@ func _hdemo(p: PlayHall, c: Haunting) -> void:   # --hdemo: каждые 6 с о
 		4: var f: Vector3 = ManorPlace.v3(m.info.falls[0]); put.call(f.x * 0.75, floorf(f.y / 3.8 + 0.01) * 3.8 + 0.05, f.z * 0.7, atan2(-f.x * 0.25, -f.z * 0.3)); c.omens.show("fall", f, 1.0, 0)
 		5: put.call(-9.6, 3.85, -6.6, 0.0); c.omens.show("ball", Vector3(-9.6, 3.85, -8.0), PI, 0)
 		6: put.call(0, 0.05, 6.0, 0.6); c.ui.boo()
+		21: put.call(0, 0.05, 6.0, 0.6); c.omens.arm("behind"); me.yaw = 3.2
+		22: put.call(-7.0, 0.05, 6.0, 1.2); c.omens.arm("blackout")
 		7: c.pub.docs = range(c.lore.docs.size() - 1); c.pub.keys = ["master", "attic"]; c._push(); c.ui._pg = c.brain._docs().find("sym"); c.ui.open_book()
 		8: c.ui.shut(); put.call(9.5, 0.05, 6.4, 0.0); c.open_riddle("dinner")
 		9: c.close_riddle(); put.call(-9.0, -3.35, -0.6, 0.0); c.pub.free.append("crypt"); c.pub.put = c.lore.relics.duplicate(); c.pub.stage = "ritual"; c._push()
