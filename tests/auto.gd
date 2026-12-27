@@ -51,7 +51,7 @@ func _dtest() -> void:   # дверь твёрдая? не прижимает л
 	print("У ДВЕРИ ", s); get_tree().quit()
 func _rip() -> void:   # изгнание крупным планом: --rip=зверь
 	while get_parent().play == null: await get_tree().process_frame
-	await get_tree().create_timer(2.0).timeout; var p: PlayHall = get_parent().play; var n := Animal.make(arg("rip", "tiger")); n.position = Vector3(0, 0, 4.0); n.rotation.y = PI; p.add_child(n); n.mood = "startle"; n.mesh.layers = 2; var c := Camera3D.new(); c.fov = 55; p.add_child(c); c.position = Vector3(0.8, 1.7, 8.0); c.look_at(Vector3(0, 0.75, 4.0)); c.current = true; p.hud.visible = false
+	await get_tree().create_timer(2.0).timeout; var p: PlayHall = get_parent().play; var n := Animal.make(arg("rip", "tiger")); n.position = Vector3(0, 0, 4.0); n.rotation.y = PI; p.add_child(n); n.mood = "startle"; n.mesh.layers = 2; var c := Camera3D.new(); c.fov = 55; p.add_child(c); c.position = Vector3(0.7, 2.25, 7.3); c.look_at(Vector3(0, 0.95, 4.0)); c.current = true; p.hud.visible = false
 	var r := Rip.start(p, n); await get_tree().create_timer(1.0).timeout; var go := [true]; (func() -> void: await r.play_all(); go[0] = false).call(); var i := 0; var t0 := Time.get_ticks_msec(); var mx := 0
 	while go[0]:
 		if i % 14 == 0: get_viewport().get_texture().get_image().save_jpg("%s/rip_%03d.jpg" % [arg("shots"), i / 14], 0.9)

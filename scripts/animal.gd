@@ -24,6 +24,8 @@ var _tk := 0.0
 var _shout := 0.0
 var _hush := 0.0
 var torch := false          # лапа с фонариком вытянута вперёд
+var pull := 0.0             # растягивают за лапы и голову, 0..1
+var force := ""             # поза, которую нельзя перебить снаружи
 var fluff := true           # у призраков ворса нет
 var solo := false           # для картинок: без тени и ворса
 var _fx: Node3D             # слёзы, храп, пар
@@ -40,6 +42,7 @@ var _pose: Array[Vector3] = []
 var _off := Vector3.ZERO
 var _t := 0.0
 var _step := 0.0
+var _pulled := false
 var _blink := 2.0
 var _fear := 0.0
 var _happy := 0.0
@@ -95,6 +98,7 @@ func head_height() -> float:
 	return 0.80
 
 func _process(d: float) -> void:
+	if force != "": mood = force
 	if fur: fur.layers = mesh.layers; fur.visible = fluffy and fluff and not first_person
 	if _blob:   # тень остаётся на полу, когда зверь прыгает
 		var gap := 0.0
@@ -193,6 +197,7 @@ func _process(d: float) -> void:
 		"angry": var u := maxf(0.0, sin(_t * 8.0)); p[HIPS].x = -0.10; p[HEAD].x = -0.12; p[HEAD].z = sin(_t * 36.0) * 0.02; p[ARML] = Vector3(-0.35, 0, -0.55); p[ARMR] = Vector3(-0.35, 0, 0.55); p[FOREL].y = 0.6; p[FORER].y = -0.6; p[LEGR].x = 0.65 * u; p[FOOTR].x = -0.4 * u; p[EARL] = Vector3(-0.5, 0, 0.1); p[EARR] = Vector3(-0.5, 0, -0.1); p[TAIL1].y = sin(_t * 12.0) * 0.4
 		"dead": p.fill(Vector3.ZERO); p[ARML] = Vector3(0, 0, 0.15); p[ARMR] = Vector3(0, 0, -0.55); p[FORER].z = -0.5; p[LEGL] = Vector3(-0.05, 0, -0.22); p[LEGR] = Vector3(0.25, 0, 0.18); p[HEAD] = Vector3(0, 0.55, 0.12); p[EARL].z = 0.3; p[EARR].z = -0.2; k = 30.0
 		"fear": p[HEAD].z += sin(_t * 40.0) * 0.02; p[EARL].x = -0.5; p[EARR].x = -0.5
+		"torn": var j := sin(_t * 43.0) * 0.04 * (0.3 + pull); k = 20.0; p[ARML] = Vector3(0, 0, 0.12 + j); p[ARMR] = Vector3(0, 0, -0.12 + j); p[LEGL] = Vector3(0.15, 0, 0.55 + j); p[LEGR] = Vector3(0.15, 0, -0.55 + j); p[HEAD] = Vector3(0.10 + j, sin(_t * 3.0) * 0.25 * (1.0 - pull), sin(_t * 21.0) * 0.05); p[TAIL1].x = 0.6; p[EARL].z = 0.4; p[EARR].z = -0.4
 		"startle": off.y = 0.02; p[ARML] = Vector3(0, 0, 0.75 + sin(_t * 50.0) * 0.05); p[ARMR] = -p[ARML]; p[HIPS].x = 0.12; p[HEAD].x += 0.12; p[EARL].z = 0.35; p[EARR].z = -0.35; k = 26.0
 	if torch and mood in ["idle", "fear"]: p[ARMR] = Vector3(0.05 + look.y * 0.5, -1.30, 0.30 + absf(sin(_step)) * 0.05); p[FORER] = Vector3(0, -0.1, 0)
 	_tk = lerpf(_tk, talk, 1.0 - exp(-(30.0 if talk > _tk else 14.0) * d))
@@ -220,12 +225,16 @@ func _process(d: float) -> void:
 	skel.scale = Vector3(1.0 / sqrt(_squash), _squash, 1.0 / sqrt(_squash))
 	if first_person: skel.set_bone_pose_scale(HEAD, Vector3.ONE * 0.001)
 	else: skel.set_bone_pose_scale(HEAD, Vector3.ONE)
+	if pull > 0.0 or _pulled:   # резиновые лапы
+		_pulled = pull > 0.0; for i: int in [ARML, ARMR]: skel.set_bone_pose_scale(i, Vector3(1.0 + pull * 0.95, 1.0 - pull * 0.22, 1.0 - pull * 0.22))
+		for i: int in [LEGL, LEGR]: skel.set_bone_pose_scale(i, Vector3(1.0 - pull * 0.18, 1.0 + pull * 0.90, 1.0 - pull * 0.18))
+		skel.set_bone_pose_scale(TAIL1, Vector3.ONE + Vector3(-0.1, -0.1, 0.7) * pull); skel.set_bone_pose_position(HEAD, skel.get_bone_rest(HEAD).origin + Vector3(0, 0.13 * pull, 0)); skel.set_bone_pose_scale(SPINE, Vector3(1.0 + 0.12 * pull, 1.0 + 0.22 * pull, 1.0))
 	_blink -= d
 	if _blink < -0.13: _blink = randf_range(1.4, 4.5)
-	var scared := mood in ["cower", "fear", "startle", "drivehit"]
+	var scared := mood in ["cower", "fear", "startle", "drivehit", "torn"]
 	_fear = lerpf(_fear, 1.0 if scared else 0.0, 1.0 - exp(-14.0 * d))
 	_happy = lerpf(_happy, 1.0 if mood in ["cheer", "dance", "wave", "clap", "laugh", "flex", "spin", "bow", "drivewin"] or mood.begins_with("trick") else 0.0, 1.0 - exp(-10.0 * d))
-	_open = lerpf(_open, maxf(clampf(_tk * (1.35 if manner == 2 else 0.85 if manner == 1 else 0.35) * (0.75 + 0.25 * sin(_t * 27.0)), 0, 1), 0.9 if mood in ["cheer", "startle", "laugh", "drivewin", "drivehit"] else 0.7 if mood == "cry" else 0.30 + 0.12 * sin(_t * 1.5) if mood == "sleep" else 0.45 if scared else 0.0), 1.0 - exp(-25.0 * d))
+	_open = lerpf(_open, maxf(clampf(_tk * (1.35 if manner == 2 else 0.85 if manner == 1 else 0.35) * (0.75 + 0.25 * sin(_t * 27.0)), 0, 1), 0.9 if mood in ["cheer", "startle", "laugh", "drivewin", "drivehit", "torn"] else 0.7 if mood == "cry" else 0.30 + 0.12 * sin(_t * 1.5) if mood == "sleep" else 0.45 if scared else 0.0), 1.0 - exp(-25.0 * d))
 	for m in _eyes:
 		m.set_shader_parameter("blink", 1.0 if mood in ["sleep", "dead"] or (_blink < 0.0 and not scared) else 0.0)
 		m.set_shader_parameter("fear", maxf(_fear, _shout * 0.55))

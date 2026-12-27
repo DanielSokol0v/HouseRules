@@ -56,61 +56,124 @@ func _build() -> void:
 	if n == "body":
 		for b in ["head", "armL", "armR", "legL", "legR"]: _puff(h, a.skel.get_bone_global_rest(a.skel.find_bone(b)).origin - piv, 0.09 if b == "head" else 0.055)
 	else: _puff(h, Vector3(0, 0.03 if n == "head" else 0.0, 0), {"head": 0.13, "tail": 0.05}.get(n, 0.07))
-func _hand(n: String, from: Vector3, sz: float) -> GhostHand: var h := GhostHand.new(); h.position = from; add_child(h); h.scale = Vector3.ONE * sz; hands[n] = h; return h
-func _set_hand(n: String, p: Vector3, to: Vector3) -> void:   # куда поставить и куда смотрят пальцы (свои координаты)
-	var h: GhostHand = hands[n]; h.position = p; var g := global_basis * (to - p); if g.length() > 0.05: h.aim(g.normalized())
-func play_all() -> void:   # около семи секунд
-	var home := {}; var i := 0; var body := a.position; var foot := a.global_position.y - global_position.y; Snd.at("hands", self, 0.0)
-	for n: String in PULL:
-		if n == "body": continue
-		var d: Vector3 = PULL[n]; var out := Vector3(d.x, 0, d.z); out = out.normalized() * 1.75 if out.length() > 0.3 else Vector3(0.9, 0, 1.3); home[n] = out + Vector3(0, foot - 0.5, 0); _hand(n, home[n], 0.42 if n != "head" else 0.60)
-	var t := 0.0   # лезут из пола и покачиваются
-	while t < 1.15:
-		t += await _wait(); i = 0; if not is_instance_valid(a): queue_free(); return
-		for n: String in hands: i += 1; var u := smoothstep(0.08 * i, 0.55 + 0.08 * i, t); var top: Vector3 = home[n] * Vector3(1, 0, 1) + Vector3(0.10 * sin(t * 6.0 + i), 1.5 + 0.12 * sin(t * 5.0 + i * 2.0) - 0.4 * float(n.begins_with("leg")), 0.08 * cos(t * 5.0 + i)); _set_hand(n, (home[n] as Vector3).lerp(top, u), top + Vector3(-top.x * 0.25, 2, 0.01 - top.z * 0.25))
-	var grab := {"head": Vector3(0, 1.08, 0), "armL": Vector3(0.30, 0.42, 0), "armR": Vector3(-0.30, 0.42, 0), "legL": Vector3(0.09, 0.10, -0.03), "legR": Vector3(-0.09, 0.10, -0.03), "tail": Vector3(0, 0.36, 0.28)}; var was := {}; for n: String in hands: was[n] = hands[n].position
-	t = 0.0   # хватают
-	while t < 0.28: t += await _wait(); for n: String in hands: var u := ease(minf(t / 0.28, 1.0), 2.5); _set_hand(n, (was[n] as Vector3).lerp(grab[n], u) + Vector3(0, 0.3 * sin(u * PI), 0), grab[n])
+const HOLE := {"head": Vector3(0.45, 0, 1.25), "armL": Vector3(1.45, 0, 0.45), "armR": Vector3(-1.45, 0, 0.45), "legL": Vector3(1.15, 0, -0.85), "legR": Vector3(-1.15, 0, -0.85), "tail": Vector3(-0.70, 0, 1.15)}
+const GRIP := {"head": 2, "armL": 7, "armR": 9, "legL": 11, "legR": 13, "tail": 15}   # за какую кость держит
+const ORDER := ["armR", "legL", "head", "armL", "legR", "tail"]
+var _crk := {}
+var _rub := {}
+var _shake := 0.0
+var _floor := 0.0
+static var _crm: ShaderMaterial
+static var _stm: StandardMaterial3D
+static func stone() -> StandardMaterial3D:
+	if _stm == null: _stm = StandardMaterial3D.new(); _stm.albedo_texture = load("res://art/tex/stone.res"); _stm.normal_enabled = true; _stm.normal_texture = load("res://art/tex/stone_n.res"); _stm.uv1_triplanar = true; _stm.uv1_scale = Vector3.ONE * 1.6; _stm.albedo_color = Color("b8b0c4"); _stm.roughness = 0.9
+	return _stm
+static var _chm: ArrayMesh
+static func chunk() -> ArrayMesh:   # колотый кусок плитки
+	if _chm: return _chm
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1); var P := [Vector2(-0.5, -0.3), Vector2(0.1, -0.5), Vector2(0.55, -0.1), Vector2(0.3, 0.45), Vector2(-0.35, 0.4)]; var n := 5
+	for i in n:
+		var a: Vector2 = P[i]; var b: Vector2 = P[(i + 1) % n]; var A := Vector3(a.x, 0.16, a.y); var B := Vector3(b.x, 0.16, b.y); var A0 := Vector3(a.x * 0.8, -0.16, a.y * 0.85); var B0 := Vector3(b.x * 0.8, -0.16, b.y * 0.85)
+		for v: Vector3 in [Vector3(0, 0.2, 0), A, B, A, A0, B0, A, B0, B]: st.add_vertex(v)
+	st.generate_normals(); st.set_material(stone()); _chm = st.commit(); return _chm
+func _open_crack(n: String) -> void:
+	if _crm == null: _crm = Gfx.mat("crack")
+	var m := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2.ONE * 1.9; m.mesh = p; m.material_override = _crm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = HOLE[n] + Vector3(0, _floor + 0.014, 0); add_child(m); m.set_instance_shader_parameter("seed", randf()); _crk[n] = m; _tw(m, "grow", 0.0, 1.0, 0.55)
+func _tw(m: MeshInstance3D, k: String, a: float, b: float, s: float) -> void: m.create_tween().tween_method(func(v: float) -> void: m.set_instance_shader_parameter(k, v), a, b, s).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+func _erupt(n: String) -> void:   # плитка лопается, летят обломки, вокруг дыры остаётся вал
+	var at: Vector3 = HOLE[n] + Vector3(0, _floor, 0); _shake = 1.0; _tw(_crk[n], "hole", 0.0, 1.0, 0.16); Snd.at("r_blast", _crk[n], -7.0, randf_range(1.15, 1.4)); Snd.at("slam", _crk[n], 0.0, randf_range(0.8, 1.0))
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = chunk(); mm.instance_count = 15; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.position = at; o.layers = 3; add_child(o); _rub[n] = o
+	for i in 15: var a := i * TAU / 15 + randf() * 0.3; var r := randf_range(0.27, 0.42); var b := Basis(Vector3.UP, randf() * TAU) * Basis(Vector3.RIGHT, randf_range(-0.7, 0.7)); mm.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * randf_range(0.10, 0.22)), Vector3(cos(a) * r, 0.03 + randf() * 0.05, sin(a) * r)))
+	o.scale = Vector3.ONE * 0.3; o.create_tween().tween_property(o, "scale", Vector3.ONE, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	var g := GPUParticles3D.new(); g.amount = 18; g.lifetime = 1.3; g.position = at; var m := ParticleProcessMaterial.new(); m.direction = Vector3.UP; m.spread = 38.0; m.initial_velocity_min = 2.0; m.initial_velocity_max = 5.5; m.gravity = Vector3(0, -11, 0); m.scale_min = 0.05; m.scale_max = 0.16; m.particle_flag_rotate_y = true; m.angle_max = 360.0; m.angular_velocity_min = -400; m.angular_velocity_max = 400; m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius = 0.2; g.process_material = m; g.draw_pass_1 = chunk(); g.layers = 3; add_child(g); Gfx.burst(g)
+	for q: Array in [[7, 0.9, 1.6, 0.7, Color(0.36, 0.34, 0.42, 0.34), "smoke", 0.0], [16, 0.5, 6.0, 0.04, Color(0.3, 1.8, 0.8), "streak", -8.0]]: var s := Gfx.bits(q[0], q[1], Vector3(0.2, 0.05, 0.2), Vector3.UP, q[2], Vector2(q[3], q[3] * (9.0 if q[5] == "streak" else 1.0)), q[4], q[5], Vector3(0, q[6], 0), 50.0); s.position = at; add_child(s); Gfx.burst(s)
+	Gfx.flash(_crk[n], Color("50ff90"), 4.0, 5.0, 0.5, 0.4)
+func _bone(i: int) -> Vector3: return to_local(a.skel.global_transform * a.skel.get_bone_global_pose(i).origin)
+func _hold(n: String) -> Vector3:   # точка захвата на теле, она едет вместе с телом
+	return _bone(GRIP[n])
+const NAPE := Vector3(0, 0.50, 0.20)   # ладонь ложится на макушку сзади, пальцы на лоб
+func _crown(p: Vector3, d: float) -> void: hands.head.grip(to_global(p + NAPE), to_global(p + NAPE + Vector3(0, -0.35, -1.0)), global_basis * Vector3(0, 1, 0.2), d)
+func _mv(n: String, p: Vector3, to: Vector3, d: float) -> void: hands[n].grip(to_global(p), to_global(to), global_basis * (HOLE[n] as Vector3), d)
+func _tick(d: float) -> void:   # тряска камеры
+	_shake = maxf(0.0, _shake - d * 2.6); var c := get_viewport().get_camera_3d(); if c: c.h_offset = randf_range(-1, 1) * 0.045 * _shake * _shake; c.v_offset = randf_range(-1, 1) * 0.045 * _shake * _shake
+func _gone() -> bool:
+	if is_instance_valid(a): return false
+	queue_free(); return true
+func play_all() -> void:   # около девяти секунд: пол трескается, руки вырываются, хватают, тянут, рвут и утаскивают вниз
+	_floor = a.global_position.y - global_position.y; var body := a.position; var t := 0.0; var d := 0.0; a.force = "cower"; Snd.at("hands", self, 0.0, 0.8); Snd.at("creak", self, 2.0, 0.6); var done := {}
+	while t < 0.95:   # дрожит пол, ползут трещины
+		d = await _wait(); t += d; if _gone(): return
+		for i in 6: if t > 0.10 * i and not i in done: done[i] = true; _open_crack(ORDER[i]); Snd.at("wood1", _crk[ORDER[i]], -2.0, 0.7)
+		_shake = maxf(_shake, 0.45); _tick(d)
+	a.force = "startle"; t = 0.0; done = {}
+	while t < 1.75:   # кулаки пробивают пол, раскрываются и нависают
+		d = await _wait(); t += d; if _gone(): return
+		for i in 6:
+			var n: String = ORDER[i]; var ts := 0.13 * i; if t < ts: continue
+			var u := (t - ts) / 0.24; var big := 0.60 if n == "head" else 0.46; var hi := {"head": 1.95, "tail": 1.0}.get(n, 0.95 if n.begins_with("leg") else 1.45) as float; var top: Vector3 = HOLE[n] * 1.06 + Vector3(0, _floor + hi, 0)
+			if not i in done:
+				done[i] = true; _erupt(n); var h := GhostHand.new(); h.root = to_global(HOLE[n] + Vector3(0, _floor - 0.35, 0)); h.position = HOLE[n] + Vector3(0, _floor - 0.5, 0); add_child(h); h.global_position = to_global(HOLE[n] + Vector3(0, _floor - 0.5, 0)); h.scale = Vector3.ONE * big; h.closed = true; hands[n] = h
+			var e := 1.0 - pow(1.0 - minf(u, 1.0), 3.0); var over := 0.16 * sin(minf(maxf(u - 0.6, 0.0) / 1.6, 1.0) * PI); if u > 2.0 and hands[n].closed: hands[n].closed = false
+			var men := smoothstep(2.2, 4.6, u); var sway := Vector3(sin(t * 5.0 + i * 1.7) * 0.05, sin(t * 6.3 + i) * 0.05, cos(t * 4.4 + i) * 0.05) * minf(u, 1.0); var p: Vector3 = (HOLE[n] + Vector3(0, _floor - 0.5, 0)).lerp(top, e) + Vector3(0, over, 0) + sway; p = p.lerp(p * Vector3(0.80, 1.0, 0.80), men); var to: Vector3 = (p + Vector3(0, 1, 0)).lerp(Vector3(0, _floor + 0.75, 0), men * 0.55); _mv(n, p, to, d)
+		_tick(d)
+	var was := {}; for n: String in hands: was[n] = to_local(hands[n].global_position)
+	a.force = "torn"; t = 0.0; Snd.at("whoosh", self, 2.0, 0.8)
+	while t < 0.26:   # бросок со всех сторон
+		d = await _wait(); t += d; if _gone(): return
+		for n: String in hands:
+			var g := _hold(n); var out: Vector3 = (g - Vector3(0, _floor + 0.55, 0)).normalized(); var u := ease(minf(t / 0.26, 1.0), 2.4)
+			if n == "head": hands.head.grip(to_global((was[n] as Vector3).lerp(g + NAPE, u) + Vector3(0, 0.3 * sin(u * PI), 0)), to_global(g + Vector3(0, 0.3, -0.6)), global_basis * Vector3(0, 1, 0.2), d * 2.0); continue
+			_mv(n, (was[n] as Vector3).lerp(g + out * 0.15, u) + Vector3(0, 0.25 * sin(u * PI), 0), g, d * 2.0)
 	for n: String in hands: hands[n].closed = true
-	if not is_instance_valid(a): queue_free(); return
-	Snd.at("grab", self, 3.0); Snd.at("gasp", self, 0.0, 1.2); Snd.at("stretch", self, 2.0); t = 0.0
-	while t < 1.7:   # тянут каждый к себе
-		t += await _wait(); if not is_instance_valid(a): queue_free(); return
-		var k := t / 1.7; var tug := sin(t * 17.0) * 0.05 * (0.4 + k); var up := smoothstep(0.0, 0.35, k) * 0.42; var wx := 1.0 + 0.55 * k * k + tug; var wy := 1.0 + 0.34 * k * k - tug; a.scale = Vector3(wx, wy, 1.0 + 0.25 * k); a.position = body + Vector3(tug * 1.4, up, 0); a.rotation.z = tug * 1.5
-		for n: String in hands: var g: Vector3 = grab[n]; var p := Vector3(g.x * wx, g.y * wy + up, g.z * 1.3) + Vector3(tug * 1.4, 0, 0); _set_hand(n, p + (p - Vector3(0, 0.55 + up, 0)).normalized() * 0.24, Vector3(0, 0.55 + up, 0))
+	_shake = 0.8; Snd.at("grab", self, 3.0); Snd.at("gasp", self, 0.0, 1.2); t = 0.0; var beat := -1
+	while t < 2.35:   # и раз, и два, и три: каждый рывок сильнее
+		d = await _wait(); t += d; if _gone(): return
+		var b := mini(2, int(t / 0.72)); var u := t - b * 0.72; if b != beat: beat = b; _shake = 0.45 + 0.2 * b; Snd.at("stretch", self, 0.0 + b, 1.15 - 0.12 * b); _seam(6 + 6 * b)
+		var lo: float = [0.0, 0.26, 0.50][b]; var hi: float = [0.42, 0.68, 1.0][b]; var k := lerpf(lo, hi, 1.0 - pow(1.0 - minf(u / 0.22, 1.0), 3.0)); if b < 2: k = lerpf(k, [0.26, 0.50][b], smoothstep(0.46, 0.72, u))
+		var tug := sin(t * 47.0) * 0.010 * (0.4 + k); a.pull = k; a.position = body + Vector3(tug, 0.20 * smoothstep(0.0, 0.3, t) + 0.30 * k, 0)
+		for n: String in hands:
+			var g := _hold(n); var out: Vector3 = (g - _bone(1)).normalized(); hands[n].bulge = 1.0 + 1.2 * k
+			if n == "head": _crown(g, d * 2.0); continue
+			_mv(n, g + out * 0.14, g, d * 2.0)
+		_tick(d)
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
-	var up0 := 0.42
 	while parts.size() < _res.size(): _build()
-	for n: String in parts: parts[n].visible = true; parts[n].position += Vector3(0, up0, 0)   # хлоп!
-	a.scale = Vector3.ONE; a.position = body; a.rotation.z = 0.0; a.visible = false; Snd.at("rip", self, 5.0); _burst(Vector3(0, 0.95, 0), 90, 4.5)
-	was = {}; for n: String in parts: was[n] = parts[n].position
-	t = 0.0; var fluff := false
-	while t < 1.9:   # руки разлетаются с добычей и уходят в пол; голова ещё висит и моргает
-		t += await _wait(); var out := 1.0 - pow(1.0 - minf(t / 0.35, 1.0), 3.0); var dn := smoothstep(0.75, 1.45, t)
+	was = {}
+	for n: String in parts: var q: Transform3D = global_transform.affine_inverse() * a.skel.global_transform * a.skel.get_bone_global_pose(a.skel.find_bone(PART[n][0])); parts[n].visible = true; parts[n].position = q.origin; parts[n].basis = q.basis.orthonormalized(); was[n] = q   # хлоп: куски там же, где были лапы
+	a.position = body; a.pull = 0.0; a.force = ""; a.visible = false; Snd.at("rip", self, 5.0); _shake = 1.3; var mid: Vector3 = was.body.origin + Vector3(0, 0.25, 0); _burst(mid, 90, 4.5); Gfx.ring(self, 1.8, Color("fff0d0"), 0.35, mid.y)
+	t = 0.0; var fluff := false; var sunk := {}
+	while t < 2.2:   # каждая рука отлетает с добычей и утаскивает её в свою дыру; голова ещё моргает
+		d = await _wait(); t += d; var out := 1.0 - pow(1.0 - minf(t / 0.30, 1.0), 3.0)
 		for n: String in parts:
-			var d: Vector3 = PULL[n]; var p: Vector3 = (was[n] as Vector3) + d * 0.62 * out; var h: Node3D = parts[n]
-			if n == "body": p = was[n] + Vector3(0, 0.5 * sin(minf(t / 0.7, 1.0) * PI) - smoothstep(0.35, 0.75, t) * (up0 + 0.12), 0); h.rotation = Vector3(minf(t * 2.4, 1.5), 0, 0.2)
-			elif n == "head": p = was[n] + Vector3(0, 0.25 * out + 0.05 * sin(t * 6.0), 0); h.rotation = Vector3(0.12 * sin(t * 5.0), sin(t * 7.0) * 0.5 * smoothstep(0.3, 0.6, t), 0.15 * sin(t * 4.0))
-			else: p = p.lerp((home[n] as Vector3) + Vector3(0, -0.4, 0), dn); h.rotation = Vector3(sin(t * 14.0 + p.x) * 0.5, 0, sin(t * 11.0) * 0.6)
-			h.position = p
-			if n in hands: var from := Vector3(0, 0.7 + up0, 0); _set_hand(n, p + ((p - from).normalized() * 0.16 if n != "head" else Vector3(0, 0.50, 0.05)), p)
-	t = 0.0; var hp: Vector3 = parts.head.position; Snd.at("grab", self, 0.0, 0.8); Snd.at("gasp", self, 0.0, 1.5)
-	while t < 0.55: t += await _wait(); var u := ease(t / 0.55, 2.2); var p := hp.lerp(home.head + Vector3(0, -0.6, 0), u); parts.head.position = p; parts.head.rotation.x = -u; _set_hand("head", p + Vector3(0, 0.45, 0.05), p)
-	parts.head.visible = false; for n: String in hands: if n != "armR": hands[n].visible = false
-	hands.armR.closed = false; t = 0.0; var bp: Vector3 = parts.body.position; var hm: Vector3 = home.armR
-	while t < 1.9:   # одна рука возвращается за забытым туловищем и машет на прощание
-		t += await _wait(); var over := Vector3(bp.x, bp.y + 0.35, bp.z); var top := hm * Vector3(1, 0, 1) + Vector3(0, 1.0, 0)
-		if t < 0.35: _set_hand("armR", hm.lerp(top, ease(t / 0.35, 0.4)), top + Vector3(0, 1, 0.01))
-		elif t < 0.85: var u := t - 0.35; _set_hand("armR", top + Vector3(0.22 * sin(u * 25.0), 0, 0), top + Vector3(0.6 * sin(u * 25.0), 1.5, 0.01))
-		elif t < 1.15: _set_hand("armR", top.lerp(over, ease((t - 0.85) / 0.3, 2.0)), bp)
+			var h: Node3D = parts[n]; var w: Vector3 = was[n].origin; var i := ORDER.find(n)
+			if n == "body": var fall := minf(t / 0.62, 1.0); h.position = Vector3(w.x, maxf(_floor + 0.13, w.y + 1.6 * t - 6.5 * t * t) + 0.07 * absf(sin(maxf(0.0, t - 0.62) * 9.0)) * exp(-5.0 * maxf(0.0, t - 0.62)), w.z); h.rotation = Vector3(fall * 1.5, 0, 0.2 * fall); continue
+			var side: Vector3 = (w - mid).normalized(); var hole: Vector3 = HOLE[n] + Vector3(0, _floor, 0); var p := w + side * 0.55 * out
+			if n == "head": p += Vector3(0, 0.05 * sin(t * 6.0), 0); h.rotation = Vector3(0.12 * sin(t * 5.0), sin(t * 7.0) * 0.5 * smoothstep(0.3, 0.6, t), 0.15 * sin(t * 4.0)); continue
+			var dn := smoothstep(0.55 + 0.10 * i, 1.10 + 0.10 * i, t); p = p.lerp(hole + Vector3(0, -0.55, 0), dn * dn) + Vector3(0, 0.45 * sin(dn * PI), 0); h.position = p; h.basis = (was[n].basis as Basis).orthonormalized() * Basis.from_euler(Vector3(sin(t * 15.0 + i) * 0.35, 0, sin(t * 12.0 + i) * 0.35) * (1.0 - dn)); var from := p + (p - mid).normalized() * 0.16; _mv(n, from.lerp(p + Vector3(0, -0.14, 0), smoothstep(0.55, 0.9, dn)), p if dn < 0.7 else p + Vector3(0, -1, 0), d)
+			if dn > 0.82 and not n in sunk: sunk[n] = true; Snd.at("grab", _crk[n], -3.0, 0.8); var s := Gfx.bits(9, 0.8, Vector3(0.2, 0.05, 0.2), Vector3.UP, 1.8, Vector2(0.8, 0.8), Color(0.42, 0.40, 0.48, 0.55), "smoke", Vector3.ZERO, 50.0); s.position = hole; add_child(s); Gfx.burst(s)
+			if dn >= 1.0: h.visible = false; hands[n].visible = false
+		if parts.has("head"): var w2: Vector3 = was.head.origin; parts.head.position = w2 + Vector3(0, 0.30 * out + 0.05 * sin(t * 6.0), 0); _crown(parts.head.position, d)
+		_tick(d)
+	t = 0.0; var hp: Vector3 = parts.head.position; var hh: Vector3 = HOLE.head + Vector3(0, _floor, 0); Snd.at("gasp", self, 0.0, 1.5)
+	while t < 0.62: d = await _wait(); t += d; var u := ease(minf(t / 0.62, 1.0), 2.2); var p := hp.lerp(hh + Vector3(0, -0.9, 0), u) + Vector3(0, 0.35 * sin(u * PI), 0); parts.head.position = p; parts.head.rotation.x = -u; _crown(p, d)
+	Snd.at("grab", _crk.head, 0.0, 0.7); parts.head.visible = false; hands.head.visible = false; var r: GhostHand = hands.armR; r.closed = false; r.bulge = 1.0; r.visible = true; t = 0.0; var bp: Vector3 = parts.body.position; var hm: Vector3 = HOLE.armR + Vector3(0, _floor - 0.5, 0); var top := HOLE.armR * 1.0 + Vector3(0, _floor + 1.15, 0)
+	while t < 2.0:   # одна рука возвращается за забытым туловищем и машет на прощание
+		d = await _wait(); t += d
+		if t < 0.35: _mv("armR", hm.lerp(top, ease(t / 0.35, 0.4)), top + Vector3(0, 2, 0), d)
+		elif t < 0.95: var u := t - 0.35; _mv("armR", top + Vector3(0.12 * sin(u * 24.0), 0, 0), top + Vector3(0.7 * sin(u * 24.0), 1.5, 0), d * 2.0)
+		elif t < 1.25: _mv("armR", top.lerp(bp + Vector3(-0.12, 0.30, 0), ease((t - 0.95) / 0.3, 2.0)), bp, d * 2.0)
 		else:
-			if not fluff: fluff = true; hands.armR.closed = true; Snd.at("grab", self, 2.0); _burst(bp, 20, 2.0)
-			var u := ease(clampf((t - 1.2) / 0.55, 0.0, 1.0), 2.0); parts.body.position = bp.lerp(hm + Vector3(0, -0.5, 0), u); _set_hand("armR", parts.body.position + Vector3(0, 0.32, 0), parts.body.position)
+			if not fluff: fluff = true; r.closed = true; Snd.at("grab", self, 2.0); _burst(bp, 20, 2.0)
+			var u := ease(clampf((t - 1.32) / 0.6, 0.0, 1.0), 2.0); parts.body.position = bp.lerp(hm + Vector3(0, -0.35, 0), u) + Vector3(0, 0.3 * sin(u * PI), 0); _mv("armR", parts.body.position + Vector3(-0.10, 0.28, 0) * (1.0 - u * 0.6), parts.body.position + Vector3(0, -0.3 * u, 0), d)
 	for n: String in hands: hands[n].queue_free()
 	for n: String in parts: parts[n].queue_free()
-	hands.clear(); parts.clear(); get_tree().create_timer(2.5).timeout.connect(queue_free)
+	hands.clear(); parts.clear(); var c := get_viewport().get_camera_3d(); if c: c.h_offset = 0.0; c.v_offset = 0.0
+	for n: String in _crk: _tw(_crk[n], "fade", 1.0, 0.0, 1.8); if n in _rub: _rub[n].create_tween().tween_property(_rub[n], "scale", Vector3(1, 0.01, 1), 1.8)
+	get_tree().create_timer(2.5).timeout.connect(queue_free)
+func _seam(n: int) -> void:   # швы трещат: нитки, пуговицы и клочки ваты
+	_burst(_bone(1) + Vector3(0, 0.12, 0), n, 1.8)
 func _fmt(s: int) -> int:   # у добавочных каналов свой формат, его надо повторить
 	return (a.mesh.mesh as ArrayMesh).surface_get_format(s) & (((1 << 12) - 1) << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 func _exit_tree() -> void:
 	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
-	if is_instance_valid(a): a.scale = Vector3.ONE; a.visible = true
+	if is_instance_valid(a): a.scale = Vector3.ONE; a.visible = true; a.pull = 0.0; a.force = ""

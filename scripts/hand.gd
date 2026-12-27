@@ -4,6 +4,8 @@ var home := Vector3.ZERO
 var speed := 4.5
 var closed := false: set = _close
 var trail: Array[Vector3] = []
+var root := Vector3.INF       # рука растёт из дыры в этом месте пола и никуда не летит
+var bulge := 1.0
 var _open: MeshInstance3D
 var _grab: MeshInstance3D
 var _arm := MeshInstance3D.new()
@@ -41,7 +43,7 @@ func _ready() -> void:
 	trail = [home]
 	var l := OmniLight3D.new()
 	l.light_color = Color("5dff95")
-	l.light_energy = 1.2
+	l.light_energy = 1.2 if root == Vector3.INF else 0.28
 	l.omni_range = 3.5
 	l.light_cull_mask = 3
 	add_child(l)
@@ -53,8 +55,24 @@ func fly(to: Vector3, d: float) -> float:   # -> сколько осталось
 	speed += 3.0 * d; var g := to - global_position; var l := g.length(); var dir := g / maxf(l, 0.001); global_position += dir * minf(l, speed * d); aim(dir); return l
 func aim(dir: Vector3) -> void:
 	if dir.length() > 0.1 and absf(dir.y) < 0.98: global_basis = global_basis.orthonormalized().slerp(Basis.looking_at(dir), 0.25)
+func grip(p: Vector3, to: Vector3, out: Vector3, d: float) -> void:   # встать в точку, пальцами к to, ладонью внутрь (out смотрит наружу)
+	global_position = p; var f := to - p; if f.length() < 0.01: return
+	f = f.normalized(); var u := (out.normalized() * (absf(f.y) + 0.15) + Vector3.UP * (1.0 - absf(f.y))).normalized(); if absf(u.dot(f)) > 0.97: u = out.normalized()
+	var s := global_basis.x.length(); global_basis = Basis(global_basis.orthonormalized().get_rotation_quaternion().slerp(Basis.looking_at(f, u).get_rotation_quaternion(), 1.0 - exp(-16.0 * d))).scaled(Vector3.ONE * s)
+func _limb() -> void:   # предплечье и плечо одной плавной дугой от дыры до запястья: внизу толще, у локтя утолщение
+	var bz := global_basis.z; var sz := bz.length(); var w := global_position + bz * 0.45; var l := root.distance_to(w); var a := root; var b := root + Vector3.UP * maxf(0.35, l * 0.55); var c := w + bz.normalized() * clampf(l * 0.42, 0.1, 0.7); var pts: Array[Vector3] = []; var n := 26
+	for i in n + 1: var u := i / float(n); pts.append(a.bezier_interpolate(b, c, w, u))
+	_mesh.clear_surfaces(); _mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _mt); var x := Vector3.ZERO; var ring: Array = []
+	for i in n + 1:
+		var u := i / float(n); var f := (pts[mini(i + 1, n)] - pts[maxi(i - 1, 0)]).normalized(); if x == Vector3.ZERO: x = f.cross(Vector3.FORWARD).normalized() if absf(f.z) < 0.9 else Vector3.RIGHT
+		x = (x - f * x.dot(f)).normalized(); var y := x.cross(f); var r := sz * (0.108 + 0.085 * pow(1.0 - u, 1.4) + 0.040 * exp(-pow((u - 0.52) / 0.16, 2.0)) * bulge) * (1.0 + 0.03 * sin(_t * 7.0 - u * 9.0)); var q: Array = []
+		for j in 15: var an := TAU * j / 14.0; var nn := x * cos(an) + y * sin(an); q.append([pts[i] + nn * r, nn])
+		ring.append(q)
+	for i in n: for j in 14: for v: Array in [ring[i][j], ring[i][j + 1], ring[i + 1][j], ring[i][j + 1], ring[i + 1][j + 1], ring[i + 1][j]]: _mesh.surface_set_color(Color("b4ffc6")); _mesh.surface_set_normal(v[1]); _mesh.surface_add_vertex(v[0])
+	_mesh.surface_end()
 func _process(d: float) -> void:
 	_t += d
+	if root != Vector3.INF: _limb(); return
 	if trail[-1].distance_to(global_position) > 0.35 * global_basis.z.length(): trail.append(global_position)
 	if closed:   # втягивается по своему же следу
 		while trail.size() > 1 and trail[-1].distance_to(home) > global_position.distance_to(home): trail.pop_back()

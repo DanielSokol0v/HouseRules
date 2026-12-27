@@ -38,7 +38,7 @@ var _said := {}
 var S := {}
 var came := {}
 func _ready() -> void:
-	name = "Race"; add_child(items); items.race = self; add_child(cam); add_child(ref); ref.visible = false; cam.far = 700.0; cam.near = 0.1; ui = RaceUI.new(); ui.r = self; play.hud.add_child(ui); ui.visible = false
+	name = "Race"; add_child(items); items.race = self; add_child(cam); add_child(ref); ref.visible = false; cam.far = 700.0; cam.near = 0.1; ui = RaceUI.new(); ui.r = self; play.hud.add_child(ui); play.hud.move_child(ui, 0); ui.visible = false
 func _exit_tree() -> void:
 	if ui and is_instance_valid(ui): ui.queue_free()
 func on() -> bool: return phase != "off"

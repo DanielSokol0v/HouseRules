@@ -30,7 +30,8 @@ static func show(host: Node3D, what: String) -> void:   # what: hall, theatre
 		var q := MeshInstance3D.new(); q.mesh = QuadMesh.new(); q.material_override = Gfx.mat("portal"); box.add_child(q)
 		var sp := Gfx.sparks(8, 0.5, Vector3.ONE, Vector3.UP, 1.0, 0.1, Color.GREEN); box.add_child(sp); box.add_child(Horror.new()); var t := Torch.new(); t.mine = true; t.lit = true; box.add_child(t); var b := Animal.make("dog"); b.mood = "startle"; box.add_child(b)
 	elif what == "theatre":
-		var b := Animal.make("tiger"); box.add_child(b); b.fluff = false; b.mesh.material_override = GhostHand.skin(); Rip.start(box, b)
+		var b := Animal.make("tiger"); box.add_child(b); b.fluff = false; b.mesh.material_override = GhostHand.skin(); var rp := Rip.start(box, b); for k: String in Rip.HOLE: rp._open_crack(k); rp._erupt(k)
+		for k: String in Gfx.BITS: box.add_child(Gfx.bits(4, 0.5, Vector3.ONE, Vector3.UP, 1.0, Vector2.ONE, Color.WHITE, k))
 		for k: String in ["wires", "lights", "mirror", "decor"]:
 			var u := TaskUI.make(k); u.quiet = true; u.visible = false; var l := CanvasLayer.new(); l.visible = false; l.add_child(u); box.add_child(l)
 			await tr.process_frame; await tr.process_frame; if is_instance_valid(l): l.queue_free()
@@ -72,6 +73,8 @@ static func _race(cam: Camera3D) -> void:   # все машины, предме�
 	for ad in [true, false]:
 		var o := MeshInstance3D.new(); o.mesh = TorusMesh.new() if ad else CylinderMesh.new(); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_color = Color(1, 0, 0, 0.3); o.material_override = mt; box.add_child(o)
 		if ad: mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	for k: String in Gfx.BITS: box.add_child(Gfx.bits(4, 0.5, Vector3.ONE, Vector3.UP, 1.0, Vector2.ONE, Color.WHITE, k))
+	Gfx.ring(box, 2.0, Color.WHITE, 2.0); var cr := KartLook.make("clown3", [0, 0, 0]); box.add_child(cr)
 	var cl := Clown.new(); box.add_child(cl); cl.show = 1.0; cl.evil = 1.0; cl.target_evil = 1.0
 	for i in 6: await tr.process_frame
 	box.queue_free()

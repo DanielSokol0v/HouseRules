@@ -140,7 +140,7 @@ func _count() -> void:
 	if tie or not best in pub.alive: best = 0
 	pub.verdict = {"who": best, "evil": int(S.roles.get(best, false)) if opt.show and best else -1, "tally": tally}
 	if best: S.exiled += 1
-	phase = "verdict"; _push(11.5 if best else 8.0)
+	phase = "verdict"; _push(14.5 if best else 8.0)
 func _after() -> void:
 	pub.alive.erase(pub.verdict.who); pub.voted = []; pub.meet = {}
 	if _check(): return
@@ -260,7 +260,7 @@ func _throw(p: Player) -> void:   # изгнанного разбирают на
 	if is_instance_valid(p): p.body.visible = true; p.grabbed = false; p.place(play.place.position + Vector3(0, 0.1, 17), 0.0)
 func _look_at(p: Player) -> Camera3D:   # на время изгнания все смотрят на жертву
 	var f := -p.body.global_basis.z.normalized(); var s := f.cross(Vector3.UP); var c := Camera3D.new(); c.fov = 58.0; c.attributes = play.me().cam.attributes; play.add_child(c); var o := p.body.global_position; var a := o + f * 3.3 + s * 0.9 + Vector3(0, 2.3, 0); c.global_position = a; c.look_at(o + Vector3(0, 1.45, 0)); c.current = true
-	var t := c.create_tween(); t.tween_method(func(k: float) -> void: c.global_position = a.lerp(o + f * 2.7 - s * 0.7 + Vector3(0, 2.2, 0), k); c.look_at(o + Vector3(0, 1.45 - 0.3 * k, 0)), 0.0, 1.0, 7.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	var t := c.create_tween(); t.tween_method(func(k: float) -> void: c.global_position = a.lerp(o + f * 2.7 - s * 0.7 + Vector3(0, 2.2, 0), k); c.look_at(o + Vector3(0, 1.45 - 0.3 * k, 0)), 0.0, 1.0, 10.0).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	return c
 func _dress(_o: String, old: Dictionary) -> void:   # привести мир в соответствие с тем, что сказал хозяин
 	var pl := play.place; var im := me_alive(); var dead: Array = []
