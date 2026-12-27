@@ -77,7 +77,7 @@ var _k := 0
 func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
-	if p: _racing(p, d); _slash(p, d); _haunt(p, d)
+	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _duel(p, d)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
 		for k in 3: await get_tree().create_timer(1.1).timeout; shot("i_%s_%d" % [last, k])
@@ -85,19 +85,19 @@ func _process(d: float) -> void:
 	if p == null or p.me() == null: return
 	th += d; fps.append(d); var m := p.me(); m.bot = not _live or has("film")
 	if _live: pass
-	elif p.slash.here() or p.haunt.here(): pass
+	elif p.slash.here() or p.haunt.here() or p.duel.here(): pass
 	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
 	elif _hold_: pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
-	m.first = has("first") or p.place != null; m.lit = m.lit if _live else has("torch")
+	m.first = has("first") or (p.place != null and not p.duel.here()); m.lit = m.lit if _live else has("torch")
 	if has("voice"):
 		var x := PackedVector2Array(); x.resize(int(48000 * d)); var man := int(th / 2.0) % 3; var am: float = [0.012, 0.10, 0.55][man]; var on := fmod(th, 2.0) < 1.5
 		for q in x.size(): var v := ((randf() * 2.0 - 1.0) * am if man == 0 else sin((th + q / 48000.0) * 1300.0) * am * (0.7 + 0.3 * sin(th * 20.0))) if on else randf() * 0.001; x[q] = Vector2(v, v)
 		if not Voice.on: Voice.on = true
 		Voice.feed(x, 48000.0)
 	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")):
-		asked = true; if arg("door") in ["camp", "manor"]: p.move_all(arg("door"))
+		asked = true; if arg("door") in ["camp", "manor", "arena"]: p.move_all(arg("door"))
 		else: p.ask(arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
 	if p.place: _mode(p, d)
@@ -351,3 +351,31 @@ func _skeys(p: PlayHall, c: Slasher) -> void:   # человек с клавиа
 	await _by(p, L.leaves[0].p, Vector3(0, 0.1, 0.9)); var was: int = c.pub.doors.get(0, 0); await _tap(KEY_E); await get_tree().create_timer(0.5).timeout; _ok("дверь", c.pub.doors.get(0, 0) != was)
 	await _by(p, L.car.position, Vector3(2.4, 0.3, 0)); shot("k_car"); await _hold(33.0); _ok("мотор", c.pub.eng >= 1.0); await _by(p, L.lever.global_position, Vector3(0, 0.1, 0.8)); await _hold(10.0); _ok("ворота", c.pub.gate >= 1.0); shot("k_gate")
 	await _by(p, L.car.position, Vector3(2.4, 0.3, 0)); await _hold(2.5); _ok("сел", me in c.pub.car); shot("k_ride"); await get_tree().create_timer(20.0 if c.phase == "play" else 0.1).timeout; shot("k_over"); _ok("уехал", c.st(me) == Life.OUT); t = 1e6
+
+var _db := {}
+func _duel(p: PlayHall, d: float) -> void:   # «Дуэль»: --door=arena --dopt=режим,счёт,добить --play (за меня бьётся бот) --eye
+	var c := p.duel; if not c.here() or p.busy: return
+	if c.phase != _st.get("ph", "") or c.pub.get("bout", 0) != _st.get("bt", 0): _st.ph = c.phase; _st.bt = c.pub.get("bout", 0); _sw = 0.0; print("DU ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " бой ", _st.bt, " ", c.pub.get("fit", []).map(func(i: int) -> String: return "%s/%s" % [c.who(i)[0], c.pub.kit.get(i, ["?"])[0]]), " счёт ", c.pub.get("score", {}).values(), c.pub.get("ts", []), " ", c.pub.get("res", {}), " tm ", snappedf(c.tm, 0.1)); if c.phase == "over": print("DU итог ", c.pub.final, "\nDU удары ", c.log_)
+	_sw += d
+	if arg("kit") != "" and c.phase == "wait" and not _st.has("kit"): _st.kit = 1; var k := arg("kit").split(","); c.choose([k[0], int(k[1]), k[2]])
+	if has("host") and c.phase == "wait" and c.ready_all() and _sw > float(arg("warm", "1")) and _sm < int(arg("matches", "1")): _sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("dopt", "0,3,4").split(","); c.opt = {"mode": int(o[0]), "goal": int(o[1]), "fill": int(o[2])}; c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
+	if not has("host") and c.phase == "pick" and Engine.time_scale == 1.0 and arg("speed") != "": t = float(arg("sec", "60")) - float(arg("len", "960")); Engine.time_scale = float(arg("speed"))
+	if has("host") and c.phase == "over" and _sw > 4.0:
+		if _sm < int(arg("matches", "1")): c.opening()
+		else: _bye(); return
+	if has("play") and c.phase == "fight" and c.live(Net.me()): _spar(p, c, d)
+	else: p.me().wish = Vector2.ZERO
+	if has("eye") and c.phase in ["pick", "fight", "end"]:
+		var l: Array = c.pub.fit.filter(func(i: int) -> bool: return c.body(i) != null).slice(0, 2); if l.size() < 2: return
+		if _ec == null: _ec = Camera3D.new(); _ec.fov = float(arg("fov", "50")); p.add_child(_ec)
+		var a := c.body(l[0]).position; var b := c.body(l[1]).position; var m := (a + b) / 2; var g := (b - a); g.y = 0; var n := g.normalized().cross(Vector3.UP); if n.dot(_ec.position - m) < 0: n = -n
+		_ec.current = true; _ec.position = _ec.position.lerp(m + n * maxf(2.7, g.length() * 0.85) + Vector3(0, 1.25, 0), 1.0 - exp(-4.0 * d)); _ec.look_at(m + Vector3(0, 0.5, 0))
+func _spar(p: PlayHall, c: Duel, d: float) -> void:   # проверка своей стороны: те же вызовы, что от мыши и клавиш
+	var m := p.me(); var r := c.rig(m.id); if c.tgt == 0: c.tgt = c._pick_t(0)
+	var o := c.body(c.tgt); if o == null or r == null: m.wish = Vector2.ZERO; return
+	var g := o.position - m.position; g.y = 0; var l := g.length(); m.yaw = lerp_angle(m.yaw, atan2(-g.x, -g.z), 1.0 - exp(-9.0 * d)); m.wish = Vector2(0.5 * sin(t), -1.0 if l > Moves.reach(r.w) else 0.0)
+	_db.w = _db.get("w", 0.0) - d; if _db.w > 0.0: return
+	_db.w = randf_range(0.3, 0.9); var q := randf(); c._up[m.id] = r.w == "pistol" or (r.w != "pistol" and q > 0.75); if c._up[m.id] != _db.get("g", false): _db.g = c._up[m.id]; c._hold.rpc_id(1, _db.g)
+	if r.w == "pistol" and l > 2.0: r.aim = true; m.cam.look_at(o.position + Vector3(0, 0.55, 0)); c._fire(); return
+	if l < Moves.reach(r.w) + 0.3: c._want("h" if q < 0.15 else "trick" if q < 0.25 else "kick" if q < 0.35 else "l"); if q < 0.15: get_tree().create_timer(0.5).timeout.connect(func() -> void: c._heavy = false; r.charge = false; c._let.rpc_id(1))
+	elif q < 0.2: c._want("roll", Vector3(1, 0, -1).normalized())

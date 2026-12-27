@@ -14,6 +14,8 @@ var vel := Vector3.ZERO      # скорость в осях тела
 var off := Vector3.ZERO
 var k := 26.0
 var on := true               # оружие в лапах
+var shown := true            # не показывать себе, когда камера прижата вплотную
+var stop := 0.0              # миг удара
 var main: Node3D
 var other: Node3D
 var _g := Transform3D()      # где оружие сейчас, в осях скелета до груди
@@ -61,6 +63,7 @@ func spec() -> Dictionary: return Moves.get_move(w, move) if move != "" else {}
 static func _side(q: Array) -> Transform3D:
 	var z := -Vector3(q[3], q[4], q[5]).normalized(); var x := Vector3.UP.cross(z).normalized(); return Transform3D(Basis(x, z.cross(x), z), Vector3(q[0], q[1], q[2]))
 func tick(d: float) -> void:   # время идёт в одном месте: здесь
+	if stop > 0.0: stop -= d; return
 	if move == "": return
 	var q := spec(); if charge and "hold" in q and t >= q.hold: t = q.hold; hold_t += d; return
 	t += d; if t >= q.d: move = ""; t = 0.0
@@ -120,7 +123,8 @@ func pose(a: Animal, d: float, p: Array[Vector3]) -> void:   # тело цели
 func _chest_inv(p: Array[Vector3]) -> Transform3D: return (Transform3D(Basis.from_euler(p[Animal.HIPS]), Vector3(0, 0.3, 0) + off) * Transform3D(Basis.from_euler(p[Animal.SPINE]), Vector3(0, 0.1, 0)) * Transform3D(Basis(), Vector3(0, -0.4, 0))).affine_inverse()
 func finish(a: Animal, d: float) -> void:   # после костей тела: лапы к рукояти, оружие на место
 	if main == null: return
-	var sk := a.skel; var g0 := sk.get_bone_global_pose(Animal.SPINE); var ch := g0 * Transform3D(Basis(), Vector3(0, -0.4, 0)); main.visible = on; if other: other.visible = on
+	var sk := a.skel; var g0 := sk.get_bone_global_pose(Animal.SPINE); var ch := g0 * Transform3D(Basis(), Vector3(0, -0.4, 0)); main.visible = on and shown; if other: other.visible = on and shown
+	for o in _parts: o.visible = shown
 	if not on: return
 	var g := ch * _g; g.origin = _near(ch, 1.0, g.origin); main.transform = g; reach(sk, g0, Animal.ARML, Animal.FOREL, 1.0, g.origin)
 	if w == "great": reach(sk, g0, Animal.ARMR, Animal.FORER, -1.0, _near(ch, -1.0, g * Vector3(0, -0.13, 0)))

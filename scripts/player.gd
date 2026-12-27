@@ -60,6 +60,9 @@ var push := Vector3.ZERO    # рывок
 var puppet := false         # бот: ходит у хозяина, остальные видят по сети
 var sim := false            # двигаем здесь
 var stun := 0.0
+var strafe := false         # тело смотрит туда же, куда камера
+var side := 0.0             # камера за плечом
+var lock_third := false
 static func make(i: int, k: String, n: String) -> Player:
 	var p := Player.new()
 	p.id = i
@@ -99,7 +102,7 @@ func _ready() -> void:
 	_tag.no_depth_test = false
 	add_child(_tag)
 	_tag.visible = not mine
-	if mine: collision_mask = 9   # восьмёрка это решётки
+	if mine: collision_layer = 2; collision_mask = 9   # восьмёрка это решётки; сам себе не стена, иначе в хозяина не попасть
 	if mine:
 		_arm = SpringArm3D.new()
 		_arm.shape = SphereShape3D.new()
@@ -182,7 +185,7 @@ func _physics_process(d: float) -> void:
 		if is_on_floor() and not was and vy < -3.0: Snd.at("land", self, -8.0); _dip = 0.09
 		if position.y < low: position = home; velocity = Vector3.ZERO
 		_air = not is_on_floor(); var flat := Vector3(velocity.x, 0, velocity.z)
-		if first or bot or puppet: body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-14.0 * d))
+		if first or strafe or bot or puppet: body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-14.0 * d))
 		elif flat.length() > 0.4: body.rotation.y = lerp_angle(body.rotation.y, atan2(-flat.x, -flat.z), 1.0 - exp(-12.0 * d))
 		_send -= d
 		if puppet:
@@ -214,10 +217,11 @@ func _process(d: float) -> void:
 		return
 	if cam.top_level: cam.top_level = false; cam.transform = Transform3D.IDENTITY
 	if lock_first: first = true
+	elif lock_third: first = false
 	_dist = lerpf(_dist, 0.0 if first else _zoom, 1.0 - exp(-10.0 * d))
 	var near := _dist < 0.45
 	body.first_person = (near and first) or (not first and _arm.get_hit_length() < 1.25)
-	_eye = lerpf(_eye, 0.34 if pose == "crawl" else eye * 0.62 if low_walk else eye, 1.0 - exp(-9.0 * d)); _arm.position = Vector3(0, lerpf(1.12 * tall, _eye, clampf(1.0 - _dist / 1.5, 0, 1)), 0)
+	_eye = lerpf(_eye, 0.34 if pose == "crawl" else eye * 0.62 if low_walk else eye, 1.0 - exp(-9.0 * d)); _arm.position = Vector3(0, lerpf(1.12 * tall, _eye, clampf(1.0 - _dist / 1.5, 0, 1)), 0) + Basis(Vector3.UP, yaw) * Vector3(side, 0, 0)
 	_arm.rotation = Vector3(pitch, yaw, 0); var fp := clampf(1.0 - _dist, 0.0, 1.0) * clampf(body.speed / 4.0, 0.0, 1.0) * float(is_on_floor()); var st := body._step   # походка: взгляд покачивается, на шаге чуть проседает
 	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, 0.0); cam.rotation.z = sin(st) * 0.006 * fp
 	torch.sway(d, Vector2(yaw, pitch), st, body.speed)
