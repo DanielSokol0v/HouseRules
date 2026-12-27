@@ -298,7 +298,7 @@ def bough(K, p, a, L, dr, w, m, g):   # ветка ели: загнутая вн
     V = C + A + B; k = n + 1; F = [[i, i + 1, k + i + 1, k + i] for i in range(n)] + [[i + 1, i, 2 * k + i, 2 * k + i + 1] for i in range(n)]; K.put('p', m, V + [v - np.array((0, .02, 0)) for v in V], F + [[q + 3 * k for q in f[::-1]] for f in F], True)
 def pinef(K, H, R, seed, tiers):
     g = np.random.default_rng(seed); lean = g.normal(0, .10, 2); tr = lambda y: np.array((lean[0] * (y / H) ** 2, y, lean[1] * (y / H) ** 2)); K.sway(); K.tube('p', 'bark', [tr(y) for y in np.linspace(-.3, H, 7)], np.linspace(R * .125, .03, 7), 9); [K.tube('p', 'bark', [(.1 * cos(a), .35, .1 * sin(a)), (R * .22 * cos(a), .08, R * .22 * sin(a)), (R * .36 * cos(a), -.12, R * .36 * sin(a))], [R * .10, R * .06, .02], 6) for a in np.arange(5) * 1.257 + g.uniform(0, 1)]
-    y0 = H * .20; K.sway(.0035, (0, 0, 0), g.uniform(0, 1), 1.0)
+    y0 = max(H * .27, min(2.5, H * .42)); K.sway(.0035, (0, 0, 0), g.uniform(0, 1), 1.0)
     for i in range(tiers):
         t = i / (tiers - 1); y = y0 + (H * .96 - y0) * t ** .92; r = R * (1 - t) ** .85 + .16; n = max(4, int(9 - 4.5 * t))
         for j in range(n): a = j / n * 2 * pi + i * 1.9 + g.uniform(-.2, .2); bough(K, tr(y), a, r * g.uniform(.82, 1.1), r * g.uniform(.30, .46), r * .30, ('pineb', 'pinec')[int(g.integers(4)) == 0], g)

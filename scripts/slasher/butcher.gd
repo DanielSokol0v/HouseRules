@@ -75,6 +75,7 @@ func _process(d: float) -> void:
 	for i in 20: _pose[i] = _pose[i].lerp(p[i], e); skel.set_bone_pose_rotation(i, Basis.from_euler(_pose[i]).get_rotation_quaternion())
 	_off = _off.lerp(off, e); skel.set_bone_pose_position(HIPS, skel.get_bone_rest(HIPS).origin + _off)
 	rage = clampf(rage, 0.0, 1.0); _eye.albedo_color = Color(4.0, 1.3, 0.3) * (0.8 + 1.4 * rage + 0.25 * sin(_t * 7.0)); _glow.light_energy = (1.2 if _vm else 2.6) + 3.5 * rage; _glow.visible = not solo
+	_blade.visible = not first_person
 	if first_person: skel.set_bone_pose_scale(HEAD, Vector3.ONE * 0.001)
 	else: skel.set_bone_pose_scale(HEAD, Vector3.ONE)
 	if _vm: _hold(d)
