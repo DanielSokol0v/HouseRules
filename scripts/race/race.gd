@@ -118,7 +118,7 @@ func arrived() -> void:
 var _heard := false
 func _chopped(p: Vector3) -> void:   # великан рубанул: доска подпрыгивает, летит стружка
 	var near := clampf(1.0 - cam.global_position.distance_to(p) / 60.0, 0.0, 1.0); if near <= 0.0: return
-	_shake = maxf(_shake, near * 0.9); _puffs(p + Vector3(0, 0.4, 0), 14, 0.7, 5.0, 1.6, Color(0.95, 0.72, 0.42, 0.7), "smoke", 0.5)
+	_shake = maxf(_shake, near * 0.9); var h := Node3D.new(); play.place.add_child(h); h.position = p; get_tree().create_timer(2.0).timeout.connect(func() -> void: if is_instance_valid(h): h.queue_free()); _puffs(h, 14, 0.7, 5.0, 1.6, Color(0.95, 0.72, 0.42, 0.7), "smoke", 0.5)
 func leave() -> void:
 	Voice.rule = Callable(); Voice.plain(); _wipe(); ui.visible = false; place = null; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func _hear(_id: int, p: Node, _mn: int) -> bool:   # в гонке все говорят как по рации
