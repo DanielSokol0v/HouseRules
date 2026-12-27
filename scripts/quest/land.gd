@@ -53,8 +53,12 @@ func on_land(p: Vector3) -> Vector3: return Vector3(p.x, high(p.x, p.z), p.z)
 func _busy(x: float, z: float, r: float) -> bool:
 	for c: Array in _slots: if Vector2(x - c[0], z - c[1]).length() < float(c[2]) + r: return true
 	return false
-func build(sd: int, story: String) -> void:
-	if plan and plan.seed == sd and plan.story == story: return
+var _jobs: Array[Callable] = []   # что ещё не построено: по кусочку за кадр, пока ведущий рассказывает
+var _jn := 0
+func _job() -> void: var f: Callable = _jobs.pop_front(); seed(hash([int(plan.seed), _jn])); _jn += 1; f.call(); randomize()   # у каждого куска своё зерно: у всех игроков мир одинаковый
+func rush() -> void: while _jobs: _job()
+func build(sd: int, story: String, slow := false) -> void:
+	if plan and plan.seed == sd and plan.story == story: rush(); return
 	wipe(); plan = Atlas.make(sd, story); W = Node3D.new(); W.name = "World"; add_child(W); _b = StaticBody3D.new(); W.add_child(_b); spots = []; for s: Dictionary in plan.spots: spots.append(s.duplicate())
 	realm = Realm.new(); W.add_child(realm); realm.begin(sd, plan.tiles); _slots = []
 	for s: Dictionary in spots:
@@ -63,13 +67,14 @@ func build(sd: int, story: String) -> void:
 	for s in 6: var p := Atlas.slot(0, s, 13.8); _slots.append([p.x, p.z, 4.8])
 	for c: Array in _slots: realm.slot(c[0], c[1], c[2])
 	for s: Dictionary in spots: if s.tile != -2: s.p.y = high(s.p.x, s.p.z)
-	seed(sd); realm.light(env, _sun, _fill); realm.build(_b); realm.plant(func(x: float, z: float) -> bool: return _busy(x, z, -1.7)); realm.dress(); for k in 7: _wood(k)
-	_rim()
-	_village(); for s: Dictionary in spots: _dress(s)
-	for D: Dictionary in plan.deeps: _crypt(D)
-	randomize(); _weather()
+	realm.light(env, _sun, _fill); _jn = 0; _jobs = [realm.build.bind(_b), realm.plant.bind(func(x: float, z: float) -> bool: return _busy(x, z, -1.7)), realm.dress]
+	for k in 7: for e in GROW[plan.tiles[k]].size(): _jobs.append(_wood.bind(k, e))
+	_jobs.append_array([_rim, _village]); for s: Dictionary in spots: _jobs.append(_dress.bind(s))
+	for D: Dictionary in plan.deeps: _jobs.append(_crypt.bind(D))
+	_jobs.append(_weather); if slow: _job(); _job()   # земля и трава сразу, пока экран чёрный
+	else: rush()
 func wipe() -> void:
-	if W: W.queue_free(); W = null
+	_jobs.clear(); if W: W.queue_free(); W = null
 	plan = {}; spots = []; doors_ = {}; _sails.clear(); _bob.clear(); _flames = _flames.filter(func(l: OmniLight3D) -> bool: return is_instance_valid(l) and not l.is_queued_for_deletion() and l.get_parent().get_parent() == self); _rain = null; realm = null
 # ---------- растительность: участками ----------
 const GROW := {   # что растёт: [модель, штук, от тропы, размер от, до, ствол]
@@ -82,9 +87,11 @@ const GROW := {   # что растёт: [модель, штук, от троп�
 	"shroom": [["p_shroom", 22, 2.4, 0.5, 1.7, 0.3], ["fern", 36, 1.8, 0.7, 1.5, 0.0], ["stump", 3, 2.8, 0.6, 0.8, 0.5], ["p_tuft", 80, 1.6, 0.5, 1.0, 0.0], ["bush", 5, 2.6, 0.6, 0.8, 0.0]],
 	"field": [["qwheat", 95, 1.9, 0.9, 1.25, 0.0], ["qhay", 6, 2.6, 0.9, 1.1, 0.6], ["p_tuft", 60, 1.5, 0.5, 1.0, 0.0], ["bush", 5, 2.6, 0.5, 0.8, 0.0], ["pine3", 2, 3.2, 0.8, 1.0, 0.25]],
 	"snow": [["pine0", 7, 3.0, 0.5, 0.7, 0.28], ["pine1", 9, 3.0, 0.5, 0.75, 0.26], ["qsnowman", 2, 2.8, 0.6, 0.8, 0.5], ["rock1", 4, 2.6, 0.8, 1.1, 0.5], ["qicec", 3, 2.8, 0.4, 0.7, 0.4]]}
-func _wood(k: int) -> void:
-	var b: String = plan.tiles[k]; var h := Atlas.hub(k); var taken: Array = []
-	for q: Array in GROW[b]:
+var _taken: Array = []
+func _wood(k: int, e: int) -> void:
+	var b: String = plan.tiles[k]; var h := Atlas.hub(k); if e == 0: _taken = []
+	var taken := _taken
+	for q: Array in [GROW[b][e]]:
 		var n: int = q[1]; var small := n > 30; if small and not Gfx.high: n /= 3
 		n = int(n * 1.6); var L: Array = []; var tr := 0
 		while L.size() < n and tr < n * 25:
@@ -265,6 +272,7 @@ func _tick(d: float) -> void:
 	if _rain: _rain.emitting = mood == "storm" and w; if c: _rain.position = p + Vector3(0, 9, 0)
 	if W: W.visible = where != "study"
 func _process(d: float) -> void:
+	if _jobs: var t0 := Time.get_ticks_usec(); while _jobs and Time.get_ticks_usec() - t0 < 5000: _job()
 	_t += d; _tick(d); for g in _sails: if is_instance_valid(g): g.rotation.z += d * 0.55
 	for i in _flames.size(): if is_instance_valid(_flames[i]): _flames[i].light_energy = float(_flames[i].get_meta("e")) * (1.0 + 0.13 * sin(_t * 11.0 + i) + 0.10 * sin(_t * 17.3 + i * 2.0))
 	for o in _bob: if is_instance_valid(o): o.position.y = float(o.get_meta("y")) + 0.07 * sin(_t * 2.0); o.rotation.y += d * 0.8

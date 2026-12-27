@@ -49,9 +49,9 @@ func enter(ph: String) -> void:
 		"wait":
 			_fight_off(); land().wipe(); _sit(); d.play.me().cam.current = true; Snd.music("m_tale", -15.0)
 		"tale":
-			_fight_off(); d.play._flash.color.a = 1.0; land().wipe(); land().build(int(d.pub.seed), d.pub.story); _sit(); tt = 0.0; cam.current = true; Snd.music("m_tale", -15.0); create_tween().tween_property(d.play._flash, "color:a", 0.0, 1.2)
+			_fight_off(); d.play._flash.color.a = 1.0; land().wipe(); land().build(int(d.pub.seed), d.pub.story, true); _sit(); tt = 0.0; cam.current = true; Snd.music("m_tale", -15.0); create_tween().tween_property(d.play._flash, "color:a", 0.0, 1.2)
 		"play":
-			if land().plan.is_empty() or int(land().plan.seed) != int(d.pub.seed): land().build(int(d.pub.seed), d.pub.story)
+			land().build(int(d.pub.seed), d.pub.story)
 			tt = -1.0; for id: int in d.play.players: var p := P(id); p.pin = Callable(); p.pose = ""; p.body.extra = _act.bind(id); p.home = Vector3(0, 0.6, 4)
 			if d.play.me().position.y < -200.0: d.play.me().place(Vector3(randf_range(-3, 3), 0.2, 4.0), 0.0)   # пришёл позже всех
 			d.play.me().cam.current = true
