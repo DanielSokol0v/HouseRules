@@ -51,7 +51,7 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void:
 		sum[pid] = sum.get(pid, 0.0) + j
 	for pid: int in sum: hits[pid] = maxf(hits.get(pid, 0.0), sum[pid])
 func crash() -> void:   # куча резко встала: удар достаётся той детали, что коснулась
-	var v := linear_velocity.length(); _ref = maxf(v, _ref - 0.7); var j := (_ref - v) * mass   # удар растянут на несколько шагов
+	var v := linear_velocity.length(); _ref = maxf(v, _ref - 0.7); var j := (_ref - v) * mass * 1.5   # удар растянут на несколько шагов
 	if j > 60.0: var pid: int = _low if _low in parts else parts.keys()[0]; hits[pid] = maxf(hits.get(pid, 0.0), j)
 	if v < 0.5: _ref = v
 func snap(x: Transform3D, first: bool) -> void:   # пришёл снимок от хозяина
