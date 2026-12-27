@@ -1,6 +1,6 @@
 shader_type spatial;
 // частицы: 0 искра-росчерк вдоль полёта, 1 пламя, 2 дым и пыль, 3 звезда, 4 мягкая точка. Мягко гаснут у земли, а не режутся об неё
-render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, cull_disabled, skip_vertex_transform;
+render_mode fog_disabled, unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, cull_disabled, skip_vertex_transform;
 uniform int kind = 0; uniform sampler2D noise : repeat_enable, filter_linear_mipmap; uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 varying flat float seed; varying flat float life; varying float vz;
 void vertex() {

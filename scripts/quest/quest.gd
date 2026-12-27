@@ -61,7 +61,7 @@ func spot_near(id: int) -> Dictionary:
 		var g: float = p.distance_to(s.p); if g < float(s.r) and g < bd: bd = g; b = s
 	return b
 func hint() -> String:
-	if phase == "wait": return "" if ui.busy() else Settings.key("map") + "  выбрать героя"
+	if phase == "wait": return "" if ui.busy() or stage.greet else Settings.key("map") + "  выбрать героя"
 	if phase != "play" or ui.busy(): return ""
 	if fighting() and not in_fray(me()): return Settings.key("report") + "  вступить в бой"
 	var s := spot_near(me()); if s.is_empty(): return ""
@@ -215,10 +215,12 @@ func accept() -> void: roll = {}; _accept.rpc_id(1)
 func again() -> void: _again.rpc_id(1)
 @rpc("any_peer", "call_local", "reliable") func _accept() -> void: if multiplayer.is_server() and _by() in S.get("pend", {}): _settle(_by())
 @rpc("any_peer", "call_local", "reliable") func _again() -> void:
-	var id := _by(); if not multiplayer.is_server() or not id in S.get("pend", {}) or not S.pend[id].has("o") or hero(id).luck <= 0: return
+	var id := _by(); if not multiplayer.is_server(): return
+	if not id in S.get("pend", {}) or not S.pend[id].has("o") or hero(id).get("luck", 0) <= 0: _to(id, &"_unroll", []); return
 	hero(id).luck -= 1; _throw(id)
+@rpc("authority", "call_local", "reliable") func _unroll() -> void: if roll.get("by", 0) == me(): roll = {}; ui.refresh(true)
 func _settle(id: int) -> void:
-	var P: Dictionary = S.pend[id]; S.pend.erase(id); S.talk.erase(id)
+	var P: Dictionary = S.pend[id]; S.pend.erase(id); S.talk.erase(id); _to(id, &"_unroll", [])
 	if P.has("o"):
 		if not P.good:
 			S.tried[[P.i, P.n, P.q, 0 if P.grade == "fumble" else id]] = 1; _count(id, "fail", 1); S.stat[id].fail += 1

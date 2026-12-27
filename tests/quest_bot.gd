@@ -11,12 +11,15 @@ var seen := {}
 var log_ := {}
 var ft := 0.0
 var last := ""
+var dbg := 0.0
 var stay := 0.0
 func _process(dt: float) -> void:
 	var d := p.quest; if d == null or not d.here(): return
+	if a.arg("sp") != "": Engine.time_scale = float(a.arg("sp"))
 	t += dt; th -= dt; var me := d.me(); var m := p.me(); m.bot = true
 	if d.phase != ph: ph = d.phase; th = 1.5; print("КВЕСТ ", a.arg("name"), " ", snappedf(t, 0.1), " ", ph, " ", d.pub.get("story", ""), " ", d.pub.get("seed", ""), " ", d.pub.get("result", ""))
 	if not d.talk.is_empty() or d.fighting(): stay += dt
+	dbg -= dt; if a.has("dbg") and dbg < 0.0: dbg = 20.0; print("СТОИТ? ", a.arg("name"), " ", snappedf(t, 1), " fps ", Engine.get_frames_per_second(), " бой ", d.pub.get("fray", {}).get("turn", "-"), " кто ", d.pub.get("fray", {}).get("who", []), " did ", d.pub.get("fray", {}).get("did", []), " враги ", d.pub.get("fray", {}).get("foes", []).map(func(q: Dictionary) -> int: return q.hp), " hp ", d.crew().map(func(i: int) -> int: return d.hero(i).hp), " разговор ", d.talk.get("n", "-"), " бросок ", d.roll.get("by", 0), " голос ", d.pub.get("vote", {}).get("t", "-"), " done ", d.pub.get("done", []).size(), " поз ", d.pos(me).round(), " жизни ", d.pub.get("lives", 0))
 	if th > 0.0: return
 	th = float(a.arg("pace", "0.5"))
 	match d.phase:
@@ -24,9 +27,26 @@ func _process(dt: float) -> void:
 			if d.pub.pick.get(me, "") == "" and a.arg("qc") != "": d.choose(a.arg("qc")); return
 			if a.has("host") and d.ready_all() and t > float(a.arg("wt", "3")): d.sd = int(a.arg("seed", "0")); d.opt = {"story": int(a.arg("qs", "0")), "diff": int(a.arg("qd", "1"))}; d.start()
 		"tale": if a.has("qskip"): d.skip()
+		"over" when a.has("tour"): _tour(d, me)
 		"over": if a.has("host") and not seen.has("bye"): seen.bye = 1; print("КОНЕЦ ", d.pub.result, " время ", snappedf(t, 1), " ", d.crew().map(func(i: int) -> String: return "%s %d" % [d.hero(i).cls, d.hero(i).lvl])); get_tree().create_timer(float(a.arg("end", "4"))).timeout.connect(get_tree().quit)
 		"play": _go(d, me, m)
+var _tr := 0
+func _tour(d: Quest, me: int) -> void:   # показать все экраны по очереди
+	_tr += 1; th = 1.3; var u := d.ui; var H := d.hero(me); print("ЭКРАН ", _tr)
+	match _tr:
+		1: H.bag = ["potion", "bomb", "tome", "lute" if "lute" in Tale.ITEMS else "tea", "kit"]; H.w = "needle"; H.a = "quilt"; H.c = "paw"; d.pub.gold = 85; d.pub.keys = [Tale.STORIES[d.pub.story].keys.values()[0]]; d.pub.sides = {"honey": 1}; d.pub.done = [0, 1, 2]; d._push(); u.toggle()
+		2, 3, 4, 5: u.book = ["bag", "quest", "map", "log"][_tr - 2]; u.refresh(true)
+		6: u.toggle(); d.pub.shop = d._stock(); u.shop = true; u.refresh(true)
+		7: u.shop = false; u.refresh(true); u.card(0, me)
+		8, 9: pass
+		10: u.card(6, me); u.item("elixir", me, false); u.item(Tale.STORIES[d.pub.story].keys.values()[0], me, true)
+		11, 12: pass
+		13: d.pub.vote = {"by": me, "t": "Спустить собак на короля", "w": "нужны все", "yes": [], "no": [], "q": 0, "aid": false, "i": 0, "left": 9.0}; u.refresh(true)
+		15: d.pub.vote = {}; d.stage.giant(6.0); d.play.speak("q_bad1", "talk", 1.0); u.refresh(true)
+		19: d.pub.result = {"end": "moth_peace", "time": 1650, "stat": {me: {"dmg": 312, "heal": 40, "crit": 3, "fail": 5, "kill": 9, "down": 1}}, "sides": 2, "marks": 1, "keys": 3}; H.sec[2] = true; d.phase = "over"; d._push()
+		25: get_tree().quit()
 func _go(d: Quest, me: int, m: Player) -> void:
+	if a.has("tour"): _tour(d, me); return
 	if d.pub.get("vote", {}): if not me in d.pub.vote.yes and not me in d.pub.vote.no: d.vote(true)
 	if d.roll.get("by", 0) == me:
 		if float(d.roll.get("t", 0.0)) > float(a.arg("think", "1.0")):

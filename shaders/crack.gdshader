@@ -1,6 +1,6 @@
 shader_type spatial;
 // пол трескается, в трещинах зелёный свет, посередине дыра, из которой лезет рука
-render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled;
+render_mode fog_disabled, unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap; instance uniform float grow = 0.0; instance uniform float hole = 0.0; instance uniform float seed = 0.0; instance uniform float fade = 1.0;
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0; float r = length(p); vec2 w = p + (vec2(texture(noise, p * 0.35 + seed).r, texture(noise, p * 0.35 + seed + 0.5).r) - 0.5) * 0.75 * r + (vec2(texture(noise, p * 1.9 + seed).r, texture(noise, p * 1.9 + seed + 0.3).g) - 0.5) * 0.09; float a = atan(w.y, w.x) / 6.2831 + 0.5; float n = 7.0; float id = floor(a * n); float h = fract(sin(id * 12.98 + seed * 91.0) * 43758.5); float x = abs(fract(a * n) - 0.35 - 0.3 * h); float wd = 6.2831 * r / n; float len = grow * (0.45 + 0.55 * h);

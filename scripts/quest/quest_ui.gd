@@ -174,7 +174,7 @@ func _roll() -> void:
 		bd.modulate.a = 0.0; b.die.roll(R.n, 1.35); b.die.stopped.connect(func() -> void:
 			if is_instance_valid(bd): bd.create_tween().tween_property(bd, "modulate:a", 1.0, 0.2); Snd.play("q_win" if R.g == "crit" else "q_lose" if R.g == "fumble" else "h_chime" if R.g in ["ok", "part"] else "no", -6.0 if R.g in ["crit", "fumble"] else -9.0))
 func _vote() -> void:
-	var V: Dictionary = d.pub.vote; var v := _sheet(460, "tr", Vector2(20, 110), 24); line(v, "Решает компания", 21, RED, 800, true); line(v, "%s предлагает: «%s» (%s)" % [d.who(V.by)[0], V.t, V.w], 17, INK, 500, true); line(v, "За %d, против %d" % [V.yes.size(), V.no.size()], 17, INK, 700, true)
+	var V: Dictionary = d.pub.vote; var v := _sheet(440, "br", Vector2(20, 90), 24); line(v, "Решает компания", 21, RED, 800, true); line(v, "%s предлагает: «%s» (%s)" % [d.who(V.by)[0], V.t, V.w], 17, INK, 500, true); line(v, "За %d, против %d" % [V.yes.size(), V.no.size()], 17, INK, 700, true)
 	if not d.me() in V.yes and not d.me() in V.no: line(v, "%s за      %s против" % [Settings.key("yes"), Settings.key("no")], 19, RED, 700, true)
 # ---------- книга ----------
 func _book() -> void:
@@ -221,12 +221,12 @@ func _shop() -> void:
 	v.add_child(choice("Уйти", func() -> void: shop = false; d.shut()))
 func _map(m: Control) -> void:
 	var Z := m.size; var c := Z / 2; var l := d.land(); if l == null or l.plan.is_empty(): return
-	var k := 215.0 / maxf(1.0, Atlas.hub(4).length() + Atlas.hub(1).length()) * 1.05; var f := face(700); var g := face(500); var T: Array = l.plan.tiles; var S: Dictionary = Tale.STORIES[d.pub.story]
+	var k := 150.0 / maxf(1.0, Atlas.hub(1).length()); var f := face(700); var g := face(500); var T: Array = l.plan.tiles; var S: Dictionary = Tale.STORIES[d.pub.story]
 	for i in T.size():
-		var h := Atlas.hub(i); var p := c + Vector2(h.x * 1.45, h.z) * k; var R := 74.0; var P := PackedVector2Array(); for q in 7: var a := q * TAU / 6 + PI / 6; P.append(p + Vector2(cos(a) * 1.28, sin(a)) * (R + 3.0 * sin(q * 2.3 + i)))
+		var h := Atlas.hub(i); var p := c + Vector2(h.x * 1.45, h.z) * k; var R := 84.0; var P := PackedVector2Array(); for q in 7: var a := q * TAU / 6; P.append(p + Vector2(cos(a) * 1.45, sin(a)) * (R + 3.0 * sin(q * 2.3 + i)))
 		var col: Color = {"village": Color("d8a05a"), "forest": Color("6a9a50"), "swamp": Color("8a7a9a"), "grave": Color("9a9a90"), "castle": Color("c08a7a"), "cave": Color("a08870"), "shroom": Color("c87a8a"), "field": Color("d8c060"), "snow": Color("b8d0e0")}[T[i]]; m.draw_colored_polygon(P.slice(0, 6), Color(col, 0.55)); m.draw_polyline(P, Color(INK, 0.6), 2.0, true); if i > 0: m.draw_dashed_line(c + (p - c) * 0.32, c + (p - c) * 0.68, Color(INK, 0.5), 2.0, 7.0)
-		m.draw_string(f, p + Vector2(-90, -30), Tale.BIOMES[T[i]].n, HORIZONTAL_ALIGNMENT_CENTER, 180, 16, INK); var ex := "дом, лавка, кузня" if i == 0 else ""; if T[i] in S.keys: ex = "✓ " + Tale.ITEMS[S.keys[T[i]]].n if d.has_key(S.keys[T[i]]) else "здесь: " + Tale.ITEMS[S.keys[T[i]]].n
-		m.draw_string(g, p + Vector2(-90, 34), ex, HORIZONTAL_ALIGNMENT_CENTER, 180, 13, Color("2f7a34") if ex.begins_with("✓") else RED); if i > 0 and Tale.BIOMES[T[i]].get("deep", "") == S.end: m.draw_string(f, p + Vector2(-90, 52), "ЛОГОВО", HORIZONTAL_ALIGNMENT_CENTER, 180, 14, RED)
+		m.draw_string(f, p + Vector2(-90, -30), Tale.BIOMES[T[i]].n, HORIZONTAL_ALIGNMENT_CENTER, 180, 17, INK); var ex := "дом, лавка, кузня" if i == 0 else ""; if T[i] in S.keys: ex = "✓ " + Tale.ITEMS[S.keys[T[i]]].n if d.has_key(S.keys[T[i]]) else "здесь: " + Tale.ITEMS[S.keys[T[i]]].n
+		m.draw_string(g, p + Vector2(-90, 34), ex, HORIZONTAL_ALIGNMENT_CENTER, 180, 14, Color("2f7a34") if ex.begins_with("✓") else RED); if i > 0 and Tale.BIOMES[T[i]].get("deep", "") == S.end: m.draw_string(f, p + Vector2(-90, 52), "ЛОГОВО", HORIZONTAL_ALIGNMENT_CENTER, 180, 14, RED)
 		var n := 0; var al := 0; for s: Dictionary in l.spots: if s.tile == i and s.sc != "foe": al += 1; n += int(s.id in d.pub.done)
 		if i > 0: m.draw_string(g, p + Vector2(-90, -12), "найдено %d из %d" % [n, al], HORIZONTAL_ALIGNMENT_CENTER, 180, 12, Color(INK, 0.6))
 	for id: int in d.crew():
@@ -262,10 +262,10 @@ func press(what: String, a := "") -> void:
 	if L.is_empty(): note("Некого"); return
 	arm = {} if arm.get("what", "") == what and arm.get("a", "") == a else {"what": what, "a": a, "n": n}; _bsig = ""
 func _fight_bar() -> void:
-	var on := d.fighting() and d.in_fray(d.me()) and d.phase == "play"; var my := on and d.fray.my_turn(); var H := d.hero(d.me()); var sig := "" if not on else str(my) + str(arm) + str(H.bag) + str(d.pub.fray.cd.get(d.me())) + str(d.pub.fray.env) + str(H.down) + str(H.lvl) + str(_bagged) + str(d.fray.ours().size()); if sig == _bsig: return
+	var on := d.fighting() and d.in_fray(d.me()) and d.phase == "play"; var my := on and d.fray.my_turn(); var H := d.hero(d.me()); var sig: String = "" if not on else str(my) + str(arm) + str(H.bag) + str(d.pub.fray.cd.get(d.me())) + str(d.pub.fray.env) + str(H.down) + d.pub.fray.turn + str(H.lvl) + str(_bagged) + str(d.fray.ours().size()); if sig == _bsig: return
 	_bsig = sig; _clean(_bar); if not on: return
 	var s := Sheet.make(0, 20); UI.pin(s, "b", Vector2(0, 14)); _bar.add_child(s); var v := s.v()
-	if not my: line(v, "Вы без чувств. Друзья ещё могут вас поднять" if H.down else "Враги ходят" if d.pub.fray.turn != "us" else "Ждём остальных", 18, INK, 700, true).custom_minimum_size.x = 460; return
+	if not my: line(v, "Вы без чувств. Друзья ещё могут вас поднять" if H.down else "Бой начинается" if d.pub.fray.turn == "intro" else "Враги ходят" if d.pub.fray.turn != "us" else "Ждём остальных" if d.fray.ours().size() > 1 else "Ход сделан", 18, INK, 700, true).custom_minimum_size.x = 460; return
 	line(v, {"foe": "Кого? Нажмите на врага", "ally": "Кому из наших? Нажмите на героя", "pal": "Кому помочь? Нажмите на героя", "down": "Кого поднять?"}.get(arm.get("n", ""), "Ваш ход"), 17, RED, 700, true); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h); var k := 1; var add := func(t: String, sub: String, what: String, a: String, ok: bool) -> void:
 		var b := seal("%d  %s" % [h.get_child_count() + 1, t], func() -> void: press(what, a), Color("c05a1a") if arm.get("what", "") == what and arm.get("a", "") == a else Color("6a3a22"), 16); b.disabled = not ok; b.tooltip_text = sub; h.add_child(b)
 	add.call("Удар", "Обычный удар: %dк%d%+d" % [Tale.CLASSES[H.cls].d[0], Tale.CLASSES[H.cls].d[1], d.power(d.me())], "hit", "", true); for q: String in d.fray.skills(d.me()): var cd := d.fray.cool(d.me(), q); add.call(Tale.SKILLS[q].n + (" (%d)" % cd if cd > 0 else ""), Tale.SKILLS[q].t, "sk", q, cd <= 0)
@@ -323,7 +323,6 @@ func _paint() -> void:
 	if d.phase == "tale":
 		var b := Z.y * 0.085; _hud.draw_rect(Rect2(0, 0, Z.x, b), Color.BLACK); _hud.draw_rect(Rect2(0, Z.y - b, Z.x, b), Color.BLACK); _txt(Vector2(Z.x - 24, Z.y - b * 0.4), "Пробел: пропустить", 15, Color(1, 1, 1, 0.6), 2, 500); return
 	if d.phase == "wait":
-		if not panel: _txt(Vector2(Z.x / 2, 60), "%s: выбрать героя" % Settings.key("map"), 20, Color("ffe9b0"), 1)
 		return
 	if d.phase != "play" or not d.pub.has("hero"): return
 	var i := 0

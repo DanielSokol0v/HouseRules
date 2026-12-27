@@ -58,7 +58,7 @@ func enter(ph: String) -> void:
 		"over":
 			_fight_off(); tt = -1.0; var ids := d.crew(); if land().plan.is_empty(): return
 			for i in ids.size():
-				if P(ids[i]): var a := (i - (ids.size() - 1) / 2.0) * 0.42; P(ids[i]).place(Vector3(sin(a) * 4.6, 0.1, cos(a) * 4.6), PI + a); P(ids[i]).pose = "cheer" if Tale.ENDS[d.pub.result.end][2] > 0 else "cry"
+				if P(ids[i]): var a := (i - (ids.size() - 1) / 2.0) * minf(0.30, 2.0 / ids.size()); P(ids[i]).place(Vector3(sin(a) * 4.6, 0.1, cos(a) * 4.6), PI + a); P(ids[i]).pose = "cheer" if Tale.ENDS[d.pub.result.end][2] > 0 else "cry"
 			cam.current = true; Snd.music("m_result" if Tale.ENDS[d.pub.result.end][2] > 0 else "m_hall_dark", -13.0)
 func _sit() -> void:   # все за столом
 	var ids: Array = d.play.players.keys(); ids.sort(); var n := ids.size()
@@ -230,7 +230,7 @@ func _bolt(p: Vector3) -> void:
 	im.surface_end(); var m := MeshInstance3D.new(); m.mesh = im; var t := StandardMaterial3D.new(); t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; t.albedo_color = Color(3.0, 3.4, 5.0); t.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = t; land().add_child(m); boom(p + Vector3(0, 0.3, 0), Color("b0c8ff"), "star", 16); get_tree().create_timer(0.16).timeout.connect(m.queue_free); _shake = 0.6
 func _land(h: Array, by: int, col: Color, sk: String) -> void:
 	var o := body_of(h[0]); if o == null: return
-	var p := o.global_position + Vector3(0, 0.7 if h[0] > 0 else minf(1.6, (o as Puppet).tall() * 0.55) if o is Puppet else 1.4, 0); var up := p + Vector3(0, 0.8, 0)
+	var p := o.global_position + Vector3(0, 0.7 if h[0] > 0 else minf(1.6, (o as Puppet).tall() * 0.55) if o is Puppet else 1.4, 0); var up := p + Vector3(0, 0.8 if h[0] > 0 else 1.05, 0)
 	match h[2]:
 		"miss": d.ui.pop(up, "мимо", Color(1, 1, 1, 0.8)); Snd.at("d_roll", o, -8.0, 1.3)
 		"hit", "crit", "burn":
@@ -296,7 +296,7 @@ func _host(dt: float) -> void:   # Хохотун: речь одна на все
 	var study := land().where == "study"; _giant -= dt
 	if study: cl.visible = true; cl.scale = Vector3.ONE * 1.6; cl.position = QuestPlace.STUDY + Vector3(sin(_spin * 0.6) * 0.35, 1.35 + 0.12 * sin(_spin * 1.3), -3.15); cl.rotation.y = PI; cl.look_at_pos = d.play.me().position + Vector3(0, 0.8, 0) if tt < 0.0 else QuestPlace.STUDY + Vector3(0, 1, 2); _rise = 0.0; return
 	_rise = move_toward(_rise, 1.0 if _giant > 0.0 else 0.0, dt * 0.9); cl.visible = _rise > 0.01 and land().where == "world"; if not cl.visible: return
-	cl.scale = Vector3.ONE * 95.0; var e := smoothstep(0.0, 1.0, _rise); cl.position = _gdir * 195.0 + Vector3(0, lerpf(-190.0, -42.0, e) + sin(_spin) * 2.0, 0); cl.rotation.y = atan2(_gdir.x, _gdir.z); cl.look_at_pos = get_viewport().get_camera_3d().global_position
+	cl.scale = Vector3.ONE * 92.0; var e := smoothstep(0.0, 1.0, _rise); cl.position = _gdir * 195.0 + Vector3(0, lerpf(-200.0, -48.0, e) + sin(_spin) * 2.0, 0); cl.rotation.y = atan2(_gdir.x, _gdir.z); cl.look_at_pos = get_viewport().get_camera_3d().global_position
 	for q: Clown in [cl]: if q._wisp: q._wisp.visible = false
 func _clear(a: Vector3, b: Vector3) -> Vector3:   # камера не залезает в стену
 	var sp := land().get_world_3d().direct_space_state; var q := PhysicsRayQueryParameters3D.create(a, b, 1); var r := sp.intersect_ray(q); if r: b = a.lerp(r.position, 0.88)
@@ -305,8 +305,8 @@ func _clear(a: Vector3, b: Vector3) -> Vector3:   # камера не залез
 func _view(dt: float, me: Player) -> void:
 	var use := false; var p := Vector3.ZERO; var to := Vector3.ZERO; var k := 4.0; var fov := 62.0
 	if d.phase == "tale" and tt >= 0.0: tt += dt; _film(); return
-	if d.phase == "wait" and greet and ready_(): use = true; var a := 0.25 * sin(_spin * 0.25); p = QuestPlace.STUDY + Vector3(sin(a) * 4.0, 1.9, cos(a) * 3.8); to = QuestPlace.STUDY + Vector3(0, 1.75, -2.2); fov = 48.0
-	elif d.phase == "over" and ready_(): use = true; var a := PI + sin(_spin * 0.15) * 0.5 + PI; p = Vector3(sin(a) * 8.4, 2.7, cos(a) * 8.4); to = Vector3(0, 1.5, 0); k = 2.0
+	if d.phase == "wait" and greet: use = true; var a := 0.25 * sin(_spin * 0.25); p = QuestPlace.STUDY + Vector3(sin(a) * 2.0, 1.75, cos(a) * 1.75); to = QuestPlace.STUDY + Vector3(0, 1.75, -2.2); fov = 48.0
+	elif d.phase == "over" and ready_(): use = true; var a := PI + sin(_spin * 0.15) * 0.5 + PI; var far := 8.6 + d.crew().size() * 0.28; p = Vector3(sin(a) * far, 1.9, cos(a) * far); to = Vector3(0, 1.9 - (far - 4.6) * 0.56, 4.6); k = 2.0
 	elif d.in_fray(d.me()) and fight:
 		use = true; var T: Transform3D = d.pub.fray.at; var S := _slot(d.me()); var deep := T.origin.y < -50.0; var f := T * Vector3(0, 0.9, -2.3); var big: bool = d.pub.fray.boss
 		if d.pub.fray.turn == "intro":

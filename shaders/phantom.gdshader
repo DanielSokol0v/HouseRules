@@ -1,6 +1,6 @@
 shader_type spatial;
 // призрачное: просвечивает насквозь, светится по краям, внутри течёт туман, низ растворяется
-render_mode blend_premul_alpha, depth_draw_never, cull_back, unshaded, shadows_disabled;
+render_mode fog_disabled, blend_premul_alpha, depth_draw_never, cull_back, unshaded, shadows_disabled;
 uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap; uniform sampler2D grime : repeat_enable, filter_linear_mipmap; uniform vec3 tint : source_color = vec3(0.55, 1.0, 0.85); uniform float gain = 1.0; uniform float dens = 1.0;
 instance uniform vec3 pull = vec3(0.0);
 varying vec3 lp; varying float ao;

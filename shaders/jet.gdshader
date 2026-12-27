@@ -1,6 +1,6 @@
 shader_type spatial;
 // огненный хвост ускорения: конус, по которому бежит рваное пламя
-render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, cull_disabled;
+render_mode fog_disabled, unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, cull_disabled;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap; instance uniform float amt = 0.0; instance uniform vec4 tone : source_color = vec4(1.0, 0.42, 0.08, 1.0); varying float k;
 void vertex() { k = 1.0 - UV.y; vec3 w = MODEL_MATRIX[3].xyz; float j = sin(TIME * 41.0 + w.x * 3.0) * 0.06 + sin(TIME * 67.0) * 0.04; VERTEX.y *= amt * (1.0 + j); VERTEX.xz *= (0.75 + 0.25 * amt) * (1.0 + 0.10 * sin(TIME * 50.0 + k * 9.0)); VERTEX.x += sin(TIME * 31.0 + k * 6.0) * 0.03 * k; }
 void fragment() {
