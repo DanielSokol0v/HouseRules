@@ -2,6 +2,7 @@ class_name FightRig extends RefCounted
 # тело бойца: поза по приёму, лапы держат оружие (две кости и цель), доспехи на костях, след клинка
 var w := "sword"
 var armor := 1
+var pre := "d"               # чьи наручи: c_dbrac или c_t_brac
 var move := ""
 var t := 0.0
 var dir := Vector3.FORWARD   # куда катится или шагает, в осях тела

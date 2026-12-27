@@ -82,7 +82,7 @@ static func model(k: String) -> Node3D:   # оружие: ствол к -Z, ру
 	var o := Node3D.new(); o.name = "gun"
 	if has(k):
 		o.add_child(Kit.kart("c_g_" + k))
-		for q: String in ["mag", "bolt", "part"]: if ResourceLoader.exists("res://art/c_g_%s_%s.res" % [k, q]): var m := Kit.kart("c_g_%s_%s" % [k, q]); m.name = q; m.set_meta("at", m.position); o.add_child(m)
+		for q: String in ["mag", "bolt", "part"]: if ResourceLoader.exists("res://art/c_g_%s_%s.res" % [k, q]): var m := Kit.kart("c_g_%s_%s" % [k, q]); m.name = q; m.position = v3(pts(k)[q]) if q != "mag" and q in pts(k) else Vector3.ZERO; m.set_meta("at", m.position); o.add_child(m)
 		return o
 	var c := MeshInstance3D.new(); var b := BoxMesh.new(); var l: float = {"pistol": .20, "smg": .36, "rifle": .52, "shotgun": .56, "sniper": .66, "heavy": .62}.get(ALL[k].cat, .10); b.size = Vector3(.035, .06, l); c.mesh = b; c.position = Vector3(0, .05, -l * .35); o.add_child(c); return o
 # где дуло, где вторая лапа, где приклад: в осях оружия

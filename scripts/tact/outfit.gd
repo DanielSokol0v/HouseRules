@@ -2,8 +2,8 @@ class_name Outfit
 # форма двух сторон: части на костях зверя. Орден: сталь и синее. Гильдия: кожа и тёмно-красное
 const COL := [Color("a81c2c"), Color("2f6ad8")]
 static func wear(r: GunRig, a: Animal, side: int, look: int) -> void:
-	var arm := 0 if side == 0 else 2 - look % 2
-	for q: Array in [["dchest", Animal.SPINE], ["dskirt", Animal.HIPS], ["dpaull", Animal.ARML], ["dpaulr", Animal.ARMR], ["dbracl", Animal.FOREL], ["dbracr", Animal.FORER]]: put(r, a, "c_%s%d" % [q[0], arm], q[1])
+	var arm := look % 3 + side * 3
+	for q: Array in [["t_chest", Animal.SPINE], ["t_skirt", Animal.HIPS], ["t_paull", Animal.ARML], ["t_paulr", Animal.ARMR], ["t_bracl", Animal.FOREL], ["t_bracr", Animal.FORER]]: put(r, a, "c_%s%d" % [q[0], arm], q[1])
 	r.armor = arm
 static func put(r: GunRig, a: Animal, n: String, bone: int) -> Node3D: var ba := BoneAttachment3D.new(); a.skel.add_child(ba); ba.bone_name = a.skel.get_bone_name(bone); var o := Kit.kart(n); o.position = -a.skel.get_bone_global_rest(bone).origin; ba.add_child(o); r._parts.append(ba); return o
 static func shade(n: Node, only: bool) -> void:   # своё оружие в чужих глазах тень, в своих рисуют лапы

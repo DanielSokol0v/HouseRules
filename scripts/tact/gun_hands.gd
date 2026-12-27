@@ -12,7 +12,7 @@ func _build() -> void:
 	_k = gr().arm; if _k != "": main = Guns.model(_k); add_child(main); FightRig._lay(main, 2); _calm(main)
 func bang(k: String) -> void:
 	var c: String = Guns.ALL[k].cat; var s: float = {"pistol": 1.1, "smg": .65, "rifle": .9, "shotgun": 2.2, "sniper": 2.4, "heavy": .8}.get(c, 1.0); _sv += Vector3(1.9 * s, 1.4 * s, randf_range(-0.8, 0.8) * s)
-static func hip(k: String) -> Vector3: return {"pistol": Vector3(.095, -.125, -.34), "smg": Vector3(.115, -.150, -.27), "": Vector3(.15, -.16, -.32), "nade": Vector3(.15, -.17, -.30)}.get(Guns.ALL[k].cat, Vector3(.120, -.155, -.235))
+static func hip(k: String) -> Vector3: return {"pistol": Vector3(.082, -.108, -.30), "smg": Vector3(.092, -.112, -.19), "": Vector3(.13, -.13, -.30), "nade": Vector3(.13, -.13, -.28)}.get(Guns.ALL[k].cat, Vector3(.098, -.116, -.165))
 func _process(d: float) -> void:
 	if not is_instance_valid(a) or a.rig != r: visible = false; return
 	visible = r.fp and r.on and not r.move in ["die"] and not hidden; var R := gr()
@@ -24,7 +24,7 @@ func _process(d: float) -> void:
 	position = (Vector3(_sway.x + sin(st) * 0.008 * wk, -_sway.y - absf(cos(st)) * 0.011 * wk + sin(a._t * 1.7) * 0.0025, 0) + Vector3(0, 0, 0)) * 0.4; rotation = Vector3(-_sway.y, _sway.x, sin(st) * 0.010 * wk) * 0.8
 	var k := R.arm; if k == "" or main == null: _reach("r", Vector3(0.18, -0.30, -0.26)); _reach("l", Vector3(-0.18, -0.30, -0.26)); return
 	var q := clampf(r.t / R.dur, 0.0, 1.0) if r.move != "" else 1.0; var h := Transform3D(Basis(Vector3.RIGHT, 0.03) * Basis(Vector3.UP, 0.05), hip(k)); var e := Guns.v3(Guns.pts(k).eye); var g := h
-	if Guns.is_gun(k): g = h.interpolate_with(Transform3D(Basis(), Vector3(-e.x, -e.y - 0.004, -0.24 if Guns.slot(k) == 1 else -0.40)), u)
+	if Guns.is_gun(k): g = h.interpolate_with(Transform3D(Basis(), Vector3(-e.x, -e.y - 0.004, -0.20 if Guns.slot(k) == 1 else -0.36)), u)
 	match r.move:
 		"draw": var v := 1.0 - smoothstep(0.0, 0.75, q); g = Transform3D(Basis(Vector3.RIGHT, -0.95 * v) * Basis(Vector3.BACK, 0.5 * v) * g.basis, g.origin + Vector3(0.02, -0.22, 0.05) * v)
 		"reload":
@@ -38,9 +38,10 @@ func _process(d: float) -> void:
 		"plant": g = Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, -.24, -.34) + Vector3(0, 0.006 * sin(r.t * 9.0), 0))
 		"defuse": g.origin = Vector3(.3, -.5, 0)
 	g.origin += Vector3(_sp.z * 0.010, _sp.y * 0.05 * (1.0 - 0.5 * u), _sp.x * 0.22) * 0.5; g.basis = Basis(Vector3.RIGHT, _sp.y * 0.55 * (1.0 - 0.75 * u)) * Basis(Vector3.BACK, _sp.z * 0.10) * g.basis
+	var sm: float = {"pistol": 1.45, "": 1.5, "nade": 1.5}.get(Guns.ALL[k].cat, 1.0) if k != "heart" else 1.0; var held := g; if sm > 1.0: g.basis = g.basis.scaled_local(Vector3.ONE * sm); held = g * Transform3D(Basis(), Vector3(0, -0.040, 0.016) if Guns.is_gun(k) else Vector3(0, 0, 0.02) if k == "knife" else Vector3(0, -0.055, 0.02))
 	main.transform = g; main.visible = not (r.move == "throw" and q > 0.35) and r.move != "defuse"; Guns2.parts(main, k, r.move, r.t, R.dur)
 	if r.move == "defuse": _reach("r", Vector3(.07 + .02 * sin(r.t * 9.0), -.20 + .01 * sin(r.t * 13.0), -.36)); _reach("l", Vector3(-.07, -.20 + .01 * sin(r.t * 11.0), -.36)); return
-	var right := g.origin; if k in ["hush", "verdict"] and r.move == "shot": right = right.lerp(g * (Guns.v3(Guns.pts(k).eject) + Vector3(0.03, 0, 0.05)), Guns2._bump(q, 0.18, 0.30, 0.80, 0.92))
+	var right := held.origin; if k in ["hush", "verdict"] and r.move == "shot": right = right.lerp(g * (Guns.v3(Guns.pts(k).eject) + Vector3(0.03, 0, 0.05)), Guns2._bump(q, 0.18, 0.30, 0.80, 0.92))
 	_reach("r", right)
 	if Guns.is_gun(k): _reach("l", Guns2.paw(g, k, r.move, r.t, R.dur, Vector3(-0.14, -0.38, -0.14)))
 	elif k == "heart": _reach("l", g * Vector3(-.11, 0, 0))

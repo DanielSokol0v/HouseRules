@@ -7,11 +7,13 @@ static func parts(n: Node3D, k: String, move: String, t: float, dur: float) -> v
 		"shot": back = _bump(t, 0.10, 0.28, 0.34, 0.55) if pump else _bump(u, 0.30, 0.48, 0.60, 0.80) if slow else 1.0 - smoothstep(0.02, 0.09, t)
 		"reload": back = 0.0 if q.get("shells", false) else _bump(u, 0.70, 0.78, 0.80, 0.85)
 		"draw": back = 0.0 if pump or slow else _bump(u, 0.45, 0.65, 0.68, 0.80)
-	if bolt: bolt.position = Vector3(0, 0, (0.075 if pump or slow else 0.040) * back); if slow: bolt.rotation.z = -1.1 * (_bump(u, 0.22, 0.32, 0.78, 0.88) if move == "shot" else _bump(u, 0.62, 0.70, 0.86, 0.92) if move == "reload" else 0.0)
+	if bolt: bolt.position = bolt.get_meta("at", Vector3.ZERO) + Vector3(0, 0, (0.075 if pump or slow else 0.034) * back); if slow: bolt.rotation.z = 1.1 * (_bump(u, 0.22, 0.32, 0.78, 0.88) if move == "shot" else _bump(u, 0.62, 0.70, 0.86, 0.92) if move == "reload" else 0.0)
 	if part:
-		if k == "baron": part.position = Vector3(-0.030 * (_bump(u, 0.08, 0.18, 0.80, 0.90) if move == "reload" else 0.0), 0, 0); part.rotation.z = (roundf(t * 7.0) * 1.0472 if false else 0.0)
-		elif k == "organ": part.rotation.x = part.rotation.x + (0.5 if move == "shot" else 0.0)   # ручка крутится
-		elif k == "grinder": part.rotation.z = part.rotation.z + (0.6 if move == "shot" else 0.0)
+		if move == "shot" and t < part.get_meta("t", 9.0): part.set_meta("n", part.get_meta("n", 0) + 1)   # новый выстрел
+		part.set_meta("t", t if move == "shot" else 9.0); var i: int = part.get_meta("n", 0)
+		if k == "baron": part.position = part.get_meta("at") + Vector3(-0.030 * (_bump(u, 0.08, 0.18, 0.80, 0.90) if move == "reload" else 0.0), 0, 0); part.rotation.z = (i - 1 + smoothstep(0.0, 0.12, t if move == "shot" else 9.0)) * TAU / 6.0
+		elif k == "organ": part.rotation.x -= 0.5 if move == "shot" else 0.0   # ручка крутится
+		elif k == "grinder": part.rotation.z += 0.6 if move == "shot" else 0.0
 	if mag:
 		if move == "reload" and not q.get("shells", false): var out := smoothstep(0.16, 0.32, u) * (1.0 - smoothstep(0.42, 0.60, u)); var dn: Vector3 = Vector3(-0.02, -0.20, 0.03) if Guns.slot(k) == 1 else Vector3(0, -0.16, 0.04); mag.position = dn * out; mag.visible = not (u > 0.30 and u < 0.42)
 		else: mag.position = Vector3.ZERO; mag.visible = true

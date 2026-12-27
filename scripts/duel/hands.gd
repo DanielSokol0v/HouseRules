@@ -33,7 +33,7 @@ func _arm(q: String) -> void:
 		if m == null or (m == a.fur and not (Animal.fluffy and a.fluff)): continue
 		var n := MeshInstance3D.new(); n.mesh = m.mesh; sk.add_child(n); n.skeleton = NodePath(".."); n.skin = m.skin; n.layers = m.layers; n.custom_aabb = AABB(Vector3.ONE * -1.5, Vector3.ONE * 3.0)
 		for s in m.mesh.get_surface_count(): n.set_surface_override_material(s, m.get_surface_override_material(s))
-	_sk[q] = sk; var ba := BoneAttachment3D.new(); sk.add_child(ba); ba.bone_name = sk.get_bone_name(own[1]); var o := Kit.kart("c_dbrac%s%d" % ["l" if q == "r" else "r", r.armor]); o.position = -a.skel.get_bone_global_rest(own[1]).origin; ba.add_child(o); FightRig._lay(o, 2); _calm(sk)
+	_sk[q] = sk; var ba := BoneAttachment3D.new(); sk.add_child(ba); ba.bone_name = sk.get_bone_name(own[1]); var o := Kit.kart("c_%sbrac%s%d" % [r.pre, "l" if q == "r" else "r", r.armor]); o.position = -a.skel.get_bone_global_rest(own[1]).origin; ba.add_child(o); FightRig._lay(o, 2); _calm(sk)
 func _reach(q: String, to: Vector3) -> void:   # две кости от плеча за кадром до рукояти
 	if not q in _sk: return
 	var s := 1.0 if q == "r" else -1.0; var sh := SHOULDER * Vector3(s, 1, 1); var sk: Skeleton3D = _sk[q]; var ua := Vector3(0.10 * s, -0.07, 0); var fa := Vector3(0.090 * s, -0.064, 0); var v := to - sh; var f := v.normalized(); var z := clampf(v.length() / 0.222, 0.86, 1.3)

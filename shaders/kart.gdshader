@@ -6,8 +6,8 @@ uniform sampler2D grime : repeat_enable, filter_linear_mipmap;
 uniform vec3 tint : source_color = vec3(1.0); uniform float rough = 0.6; uniform float metal = 0.0; uniform float bump = 1.0; uniform float age = 0.3; uniform float coat = 0.0; uniform float emit = 0.0; uniform float blink = 0.0; uniform float soul = 0.0; uniform float melon = 0.0; uniform float wind = 0.0;
 uniform vec3 sky_a : source_color = vec3(0.42, 0.45, 0.85); uniform vec3 sky_b : source_color = vec3(0.16, 0.12, 0.30); uniform vec3 moon = vec3(0.35, 0.62, -0.7);
 #include "res://shaders/warp.gdshaderinc"
-instance uniform vec3 pull = vec3(0.0);   // куда тянет висячее, в осях машины
-instance uniform float warped = 0.0;   // 1 у вещей на трассе
+instance uniform vec3 pull : instance_index(0) = vec3(0.0);   // куда тянет висячее, в осях машины
+instance uniform float warped : instance_index(1) = 0.0;   // 1 у вещей на трассе
 varying float ao; varying vec3 lp;
 void vertex() {
 	float w = CUSTOM0.r, ph = CUSTOM0.g * 40.0 + wind * dot(MODEL_MATRIX[3].xz, vec2(0.37, 0.53)); ao = CUSTOM1.r; lp = VERTEX;

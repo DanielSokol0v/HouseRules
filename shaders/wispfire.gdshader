@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap; uniform vec3 deep : source_color = vec3(0.02, 0.10, 0.95); uniform vec3 mid : source_color = vec3(0.10, 0.50, 1.0); uniform vec3 core : source_color = vec3(0.80, 0.96, 1.0); uniform float gain = 2.4;
 #include "res://shaders/warp.gdshaderinc"
-instance uniform float warped = 0.0; varying float ph;
+instance uniform float warped : instance_index(1) = 0.0; varying float ph;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float s = length(MODEL_MATRIX[1].xyz); ph = fract(o.x * 0.137 + o.z * 0.291) * 17.0; vec3 to = CAMERA_POSITION_WORLD - o; to.y = 0.0; to = normalize(to + vec3(1e-4)); vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), to)); vec3 up = normalize(vec3(0.0, 1.0, 0.0) + to * 0.12); vec3 p = o + (r * VERTEX.x + up * VERTEX.y) * s;
 	if (warped + mad_c.w > 0.5) p = warp(p).xyz; POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);

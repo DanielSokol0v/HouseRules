@@ -8,8 +8,9 @@ var fall := Vector3.BACK     # куда падать
 var walk := false
 var empty_ := false
 var _left_ := Vector3.ZERO
+const BIG := 1.32            # со стороны оружие чуть крупнее: иначе его не видно за лапами
 const FLOOR := ["plant", "defuse"]
-func _init() -> void: w = "rifle"; crouch = true
+func _init() -> void: w = "rifle"; crouch = true; pre = "t_"
 func spec() -> Dictionary: return {"d": dur} if move != "" else {}
 func act(m: String, sec: float, d := Vector3.BACK) -> void: move = m; t = 0.0; dur = maxf(sec, 0.01); fall = d; charge = false; stop = 0.0
 func outfit(a: Animal, sd: int, lk: int) -> void:
@@ -62,9 +63,9 @@ func _finish(a: Animal, _d: float) -> void:
 	if not is_instance_valid(main): return
 	main.visible = on and shown and not (move == "throw" and t > dur * 0.35) and move != "defuse"; Outfit.shade(main, fp)
 	if not on or move == "die": main.transform = ch * _g; return
-	var g := ch * _g; g.origin = _near(ch, 1.0, g.origin); main.transform = g; var u := clampf(t / dur, 0.0, 1.0); Guns2.parts(main, arm, move, t, dur); var right := g.origin
+	var g := ch * _g; g.origin = _near(ch, 1.0, g.origin); g.basis = g.basis.scaled_local(Vector3.ONE * (BIG if two(arm) else 1.0 if arm == "heart" else 1.6)); main.transform = g; var u := clampf(t / dur, 0.0, 1.0); Guns2.parts(main, arm, move, t, dur); var right := g.origin
 	if move == "defuse": right = ch * Vector3(.07 + .02 * sin(t * 9.0), .10, -.30)
-	reach(sk, g0, Animal.ARML, Animal.FOREL, 1.0, _near(ch, 1.0, right)); var left := ch * Vector3(-.20, .30, -.06)
+	reach(sk, g0, Animal.ARML, Animal.FOREL, 1.0, _near(ch, 1.0, right if two(arm) or arm == "heart" or move == "defuse" else g * Vector3(0, -0.030, 0.010))); var left := ch * Vector3(-.20, .30, -.06)
 	if Guns.is_gun(arm): left = Guns2.paw(g, arm, move, t, dur, ch * Vector3(-.12, .27, -.10))
 	elif move in ["plant", "defuse"]: left = ch * Vector3(-.07 - .02 * sin(t * 8.0 + 1.0), .10, -.30)
 	elif arm == "heart": left = g * Vector3(-.10, 0, 0)
