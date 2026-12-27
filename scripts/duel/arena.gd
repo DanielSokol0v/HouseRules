@@ -16,13 +16,53 @@ var _joy := 0.0
 var _hype := 0.12            # к чему стремится ликование
 var _hot: Array = []
 var _sun: DirectionalLight3D
+var map := 0                 # какая арена построена, см. ArenaMaps
+var spin: Array = []         # крутится: [узел, скорость]
+var vents: Array = []        # гейзеры: [пламя, свет, бьёт ли]
+var mist: Array = []
+var bell: Node3D
+var toll := -1
+var clock := -1.0            # время боя, по нему живёт карта
+var hill: MeshInstance3D     # круг «Царя горы»
+var _nav := RID()
+var _nreg: NavigationRegion3D
 static func create() -> ArenaPlace: var p := ArenaPlace.new(); p.id = "arena"; return p
 static func wedge(i: int) -> Basis: return Basis(Vector3.UP, -i * TAU / N)
 static func seat(i: int) -> Array:   # место зрителя на дорожке: [точка, куда смотреть]
 	var a := -(i * 2 + 1.5 + (0.0 if i < 5 else 3.0)) * TAU / 30.0; var b := Basis(Vector3.UP, a); return [b * Vector3(0, WALK_Y + 0.05, -16.3), a + PI]
-func _ready() -> void:
-	info = {"doors": [], "gates": [], "rooms": [], "signs": []}; var cols: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/camp_col.json")); _air()
-	Kit.surround(Color("7a78c0"), Color("e0905a"), SUN.normalized()); var body := StaticBody3D.new(); body.collision_layer = 1; add_child(body); var veil := StaticBody3D.new(); veil.collision_layer = 8; veil.collision_mask = 0; add_child(veil)
+func _ready() -> void: info = {"doors": [], "gates": [], "rooms": [], "signs": []}; build(map)
+func _exit_tree() -> void: _unnav()
+func _unnav() -> void:
+	if _nreg: _nreg.queue_free(); _nreg = null
+	if _nav.is_valid(): NavigationServer3D.free_rid(_nav); _nav = RID()
+func build(m: int) -> void:   # поставить другую карту на том же месте
+	_unnav(); for c in get_children(): remove_child(c); c.queue_free()
+	map = m; solids = []; spin = []; vents = []; mist = []; bell = null; toll = -1; _crowd = []; _hot = []; fire_r = 99.0; clock = -1.0; var cols: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/camp_col.json"))
+	if m == 0: _colosseum(cols)
+	else:
+		var body := StaticBody3D.new(); body.collision_layer = 1; add_child(body)
+		if m == 1: ArenaMaps.forge(self, body, cols)
+		else: ArenaMaps.cloister(self, body, cols)
+		var veil := StaticBody3D.new(); veil.collision_layer = 8; veil.collision_mask = 0; add_child(veil); var w := 14.75 if m == 1 else 14.1   # за стену никто не вылетит
+		for a in 4: var b := Basis(Vector3.UP, a * PI / 2); _box(veil, Transform3D(b, b * Vector3(0, 8.5, w)), Vector3(31, 7.0, 0.3))
+		_flame_ring()
+	hill = MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 1.0; cy.bottom_radius = 1.0; cy.height = 1.0; cy.cap_top = false; cy.cap_bottom = false; cy.radial_segments = 48; cy.rings = 1; hill.mesh = cy; hill.material_override = Gfx.mat("ringwall"); hill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; hill.visible = false; hill.scale = Vector3(3.6, 0.55, 3.6); hill.position.y = hill_y() + 0.28; add_child(hill)
+func hill_y() -> float: return [0.10, 0.80, 0.03][map]
+func path(a: Vector3, b: Vector3) -> PackedVector3Array:   # дорога для бота; сетка печётся один раз
+	if not _nav.is_valid(): _bake_nav()
+	if NavigationServer3D.map_get_iteration_id(_nav) == 0: return PackedVector3Array()
+	return NavigationServer3D.map_get_path(_nav, a, b, true)
+func near(p: Vector3) -> Vector3:
+	if not _nav.is_valid(): _bake_nav()
+	if NavigationServer3D.map_get_iteration_id(_nav) == 0: return p
+	return NavigationServer3D.map_get_closest_point(_nav, p)
+func _bake_nav() -> void:
+	_nav = NavigationServer3D.map_create(); NavigationServer3D.map_set_use_async_iterations(_nav, false); NavigationServer3D.map_set_cell_size(_nav, 0.15); NavigationServer3D.map_set_cell_height(_nav, 0.1); NavigationServer3D.map_set_active(_nav, true)
+	var n := NavigationMesh.new(); n.cell_size = 0.15; n.cell_height = 0.1; n.agent_radius = 0.45; n.agent_height = 1.2; n.agent_max_climb = 0.3; n.agent_max_slope = 42.0; n.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS; n.geometry_collision_mask = 1; n.filter_baking_aabb = AABB(Vector3(-15, -0.9, -15), Vector3(30, 5.2, 30)); n.region_min_size = 12.0
+	var src := NavigationMeshSourceGeometryData3D.new(); NavigationServer3D.parse_source_geometry_data(n, src, self); NavigationServer3D.bake_from_source_geometry_data(n, src)
+	_nreg = NavigationRegion3D.new(); NavigationServer3D.region_set_use_async_iterations(_nreg.get_rid(), false); _nreg.navigation_mesh = n; add_child(_nreg); _nreg.set_navigation_map(_nav); NavigationServer3D.map_force_update(_nav)
+func _colosseum(cols: Dictionary) -> void:
+	_air(); Kit.surround(Color("7a78c0"), Color("e0905a"), SUN.normalized()); var body := StaticBody3D.new(); body.collision_layer = 1; add_child(body); _floor = body; var veil := StaticBody3D.new(); veil.collision_layer = 8; veil.collision_mask = 0; add_child(veil)
 	for i in N:
 		var b := wedge(i); var k: String = KIND.get(i, "atier"); var o := Kit.kart("c_" + k); o.basis = b; add_child(o); var hw := TAU / N / 2.0
 		_box(body, Transform3D(b, b * Vector3(0, 1.45, -R - 0.33)), Vector3(2.0 * (R + 0.7) * tan(hw), 3.36, 0.72)); _box(body, Transform3D(b, b * Vector3(0, 1.15, -16.4)), Vector3(2.0 * 17.3 * tan(hw), 2.5, 1.9)); _box(body, Transform3D(b, b * Vector3(0, 3.6, -18.0)), Vector3(2.0 * 18.0 * tan(hw), 3.0, 1.6)); _box(veil, Transform3D(b, b * Vector3(0, 5.0, -R - 0.2)), Vector3(2.0 * (R + 0.5) * tan(hw), 4.0, 0.3))
@@ -48,10 +88,14 @@ func _shape(b: StaticBody3D, s: Shape3D, p: Vector3) -> void: var c := Collision
 func _box(b: StaticBody3D, t: Transform3D, z: Vector3) -> void: var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = z; c.shape = s; c.transform = t; b.add_child(c)
 func _put(n: String, p: Vector3, yaw: float, b: StaticBody3D, cols: Dictionary) -> MeshInstance3D:
 	var o := Kit.kart("c_" + n); var t := Transform3D(Basis(Vector3.UP, yaw), p); o.transform = t; add_child(o)
-	for q: Array in cols.get(n, []): var g := t * Transform3D(Basis(Vector3(q[3], q[4], q[5]), Vector3(q[6], q[7], q[8]), Vector3(q[9], q[10], q[11])), Vector3(q[0], q[1], q[2])); _box(b, g.orthonormalized(), g.basis.get_scale())
-	return o
+	_solid(b, t, cols.get(n, [])); return o
+func _solid(b: StaticBody3D, t: Transform3D, l: Array) -> void:
+	for q: Array in l:
+		var g := t * Transform3D(Basis(Vector3(q[3], q[4], q[5]), Vector3(q[6], q[7], q[8]), Vector3(q[9], q[10], q[11])), Vector3(q[0], q[1], q[2])); var z := Vector3(g.basis.x.length(), g.basis.y.length(), g.basis.z.length())
+		if g.basis.determinant() < 0.0: g.basis.x = -g.basis.x
+		_box(b, g.orthonormalized(), z)
 func _brazier(p: Vector3, cols: Dictionary) -> void:
-	_put("abrazier", p, 0.0, get_child(2) as StaticBody3D, cols); var fl := Gfx.bits(16, 0.7, Vector3(0.2, 0.03, 0.2), Vector3.UP, 1.1, Vector2(0.42, 0.55), Color(2.4, 1.1, 0.35), "flame", Vector3(0, 1.4, 0), 12.0); fl.position = p + Vector3(0, 1.30, 0); add_child(fl)
+	_put("abrazier", p, 0.0, _floor, cols); var fl := Gfx.bits(16, 0.7, Vector3(0.2, 0.03, 0.2), Vector3.UP, 1.1, Vector2(0.42, 0.55), Color(2.4, 1.1, 0.35), "flame", Vector3(0, 1.4, 0), 12.0); fl.position = p + Vector3(0, 1.30, 0); add_child(fl)
 	var l := OmniLight3D.new(); l.position = p + Vector3(0, 1.75, 0) - p.normalized() * 0.3; l.light_color = Color("ff9040"); l.light_energy = 1.4; l.omni_range = 5.0; l.light_volumetric_fog_energy = 0.5; add_child(l); _hot.append(l)
 func _sand() -> void:
 	var m := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(31.2, 31.2); m.mesh = p; m.material_override = Gfx.mat("sand", {"tex": load("res://art/tex/sand.res"), "nrm": load("res://art/tex/sand_n.res")}); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
@@ -74,11 +118,12 @@ func _flame_ring() -> void:
 func roar(k := 1.0, keep := 2.5) -> void:   # трибуны ликуют
 	_joy = maxf(_joy, k); _hold = maxf(_hold, keep)
 var _hold := 0.0
+var _floor: StaticBody3D
 var _cv := 0.0
 func _process(d: float) -> void:
-	_t += d; _hold = maxf(0.0, _hold - d); if _hold <= 0.0: _joy = move_toward(_joy, _hype, d * 0.6)
+	ArenaMaps.tick(self, clock if clock >= 0.0 else _t, d); _t += d; _hold = maxf(0.0, _hold - d); if _hold <= 0.0: _joy = move_toward(_joy, _hype, d * 0.6)
 	_cv = lerpf(_cv, _joy, 1.0 - exp(-6.0 * d)); for m in _crowd: m.set_shader_parameter("cheer", _cv)
 	for i in _hot.size(): (_hot[i] as OmniLight3D).light_energy = 1.3 + 0.35 * sin(_t * 9.0 + i * 2.0) * sin(_t * 5.3 + i)
-	_ring.visible = fire_r < 14.9; if _ring.visible: _ring.scale = Vector3(fire_r, 1.7, fire_r); _ring.position.y = 0.85; _rm.set_shader_parameter("power", 1.0 + 0.15 * sin(_t * 7.0))
+	_ring.visible = fire_r < float(ArenaMaps.RIM[map]) - 0.1; var tall: float = ArenaMaps.TALL[map]; if _ring.visible: _ring.scale = Vector3(fire_r, tall, fire_r); _ring.position.y = tall / 2.0; _rm.set_shader_parameter("power", 1.0 + 0.15 * sin(_t * 7.0))
 func _apply() -> void: pass
 func flicker(_s := 0.7) -> void: pass

@@ -1,7 +1,10 @@
 class_name Duel extends Node
 # режим «Дуэль чемпионов»: правила. Попадания считает хозяин комнаты по тем же позам, что все видят; свои движения игрок видит сразу. Экран duel_ui.gd, боты duel_brain.gd
-const OPTS := [["mode", "Режим", [0, 1, 2]], ["goal", "Победа при счёте", [2, 3, 5, 7]], ["fill", "Добить ботами до", [0, 2, 3, 4, 6, 8, 10, 12]]]
-const MODES := ["Дуэль", "Каждый за себя", "Стенка на стенку"]
+const OPTS := [["map", "Карта", [0, 1, 2]], ["mode", "Режим", [0, 1, 2, 3, 4, 5]], ["goal", "Победа при счёте", [2, 3, 5, 7]], ["fill", "Добить ботами до", [0, 2, 3, 4, 6, 8, 10, 12]]]
+const MODES := ["Дуэль", "Каждый за себя", "Стенка на стенку", "Гонка вооружений", "Царь горы", "Последний на ногах"]
+const BACK := [1, 3, 4]      # режимы, где павший возвращается
+const LADDER := ["rifle", "shotgun", "bow", "staff", "pistol", "hammer", "great", "spear", "axes", "shield", "sword"]   # гонка вооружений: от простого к трудному
+const HILL_R := 3.6
 const SHIRT := [Color("e8432c"), Color("2f86ee")]
 const NAMES := ["Пряник", "Кнопка", "Валенок", "Батон", "Шпрот", "Пельмень", "Укроп", "Плюшка", "Кефир", "Сырник", "Бублик", "Огурец"]
 const RING_AT := 60.0        # когда загорается кольцо
@@ -10,7 +13,7 @@ var ui: DuelUI
 var brain: DuelBrain
 var phase := "off"           # off wait pick fight end over
 var pub := {}
-var opt := {"mode": 0, "goal": 3, "fill": 0}
+var opt := {"map": 0, "mode": 0, "goal": 3, "fill": 0}
 var left := 0.0
 var tm := 0.0                # сколько идёт бой
 var folk := {}
@@ -62,12 +65,15 @@ func able(id: int, m: String) -> bool:   # осталось ли, чем это 
 		"l", "l1", "l2", "l3", "h", "lunge", "whirl", "toss": return has_blade(id)
 	return true
 func watching() -> bool: return phase in ["pick", "fight", "end"] and (not fit(Net.me()) or (dead(Net.me()) and phase != "pick"))
-func goal() -> int: return int(pub.opt.goal) * (2 if int(pub.opt.mode) == 1 else 1)
+func goal() -> int: return points(int(pub.opt.mode), int(pub.opt.goal))
+static func points(m: int, g: int) -> int: return g * 2 if m == 1 else mini(g * 2, LADDER.size()) if m == 3 else g * 10 if m == 4 else g
+func back() -> bool: return int(pub.get("opt", opt).mode) in BACK
+func map() -> int: return int(pub.get("opt", opt).get("map", 0))
 func _by() -> int: var s := multiplayer.get_remote_sender_id(); return s if s else 1
 func _all(m: StringName, a := []) -> void:
 	for id: int in Net.here.keys(): if id in Net.players: callv("rpc_id", [id, m] + a)
 static func flat(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
-static func ring_at(t: float) -> float: return 99.0 if t < RING_AT else lerpf(15.0, 4.6, clampf((t - RING_AT) / 22.0, 0.0, 1.0)) * clampf(1.0 - (t - 100.0) / 16.0, 0.0, 1.0)
+func ring_at(t: float) -> float: return 99.0 if t < RING_AT else lerpf(ArenaMaps.RIM[map()], 4.6, clampf((t - RING_AT) / 22.0, 0.0, 1.0)) * clampf(1.0 - (t - 100.0) / 16.0, 0.0, 1.0)
 static func can(w: String, cur: String, t: float, m: String, slack := 0.0) -> bool:   # можно ли начать приём m, пока идёт cur
 	if cur == "": return true
 	var q := Moves.get_move(w, cur)
@@ -118,15 +124,20 @@ func _bout() -> void:   # расставить бойцов
 	var mode := int(pub.opt.mode); pub.bout += 1; pub.dead = []; pub.lost = {}; pub.res = {}; pub.where = {}; S.f = {}; S.pend = []; S.bul = {}
 	if mode == 0:
 		var a: int = pub.champ if pub.champ in pub.cast else S.q.pop_front(); S.q.erase(a); var b: int = S.q.pop_front(); pub.fit = [a, b]; pub.next = S.q.duplicate()
-		pub.where[a] = [Vector3(-5.2, 0.05, 0), -PI / 2]; pub.where[b] = [Vector3(5.2, 0.05, 0), PI / 2]
-	elif mode == 1:
-		pub.fit = pub.cast.duplicate(); for i in pub.fit.size(): var a: float = i * TAU / pub.fit.size() + 0.2; pub.where[pub.fit[i]] = [Vector3(sin(a) * 11.6, 0.05, cos(a) * 11.6), a]
+		var P := ArenaMaps.pair(map()); pub.where[a] = [P[0], -PI / 2]; pub.where[b] = [P[1], PI / 2]
+	elif mode != 2:
+		pub.fit = pub.cast.duplicate(); if map() == 0:
+			for i in pub.fit.size(): var a: float = i * TAU / pub.fit.size() + 0.2; pub.where[pub.fit[i]] = [Vector3(sin(a) * 11.6, 0.05, cos(a) * 11.6), a]
+		else:
+			var P := ArenaMaps.spots(map()); for i in pub.fit.size(): pub.where[pub.fit[i]] = [P[i % P.size()], ArenaMaps.face(P[i % P.size()])]
 	else:
 		pub.fit = pub.cast.duplicate(); var c := [0, 0]; for id: int in pub.fit: c[pub.team[id]] += 1
 		var k := [0, 0]
-		for id: int in pub.fit: var q: int = pub.team[id]; pub.where[id] = [Vector3([-6.4, 6.4][q], 0.05, (k[q] - (c[q] - 1) / 2.0) * 1.35), [-PI / 2, PI / 2][q]]; k[q] += 1
-	pub.kit = _kits(pub.cast); for id: int in pub.fit: S.f[id] = _fresh(id)
+		for id: int in pub.fit: var q: int = pub.team[id]; var w := ArenaMaps.side(map(), q, k[q] - (c[q] - 1) / 2.0); pub.where[id] = [w, [-PI / 2, PI / 2][q] if map() != 1 else [PI, 0.0][q]]; k[q] += 1
+	pub.kit = _kits(pub.cast); if mode == 3: for id: int in pub.cast: pub.kit[id] = _step(id)
+	for id: int in pub.fit: S.f[id] = _fresh(id)
 	phase = "pick"; tm = 0.0; _push(9.0 if pub.bout == 1 else 6.0)
+func _step(id: int) -> Array: var k: Array = kits.get(id, ["sword", 1, "lunge"]).duplicate(); k[0] = LADDER[clampi(int(pub.score.get(id, 0)) + LADDER.size() - goal(), 0, LADDER.size() - 1)]; return k   # чем драться при таком счёте; последним всегда меч
 func gone(id: int) -> void:   # игрок вышел
 	came.erase(id); if "came" in pub: pub.came = came.keys()
 	if not on() or S.is_empty(): return
@@ -151,6 +162,16 @@ func _kill(id: int, by: int) -> void:
 		1:
 			if by in pub.score: pub.score[by] += 1; if pub.score[by] >= goal(): _end(by, true); return
 			_push()
+		3:
+			if by in pub.score and by != id:
+				pub.score[by] += 1; if pub.score[by] >= goal(): _end(by, true); return
+				if not dead(by): var f2: Dictionary = S.f[by]; pub.kit[by] = _step(by); pub.lost.erase(by); f2.wear = {}; f2.hp = minf(100.0, f2.hp + 35.0); f2.ammo = Moves.GUN.get(pub.kit[by][0], {"mag": 6}).mag; f2.m = ""; f2.t = 0.0; f2.ch = false; _all(&"_arm", [by])
+			_push()
+		4: _push()
+		5:
+			var up: Array = pub.fit.filter(func(i: int) -> bool: return not dead(i))
+			if up.size() < 2: var w: int = up[0] if up else id; pub.score[w] += 1; _end(w, pub.score[w] >= goal())
+			else: _push()
 		2:
 			var alive: Array = pub.fit.filter(func(i: int) -> bool: return not dead(i) and pub.team[i] == pub.team[id])
 			if alive.is_empty(): var w: int = 1 - pub.team[id]; pub.ts[w] += 1; _end(w, pub.ts[w] >= goal())
@@ -174,12 +195,13 @@ func _serve(d: float) -> void:
 	if phase in ["pick", "end"]:
 		left -= d; if left <= 0.0:
 			if phase == "pick":
-				phase = "fight"; tm = 0.0; _push(240.0 if int(pub.opt.mode) == 1 else 0.0)
+				phase = "fight"; tm = 0.0; _push(240.0 if back() else 0.0)
 			elif pub.res.last: _over()
 			else: _next()
 			return
 	if not phase in ["wait", "fight"]: return
-	if phase == "fight" and int(pub.opt.mode) == 1:
+	if phase == "fight" and int(pub.opt.mode) == 4: _hill(d); if phase != "fight": return
+	if phase == "fight" and back():
 		left -= d
 		if left <= 0.0: _end(_best(), true); return
 	for id: int in S.f: var p := body(id); if p: S.hits.note(id, now, p.position)
@@ -192,6 +214,26 @@ func _serve(d: float) -> void:
 	if S.vt <= 0.0:
 		S.vt = 0.12; var o := {}; for id: int in S.f: o[id] = [snappedf(S.f[id].hp, 0.1), snappedf(S.f[id].st, 0.1)]
 		_all(&"_vit", [o])
+var _hs := 0.0
+func on_hill(id: int) -> bool: var p := body(id); return p != null and live(id) and Vector2(p.position.x, p.position.z).length() < HILL_R and absf(p.position.y - arena().hill_y()) < 1.3
+func _hill(d: float) -> void:   # одна секунда хозяином круга: одно очко
+	var l: Array = pub.fit.filter(on_hill); var k: int = l[0] if l.size() == 1 else 0; var st := 2 if l.size() > 1 else 0
+	if k != pub.get("king", 0) or st != pub.get("fuss", 0): pub.king = k; pub.fuss = st; _push()
+	if k == 0: return
+	_hs += d; if _hs < 1.0: return
+	_hs -= 1.0; pub.score[k] += 1; if pub.score[k] >= goal(): _end(k, true)
+	else: _push()
+func _world(f: Dictionary, p: Player) -> bool:   # лава и гейзеры; правда, если боец погиб
+	if ArenaMaps.hurt(map(), p.position):
+		if phase == "wait": p.place(ArenaMaps.spots(1)[4], 0.0); return false
+		var by: int = f.get("foe", 0) if Time.get_ticks_msec() / 1000.0 - f.get("foet", -99.0) < 6.0 else 0; _all(&"_fx", ["lava", f.id]); _kill(f.id, by); return true
+	if map() == 1 and phase == "fight" and f.safe <= 0.0:
+		for i in ArenaMaps.VENTS.size():
+			var v: Vector3 = ArenaMaps.VENTS[i]; if flat(v, p.position) > 0.95 or absf(v.y - p.position.y) > 1.6 or ArenaMaps.vent(tm, i) < 1.0 or tm - f.get("vt", -9.0) < 2.0: continue
+			f.vt = tm; f.hp -= 24.0; var g := p.position - v; g.y = 0.0; _all(&"_blow", [0, f.id, "boom", 24, g.normalized() if g.length() > 0.05 else Vector3.FORWARD, p.position + Vector3(0, 0.5, 0)])
+			if f.hp <= 0.0: _kill(f.id, 0); return true
+			_react(f.id, "stag")
+	return false
 func _best() -> int:
 	var b: int = pub.cast[0]
 	for id: int in pub.cast: if pub.score[id] > pub.score[b]: b = id
@@ -199,13 +241,14 @@ func _best() -> int:
 func _tick(f: Dictionary, d: float, now: float) -> void:
 	var id: int = f.id; var w: String = pub.kit.get(id, ["sword"])[0]; var arm: int = pub.kit.get(id, ["", 1])[1]
 	if f.m == "die":
-		if phase == "fight" and int(pub.opt.mode) == 1: f.back -= d; if f.back <= 0.0: _rise(id)
+		if phase == "fight" and back(): f.back -= d; if f.back <= 0.0: _rise(id)
 		return
 	f.cool = maxf(0.0, f.cool - d); f.ript = maxf(0.0, f.ript - d); f.safe = maxf(0.0, f.safe - d); f.shot = maxf(0.0, f.shot - d); f.hot = maxf(0.0, f.hot - d * 2.2); f.pt = maxf(0.0, f.pt - d); if f.pt <= 0.0: f.pn = 0
 	if f.stop > 0.0: f.stop -= d; return
 	f.rest = maxf(0.0, f.rest - d); if f.rest <= 0.0: f.st = minf(100.0, f.st + 27.0 * Moves.BREATH[arm] * (0.35 if f.g and not w in Moves.GUN else 1.0) * d)
 	var p := body(id); if p == null: return
-	if phase == "fight" and int(pub.opt.mode) != 1 and Vector2(p.position.x, p.position.z).length() > ring_at(tm):
+	if _world(f, p): return
+	if phase == "fight" and not back() and Vector2(p.position.x, p.position.z).length() > ring_at(tm):
 		f.hp -= 9.0 * d; f.burn += d; if f.burn > 0.5: f.burn = 0.0; _all(&"_blow", [0, id, "burn", 4, Vector3.ZERO, p.position + Vector3(0, 0.6, 0)])
 		if f.hp <= 0.0: _kill(id, 0); return
 	if f.m == "": return
@@ -275,6 +318,7 @@ func _land(a: int, b: int, q: Dictionary, mult: float, at: Vector3, part := "") 
 	var wb: String = pub.kit[b][0]; var g := pb.position - pa.position; g.y = 0.0; g = g.normalized(); var now := Time.get_ticks_msec() / 1000.0; var kick: bool = q.get("kick", false)
 	if _dodging(B, wb): _all(&"_blow", [a, b, "dodge", 0, g, at]); return
 	if B.safe > 0.0: return
+	_foe(b, a)
 	var free: bool = B.m in ["", "parry", "deflect", "hurt"] or ("a" in Moves.get_move(wb, B.m) and B.t > Moves.get_move(wb, B.m).chain); var guard: bool = B.g and not wb in Moves.GUN and has_blade(b) and free and _facing(pa, pb)
 	if guard and not kick and now - B.gt < Moves.WIN[wb] + 0.02 + minf(S.lag.get(b, 0.0) if b > 1 else 0.0, 0.14) and B.gt - B.pg > 0.35:
 		A.m = "stag"; A.t = 0.0; A.ch = false; A.g = false; B.st = minf(100.0, B.st + 18.0); B.rip = a; B.ript = 1.1; B.m = "parry"; B.t = 0.0; if b in S.get("stat", {}): S.stat[b].parry += 1
@@ -294,18 +338,19 @@ func _land(a: int, b: int, q: Dictionary, mult: float, at: Vector3, part := "") 
 	if tough or (B.pn > 2 and q.stag < 0.5 and not crit): return
 	_react(b, "down" if (mult > 1.4 and q.stag >= 0.5) else "stag" if q.stag >= 0.6 else "hurt")
 func _break(a: int, b: int, g: Vector3, at: Vector3) -> void: S.f[b].st = maxf(0.0, S.f[b].st * 0.5); S.f[b].rest = 1.2; S.f[b].g = false; _react(b, "guardbreak"); _all(&"_grd", [b, false]); _all(&"_blow", [a, b, "break", 0, g, at])
+func _foe(id: int, by: int) -> void: S.f[id].foe = by; S.f[id].foet = Time.get_ticks_msec() / 1000.0   # кто последним задел: ему и засчитают падение в лаву
 func _react(id: int, m: String) -> void: var f: Dictionary = S.f[id]; f.m = m; f.t = 0.0; f.ch = false; f.cht = 0.0; f.hit = []; _all(&"_act", [id, m, Vector3.ZERO, true])
 func _yell(id: int) -> void:   # боевой клич: силы и толчок вокруг
 	var f: Dictionary = S.f[id]; f.st = 100.0; if phase == "fight": f.hp = minf(100.0, f.hp + 12.0)
 	_all(&"_fx", ["yell", id])
-	for o: int in S.f: if foes(id, o) and S.f[o].m != "die" and flat(body(id).position, body(o).position) < 2.6 and not _dodging(S.f[o], pub.kit[o][0]): _react(o, "stag"); _all(&"_blow", [id, o, "push", 0, (body(o).position - body(id).position).normalized(), body(o).position + Vector3(0, 0.6, 0)])
+	for o: int in S.f: if foes(id, o) and S.f[o].m != "die" and flat(body(id).position, body(o).position) < 2.6 and not _dodging(S.f[o], pub.kit[o][0]): _foe(o, id); _react(o, "stag"); _all(&"_blow", [id, o, "push", 0, (body(o).position - body(id).position).normalized(), body(o).position + Vector3(0, 0.6, 0)])
 func _rise(id: int) -> void:   # снова в бой, подальше от остальных
 	var best := Vector3.ZERO; var bl := -1.0
-	for i in 12:
-		var a := i * TAU / 12 + 0.1; var c := Vector3(sin(a) * 11.6, 0.05, cos(a) * 11.6); var m := 99.0
+	for c: Vector3 in ArenaMaps.spots(map()):
+		var m := 99.0
 		for o: int in S.f: if o != id and not dead(o) and body(o): m = minf(m, flat(c, body(o).position))
 		if m > bl: bl = m; best = c
-	pub.kit[id] = kits.get(id, pub.kit[id]); S.f[id] = _fresh(id); S.f[id].safe = 1.6; pub.dead.erase(id); pub.lost.erase(id); pub.where[id] = [best, atan2(best.x, best.z)]; _push(); _all(&"_back", [id, best, atan2(best.x, best.z)])
+	pub.kit[id] = kits.get(id, pub.kit[id]) if int(pub.opt.mode) != 3 else _step(id); S.f[id] = _fresh(id); S.f[id].safe = 1.6; pub.dead.erase(id); pub.lost.erase(id); pub.where[id] = [best, atan2(best.x, best.z)]; _push(); _all(&"_back", [id, best, atan2(best.x, best.z)])
 # что хочет боец
 func act(id: int, m: String, dir: Vector3) -> bool:
 	if not phase in ["fight", "wait"] or not id in S.f: return false
@@ -346,7 +391,7 @@ func _splash(by: int, at: Vector3, r: float, dmg: float, direct := 0) -> void:  
 	for o: int in S.f.keys():
 		if not o in S.f or S.f[o].m == "die" or not foes(by, o) or body(o) == null or S.f[o].safe > 0.0 or _dodging(S.f[o], pub.kit[o][0]): continue
 		var c := body(o).position + Vector3(0, 0.5, 0); var l := c.distance_to(at); if l > r and o != direct: continue
-		var f: Dictionary = S.f[o]; var dm: float = 0.0 if phase == "wait" else dmg * (1.0 if o == direct else lerpf(0.9, 0.35, l / r)) * Moves.TAKE[pub.kit[o][1]] * (0.45 if f.g and not pub.kit[o][0] in Moves.GUN else 1.0); f.hp -= dm; if by in S.get("stat", {}): S.stat[by].dmg += int(dm)
+		_foe(o, by); var f: Dictionary = S.f[o]; var dm: float = 0.0 if phase == "wait" else dmg * (1.0 if o == direct else lerpf(0.9, 0.35, l / r)) * Moves.TAKE[pub.kit[o][1]] * (0.45 if f.g and not pub.kit[o][0] in Moves.GUN else 1.0); f.hp -= dm; if by in S.get("stat", {}): S.stat[by].dmg += int(dm)
 		var g := c - at; g.y = 0.0; _all(&"_blow", [by, o, "boom", roundi(dm), g.normalized(), c])
 		if f.hp <= 0.0:
 			_kill(o, by); if not phase in ["wait", "fight"]: return
@@ -366,7 +411,7 @@ func _fly(d: float) -> void:   # снаряды летят у хозяина, о
 			if gd and not pel and now - f.gt < Moves.WIN[wb] + 0.10 and f.gt - f.pg > 0.3 and f.st > 5.0:   # отбил клинком, снаряд летит обратно
 				f.st = maxf(0.0, f.st - (10.0 if not G.auto else 3.0)); f.rest = 0.5; var back := -g; if body(b.by): back = (body(b.by).position + Vector3(0, 0.6, 0) - hit[1]).normalized()
 				b.v = (back + Vector3(randf_range(-0.05, 0.05), 0, randf_range(-0.05, 0.05))).normalized() * b.v.length() * 0.9; b.tgt = b.by; b.by = o; b.p = hit[1] + back * 0.4; b.t = 0.0; _all(&"_act", [o, "deflect", Vector3.ZERO, true]); _all(&"_bend", [k, b.p, b.v, o, b.tgt]); continue
-			S.bul.erase(k); var lk: String = "попал " + b.kind + (" щит" if gd else ""); log_[lk] = log_.get(lk, 0) + 1
+			S.bul.erase(k); _foe(o, b.by); var lk: String = "попал " + b.kind + (" щит" if gd else ""); log_[lk] = log_.get(lk, 0) + 1
 			if "boom" in Q:
 				_all(&"_poof", [k, hit[1], 3, o, g]); _splash(b.by, hit[1], Q.boom, G.dmg, o); if not phase in ["wait", "fight"]: return
 			elif gd and wb == "shield" or gd and b.kind == "axe":
@@ -420,6 +465,7 @@ func _wait_in(id: int) -> void: if phase == "wait": S.f[id] = _fresh(id); pub.ki
 	var was := _was; var old := _old; phase = ph; pub = p.duplicate(true) if not multiplayer.is_server() else p; left = p.get("t", 0.0); tm = p.get("tm", 0.0); _was = ph; _old = p.duplicate(true)
 	if not here(): ui.refresh(); return
 	if was != ph or old.get("bout", 0) != pub.get("bout", 0): _enter(ph)
+	_stage()
 	_dress(); ui.refresh()
 @rpc("authority", "call_local", "unreliable") func _vit(o: Dictionary) -> void:
 	for id: int in o:
@@ -450,6 +496,7 @@ var _up := {}
 	var at := p.position + Basis(Vector3.UP, p.body.rotation.y) * Vector3(0, 0.05, -1.35); Snd.at("d_slam", p, 2.0); _dust(at, 16); var n := _spot(at, 1.5); Gfx.ring(n, 1.6, Color(1.3, 0.95, 0.6), 0.45, 0.10); _jolt(p.position, 0.5)
 @rpc("authority", "call_local", "reliable") func _fx(n: String, id: int) -> void:
 	var p := body(id); if p == null or not here(): return
+	if n == "lava": Snd.at("d_boom", p, 0.0, 0.7); Snd.at("fire", p, 0.0, 1.3); var s := _spot(p.position, 2.5); s.add_child(_puff(40, 1.1, Color(3.0, 1.0, 0.25), "flame", 3.0, 0.4, 2.0, Vector3.UP)); Gfx.flash(s, Color("ff7a28"), 6.0, 6.0, 0.6)
 	if n == "quake": var at := p.position + Basis(Vector3.UP, p.body.rotation.y) * Vector3(0, 0.05, -1.1); Snd.at("d_quake", p, 4.0); var s := _spot(at, 1.6); for i in 3: Gfx.ring(s, 1.4 + 0.6 * i, Color(1.6, 1.0, 0.5), 0.35 + 0.12 * i, 0.08)
 	if n == "quake": _dust(p.position, 18); _jolt(p.position, 0.9)
 	if n == "yell": Gfx.ring(p, 2.8, Color(1.8, 1.0, 0.4), 0.55, 0.12); Gfx.flash(p, Color("ffb050"), 4.0, 6.0, 0.5); _jolt(p.position, 0.35); arena().roar(0.8, 1.5)
@@ -458,6 +505,9 @@ var _up := {}
 	Snd.at("scream", p, -8.0, 1.6); Snd.play("d_cheer", -4.0, randf_range(0.95, 1.05)); arena().roar(1.0, 3.5); _dust(p.position, 14); ui.feed(id, by); _up[id] = false; if tgt == id: tgt = 0
 	if by == Net.me() or id == Net.me(): Snd.play("d_gong", -9.0, 1.4)
 	if id == Net.me(): _eye_on = by if by else 0
+@rpc("authority", "call_local", "reliable") func _arm(id: int) -> void:   # гонка вооружений: следующее оружие
+	var p := body(id); if p == null or not here(): return
+	Gfx.ring(p, 1.2, Color("ffd060"), 0.5); Snd.at("d_reload" if ResourceLoader.exists("res://audio/d_reload.wav") else "d_shells", p, -2.0); if id == Net.me(): cool = 0.0; _pull = false; _trig = false; get_tree().create_timer(0.05).timeout.connect(func() -> void: if here() and "kit" in pub: ammo = mag(); ui.say(Moves.NAMES[wpn(id)], UI.GOLD, 1.2))
 @rpc("authority", "call_local", "reliable") func _back(id: int, at: Vector3, yaw: float) -> void:
 	var p := body(id); if p == null: return
 	p.place(at, yaw); var r := rig(id); if r: r.move = ""
@@ -572,15 +622,19 @@ func _clear() -> void:
 	for id: int in rigs.keys(): var p := body(id); if p: rigs[id].remove(p.body)
 	rigs = {}; _worn = {}; for id: int in folk.keys(): if id < 0 and is_instance_valid(folk[id]): folk[id].queue_free()
 	folk = {}; for id: int in play.players: folk[id] = play.players[id]
-func _seat(i: int) -> Array: return ArenaPlace.seat(i)
+func _seat(i: int) -> Array: return ArenaPlace.seat(i) if map() == 0 else ArenaMaps.seat(map(), i)
+func _stage() -> void:   # построить ту карту, которую выбрал хозяин
+	if not here() or arena().map == map(): return
+	arena().build(map()); for id: int in folk: if is_instance_valid(folk[id]) and (folk[id].mine or id < 0): folk[id].place(ArenaMaps.spots(map())[4] + Vector3(randf_range(-1.2, 1.2), 0.15, 0), ArenaMaps.face(ArenaMaps.spots(map())[4]))
+	_music = ""; _tune(ArenaMaps.BED[map()])
 func _enter(ph: String) -> void:
 	for id: int in folk.keys(): if not is_instance_valid(folk[id]): folk.erase(id); rigs.erase(id); _worn.erase(id)
 	_buf = []; _heavy = false; _dn = -1.0; _kn = {}; _up = {}; tgt = 0; ammo = mag() if "kit" in pub else 6; cool = 0.0; _shake = 0.0; _eye_on = 0; if ph in ["pick", "wait", "over"]: _sweep_up(); _worn = {}
-	var a := arena(); a.fire_r = 99.0
+	_stage(); var a := arena(); a.fire_r = 99.0
 	for k: int in _bul: if is_instance_valid(_bul[k][0]): _bul[k][0].queue_free()
 	_bul = {}
 	match ph:
-		"wait": _clear(); for id: int in folk: _plain(folk[id]); folk[id].lit = false; if folk[id].mine and Vector2(folk[id].position.x, folk[id].position.z).length() > 14.6: folk[id].place(Vector3(randf_range(-2, 2), 0.2, 6.0), 0.0)
+		"wait": _clear(); for id: int in folk: _plain(folk[id]); folk[id].lit = false; if folk[id].mine and Vector2(folk[id].position.x, folk[id].position.z).length() > (14.6 if map() == 0 else 0.0): folk[id].place(ArenaMaps.spots(map())[5 if map() == 1 else 4] + Vector3(randf_range(-1.5, 1.5), 0.1, 0), 0.0)
 		"pick":
 			if int(pub.bout) == 1: _clear()
 			for id: int in pub.bots: if not id in folk: var b := Player.make(id, pub.names[id][1], pub.names[id][0]); b.puppet = true; b.name = "Bot%d" % -id; b.position = Vector3(0, -40 - id, 0); play.add_child(b); b.low = -90.0; b.indoors = false; b.floor_kind = _sole; folk[id] = b
@@ -595,9 +649,9 @@ func _enter(ph: String) -> void:
 		"fight": Snd.play("d_gong", -2.0); Snd.play("v_nfight", 1.0); a.roar(1.0, 2.0)
 		"end":
 			Snd.play("d_cheer", 0.0); a.roar(1.0, 5.0); for id: int in pub.fit: if not dead(id) and id in rigs and (int(pub.opt.mode) == 2 and team(id) == pub.res.win or int(pub.opt.mode) != 2 and id == pub.res.win): rigs[id].play("win")
-	_tune(["m_duel", "m_duel2", "m_duel3"][(int(pub.get("bout", 1)) + int(pub.get("round", 0)) - 1) % 3] if ph in ["fight", "end"] else "m_result" if ph == "over" else "m_arena")
-func _sole(p: Vector3) -> String: return "step" if p.length() < 4.6 or p.y > 1.0 else "soft"
-func _tune(n: String) -> void: if _music != n: _music = n; Snd.music(n, -15.0 if n == "m_arena" else -11.0, 0.6 if n.begins_with("m_duel") else 1.4)
+	_tune(["m_duel", "m_duel2", "m_duel3"][(int(pub.get("bout", 1)) + int(pub.get("round", 0)) - 1) % 3] if ph in ["fight", "end"] else "m_result" if ph == "over" else ArenaMaps.BED[map()])
+func _sole(p: Vector3) -> String: return "step" if map() != 0 or p.length() < 4.6 or p.y > 1.0 else "soft"
+func _tune(n: String) -> void: if _music != n: _music = n; Snd.music(n, -15.0 if n in ArenaMaps.BED else -11.0, 0.6 if n.begins_with("m_duel") else 1.4)
 func _dress() -> void:   # оружие и доспехи тем, кто на песке
 	if phase == "over" or not "kit" in pub: return
 	for id: int in folk.keys():
@@ -699,6 +753,7 @@ func _look_on(d: float) -> void:
 	if not watching(): return
 	if body(_eye_on) == null or not (live(_eye_on) or phase == "end"): _next_eye()
 	if _spec == null: _spec = Camera3D.new(); _spec.fov = 62; _spec.attributes = m.cam.attributes; _spec.far = m.cam.far; play.add_child(_spec); _spec.global_transform = m.cam.global_transform; _spec.current = true
+	if not _spec.current: _spec.current = true   # новый раунд возвращал камеру в глаза
 	var o := body(_eye_on); if o == null: o = m
 	var at := o.global_position + Vector3(0, 0.75, 0); var w := at + Basis(Vector3.UP, m.yaw) * Basis(Vector3.RIGHT, clampf(m.pitch - 0.18, -1.2, 0.15)) * Vector3(0, 0.1, 2.9); var q := play.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, w, 1)); if q: w = q.position.lerp(at, 0.12)
 	_spec.global_position = _spec.global_position.lerp(w, 1.0 - exp(-9.0 * d)); if _spec.global_position.distance_to(at) > 0.1: _spec.look_at(at)
@@ -709,12 +764,13 @@ func _pick_t(was: int) -> int:   # на кого смотреть: ближе к
 		var g := p.position - m.position; g.y = 0.0; var c := g.length() * (1.6 - g.normalized().dot(f)); if c < bl: bl = c; best = id
 	return best if best or was == 0 else was
 func _process(d: float) -> void:
+	var hi: float = -196.0 if here() else -120.0; if play._sub and play._sub.offset_top != hi: play._sub.offset_top = hi; play._sub.offset_bottom = hi + 50.0   # слова клоуна выше подсказок
 	if not here(): return
 	if phase == "fight": tm += d
 	if not multiplayer.is_server(): left = maxf(0.0, left - d)
 	if phase == "pick": Snd.count("pick", left, 3, false)
 	elif phase == "fight" and left > 0.0: Snd.count("duel", left)
-	var a := arena(); a.fire_r = ring_at(tm) if phase == "fight" and int(pub.opt.mode) != 1 else 99.0; _tomc = maxf(0.0, _tomc - d); _st_t = maxf(0.0, _st_t - d); cool = maxf(0.0, cool - d)
+	var a := arena(); a.clock = tm if phase in ["fight", "end"] else 0.0 if phase == "pick" else -1.0; a.fire_r = ring_at(tm) if phase == "fight" and not back() else 99.0; a.hill.visible = int(pub.get("opt", opt).mode) == 4 and phase in ["pick", "fight"]; if a.hill.visible: (a.hill.material_override as ShaderMaterial).set_shader_parameter("power", 0.35 if not pub.get("king", 0) else 0.9); _tomc = maxf(0.0, _tomc - d); _st_t = maxf(0.0, _st_t - d); cool = maxf(0.0, cool - d)
 	a.clown.pose = play.clown.pose; a.clown.talk = play.clown.talk; a.clown.vow = play.clown.vow; a.clown.target_evil = play.clown.target_evil
 	for k: int in _bul.keys():
 		var q: Array = _bul[k]; q[2] += d

@@ -4,7 +4,7 @@ var d: Duel
 var B := {}
 func fresh() -> void:
 	B = {}
-	for id: int in d.pub.bots: B[id] = {"tgt": 0, "re": 0.0, "wait": randf_range(0.6, 1.4), "side": 1.0, "st": 0.0, "skill": randf_range(0.30, 0.85), "seen": -1, "do": "", "dt": 0.0, "g": 0.0, "next": 0, "nt": 0.0, "far": 0.0, "tur": 0.0}
+	for id: int in d.pub.bots: B[id] = {"tgt": 0, "re": 0.0, "wait": randf_range(0.6, 1.4), "side": 1.0, "st": 0.0, "skill": randf_range(0.30, 0.85), "seen": -1, "do": "", "dt": 0.0, "g": 0.0, "next": 0, "nt": 0.0, "far": 0.0, "tur": 0.0, "way": PackedVector3Array(), "wi": 0, "wt": 0.0, "see": true, "sw": 0.0}
 func felt(id: int, by: int, kind: String) -> void:   # получил удар
 	if not id in B: return
 	var b: Dictionary = B[id]; if by and by != b.tgt and randf() < 0.5: b.tgt = by
@@ -22,7 +22,10 @@ func _think(id: int, p: Player, b: Dictionary, f: Dictionary, dt: float) -> void
 		for o: int in d.S.f: if d.live(o) and d.foes(id, o) and d.body(o): var l := Duel.flat(p.position, d.body(o).position) * (0.8 if o == b.tgt else randf_range(0.9, 1.2)); if l < bl: bl = l; best = o
 		b.tgt = best
 	if not d.live(b.tgt) or d.body(b.tgt) == null: p.wish = Vector2.ZERO; return
-	var o := d.body(b.tgt); var e: Dictionary = d.S.f[b.tgt]; var we: String = d.pub.kit[b.tgt][0]; var g := o.position - p.position; g.y = 0.0; var l := g.length(); p.yaw = lerp_angle(p.yaw, atan2(-g.x, -g.z), 1.0 - exp(-9.0 * dt)); p.pitch = 0.0
+	var o := d.body(b.tgt); var e: Dictionary = d.S.f[b.tgt]; var we: String = d.pub.kit[b.tgt][0]; var g := o.position - p.position; var up := g.y; g.y = 0.0; var l := g.length(); b.sw -= dt; if b.sw <= 0.0: b.sw = 0.22; b.see = not d._wall(p.position, o.position)
+	if absf(up) > 0.9: l += 1.6   # с другого яруса клинком не достать
+	var need := _need(id, p, o, b, l, gun); var walk := need != Vector3.INF; if walk and (l > 4.0 or not b.see): g = _way(p, b, need, dt); g.y = 0.0; l = maxf(l, 3.6)
+	p.yaw = lerp_angle(p.yaw, atan2(-g.x, -g.z), 1.0 - exp(-9.0 * dt)); p.pitch = 0.0
 	# угроза: противник замахнулся и достанет
 	var q := Moves.get_move(we, e.m) if e.m != "" else {}
 	if "a" in q and e.n != b.seen and l < Moves.reach(we) + 0.75:
@@ -48,7 +51,7 @@ func _think(id: int, p: Player, b: Dictionary, f: Dictionary, dt: float) -> void
 	if b.far > 0.0: want += 1.4
 	if gun:   # держит дистанцию и стреляет
 		if f.ammo <= 0 and l > 2.6: d.act(id, "reload", Vector3.ZERO)
-		if l > (1.1 if w == "shotgun" else 2.0) and f.ammo > 0 and f.m in ["", "shot"]:
+		if l > (1.1 if w == "shotgun" else 2.0) and f.ammo > 0 and f.m in ["", "shot"] and b.see:
 			hold = true; var a: Vector3 = (o.position + Vector3(0, 0.55, 0) + o.velocity * l / float(Moves.SHOT[Moves.GUN[w].get("kind", "bullet")].v) * b.skill + Vector3(0, 0.0022 * l * l if w == "bow" else 0.0, 0)) - (p.position + Vector3(0, 0.58, 0))
 			if b.wait <= 0.0: b.wait = (randf_range(0.7, 1.6) - 0.4 * b.skill) * (1.45 if w in ["bow", "staff"] else 1.0) if w != "rifle" else 0.115 if randf() > 0.13 else randf_range(0.5, 1.1); var er := lerpf(0.10, 0.030, b.skill); d.shoot(id, a.normalized() + Vector3(randf_range(-er, er), randf_range(-er, er) * 0.6, randf_range(-er, er)))
 		elif l < 1.3 and b.wait <= 0.0: _hit(id, b, f, e, l, w)
@@ -66,9 +69,25 @@ func _think(id: int, p: Player, b: Dictionary, f: Dictionary, dt: float) -> void
 	if l > want + 0.35: v = Vector2(b.side * 0.35, -1.0)
 	elif l < want - 0.45: v = Vector2(b.side * 0.6, 0.8)
 	var dir := Basis(Vector3.UP, p.yaw) * Vector3(v.x, 0, v.y); var me := Vector2(p.position.x, p.position.z); var push := Vector2.ZERO
+	if walk: v = Vector2(0, -1); dir = _way(p, b, need, dt)
 	for s: Array in d.arena().solids: var c: Vector2 = me - s[0]; var m: float = c.length() - float(s[1]); if m < 0.9: push += c.normalized() * (0.9 - m) * 2.2
-	var rim := minf(13.4, Duel.ring_at(d.tm) - 1.2 if int(d.pub.opt.mode) != 1 else 13.4); if me.length() > rim: push -= me.normalized() * minf(3.0, (me.length() - rim) * 2.0 + 0.5)
-	dir += Vector3(push.x, 0, push.y); var lv := Basis(Vector3.UP, p.yaw).inverse() * dir; p.wish = Vector2(lv.x, lv.z).limit_length(1.0); p.dash_run = l > want + 2.2 and not hold and f.st > 25.0
+	var rim := minf(13.4 if d.map() == 0 else 99.0, d.ring_at(d.tm) - 1.2 if not d.back() else 99.0); if me.length() > rim: push -= me.normalized() * minf(3.0, (me.length() - rim) * 2.0 + 0.5)
+	dir += Vector3(push.x, 0, push.y)
+	if d.map() != 0 and not walk:   # не шагать с края в лаву и не упираться в стены
+		var a := p.position + dir.limit_length(1.0) * 0.75; var c := d.arena().near(a); var e2 := c - a; e2.y = 0.0; if e2.length() > 0.22: b.side = -b.side if b.st < 0.4 else b.side; var bk := d.arena().near(p.position) - p.position; bk.y = 0.0; dir = e2 * 2.0 + bk
+	var lv := Basis(Vector3.UP, p.yaw).inverse() * dir; p.wish = Vector2(lv.x, lv.z).limit_length(1.0); p.dash_run = l > want + 2.2 and not hold and f.st > 25.0
+func _need(id: int, p: Player, o: Player, b: Dictionary, l: float, gun: bool) -> Vector3:   # куда идти в обход; INF: и так дойдёт
+	if int(d.pub.opt.mode) == 4 and not d.on_hill(id) and l > 1.8: return Vector3(sin(id * 2.1) * 2.0, d.arena().hill_y(), cos(id * 2.1) * 2.0)
+	if d.map() == 1 and d.phase == "fight":   # гейзер вот-вот ударит
+		for i in ArenaMaps.VENTS.size(): var v: Vector3 = ArenaMaps.VENTS[i]; if ArenaMaps.vent(d.tm, i) >= 0.0 and Duel.flat(v, p.position) < 1.3: return v * 0.86 + Vector3(p.position.x - v.x, 0, p.position.z - v.z).normalized() * 2.0
+	if not d.back() and Vector2(p.position.x, p.position.z).length() > d.ring_at(d.tm) - 1.6: return Vector3(0, d.arena().hill_y(), 0)
+	if d.map() == 0: return Vector3.INF if b.see or not gun else o.position
+	if absf(o.position.y - p.position.y) > 0.5 or not b.see or (l > 3.2 and not gun) or l > 11.0: return o.position
+	return Vector3.INF
+func _way(p: Player, b: Dictionary, to: Vector3, dt: float) -> Vector3:
+	b.wt -= dt; if b.wt <= 0.0: b.wt = randf_range(0.35, 0.6); b.way = d.arena().path(p.position, to); b.wi = 1
+	while b.wi < b.way.size() - 1 and Duel.flat(b.way[b.wi], p.position) < 0.35 and absf(b.way[b.wi].y - p.position.y) < 0.7: b.wi += 1
+	var g: Vector3 = (b.way[b.wi] if b.wi < b.way.size() else to) - p.position; g.y = 0.0; return g.normalized() if g.length() > 0.05 else Vector3.ZERO
 func _hit(id: int, b: Dictionary, f: Dictionary, e: Dictionary, l: float, _w: String) -> void:
 	if f.m != "" or f.st < 22.0: b.wait = 0.25; b.far = 0.5; return
 	var r := randf(); var m := "l1"
