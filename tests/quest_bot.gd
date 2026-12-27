@@ -48,6 +48,9 @@ func _tour(d: Quest, me: int) -> void:   # показать все экраны 
 		25: get_tree().quit()
 func _go(d: Quest, me: int, m: Player) -> void:
 	if a.has("tour"): _tour(d, me); return
+	if a.has("cost"):   # что ест процессор: выключаем по одному и меряем
+		if _tr == 0: _tr = 1; _cost(d)
+		return
 	if d.pub.get("vote", {}): if not me in d.pub.vote.yes and not me in d.pub.vote.no: d.vote(true)
 	if d.roll.get("by", 0) == me:
 		if float(d.roll.get("t", 0.0)) > float(a.arg("think", "1.0")):
@@ -108,3 +111,13 @@ func _walk(d: Quest, me: int, m: Player) -> void:
 	if want.is_empty(): print("НЕКУДА ИДТИ"); get_tree().quit(); return
 	seen[want.id] = seen.get(want.id, 0) + 1; if want.sc == "foe": m.place(want.p + Vector3(0, 0.3, 0.5), 0.0); return
 	m.place(want.p + Vector3(-sin(want.yaw), 0.15, -cos(want.yaw)) * minf(1.6, float(want.r) - 0.3), want.yaw + PI); await get_tree().create_timer(0.12).timeout; d.use()
+
+func _cost(d: Quest) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; var l := d.land(); var pups: Array = l.find_children("*", "Puppet", true, false)
+	var ps: Array = l.find_children("*", "GPUParticles3D", true, false); print("кукол ", pups.size(), " частиц ", ps.size(), " узлов ", get_tree().get_node_count(), " ламп ", l.find_children("*", "Light3D", true, false).size())
+	for q: Array in [["всё", func(_v: bool) -> void: pass], ["без экрана", func(v: bool) -> void: d.ui.visible = v; d.ui.set_process(v)], ["без рисования экрана", func(v: bool) -> void: d.ui._hud.visible = v], ["без кукол", func(v: bool) -> void: for o: Node in pups: if is_instance_valid(o): o.set_process(v)], ["без мира", func(v: bool) -> void: l.set_process(v)],
+		["без постановки", func(v: bool) -> void: d.stage.set_process(v)], ["без игрока", func(v: bool) -> void: p.me().process_mode = Node.PROCESS_MODE_INHERIT if v else Node.PROCESS_MODE_DISABLED], ["без ведущих", func(v: bool) -> void: p.clown.set_process(v); if d.stage.cl: d.stage.cl.set_process(v)], ["без частиц", func(v: bool) -> void: for o: Node3D in ps: if is_instance_valid(o): o.visible = v], ["без мира на экране", func(v: bool) -> void: l.visible = v]]:
+		q[1].call(false); await get_tree().create_timer(0.4).timeout; var n := 0; var t0 := Time.get_ticks_usec(); var ph := 0.0
+		while Time.get_ticks_usec() - t0 < 1500000: await get_tree().process_frame; n += 1; ph += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+		print("ЦЕНА %s: кадр %.2f мс" % [q[0], 1500.0 / n]); q[1].call(true)
+	get_tree().quit()
