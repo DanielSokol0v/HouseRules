@@ -1,6 +1,6 @@
 class_name GunRig extends FightRig
 # стрелок со стороны: ноги, присед, ствол смотрит туда же, куда хозяин, лапы сами находят рукоять, цевьё и магазин
-var gun := ""                # что в лапах
+var arm := ""                # что в лапах
 var dur := 1.0               # сколько длится движение
 var side := 0                # 0 Гильдия, 1 Орден
 var look := 0                # вариант наряда
@@ -15,14 +15,14 @@ func act(m: String, sec: float, d := Vector3.BACK) -> void: move = m; t = 0.0; d
 func outfit(a: Animal, sd: int, lk: int) -> void:
 	strip(); side = sd; look = lk; armor = 0; a.rig = self; Outfit.wear(self, a, sd, lk); for n in _parts: _lay(n, 2)
 func hold(a: Animal, k2: String) -> void:
-	if gun == k2 and is_instance_valid(main): return
-	gun = k2; if is_instance_valid(main): main.queue_free()
+	if arm == k2 and is_instance_valid(main): return
+	arm = k2; if is_instance_valid(main): main.queue_free()
 	main = null; if k2 == "": return
 	main = Guns.model(k2); a.skel.add_child(main); _lay(main, 2); _g = _rest(); act("draw", float(Guns.ALL[k2].get("draw", 0.5)))
 func _rest() -> Transform3D: return Transform3D(Basis(), Vector3(.10, .44, -.20))
 static func two(k2: String) -> bool: return Guns.is_gun(k2) and Guns.ALL[k2].cat != "pistol"
 func pose(a: Animal, d: float, p: Array[Vector3]) -> void:
-	tick(d); k = 24.0; var low: bool = a.mood == "duck"; var br := sin(a._t * 2.4); off = a._lo if low else Vector3.ZERO; var tw := two(gun); var turn := Vector3.ZERO; _mid = 0.0
+	tick(d); k = 24.0; var low: bool = a.mood == "duck"; var br := sin(a._t * 2.4); off = a._lo if low else Vector3.ZERO; var tw := two(arm); var turn := Vector3.ZERO; _mid = 0.0
 	var lean := -0.42 if tw else -0.12   # левым плечом вперёд
 	if not low:
 		p[Animal.HIPS] = Vector3(0, lean * 0.4, 0); p[Animal.SPINE] = Vector3(clampf(pitch, -0.7, 0.7) * 0.35 - 0.05 + br * 0.008, lean * 0.6, 0); p[Animal.LEGL] = Vector3(-0.18, 0, 0.10); p[Animal.LEGR] = Vector3(0.20, 0, -0.10); off = Vector3(0, -0.01, 0)
@@ -41,7 +41,7 @@ func pose(a: Animal, d: float, p: Array[Vector3]) -> void:
 	elif move in FLOOR: p[Animal.HIPS] = Vector3(-0.50, 0, 0); p[Animal.SPINE] = Vector3(-0.40, 0, sin(t * 7.0) * 0.03); p[Animal.HEAD] = Vector3(0.10 + sin(t * 3.0) * 0.05, 0, 0); p[Animal.LEGL] = Vector3(0.95, 0, 0.10); p[Animal.LEGR] = Vector3(0.75, 0, -0.10); p[Animal.FOOTL].x = -0.8; p[Animal.FOOTR].x = -0.9; off = Vector3(0, -0.11, 0)
 	a.skel.basis = Basis(turn.normalized(), turn.length()) if turn.length() > 0.001 else Basis(); a.skel.position = Vector3.ZERO
 	# ствол
-	var e2 := 1.0 - exp(-30.0 * d); var ci := _chest_inv(p); var ch := ci.affine_inverse() * Vector3(0, 0.5, 0); var pb := Basis(Vector3.RIGHT, clampf(pitch, -1.1, 1.1)); var o := Vector3(.085, -.035, -.175) if tw else Vector3(.035, .015, -.30) if Guns.is_gun(gun) else Vector3(.17, -.05, -.20)
+	var e2 := 1.0 - exp(-30.0 * d); var ci := _chest_inv(p); var ch := ci.affine_inverse() * Vector3(0, 0.5, 0); var pb := Basis(Vector3.RIGHT, clampf(pitch, -1.1, 1.1)); var o := Vector3(.085, -.035, -.175) if tw else Vector3(.035, .015, -.30) if Guns.is_gun(arm) else Vector3(.17, -.05, -.20)
 	if aim and tw: o += Vector3(-.03, .035, .0)
 	var g := Transform3D(pb, ch + pb * o); var u := clampf(t / dur, 0.0, 1.0)
 	match move:
@@ -62,15 +62,15 @@ func _finish(a: Animal, _d: float) -> void:
 	if not is_instance_valid(main): return
 	main.visible = on and shown and not (move == "throw" and t > dur * 0.35) and move != "defuse"; Outfit.shade(main, fp)
 	if not on or move == "die": main.transform = ch * _g; return
-	var g := ch * _g; g.origin = _near(ch, 1.0, g.origin); main.transform = g; var u := clampf(t / dur, 0.0, 1.0); Guns2.parts(main, gun, move, t, dur); var right := g.origin
+	var g := ch * _g; g.origin = _near(ch, 1.0, g.origin); main.transform = g; var u := clampf(t / dur, 0.0, 1.0); Guns2.parts(main, arm, move, t, dur); var right := g.origin
 	if move == "defuse": right = ch * Vector3(.07 + .02 * sin(t * 9.0), .10, -.30)
 	reach(sk, g0, Animal.ARML, Animal.FOREL, 1.0, _near(ch, 1.0, right)); var left := ch * Vector3(-.20, .30, -.06)
-	if Guns.is_gun(gun): left = Guns2.paw(g, gun, move, t, dur, ch * Vector3(-.12, .27, -.10))
+	if Guns.is_gun(arm): left = Guns2.paw(g, arm, move, t, dur, ch * Vector3(-.12, .27, -.10))
 	elif move in ["plant", "defuse"]: left = ch * Vector3(-.07 - .02 * sin(t * 8.0 + 1.0), .10, -.30)
-	elif gun == "heart": left = g * Vector3(-.10, 0, 0)
+	elif arm == "heart": left = g * Vector3(-.10, 0, 0)
 	elif move == "cook": left = ch * Vector3(-.10, .55, -.30)
 	_left_ = left; reach(sk, g0, Animal.ARMR, Animal.FORER, -1.0, _near(ch, -1.0, left)); if u >= 1.0: pass
 func muzzle() -> Vector3:
 	if fp and is_instance_valid(eyes) and eyes.visible: return eyes.muzzle()
-	return main.global_transform * Guns.v3(Guns.pts(gun).muz) if is_instance_valid(main) and Guns.is_gun(gun) else Vector3.ZERO
+	return main.global_transform * Guns.v3(Guns.pts(arm).muz) if is_instance_valid(main) and Guns.is_gun(arm) else Vector3.ZERO
 func dead_piece() -> void: if is_instance_valid(main): main.queue_free(); main = null

@@ -30,7 +30,7 @@ func free_kit() -> void: g.my = {"inv": {1: {"k": "thunder", "mag": 30, "res": 9
 func fresh() -> void: act = ""; zoom = 0; idx = 0.0; trig = false; _cook = false; slow = 0.0; _eye = 0; next = 0.0
 func got() -> void: var R := r(); if R and p(): R.hold(p().body, cur())   # пришло снаряжение
 func held(k: String) -> void:
-	if cur() != k or not r() or r().gun != k: _wear(k)
+	if cur() != k or not r() or r().arm != k: _wear(k)
 	g.my.cur = k
 func _wear(k: String) -> void:
 	var R := r(); if cur() != k: last = cur()

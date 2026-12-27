@@ -20,6 +20,7 @@ var phase := "off"           # off wait buy live end over
 var pub := {}
 var opt := {"map": 5, "goal": 0, "fill": 0, "skill": 1}
 var left := 0.0
+var clock := 0.0            # часы хозяина: идут вместе с игрой
 var folk := {}
 var rigs := {}
 var hp := {}                 # id -> [здоровье, броня, шлем]
@@ -43,6 +44,7 @@ func foes(a: int, b: int) -> bool: return a != b and side(a) != side(b)
 func goal() -> int: return int(pub.opt.goal) if int(pub.opt.goal) > 0 else 13 if pub.team.size() >= 8 else 7
 func long_() -> float: return 110.0 if pub.team.size() >= 6 else 95.0
 func bomb() -> Dictionary: return pub.get("bomb", {"st": ""})
+func live_or_wait() -> bool: return phase == "wait" or alive(Net.me())
 func planted() -> bool: return bomb().st == "planted"
 func can_buy(id: int) -> bool: return phase == "wait" or (alive(id) and side(id) >= 0 and (phase == "buy" or (phase == "live" and pub.get("open", false))) and body(id) != null and map().in_buy(side(id), body(id).position))
 func _by() -> int: var s := multiplayer.get_remote_sender_id(); return s if s else 1
@@ -107,7 +109,7 @@ func _next() -> void:
 		for s: int in f.inv: _full(f.inv[s])
 		f.cur = _best(f)
 	var g_ := crew(0); var hum: Array = g_.filter(func(i: int) -> bool: return i > 0); var h: int = (hum if hum and randf() < 0.7 else g_).pick_random(); S.f[h].heart = true; pub.bomb.by = h
-	S.h = {}; phase = "buy"; S.t0 = Time.get_ticks_msec(); _hands(); _push(FREEZE); for id: int in pub.team: _give(id); _vit(id)
+	S.h = {}; phase = "buy"; S.t0 = clock; _hands(); _push(FREEZE); for id: int in pub.team: _give(id); _vit(id)
 	brain.round_()
 func _full(q: Dictionary) -> void: var a: Dictionary = Guns.ALL[q.k]; q.mag = a.mag; q.res = a.res
 func _best(f: Dictionary) -> String: return f.inv[1].k if 1 in f.inv else f.inv[2].k if 2 in f.inv else "knife"
@@ -126,17 +128,18 @@ func _end(win: int, why: String, star := 0) -> void:
 	if win == 1 and bomb().get("site", "") != "": for id: int in crew(0): _pay(id, 800, "Сердце было заведено")
 	if star == 0: var b := -1; for id: int in crew(win): var v: int = S.f[id].get("rk", 0) * 100 + S.f[id].get("rd", 0); if v > b: b = v; star = id
 	if star in pub.kd: pub.kd[star].mvp += 1
-	pub.res = {"win": win, "why": why, "star": star}; pub.hist.append([win, why]); S.stat.win[win] += 1; S.stat.time.append((Time.get_ticks_msec() - S.t0) / 1000.0); S.stat.why[why] = S.stat.why.get(why, 0) + 1
+	pub.res = {"win": win, "why": why, "star": star}; pub.hist.append([win, why]); S.stat.win[win] += 1; S.stat.time.append(clock - S.t0); S.stat.why[why] = S.stat.why.get(why, 0) + 1
 	for id: int in S.f: S.f[id].rk = 0; S.f[id].rd = 0
 	print("РАУНД ", pub.round, " ", pub.map, " ", SIDE[win], " ", why, " счёт ", pub.score, " ", snappedf(S.stat.time[-1], 0.1), " с"); _push(5.0)
 func _over() -> void:
 	phase = "over"; brain.stop(); var w: int = 0 if pub.score[0] > pub.score[1] else 1 if pub.score[1] > pub.score[0] else -1; pub.res = {"win": w, "why": "match", "star": 0}; print("МАТЧ ", pub.map, " ", pub.score, " ", JSON.stringify(S.stat)); _push(45.0)
 func _physics_process(d: float) -> void: if here() and multiplayer.is_server() and S: _serve(d)
 func _serve(d: float) -> void:
+	clock += d
 	S.pt -= d; if S.pt <= 0.0: S.pt = 1.0; for id: int in Net.here: if id != 1 and id in Net.players: _ping.rpc_id(id, Time.get_ticks_msec())
-	var now := Time.get_ticks_msec() / 1000.0; left -= d
+	var now := clock; left -= d
 	match phase:
-		"buy": if left <= 0.0: phase = "live"; S.t0 = Time.get_ticks_msec(); S.open = BUY_ON; _push(long_())
+		"buy": if left <= 0.0: phase = "live"; S.t0 = clock; S.open = BUY_ON; _push(long_())
 		"end": if left <= 0.0: _next(); return
 		"over": if left <= 0.0: play.move_all("hall"); return
 	if not phase in ["buy", "live", "end"]: return
@@ -158,7 +161,7 @@ func _wipe() -> void:
 	if a[1] == 0: _end(0, "kill")
 	elif a[0] == 0 and not planted(): _end(1, "kill")
 func _tick(f: Dictionary, d: float) -> void:
-	var id: int = f.id; f.idx = Guns.cool(f.cur, f.idx, d) if Guns.is_gun(f.cur) and Time.get_ticks_msec() / 1000.0 - f.last > float(Guns.ALL[f.cur].gap) * 1.15 else f.idx; f.pick = maxf(0.0, f.pick - d); var p := body(id); if p == null: return
+	var id: int = f.id; f.idx = Guns.cool(f.cur, f.idx, d) if Guns.is_gun(f.cur) and clock - f.last > float(Guns.ALL[f.cur].gap) * 1.15 else f.idx; f.pick = maxf(0.0, f.pick - d); var p := body(id); if p == null: return
 	if f.act != "":
 		f.at -= d
 		if f.act in ["plant", "defuse"]:
@@ -202,7 +205,7 @@ func at_time(id: int, t: float) -> Array:   # где он был в этот м�
 	return l[0]
 func shoot(id: int, k: String, from: Vector3, yaw: float, pitch: float, idx: float, sp: float, n: int, zoom: int) -> bool:   # выстрел у хозяина: проверка и попадания
 	if not phase in ["live", "end"] or not alive(id) or not id in S.f: return false
-	var f: Dictionary = S.f[id]; var p := body(id); var now := Time.get_ticks_msec() / 1000.0; if p == null or f.cur != k or not Guns.is_gun(k): return false
+	var f: Dictionary = S.f[id]; var p := body(id); var now := clock; if p == null or f.cur != k or not Guns.is_gun(k): return false
 	var q: Dictionary = f.inv.get(Guns.slot(k), {}); var w: Dictionary = Guns.ALL[k]; if q.is_empty() or q.k != k or q.mag <= 0: return false
 	if f.act == "draw" and f.at > 0.15 or (f.act == "reload" and not w.get("shells", false)) or f.act in ["plant", "defuse"] or now < f.next - 0.16: return false
 	if f.act != "": f.act = ""
@@ -222,13 +225,14 @@ func shoot(id: int, k: String, from: Vector3, yaw: float, pitch: float, idx: flo
 			far += (s[0] as Vector3).distance_to(s[1])
 		if got: continue
 	f.idx += 1.0; S.stat.gun[k] = S.stat.gun.get(k, 0) + 1
+	brain.heard(id, p.position, 34.0)
 	for o: int in Net.here: if o != id and o in Net.players: _bang.rpc_id(o, id, k, from, yaw, pitch, f.idx - 1.0, sp, n)
 	for o: int in hits: var e: Array = hits[o]; _hurt(id, o, e[0], e[1], k, e[2], e[3], e[4], e[5])
 	if q.mag <= 0 and q.res > 0 and id < 0: reload(id)
 	return true
 func stab(id: int, heavy: bool, yaw: float) -> void:
 	if not phase in ["live", "end"] or not alive(id) or S.f[id].cur != "knife": return
-	var f: Dictionary = S.f[id]; var now := Time.get_ticks_msec() / 1000.0; if now < f.next - 0.1: return
+	var f: Dictionary = S.f[id]; var now := clock; if now < f.next - 0.1: return
 	f.next = now + (0.9 if heavy else 0.42); var p := body(id); var fw := Basis(Vector3.UP, yaw) * Vector3.FORWARD; var lag: float = clampf(S.lag.get(id, 0.0), 0.0, 0.25) if id > 1 else 0.0; _all(&"_anim", [id, "stab" if heavy else "knife", 0.8 if heavy else 0.42]); var best := 0; var bl := 1.25
 	for o: int in pub.alive:
 		if not foes(id, o): continue
@@ -397,7 +401,7 @@ func _people() -> void:   # тела, форма и оружие всем, ко�
 		if r.move in ["plant", "defuse"]: r.move = ""; r.dur = 1.0
 	elif not (id == Net.me() and m in ["reload", "knife", "stab"] and not me_.shells()): r.act(m, sec)
 	fx.anim(id, m, sec)
-@rpc("authority", "call_remote", "unreliable") func _bang(id: int, k: String, from: Vector3, yaw: float, pitch: float, idx: float, sp: float, n: int) -> void: if here() and body(id): fx.shot(id, k, from, Guns.dirs(k, yaw, pitch, idx, sp, id, n))
+@rpc("authority", "call_local", "unreliable") func _bang(id: int, k: String, from: Vector3, yaw: float, pitch: float, idx: float, sp: float, n: int) -> void: if here() and body(id): fx.shot(id, k, from, Guns.dirs(k, yaw, pitch, idx, sp, id, n))
 @rpc("authority", "call_local", "reliable") func _hit(a: int, b: int, dm: int, z: String, at: Vector3, dir: Vector3, k: String) -> void: if here(): fx.hit(a, b, dm, z, at, dir, k); ui.hit(a, b, dm, z, at, k)
 @rpc("authority", "call_local", "reliable") func _dead(id: int, by: int, k: String, z: String, wall: bool, help: int) -> void:
 	if not here(): return

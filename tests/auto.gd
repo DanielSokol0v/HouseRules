@@ -81,7 +81,7 @@ func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
 	if Snd._name != _mus: _mus = Snd._name; print("МУЗЫКА %.0f %s" % [t, _mus])
-	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _duel(p, d)
+	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _duel(p, d)
 	if p and p.quest and p.quest.here() and not _qb: _qb = true; var qb := Node.new(); qb.set_script(load("res://tests/quest_bot.gd")); qb.p = p; qb.a = self; add_child(qb)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
@@ -102,7 +102,7 @@ func _process(d: float) -> void:
 		if not Voice.on: Voice.on = true
 		Voice.feed(x, 48000.0)
 	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")):
-		asked = true; if arg("door") in ["camp", "manor", "arena", "quest"]: p.move_all(arg("door"))
+		asked = true; if arg("door") in ["camp", "manor", "arena", "quest", "tact"]: p.move_all(arg("door"))
 		else: p.ask(arg("below", "decoy") if arg("door") == "horror" else arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
 	if has("walk"): _walk(p, d)
@@ -446,3 +446,20 @@ func _walk(p: PlayHall, d: float) -> void:   # --walk: ногами по дом�
 	if Vector2(g.x, g.z).length() < 0.5 or _wt > 14.0:
 		print("ШАГ %d за %.1f с, стою %s, цель %s%s" % [_wp, _wt, m.position.snapped(Vector3.ONE * 0.1), W[_wp][0], "  НЕ ДОШЁЛ" if _wt > 14.0 else ""]); _wp += 1; _wt = 0.0
 		if W[_wp - 1][1]: var e := InputEventAction.new(); m.wish = Vector2.ZERO; await get_tree().create_timer(0.3).timeout; print("  подсказка: ", p._hint.text); p.lobby.use(); if door != "" and _wp == W.size(): p.ask(door)
+func _tact(p: PlayHall, d: float) -> void:   # «Тактика»: --door=tact --topt=карта,побед,добить,боты [--tplay за меня играет бот] [--teye]
+	var c := p.tact; if not c.here() or p.busy: return
+	_sw += d
+	if c.phase + str(c.pub.get("round", 0)) != _st.get("ph", ""): _st.ph = c.phase + str(c.pub.get("round", 0)); _sw = 0.0; print("ТА ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " раунд ", c.pub.get("round", 0), " ", c.pub.get("map"), " живых ", c.pub.get("alive", []).size(), " ", c.pub.get("score", ""), " деньги ", c.pub.get("cash", {}).values(), " ", c.pub.get("hands", {}).values())
+	if c.phase == "wait" and c.side(Net.me()) < 0 and _sw > 0.6: _sw = 0.0; c._team.rpc_id(1, int(arg("side", str(Net.me() % 2))) if c.fits(Net.me(), int(arg("side", str(Net.me() % 2)))) else 0 if c.fits(Net.me(), 0) else 1)
+	if has("host") and c.phase == "wait" and c.ready_all() and _sw > float(arg("warm", "2")) and not _st.has("go"):
+		_st.go = 1; var o := arg("topt", "0,5,6,1").split(","); c.opt = {"map": int(o[0]), "goal": int(o[1]), "fill": int(o[2]), "skill": int(o[3])}; c.pub.opt = c.opt; c.start(); Engine.time_scale = float(arg("speed", "1"))
+	if has("tdbg") and c.phase == "live" and fmod(_sw, 10.0) < d: var hb := int(c.bomb().get("by", 0)); print("ТБ %d %s сбор %.0f/%.0f точка %s | " % [int(_sw), c.bomb().st, c.brain.plan.get("t", 0), c.brain.plan.get("go", 0), c.brain.plan.get("site", "")], " ".join(c.pub.alive.map(func(i: int) -> String: var b: Dictionary = c.brain.B.get(i, {}); return "%s%d%s %s→%s ж%.1f п%d %s" % ["*" if i == hb else "", i, "гд"[c.side(i)], c.map().region(c.body(i).position), b.get("to", Vector3.ZERO).snapped(Vector3.ONE), b.get("jams", 0), b.path.size() if b else 0, c.S.f[i].cur])))
+	if has("host") and c.phase == "over" and _sw > 4.0: _bye(); return
+	if has("tplay") and has("host"):   # за хозяина думает тот же бот
+		var id := Net.me(); if c.phase in ["buy", "live"] and not id in c.brain.B and c.brain.B.size() > 0: c.brain.B[id] = c.brain._new(); c.brain.plan = {}
+	if has("teye") and c.phase in ["buy", "live", "end"]:
+		var l: Array = c.pub.alive.filter(func(i: int) -> bool: return c.body(i) != null); if l.is_empty(): return
+		if _ec == null: _ec = Camera3D.new(); _ec.fov = 70; p.add_child(_ec)
+		if not _st.get("who", 0) in l or fmod(t, 7.0) < d: _st.who = l.pick_random()
+		var o := c.body(_st.who); var at := o.position + Vector3(0, 0.75, 0); var w := at + Basis(Vector3.UP, o.yaw) * Vector3(0.55, 0.45, 1.7); var h := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, w, 1)); if h: w = (h.position as Vector3).lerp(at, 0.1)
+		_ec.current = true; _ec.position = _ec.position.lerp(w, 1.0 - exp(-10.0 * d)); _ec.look_at(at + Basis(Vector3.UP, o.yaw) * Vector3(0, -0.1, -2.0))

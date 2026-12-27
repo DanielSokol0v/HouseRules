@@ -14,7 +14,8 @@ func _ready() -> void:
 	lines = JSON.parse_string(FileAccess.get_file_as_string("res://audio/lines.json"))
 func get_s(n: String, loop := false) -> AudioStream:
 	if n in _c: return _c[n]
-	var s: AudioStreamWAV = load("res://audio/%s.wav" % n)
+	var f := "res://audio/%s.wav" % n; var s: AudioStreamWAV = load(f) if ResourceLoader.exists(f) else null
+	if s == null: push_warning("нет звука " + n); s = AudioStreamWAV.new(); s.data = PackedByteArray([0, 0, 0, 0]); s.format = AudioStreamWAV.FORMAT_16_BITS; loop = false   # без одного звука игра живёт дальше
 	if loop: s = s.duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(s.get_length() * s.mix_rate)
 	_c[n] = s; return s
 func forget() -> void:   # музыка и фон мест, где нас уже нет

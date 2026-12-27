@@ -23,7 +23,9 @@ func tune(n: String, db := -16.0, fade := 1.2) -> void: if n != _mus: _mus = n; 
 func phase_(ph: String) -> void:
 	match ph:
 		"wait": tune("m_trange", -15.0)
-		"buy": tune("m_tbuy" + ("2" if int(g.pub.round) % 2 == 0 else ""), -15.0); Snd.play("t_bell", -9.0); if int(g.pub.round) == 1: say("t_start")
+		"buy":
+			tune("m_tbuy" + ("2" if int(g.pub.round) % 2 == 0 else ""), -15.0); Snd.play("t_bell", -9.0)
+			if int(g.pub.round) == 1: say("t_start")
 			elif g.pub.get("swap", false): say("t_swap")
 			elif g.pub.score.max() == g.goal() - 1: say("t_match")
 		"live": Snd.play("t_go", -7.0); tune(["m_tash", "m_tplague", "m_tcitadel", "m_tfactory", "m_tcarnival"][maxi(0, TactPlace.MAPS.find(g.pub.map))], -23.0, 2.5)
@@ -40,7 +42,7 @@ func _later(s: float, p: Player, n: String, db: float, pit: float) -> void:
 func anim(id: int, m: String, sec: float) -> void:
 	var p := g.body(id); if p == null: return
 	match m:
-		"reload": if id != Net.me(): reload_(p, g.rig(id).gun, sec)
+		"reload": if id != Net.me(): reload_(p, g.rig(id).arm, sec)
 		"knife", "stab": if id != Net.me(): Snd.at("t_knife", p, -6.0)
 		"plant": Snd.at("t_wind", p, 0.0)
 		"defuse": Snd.at("t_keys", p, 0.0)
@@ -76,7 +78,8 @@ static func _flash_mesh() -> ArrayMesh:   # три крестом сложенн
 	for i in 3: var x := Vector3(cos(i * PI / 3), sin(i * PI / 3), 0) * 0.42; for v: Array in [[-x, 0, 0], [x, 1, 0], [x + Vector3(0, 0, -1.7), 1, 1], [-x, 0, 0], [x + Vector3(0, 0, -1.7), 1, 1], [-x + Vector3(0, 0, -1.7), 0, 1]]: st.set_uv(Vector2(v[1], v[2] * 0.98 + 0.01)); st.add_vertex(v[0])
 	for v: Array in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]: st.set_uv(Vector2(v[0] * 0.5 + 0.5, -(v[1] * 0.5 + 0.5) - 0.001)); st.add_vertex(Vector3(v[0], v[1], -0.10) * Vector3(0.8, 0.8, 1))
 	_fm = st.commit(); return _fm
-func _flash_mat() -> ShaderMaterial: if not "flash" in _mats: _mats.flash = Gfx.mat("t_flash")
+func _flash_mat() -> ShaderMaterial:
+	if not "flash" in _mats: _mats.flash = Gfx.mat("t_flash")
 	return _mats.flash
 func _tracer(a: Vector3, b: Vector3, c: String, mine: bool) -> void:
 	var l := a.distance_to(b); if l < 1.5: return
@@ -116,7 +119,8 @@ func item(n: int, q: Dictionary, from: Vector3) -> void:
 	if n in _items and is_instance_valid(_items[n]): return
 	var o := Node3D.new(); root().add_child(o); var m: Node3D = Guns.model(q.k) if q.k != "kit" else (Kit.kart("c_g_kit") if Guns.has("kit") else Guns.model("frag")); o.add_child(m); m.rotation = Vector3(0, 0, PI / 2); m.position.y = 0.025; o.position = from; var yaw := randf() * TAU; var to: Vector3 = q.p; var t := clampf(from.distance_to(to) * 0.22, 0.18, 0.6)
 	var w := o.create_tween().set_parallel(); w.tween_property(o, "position:x", to.x, t); w.tween_property(o, "position:z", to.z, t); w.tween_property(o, "position:y", to.y, t).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_property(o, "rotation:y", yaw + 5.0, t).from(yaw); w.chain().tween_callback(func() -> void: Snd.at("t_drop", o, -8.0, randf_range(0.9, 1.1))); _items[n] = o
-func noitem(n: int, id: int) -> void: if n in _items: if is_instance_valid(_items[n]): _items[n].queue_free()
+func noitem(n: int, id: int) -> void:
+	if n in _items: if is_instance_valid(_items[n]): _items[n].queue_free()
 	_items.erase(n); if g.body(id): Snd.at("t_pick", g.body(id), -8.0)
 func event(e: String, id: int, at: Vector3) -> void:
 	match e:

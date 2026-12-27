@@ -31,13 +31,18 @@ func _physics_process(d: float) -> void:
 			if s[2] > 0.0 and (s[3] as Vector3).y > 0.6: if q.k == "fire" and _boss(n): _burst(n, q); continue
 			q.still = q.still + d if q.v.length() < 0.35 else 0.0
 		if q.t > FUSE[q.k] and _boss(n) and (q.k != "smoke" or q.still > 0.05 or q.t > 3.0): _burst(n, q)
-	for q: Array in smokes.duplicate(): q[1] -= d; if q[1] <= 0.0: smokes.erase(q); (q[2].queue_free() if is_instance_valid(q[2]) else null)
+	for q: Array in smokes.duplicate(): q[1] -= d; if q[1] <= 0.0: smokes.erase(q); _rid(q[2])
 	for q: Array in fires.duplicate():
 		q[1] -= d; if q[1] > 0.6 and multiplayer.is_server() and g.phase == "live": g.burn(q[3], q[0], q[4], d)
 		if smokes.any(func(s: Array) -> bool: return (s[0] as Vector3).distance_to(q[0]) < 2.6) and q[1] > 0.8: q[1] = 0.8; Snd.at("t_hiss", q[2], 0.0)
-		if q[1] <= 0.8 and is_instance_valid(q[2]) and not q[2].has_meta("off"): q[2].set_meta("off", 1); for c in q[2].get_children(): if c is GPUParticles3D: c.emitting = false
-			elif c is Light3D: c.create_tween().tween_property(c, "light_energy", 0.0, 0.7)
-		if q[1] <= 0.0: fires.erase(q); (q[2].queue_free() if is_instance_valid(q[2]) else null)
+		if q[1] <= 0.8 and is_instance_valid(q[2]) and not q[2].has_meta("off"): _douse(q[2])
+		if q[1] <= 0.0: fires.erase(q); _rid(q[2])
+static func _rid(o: Variant) -> void: if is_instance_valid(o): (o as Node).queue_free()
+func _douse(o: Node) -> void:
+	o.set_meta("off", 1)
+	for c in o.get_children():
+		if c is GPUParticles3D: c.emitting = false
+		elif c is Light3D: c.create_tween().tween_property(c, "light_energy", 0.0, 0.7)
 func _boss(n: int) -> bool: return multiplayer.is_server() or n < 0   # свои гранаты в тире каждый взрывает сам
 func _burst(n: int, q: Dictionary) -> void:
 	if n < 0: pop(n, q.k, q.by, q.p); return

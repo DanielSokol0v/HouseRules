@@ -105,6 +105,10 @@ class Lay:
                 for t in (.25, .5, .75):
                     if abs(p[0] + (q[0] - p[0]) * t - ox) < hw + .1 and abs(p[2] + (q[2] - p[2]) * t - oz) < hd + .1: return False
             return True
+        def even(p, q, l):   # подъём без уступа: сбоку на лестницу не зайти
+            A = (s.Y, s.D)[l]; h = [p[1]]
+            for t in (.17, .5, .83): h.append(A[int((p[0] + (q[0] - p[0]) * t - s.b[0]) / G), int((p[2] + (q[2] - p[2]) * t - s.b[1]) / G)])
+            h.append(q[1]); return not any(b_ - a_ > .165 for a_, b_ in zip(h, h[1:]))
         for (a, b, l), p in N.items():
             for da in (-1, 0, 1):
                 for db in (-1, 0, 1):
@@ -112,6 +116,8 @@ class Lay:
                     if da and db and not all(any((q in N and abs(N[q][1] - p[1]) < .5) for q in ((a + c, b + d, 0), (a + c, b + d, 1))) for c, d in ((da, 0), (0, db))): continue
                     for m in (0, 1):
                         q = (a + da, b + db, m)
+                        if da and db and q in N and abs(N[q][1] - p[1]) > .12: continue   # на ступени только прямо
+                        if q in N and m == l and not even(p, N[q], l): continue
                         if q in N and -1.9 < N[q][1] - p[1] < .48 and clear(p, N[q]): L.append((id[a, b, l], id[q]))
         return list(N.values()), L
     def path(s, P, L, a, b):

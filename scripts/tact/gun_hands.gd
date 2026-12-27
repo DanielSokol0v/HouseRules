@@ -9,7 +9,7 @@ var hidden := false          # смотрит в оптику
 func gr() -> GunRig: return r as GunRig
 func _build() -> void:
 	super(); main = null; other = null; for c in get_children(): if c.name.begins_with("gun"): c.queue_free()
-	_k = gr().gun; if _k != "": main = Guns.model(_k); add_child(main); FightRig._lay(main, 2); _calm(main)
+	_k = gr().arm; if _k != "": main = Guns.model(_k); add_child(main); FightRig._lay(main, 2); _calm(main)
 func bang(k: String) -> void:
 	var c: String = Guns.ALL[k].cat; var s: float = {"pistol": 1.1, "smg": .65, "rifle": .9, "shotgun": 2.2, "sniper": 2.4, "heavy": .8}.get(c, 1.0); _sv += Vector3(1.9 * s, 1.4 * s, randf_range(-0.8, 0.8) * s)
 static func hip(k: String) -> Vector3: return {"pistol": Vector3(.095, -.125, -.34), "smg": Vector3(.115, -.150, -.27), "": Vector3(.15, -.16, -.32), "nade": Vector3(.15, -.17, -.30)}.get(Guns.ALL[k].cat, Vector3(.120, -.155, -.235))
@@ -18,11 +18,11 @@ func _process(d: float) -> void:
 	visible = r.fp and r.on and not r.move in ["die"] and not hidden; var R := gr()
 	_sv += (-_sp * 260.0 - _sv * 21.0) * minf(d, 0.02); _sp += _sv * minf(d, 0.02)
 	if not visible: return
-	var sig := str(R.gun, R.side, R.look, r.lost); if sig != _sig: _sig = sig; _build()
+	var sig := str(R.arm, R.side, R.look, r.lost); if sig != _sig: _sig = sig; _build()
 	_aim = move_toward(_aim, 1.0 if r.aim and not r.move in ["reload", "draw"] else 0.0, d * 7.5); var u := smoothstep(0.0, 1.0, _aim); var cam: Node3D = get_parent(); var now := Vector2(cam.global_rotation.y, cam.global_rotation.x); var dv := Vector2(angle_difference(_was.x, now.x), now.y - _was.y); _was = now
 	_sway = _sway.lerp((dv / maxf(d, 0.001)).limit_length(6.0) * 0.006, 1.0 - exp(-10.0 * d)); var wk := clampf(a.speed / 3.0, 0.0, 1.0) * (1.0 - 0.8 * u); var st := a._step
 	position = (Vector3(_sway.x + sin(st) * 0.008 * wk, -_sway.y - absf(cos(st)) * 0.011 * wk + sin(a._t * 1.7) * 0.0025, 0) + Vector3(0, 0, 0)) * 0.4; rotation = Vector3(-_sway.y, _sway.x, sin(st) * 0.010 * wk) * 0.8
-	var k := R.gun; if k == "" or main == null: _reach("r", Vector3(0.18, -0.30, -0.26)); _reach("l", Vector3(-0.18, -0.30, -0.26)); return
+	var k := R.arm; if k == "" or main == null: _reach("r", Vector3(0.18, -0.30, -0.26)); _reach("l", Vector3(-0.18, -0.30, -0.26)); return
 	var q := clampf(r.t / R.dur, 0.0, 1.0) if r.move != "" else 1.0; var h := Transform3D(Basis(Vector3.RIGHT, 0.03) * Basis(Vector3.UP, 0.05), hip(k)); var e := Guns.v3(Guns.pts(k).eye); var g := h
 	if Guns.is_gun(k): g = h.interpolate_with(Transform3D(Basis(), Vector3(-e.x, -e.y - 0.004, -0.24 if Guns.slot(k) == 1 else -0.40)), u)
 	match r.move:

@@ -34,6 +34,7 @@ static var _gm := {}
 static func _grey(k: String) -> Material:
 	if not k in _gm: var m := StandardMaterial3D.new(); m.albedo_color = Color({"s": "a89478", "w": "8a5a34", "m": "70808c", "d": "c8aa78", "c": "a04838", "r": "5a6a78"}.get(k, "888888")); m.roughness = 0.9; m.uv1_triplanar = true; m.uv1_world_triplanar = true; m.uv1_scale = Vector3.ONE; m.albedo_texture = load("res://art/tex/stone.res") if k == "s" else null; _gm[k] = m
 	return _gm[k]
+func struck(_segs: Array, _k: String) -> void: pass
 func _dress() -> void: pass
 func _air() -> void:
 	var a: Dictionary = AIR[map]; var sky := ProceduralSkyMaterial.new(); sky.sky_top_color = Color(a.sky[0]); sky.sky_horizon_color = Color(a.sky[1]); sky.ground_horizon_color = Color(a.sky[1]); sky.ground_bottom_color = Color(a.sky[2]); sky.sun_angle_max = 12.0; var s := Sky.new(); s.sky_material = sky; env.background_mode = Environment.BG_SKY; env.sky = s
