@@ -234,6 +234,7 @@ func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч са�
 		if _sm < int(arg("matches", "1")): c.opening()
 		else: _bye(); return
 	if has("kdbg") and c.phase == "play": _dbgk(c, d)
+	if not has("host") and c.phase == "intro" and Engine.time_scale == 1.0 and arg("speed") != "": t = float(arg("sec", "60")) - float(arg("len", "960")); Engine.time_scale = float(arg("speed"))
 	if not "st" in c.pub: return
 	if arg("eye") != "" and c.phase == "play":   # камера со стороны: --eye=номер (0 маньяк)
 		var id_ := c.killer() if arg("eye") == "0" else int(arg("eye")); var o: Player = c.folk.get(id_)
