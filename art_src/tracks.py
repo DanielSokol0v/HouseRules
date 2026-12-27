@@ -34,6 +34,18 @@ T['mad'] = dict(name='Безумие Хохотуна', laps=3, side=1.1, bank=.
     (0, 0, 0, 7.5), (45, 0, 0, 7.5), (88, -4, 0, 7), (112, -28, 0, 6.5), (108, -62, 3, 6.5), (80, -84, 8, 6.5), (44, -84, 12, 6.5), (14, -100, 12, 6.5), (-6, -132, 14, 7), (-44, -148, 16, 7), (-84, -136, 13, 7.5), (-116, -108, 6, 7), (-112, -72, 4, 6.5), (-82, -56, 3, 6.5), (-50, -60, 2, 6.5), (-34, -38, 1, 6.5), (-62, -22, 0, 6.5), (-96, -24, 0, 6.5), (-118, -2, 0, 7), (-98, 22, 0, 7), (-62, 18, 0, 7.5), (-30, 4, 0, 7.5)],
     gap=[(9.72, 10.2)], glide=[(9.3, 11.2)], ramps=[(6.0, 0, 5, 4, .9), (18.9, -2.5, 3, 4, .8), (13.4, 2.0, 3, 4, .8)], pads=[(1.3, 2.5), (4.5, 0), (8.3, 0), (9.45, 0), (12.6, -1.5), (15.9, 0), (17.6, 2), (20.4, -2.5)], boxes=[2.1, 5.6, 8.0, 12.0, 14.6, 18.4, 21.2],
     hz=[('swing', 'h_chand', 3.4, 0, 1.2, 8.4, 4.6, 0, 1.), ('swing', 'h_chand', 16.8, 0, 1.2, 8.4, 4.6, 1.5, 1.), ('cross', 'h_eye', 6.6, 0, 1.1, 4.4, 4.0, 0, 1.), ('cross', 'h_eye', 14.0, 0, 1.1, 4.4, 4.4, 0, 1.), ('cross', 'h_eye', 14.3, 0, 1.1, 4.4, 4.4, 2.2, 1.), ('pop', 'h_arm', 20.0, -3.5, 1.1, 0, 3.8, 0, 1.), ('pop', 'h_arm', 20.12, 0.5, 1.1, 0, 3.8, 1.2, 1.), ('pop', 'h_arm', 20.24, 4.0, 1.1, 0, 3.8, 2.4, 1.), ('pop', 'h_arm', 8.7, 2.5, 1.1, 0, 4.2, .8, 1.), ('run', 'h_clock', 12.4, 2.6, .9, 60, 7.0, 0, 1.)])
+def ins(n, after, pts, swap={}, **add):   # новый участок посередине трассы: старые места сдвигаются сами
+    D = T[n]; c = len(pts); f = lambda u: u + c if u > after + .5 else u; P = list(D['pts']); [P.__setitem__(k, v) for k, v in swap.items()]; D['pts'] = P[:after + 1] + pts + P[after + 1:]; D['sh'] = f
+    for k in ('gap', 'glide', 'deck', 'bridge', 'bare', 'zebra', 'halls'): D[k] = [(f(a), f(b)) for a, b in D.get(k, [])]
+    for b in D.get('branch', []): b['a'], b['b'] = f(b['a']), f(b['b'])
+    for k in ('ramps', 'pads'): D[k] = [(f(q[0]), *q[1:]) for q in D[k]]
+    D['boxes'] = [f(u) for u in D['boxes']]; D['hz'] = [(q[0], q[1], f(q[2]), *q[3:]) for q in D['hz']]
+    for k, v in add.items(): D[k] = (sorted(D[k] + v) if k == 'boxes' else D.get(k, []) + v) if isinstance(v, list) else v
+ins('grave', 13, [(-112, -106, 1, 6.5), (-152, -106, 1.5, 6.5), (-192, -104, 2, 6.5), (-222, -86, 5, 6.5), (-230, -52, 9, 6.5), (-208, -24, 11, 6.5), (-172, -28, 7, 6.5), (-140, -52, 2.5, 6.5)], {14: (-114, -68, 1, 6)}, zones=[('field', 10.5, 13.4), ('nave', 13.4, 16.3), ('via', 17.0, 20.4)], bridge=[(17.2, 20.0)], ramps=[(20.9, 0, 5, 4, .9)], pads=[(14.2, 0), (18.6, 2)], boxes=[16.6], hz=[('swing', 'h_bell', 14.7, 0, 1.4, 8.4, 4.4, 0, 1.), ('swing', 'h_bell', 15.35, 0, 1.4, 8.4, 4.4, 1.5, 1.)])
+ins('swamp', 16, [(108, 6, .6, 6), (142, 30, 1, 6), (150, 66, 2, 6), (126, 96, 4, 6), (88, 106, 5.5, 6), (50, 102, 4, 6), (26, 90, 2, 6)], {16: (76, -14, .4, 5.5), 17: (8, 74, .8, 6), 18: (-5, 52, .3, 6.5), 19: (-2, 26, 0, 6.5)}, deck=[(17.0, 19.2)], zones=[('log', 20.0, 22.4)], ramps=[(22.6, 0, 5, 4, .9)], pads=[(19.7, 0), (21.2, 0)], boxes=[18.4], hz=[('pop', 'h_tent', 17.8, -2.4, 1.1, 0, 4.2, 0, 1.), ('pop', 'h_tent', 18.0, 2.4, 1.1, 0, 4.2, 2.1, 1.), ('swing', 'h_log', 21.6, 0, 1.0, 8.4, 4.4, .8, 1.)])
+ins('carnival', 17, [(-104, -62, 1, 6.5), (-142, -66, 5, 6.5), (-182, -60, 16, 6.5), (-212, -36, 20, 6.5), (-210, -2, 12, 6.5), (-186, 24, 9, 6.5), (-156, 36, 15, 6.5), (-126, 32, 8, 6.5)], {18: (-100, 20, 3, 6.5), 19: (-74, 9, .5, 7), 20: (-50, 2, 0, 7.5), 21: (-26, 0, 0, 7.5)}, bridge=[(18.5, 26.3)], zones=[('coaster', 18.4, 26.4)], ramps=[(24.1, 0, 5, 4, .9)], pads=[(19.1, 0), (21.6, 0), (23.2, 0)], boxes=[20.9], hz=[('cross', 'h_ball', 22.6, 0, 1.0, 4.8, 4.0, 1, 1.)])
+ins('moon', 12, [(-180, -18, 41, 7), (-216, -22, 42, 7), (-244, -50, 44, 7), (-250, -90, 47, 7), (-278, -120, 50, 7), (-314, -110, 49, 7), (-326, -72, 47, 7), (-314, -34, 44.5, 7), (-286, -4, 42.5, 7), (-248, 16, 41, 7), (-206, 22, 40, 7), (-164, 12, 39.5, 6.5)], {}, laps=2, zones=[('geode', 14.6, 17.3), ('clock', 18.8, 21.6)], ramps=[(18.2, 0, 5, 4, .9)], pads=[(14.4, 0), (21.8, 0)], boxes=[17.6, 23.2], hz=[('swing', 'h_pend', 19.6, 0, 1.1, 8.4, 4.8, 0, 1.), ('swing', 'h_pend', 20.2, 0, 1.1, 8.4, 4.8, 1.6, 1.), ('fall', 'p_star', 22.6, 0, 1.3, 5, 3.8, 0, 1.)])
+ins('mad', 17, [(-136, -26, 1, 6.5), (-176, -22, 3, 6.5), (-208, 2, 5, 6.5), (-212, 40, 7, 6.5), (-184, 64, 7, 6.5), (-146, 62, 5, 6.5), (-114, 44, 3, 6.5)], {18: (-88, 30, 1.5, 7), 19: (-64, 20, .5, 7), 20: (-46, 10, 0, 7.5), 21: (-26, 3, 0, 7.5)}, zones=[('lib', 17.6, 24.4)], ramps=[(21.6, 0, 5, 4, .9)], pads=[(19.4, 0), (23.2, 0)], boxes=[20.6], hz=[('swing', 'h_chand', 18.9, 0, 1.2, 8.4, 4.6, .8, 1.), ('pop', 'h_arm', 22.4, -2.5, 1.1, 0, 3.8, 0, 1.), ('pop', 'h_arm', 22.55, 2.5, 1.1, 0, 3.8, 1.9, 1.)])
 def spline(P, closed, n=60):   # центростремительный Кэтмелл-Ром по всем столбцам
     P = np.array(P, float); m = len(P); out = []; own = []
     Q = lambda i: P[i % m] if closed else P[min(max(i, 0), m - 1)] + (0 if 0 <= i < m else (P[0] - P[1] if i < 0 else P[-1] - P[-2]))
@@ -142,6 +154,19 @@ def yard(M, main):   # двор: луг с холмами до горизонт�
         if not (21.9 < main.u[i] < 31.6) or i * main.ds - last < 13: continue
         last = i * main.ds; p = main.P[i]; d_ = np.array((p[0] - cx, 0, p[2] - cz)); l = np.linalg.norm(d_); d_ /= l; t = np.linspace(0, 1, 9); r_ = 3 + t * (l + 6.6 - 3); y_ = p[1] - 1.9 - 9 * (1 - t) ** 2.2; w_ = 1.5 - .95 * t; C_ = np.stack([cx + d_[0] * r_, y_, cz + d_[2] * r_], 1); s_ = np.array((-d_[2], 0, d_[0])); A_ = np.arange(9) / 8 * 2 * pi
         M.strip('stalk', np.stack([C_ + w_[:, None] * (np.cos(q) * s_ + np.sin(q) * np.array((0, 1., 0))) for q in A_], 1), np.stack([np.stack([np.full(9, q / 3), r_ / 5], 1) for q in A_], 1), False, flip=True); M.brace.append((*(C_[8] + d_ * .8), 0))
+def beam_(M, m, a, b, w):   # брус между двумя точками
+    a, b = np.array(a, float), np.array(b, float); d = b - a; l = np.linalg.norm(d); d /= l; s_ = np.cross(d, [0, 0, 1.] if abs(d[2]) < .8 else [1., 0, 0]); s_ /= np.linalg.norm(s_); t_ = np.cross(d, s_); C_ = [(1, 1), (-1, 1), (-1, -1), (1, -1), (1, 1)]
+    for (p, q), (r_, o_) in zip(C_, C_[1:]): f = lambda x, y: (s_ * x + t_ * y) * w; M.add(m, [a + f(p, q), a + f(r_, o_), b + f(r_, o_), b + f(p, q)], [(0, 0), (w * 2, 0), (w * 2, l), (0, l)], [(0, 1, 2), (0, 2, 3)])
+def trestle(M, main, tr):   # деревянные леса под горками: стойки, пояса и косынки до земли
+    k_ = [i for i in range(0, main.n, 4) if main.br[i] and main.u[i] > 17]; prev = None
+    for i in k_:
+        p = main.P[i]; w = main.hw[i]; top = [p + main.R[i] * s_ * (w * .82) - (0, 1.3, 0) for s_ in (-1, 1)]; q = np.concatenate([main.P[(np.abs(np.arange(main.n) - i) > 30)]]); g_ = [tr['ground'](t[0], t[2]) - .4 for t in top]; h = min(top[0][1] - g_[0], top[1][1] - g_[1])
+        if h < 1.2 or np.hypot(q[:, 0] - p[0], q[:, 2] - p[2]).min() < 9: prev = None; continue
+        [beam_(M, 'trest', (t[0] + (t[0] - p[0]) * .012 * h, g, t[2] + (t[2] - p[2]) * .012 * h), t, .26) for t, g in zip(top, g_)]; lv = np.arange(top[0][1], max(g_) + 1.4, -4.4)
+        for y in lv: a, b = [np.array((t[0], y - (top[0][1] - t[1]), t[2])) for t in top]; beam_(M, 'trest2', a, b, .17)
+        for y in lv[:-1]: beam_(M, 'trest2', (top[0][0], y, top[0][2]), (top[1][0], y - 4.4, top[1][2]), .12); beam_(M, 'trest2', (top[1][0], y, top[1][2]), (top[0][0], y - 4.4, top[0][2]), .12)
+        if prev is not None and i - prev[0] < 6: [beam_(M, 'trest2', prev[1][s_], (top[s_][0], max(g_[s_], top[s_][1] - 5.), top[s_][2]), .12) for s_ in (0, 1)]
+        prev = (i, top)
 def make(n):
     D = T[n]; C, own = spline(np.array(D['pts'], float)[:, [0, 2, 1, 3]], True); main = Path(C, own, True, D['side'], D['bank']); paths = [main]; meta = []
     if n == 'kitchen':   # наклонное полотно не должно уходить под стол, стойку и пол
@@ -198,7 +223,7 @@ def make(n):
             hang = br | dk | (n in ('moon', 'kitchen')); e = ow[q]; th = np.where(br | (n == 'moon'), 1.0, .3); A = row([sg * e, sg * (e + .25), sg * (e + .25), sg * (e - .6)], [0, -.1, -th, -th - .5]); U = np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0, .15, .6, 1.)], 1); strips('edge', A, U, gp | ~hang | inside, flip=sg < 0)
             r = np.array([(0, 0), (0, .55), (.10, .72), (.34, .72), (.42, .55), (.42, -.3)]); A = np.stack([pt(sg * (e + .1 + a), b) for a, b in r], 1); U = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]], 1); strips('rail', A, U, ~rails[q] | (hl if 'halls' in D else False), flip=sg < 0)
         if 'halls' in D:   # коридор дома: панель, обои, карниз, потолок, снаружи доски; у провала стены обломаны
-            rr = np.random.default_rng(4 + pi_); e0 = np.convolve(np.r_[hl, hl, hl].astype(float), np.ones(15) / 15, 'same')[p.n:2 * p.n]; H = np.where(e0 > .97, 1., np.clip((e0 - .45) * 1.7, .12, 1) * rr.uniform(.55, 1., p.n)) * (9.5 if pi_ == 0 else 6.5); inb = inside | np.roll(inside, 1) | np.roll(inside, -1); full = e0 > .97; zs = [('', ~zb), ('_z', zb)]
+            rr = np.random.default_rng(4 + pi_); e0 = np.convolve(np.r_[hl, hl, hl].astype(float), np.ones(15) / 15, 'same')[p.n:2 * p.n]; H = np.where(e0 > .97, 1., np.clip((e0 - .45) * 1.7, .12, 1) * rr.uniform(.55, 1., p.n)) * (9.5 if pi_ == 0 else 6.5); inb = inside | np.roll(inside, 1) | np.roll(inside, -1); full = e0 > .97; lb = zn == 'lib'; zs = [('', ~zb & ~lb), ('_z', zb), ('_lib', lb)]
             for q, sg in ((0, -1), (1, 1)):
                 e = ow[q] + .12; cut = ~hl | opn[q] | (inb if pi_ else False); k6 = np.linspace(0, 1, 7)
                 for z_, zm in zs:
@@ -233,11 +258,12 @@ def make(n):
         print(f'{n}: трава выше дороги в {bad} из {tot} точек, самое большое {mx:.2f} м')
         tr['ground'] = lambda x, z: float(height(x, z)[0]); tr['height'] = height; tr['terrain'] = 1
     else: tr['ground'] = lambda x, z: 0.
-    (kitchen(M), yard(M, main)) if n == 'kitchen' else None; tr['yard'] = getattr(M, 'yard', None)
+    (kitchen(M), yard(M, main)) if n == 'kitchen' else None; tr['yard'] = getattr(M, 'yard', None); tr['sh'] = D.get('sh', lambda u: u)
+    if n == 'carnival': trestle(M, main, tr)
     if n not in ('moon', 'mad'):   # опоры мостов: только туда, где под мостом нет другой дороги
         last = -99.
         for i in range(main.n):
-            if not main.br[i] or main.gp[i] or ('nopost' in D and D['nopost'][0] < main.u[i] < D['nopost'][1]) or i * main.ds - last < 17: continue
+            if not main.br[i] or main.gp[i] or (n == 'carnival' and main.u[i] > 17) or ('nopost' in D and D['nopost'][0] < main.u[i] < D['nopost'][1]) or i * main.ds - last < 17: continue
             p = main.P[i]; g_ = FLOOR(p[0], p[2]) if n == 'kitchen' else tr['ground'](p[0], p[2]); q = np.concatenate([o.P[np.abs(o.P[:, 1] - p[1]) > 4] for o in paths])
             if p[1] - g_ < 2.5 or (len(q) and np.hypot(q[:, 0] - p[0], q[:, 2] - p[2]).min() < 10): continue
             last = i * main.ds

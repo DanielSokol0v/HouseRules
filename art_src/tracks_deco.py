@@ -4,28 +4,34 @@ pi = np.pi; sin_ = np.sin
 def place(n, tr, near, sc, main, paths, S, M=None):
     out = {}; G = tr['ground']
     def add(m, x, y, z, yaw=0., s=1.): out.setdefault(m, []).append([round(float(q), 2) for q in (x, y, z, yaw, s)])
-    def by(m, u, side, off, s=1., turn=0., dy=0., snap=True):   # у края дороги; side -1 слева, 1 справа
-        i = main.at(u); w = main.ow[0 if side < 0 else 1][i] + off; p = main.P[i] + main.R[i] * side * w; r = -side * main.R[i]; add(m, p[0], (G(p[0], p[2]) if snap else p[1]) + dy, p[2], np.arctan2(r[0], r[2]) + turn, s)
-    def over(m, u, s=1., dy=0., wi=0):   # поперёк дороги, вещь смотрит вдоль неё
-        P = paths[wi]; i = P.at(u) if wi == 0 else int(u * (P.n - 1)); t = P.T[i]; add(m, P.P[i][0], P.P[i][1] + dy, P.P[i][2], np.arctan2(t[0], t[2]), s)
+    def by(m, u, side, off, s=1., turn=0., dy=0., snap=True, new=False):   # у края дороги; side -1 слева, 1 справа. new: место на новом участке, без сдвига
+        i = main.at(u if new else tr['sh'](u)); w = main.ow[0 if side < 0 else 1][i] + off; p = main.P[i] + main.R[i] * side * w; r = -side * main.R[i]; add(m, p[0], (G(p[0], p[2]) if snap else p[1]) + dy, p[2], np.arctan2(r[0], r[2]) + turn, s)
+    def over(m, u, s=1., dy=0., wi=0, new=False):   # поперёк дороги, вещь смотрит вдоль неё
+        P = paths[wi]; i = P.at(u if new else tr['sh'](u)) if wi == 0 else int(u * (P.n - 1)); t = P.T[i]; add(m, P.P[i][0], P.P[i][1] + dy, P.P[i][2], np.arctan2(t[0], t[2]), s)
     def row(m, a, b, step, off, s=1., sides=(-1, 1), snap=True, dy=0., turn=0.):
         q = 0; k = 0
         while q < main.L:
             i = int(q / main.ds); u = main.u[i]
             if a <= u <= b and not main.gp[i] and not main.br[i]:
                 sd = sides[k % len(sides)]; p = main.P[i] + main.R[i] * sd * (main.ow[0 if sd < 0 else 1][i] + off)
-                if near(p[0], p[2])[0] > off * .6: by(m, u, sd, off, s, turn, dy, snap)
+                if near(p[0], p[2])[0] > off * .6: by(m, u, sd, off, s, turn, dy, snap, True)
                 k += 1
             q += step
+    def along(m, a, b, step, s=1., dy=0., alt=None):   # звенья тоннеля одно за другим
+        i, e = main.at(a), main.at(b); k = 0
+        while i < e: t = main.T[i]; add(alt if alt and k % 5 in (2, 3) else m, main.P[i][0], main.P[i][1] + dy, main.P[i][2], np.arctan2(t[0], t[2]), s); i += max(1, int(round(step / main.ds))); k += 1
     def mix(d): [out.setdefault(k, []).extend(v) for k, v in d.items()]
     w0 = max(main.ow[0][0], main.ow[1][0]); over('p_start', 0, (w0 + 1.3) / 9.2 if n != 'moon' else .80)
     if n == 'grave':
         P = paths[1]; i = P.n // 2; t = P.T[i]; add('p_crypt', P.P[i][0], P.P[i][1] - 1.0, P.P[i][2], np.arctan2(t[0], t[2]), .9); row('p_lamp', 0, 19, 27, .9, 1.25)
         [by('p_angel', u, s, 2.2, 1.7) for u, s in ((3.6, 1), (5.0, -1), (8.0, 1), (12.2, 1), (15.4, -1), (18.4, 1))]
-        mix(sc([('house', 1, 34, 56, 1.0, 1.0, 14, 'face'), ('p_crypt', 3, 9, 32, .55, .7, 9, 'face'), ('p_deadtree', 46, 2, 50, 1.0, 1.9, 1.6), ('tree1', 60, 14, 60, 1.0, 1.7, 2.2), ('fir', 90, 20, 60, 1.0, 2.0, 2.0), ('p_tomb0', 130, 1.2, 26, 1.0, 1.6, .8, 'face'), ('p_tomb1', 80, 1.2, 26, 1.0, 1.6, .8, 'face'), ('p_tomb2', 34, 2, 26, 1.0, 1.7, .9, 'face'), ('p_tomb3', 60, 1.2, 26, 1.0, 1.5, .9, 'face'), ('jack', 46, .8, 12, .8, 1.5, .8, 'face'), ('p_candles', 60, .6, 9, 1.2, 1.9, .5)]))
+        mix(sc([('house', 1, 34, 56, 1.0, 1.0, 14, 'face'), ('p_crypt', 3, 9, 32, .55, .7, 9, 'face'), ('p_deadtree', 70, 2, 50, 1.0, 1.9, 1.6), ('tree1', 110, 14, 60, 1.0, 1.7, 2.2), ('fir', 170, 20, 60, 1.0, 2.0, 2.0), ('p_tomb0', 220, 1.2, 26, 1.0, 1.6, .8, 'face'), ('p_tomb1', 130, 1.2, 26, 1.0, 1.6, .8, 'face'), ('p_tomb2', 34, 2, 26, 1.0, 1.7, .9, 'face'), ('p_tomb3', 60, 1.2, 26, 1.0, 1.5, .9, 'face'), ('jack', 46, .8, 12, .8, 1.5, .8, 'face'), ('p_candles', 60, .6, 9, 1.2, 1.9, .5)]))
+        over('p_facade', 13.75, 1.15, -.3, new=True); along('p_bay', 13.95, 15.9, 11.2, 1.15, -.25, 'p_bayb'); [by('p_angel', u, sd, 4.5, 5.2, 0, -.5, True, True) for u in (16.85, 20.6) for sd in (-1, 1)]; row('p_lamp', 17.2, 20.2, 15, .1, 1.0, (-1, 1), False, .7)
+        row('jack', 10.6, 13.2, 5, 2.4, 2.0); row('p_deadtree', 10.6, 13.2, 21, 5, 2.4)
     if n == 'swamp':
+        along('p_hollow', 20.1, 22.3, 11.6, 1.05, -.8); [by('p_stilt', u, sd, 7.5, 1.25, 0, -1.6, False, True) for u, sd in ((17.3, 1), (17.75, -1), (18.25, 1), (18.7, -1), (19.15, 1))]; by('p_frog', 19.75, 1, 8, 1.9, 0, -.5, True, True); by('p_frog', 4.9, -1, 7, 1.5, 0, -.5); by('p_frog', 23.6, 1, 8, 1.3, 0, -.4, True, True); row('p_cauldron', 22.6, 25, 26, 2.2, 2.2)
         over('p_hut', 9.4, 1.0, 0) if False else None; row('p_pole', 0, 20, 21, .5, 1.1, dy=0.)
-        mix(sc([('p_hut', 3, 7, 26, 1.2, 1.6, 5, 'face'), ('p_stump', 12, 4, 40, .9, 1.8, 3.2), ('p_mangrove', 90, 3.0, 50, 1.0, 2.0, 2.6), ('p_shroom', 80, .9, 20, .9, 2.6, .9), ('p_cauldron', 10, 1.6, 12, 1.0, 1.7, 1.3), ('p_reeds', 150, .8, 22, .9, 1.6, .7), ('p_lily', 110, .8, 26, .9, 2.0, 1.2, 'wet'), ('jack', 20, 1.0, 10, .7, 1.2, .8, 'dry', 'face')]))
+        mix(sc([('p_hut', 3, 7, 26, 1.2, 1.6, 5, 'face'), ('p_stump', 12, 4, 40, .9, 1.8, 3.2), ('p_mangrove', 150, 3.0, 50, 1.0, 2.0, 2.6), ('p_shroom', 130, .9, 20, .9, 2.6, .9), ('p_cauldron', 10, 1.6, 12, 1.0, 1.7, 1.3), ('p_reeds', 150, .8, 22, .9, 1.6, .7), ('p_lily', 110, .8, 26, .9, 2.0, 1.2, 'wet'), ('jack', 20, 1.0, 10, .7, 1.2, .8, 'dry', 'face')]))
     if n == 'kitchen':
         T = 25.75; C = 12.75; F = -.25; X = 230; r = np.random.default_rng(5)
         SIZE = dict(p_tankard=3.6, p_loaf=7, p_wheel=6.6, p_carrot=5, p_chopped=5, p_cabbage=3.2, p_onion=3, p_apple=3.4, p_jugc=4.4, p_bowl=6.2, p_wspoon=6, p_candleg=4.4, p_roast=8.8, p_barrel=6.5, p_sackg=4.8, p_bucketg=4.8, p_pie=6.3, p_trapg=4.5, jack=1.0, p_stoolg=11)
@@ -73,8 +79,10 @@ def place(n, tr, near, sc, main, paths, S, M=None):
         [add('p_star', x, 100 + r.uniform(-14, 30), z, r.uniform(0, 6), r.uniform(1.5, 3)) for x, z in zip(r.uniform(270, 460, 30), r.uniform(-190, 120, 30))]
     if n == 'carnival':
         P = paths[1]; i = P.n // 2; row('p_bulbpole', 0, 22, 19, .7, 1.0); over('p_clownhead', 6.95, 1.0, -.1); [over('p_bulbarch', u, (max(main.ow[0][main.at(u)], main.ow[1][main.at(u)]) + .8) / 8.8, -.1) for u in (3.4, 5.3, 9.0, 16.9, 19.0, 20.7)]; [over('p_bulbarch', q, .52, -.1, 1) for q in (.35, .5, .65)]
-        mix(sc([('p_ferris', 1, 14, 40, 1.35, 1.35, 11, 'face'), ('p_bigtop', 3, 6, 50, 1.0, 1.4, 17, 'face'), ('p_carousel', 3, 4, 26, 1.2, 1.5, 6.5), ('p_tent', 14, 2, 40, 1.0, 1.6, 4.4), ('p_tentb', 14, 2, 40, 1.0, 1.6, 4.0), ('p_booth', 34, 1.6, 12, 1.1, 1.4, 2.6, 'face'), ('p_popcorn', 14, 1.2, 9, 1.0, 1.4, 1.2, 'face'), ('p_balloons', 34, 1.0, 14, 1.0, 1.7, .8), ('jack', 20, .8, 9, .9, 1.4, .8, 'face'), ('tree0', 40, 34, 68, 1.2, 1.9, 2.4)]))
+        mix(sc([('p_ferris', 1, 14, 40, 1.35, 1.35, 11, 'face'), ('p_bigtop', 5, 6, 50, 1.0, 1.4, 17, 'face'), ('p_carousel', 3, 4, 26, 1.2, 1.5, 6.5), ('p_tent', 26, 2, 40, 1.0, 1.6, 4.4), ('p_tentb', 26, 2, 40, 1.0, 1.6, 4.0), ('p_booth', 46, 1.6, 12, 1.1, 1.4, 2.6, 'face'), ('p_popcorn', 14, 1.2, 9, 1.0, 1.4, 1.2, 'face'), ('p_balloons', 60, 1.0, 14, 1.0, 1.7, .8), ('jack', 20, .8, 9, .9, 1.4, .8, 'face'), ('tree0', 40, 34, 68, 1.2, 1.9, 2.4)]))
+        [add('p_loop', x, G(x, z) + .2, z, a, s_) for x, z, a, s_ in ((-158, -14, .5, 1.25), (-90, -128, 1.3, 1.3), (150, 20, .3, 1.5))]; row('p_lollip', 0, 17.5, 46, 2.6, 1.0); row('p_lollip', 26.6, 31, 24, 2.6, 1.15); [over('p_bulbarch', u, .86, -.1, new=True) for u in (18.6, 19.4, 20.4, 21.4, 22.4, 23.4, 24.6, 25.6)]
     if n == 'moon':
+        along('p_geode', 14.75, 17.2, 10.4, 1.0, -.2); along('p_ringg', 18.9, 21.6, 17, 1.0, .5); [add('p_island', x, y, z, .3, s_) or add('p_observ', x, y + .55 * s_, z, a, s_ * .62) for x, y, z, s_, a in ((-282, 42, -62, 4.2, .4), (-352, 50, -128, 3.4, 1.2), (-226, 34, 60, 4.0, 2.8), (150, 40, 30, 4.4, -2.2))]
         [over('p_halo', u, 1.0, 2.2) for u in (2.4, 5.4, 9.8, 15.2, 23.6)]; r = np.random.default_rng(8); add('p_bigclock', -20, 72, -170, .1, 3.4); add('p_bigclock', 40, 62, 70, pi - .2, 1.6)
         for m, cnt, lo, hi, d0, s0, s1, rad in (('p_island', 26, -26, 14, 4, .9, 2.4, 6), ('p_cloud', 70, -34, -9, 0, 1.2, 4.0, 5), ('p_crystal', 0, 0, 0, 0, 1, 1, 1), ('p_gear', 18, -6, 26, 7, 1.0, 2.6, 5), ('p_star', 60, -6, 34, 4, .7, 2.2, 2), ('p_cloud', 14, 10, 30, 20, 1.5, 3.0, 8)):
             k = 0; b = tr['box']
@@ -86,19 +94,22 @@ def place(n, tr, near, sc, main, paths, S, M=None):
         r = np.random.default_rng(12); W = lambda a, b, u: a <= u <= b
         def wall(m, us, side, dy=0., s=1., off=.02): [by(m, u, sd, off, s, 0., dy, False) for u, sd in zip(us, side)]
         q = np.arange(9., main.L - 9, 11.0); k = 0
+        for d_ in np.arange(main.at(17.8) * main.ds, main.at(24.3) * main.ds, 7.4):   # библиотека: шкафы стеной, накрытые столы на потолке
+            for sd in (-1, 1): by('p_mshelf', main.u[int(d_ / main.ds)], sd, .10, 1.05, 0., -.1, False, True)
+        [over('p_mtable', u, 1.0, 9.9, new=True) for u in (18.1, 18.6, 19.2, 19.9, 20.4, 21.2, 21.9, 22.6, 23.1, 23.8)]
         for d_ in q:
             i = int(d_ / main.ds); u = main.u[i]
-            if W(7.0, 11.7, u) or main.gp[i]: continue
+            if W(7.0, 11.7, u) or W(17.7, 24.4, u) or main.gp[i]: continue
             for sd in (-1, 1):
                 if main.opn[0 if sd < 0 else 1][[(i + z) % main.n for z in range(-3, 4)]].any(): continue
                 p = main.P[i] + main.R[i] * sd * (main.ow[0 if sd < 0 else 1][i] + 1.2)
                 if min(np.hypot(o.P[:, 0] - p[0], o.P[:, 2] - p[2]).min() - o.hw.min() for o in paths[1:]) < 5.5: continue
                 t = (k * 5 + (sd > 0) * 2) % 7; k += 1
-                if t in (0, 4): by('p_mdoor', u, sd, .10, 1.45, 0., 0., False)
-                elif t in (1, 5): by('p_frame', u, sd, .16, r.uniform(1.3, 1.9), 0., 4.6 + r.uniform(-.5, .8), False)
-                elif t == 2: by('p_mclock', u, sd, .0, 1.5, 0., 0., False)
-                elif t == 3: by('p_sconce', u, sd, .10, 1.6, 0., 3.6, False)
-                else: by('p_frame', u, sd, .16, 1.1, 0., 3.6, False); by('p_frame', u + .05, sd, .16, .9, 0., 6.2, False)
+                if t in (0, 4): by('p_mdoor', u, sd, .10, 1.45, 0., 0., False, True)
+                elif t in (1, 5): by('p_frame', u, sd, .16, r.uniform(1.3, 1.9), 0., 4.6 + r.uniform(-.5, .8), False, True)
+                elif t == 2: by('p_mclock', u, sd, .0, 1.5, 0., 0., False, True)
+                elif t == 3: by('p_sconce', u, sd, .10, 1.6, 0., 3.6, False, True)
+                else: by('p_frame', u, sd, .16, 1.1, 0., 3.6, False, True); by('p_frame', u + .05, sd, .16, .9, 0., 6.2, False, True)
         [over('p_chand', u, 1.5, 6.6) for u in (.6, 1.9, 5.0, 12.9, 15.1, 18.2, 19.6, 21.6)]
         b = tr['box']; P0 = main.P[main.dk]; c0 = P0.mean(0)   # обломки дома в пустоте вокруг провала
         for m, cnt, s0, s1, rad in (('p_mdoor', 14, 1.4, 3.6, 3), ('p_frame', 16, 1.6, 4.5, 3), ('p_mchair', 16, 1.6, 4.0, 3), ('p_mclock', 8, 1.6, 4.0, 3), ('p_eyeball', 16, 1.2, 6.0, 2.2), ('p_books', 22, 1.5, 4.0, 1.5), ('p_chand', 6, 2.0, 3.0, 3), ('p_shard', 26, 1.5, 5.0, 3)):
