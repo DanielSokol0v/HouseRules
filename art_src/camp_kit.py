@@ -110,7 +110,7 @@ def lodge(K):   # главный корпус: столовая, кухня, к�
     for s in (-1, 1): [log(K, (s * 4.8, y, D / 2 + 2.1), (s * 1.4 if 0 else s * 3.4, y, D / 2 + 2.1), .05, 'bark', 7, ends=False) for y in (.45, .85)]; lantern(K, s * 1.4, 1.75, D / 2 + .28, .75)
     for x, z in ((-6.4, 1.8), (-6.4, -1.9), (-1.4, 1.8), (-1.4, -1.9)):   # длинные столы со скамьями, на одном брошенный ужин
         table(K, (x, .05, z), 0, 2.8, .85, .70); [K.at((x, .05, z + s * .72)).box('p', 'woodlight', (0, .38, 0), (2.7, .05, .28), .015) and [K.box('p', 'wood', (q, .18, 0), (.07, .36, .24), .01) for q in (-1.1, 1.1)] for s in (-1, 1)]; [K.solid((0, .2, 0), (2.7, .4, .28)) for _ in (0,)]; K.at((x, .05, z - .72)).solid((0, .2, 0), (2.7, .4, .28)).at()
-        g = np.random.default_rng(int(x * 10 + z)); [K.lathe('p', 'china', (x + q, .75, z + g.uniform(-.2, .2)), [(0, 0), (.08, .0), (.13, .02), (.13, .026), (.075, .01), (0, .008)], 16) for q in (-1, -.3, .5, 1.1)]; K.lathe('p', 'tin', (x + .1, .75, z), [(0, 0), (.10, 0), (.13, .12), (.12, .12), (.09, .01), (0, .01)], 16)
+        g = np.random.default_rng(abs(int(x * 10 + z))); [K.lathe('p', 'china', (x + q, .75, z + g.uniform(-.2, .2)), [(0, 0), (.08, .0), (.13, .02), (.13, .026), (.075, .01), (0, .008)], 16) for q in (-1, -.3, .5, 1.1)]; K.lathe('p', 'tin', (x + .1, .75, z), [(0, 0), (.10, 0), (.13, .12), (.12, .12), (.09, .01), (0, .01)], 16)
     K.box('p', 'brick', (-1.0, 1.5, -D / 2 + .5), (2.2, 3.0, .8), .04).solid((-1.0, 1.5, -D / 2 + .5), (2.2, 3., .8)).box('p', 'dark', (-1.0, .62, -D / 2 + .88), (1.15, 1.0, .10), .03).box('p', 'stone', (-1.0, 1.32, -D / 2 + .62), (2.5, .16, 1.0), .04); [K.lathe('p', 'fire', (-1.0 + x, .16, -D / 2 + .95), [(0, 0), (.08, .06), (.09, .16), (.04, h * .8), (0, h)], 9, squash=.4) for x, h in ((-.24, .30), (0, .46), (.22, .34))]; [log(K, (-1.45, .16 + .1 * (i == 2), -D / 2 + .92 + .09 * (i % 2)), (-.55, .16 + .1 * (i == 2), -D / 2 + .92 + .09 * (1 - i % 2)), .055, 'bark', 7) for i in range(3)]
     for i, x in enumerate((-1.75, -.3)): K.at((x, 1.40, -D / 2 + .6)).lathe('p', 'gold', (0, 0, 0), [(.10, 0), (.10, .03), (.03, .06), (.03, .14), (.09, .20), (.12, .30), (.10, .30), (0, .22)], 14).at()   # кубки
     log(K, (5.0, 1.0, -4.6), (8.6, 1.0, -4.6), .01, 'wood') if 0 else None   # кухня: плита, мойка, стол
@@ -275,7 +275,7 @@ def dock(K):   # причал: 9 м вдоль Z от берега (0) в вод
     for z in (.4, 3.2, 6.0, 8.7): [log(K, (s * 1.15, -2.2, z), (s * 1.15, .65 if z > 1 else .3, z), .10, 'bark', 9) for s in (-1, 1)]
     for s in (-1, 1): K.tube('p', 'coir', [(s * 1.15, .55 - .22 * sin(t * pi), 3.2 + 2.8 * t) for t in np.linspace(0, 1, 9)], .022, 6)
     lantern(K, -1.15, .72, 8.7, .75); K.solid((0, .0, 4.5), (2.2, .16, 9)); [K.solid((s * 1.15, .8, 4.5 if s < 0 else 3.0), (.12, 1.7, 9 if s < 0 else 6)) for s in (-1, 1)]; K.solid((0, .8, 9.02), (2.3, 1.7, .12))
-def rockf(K, r, seed, m='grey', sq=.72):   # валун: сплюснутый, со сколами и мхом сверху
+def rockf(K, r, seed, m='rockc', sq=.72):   # валун: сплюснутый, со сколами и мхом сверху
     g = np.random.default_rng(seed); n, k = 16, 10; t = np.linspace(.03, pi - .03, k); pl = [(lambda v: v / np.linalg.norm(v))(g.normal(0, 1, 3)) for _ in range(9)]; V = []
     for i in t:
         for j in np.arange(n) / n * 2 * pi:
@@ -314,8 +314,8 @@ def pine3(K): pinef(K, 3.0, 1.25, 31, 8)
 @mdl
 def bush(K):   # куст, в который можно залезть: полый внутри
     g = np.random.default_rng(6); K.sway(.010, (0, 0, 0), .3, 1.)
-    for i in range(150):
-        a, e = g.uniform(0, 2 * pi), g.uniform(.05, 1.35); d = np.array((cos(a) * cos(e), sin(e), sin(a) * cos(e))); p = d * np.array((.92, 1.02, .92)) * g.uniform(.82, 1.05); u = np.cross(d, (0, 1, .2)); u /= np.linalg.norm(u) + 1e-9; v = d * .5 + np.array((0, .55, 0)) + g.normal(0, .25, 3); v /= np.linalg.norm(v); s = g.uniform(.16, .27); V = [p - v * s, p + u * s * .5, p + v * s * .55 + d * .05, p + v * s * 1.15, p - u * s * .5, p + d * .045]; K.put('p', ('bushl', 'bushd')[i % 3 == 0], V + [q - d * .012 for q in V], [[0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 0, 5]] + [[6 + k for k in f[::-1]] for f in ([0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 0, 5])], True)
+    for i in range(330):
+        a, e = g.uniform(0, 2 * pi), g.uniform(.01, 1.0) ** 1.3 * 1.4 if i % 5 else g.uniform(0, .35); d = np.array((cos(a) * cos(e), sin(e), sin(a) * cos(e))); p = d * np.array((.92, 1.02, .92)) * g.uniform(.82, 1.05); u = np.cross(d, (0, 1, .2)); u /= np.linalg.norm(u) + 1e-9; v = d * .5 + np.array((0, .55, 0)) + g.normal(0, .25, 3); v /= np.linalg.norm(v); s = g.uniform(.19, .31); V = [p - v * s, p + u * s * .5, p + v * s * .55 + d * .05, p + v * s * 1.15, p - u * s * .5, p + d * .045]; K.put('p', ('bushl', 'bushd')[i % 3 == 0], V + [q - d * .012 for q in V], [[0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 0, 5]] + [[6 + k for k in f[::-1]] for f in ([0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 0, 5])], True)
     [K.tube('p', 'bark', [(0, -.05, 0), (.35 * cos(a), .45, .35 * sin(a)), (.62 * cos(a), .85, .62 * sin(a))], [.035, .024, .008], 5) for a in np.arange(7) * .9]; K.sway()
 @mdl
 def fern(K):
