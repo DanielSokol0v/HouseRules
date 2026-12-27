@@ -65,7 +65,7 @@ class Kit:
         wa = me.color_attributes.new('warm', 'FLOAT_COLOR', 'CORNER'); vi = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', vi); wa.data.foreach_set('color', np.concatenate(SW)[vi].ravel())
         ob = bpy.data.objects.new(grp, me); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob; ob.select_set(True)
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
-        for i, r in RF.items(): q = me.polygons[i]; c, n = np.array(q.center), np.array(q.normal); (q.flip() if (np.array([r[0], -r[2], r[1]]) - c) @ n < 0 else None)
+        for i, r in RF.items(): q = me.polygons[i]; c, n = np.array(q.center), np.array(q.normal); (q.flip() if ((np.array([r[0], -r[2], r[1]]) - c) @ n < 0) == (len(r) == 3) else None)   # ref из четырёх чисел: смотреть ОТ этой точки
         me.update(); me.set_sharp_from_angle(angle=.9); ob.select_set(False); return ob
 def bake(ob, far=.45, k=18):   # затенение в стыках и под навесами: лучи из каждой вершины
     from mathutils.bvhtree import BVHTree; from mathutils import Vector
