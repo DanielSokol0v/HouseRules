@@ -14,6 +14,7 @@ var last := ""
 var dbg := 0.0
 var stay := 0.0
 func _process(dt: float) -> void:
+	if not is_instance_valid(p): return
 	var d := p.quest; if d == null or not d.here(): return
 	if a.arg("sp") != "": Engine.time_scale = float(a.arg("sp"))
 	t += dt; th -= dt; var me := d.me(); var m := p.me(); m.bot = true

@@ -35,13 +35,13 @@ func begin(id: int, list: Array, spot: int, after: String, hard: int, boss := fa
 	for o: int in d.crew(): if o != id and not o in d.S.pend and (boss or d.pos(o).distance_to(p) < 16.0): who.append(o)
 	var at := Transform3D(Basis(), p); if l: at = l.arena(l.spots[spot].p if spot >= 0 else p)
 	var n := who.size(); var lv := 0.0; for o: int in who: lv += d.hero(o).lvl - 1.0
-	lv /= n; var df := int(d.pub.opt.diff); var foes: Array = []
+	lv /= n; var df := int(d.pub.opt.diff); var foes: Array = []; var crowd := 0 if n == 1 else roundi(0.4 * (n - 1) + 0.6 * lv)   # толпе героев достаётся крепче
 	if boss:
-		var k: float = (0.24 + 0.29 * n) * [0.78, 1.0, 1.2][df] * (1.0 + 0.05 * lv); if list[0] != "clown": k *= 1.0 - 0.14 * d.pub.keys.size() - (0.14 if d.flag("weak") else 0.0)
-		foes.append(_foe(list[0], k, df - 1, df - 1))
+		var k: float = (0.18 + 0.36 * n) * [0.78, 1.0, 1.2][df] * (1.0 + 0.05 * lv); if list[0] != "clown": k *= 1.0 - 0.14 * d.pub.keys.size() - (0.14 if d.flag("weak") else 0.0)
+		foes.append(_foe(list[0], k, df - 1, df - 1 + crowd))
 	else:
-		var want := list.size() * (0.22 + 0.26 * n) * (1.0 + 0.15 * hard); var c := clampi(roundi(want), 1, 7); var k: float = clampf(want / c, 0.62, 2.6) * [0.75, 1.0, 1.2][df] * (1.0 + 0.10 * lv)
-		for i in c: foes.append(_foe(list[i % list.size()], k, df - 1 + int(lv / 2.0) + hard, df - 1))
+		var want := list.size() * (0.14 + 0.35 * n) * (1.0 + 0.15 * hard); var c := clampi(roundi(want), 1, 7); var k: float = clampf(want / c, 0.62, 2.6) * [0.75, 1.0, 1.2][df] * (1.0 + 0.10 * lv)
+		for i in c: foes.append(_foe(list[i % list.size()], k, df - 1 + int(lv / 2.0) + hard, df - 1 + crowd))
 	var S := {}; var C := {}; for o: int in who: S[o] = {}; C[o] = {}; d.S.talk.erase(o); d._to(o, &"_scene", [{}])
 	d.pub.fray = {"who": who, "foes": foes, "at": at, "n": 1, "turn": "intro", "did": [], "st": S, "cd": C, "after": after, "spot": spot, "boss": boss, "by": id, "env": 1 + n / 4, "half": false, "left": TURN}
 	_w = 3.4 if boss else 2.6; _next = "us"; d._say("q_boss" if boss and list[0] != "clown" else ["q_f1", "q_f2", "q_f3"].pick_random(), 0.0 if boss else 25.0); d._push()
