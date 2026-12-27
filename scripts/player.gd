@@ -228,7 +228,7 @@ func _process(d: float) -> void:
 	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, minf(_arm.get_hit_length(), _dist)); cam.rotation.z = sin(st) * 0.006 * fp
 	torch.sway(d, Vector2(yaw, pitch), st, body.speed)
 	if _dist > 0.45: torch.position = Vector3(0.0, 0.0, -_dist + 0.25)   # со стороны луч идёт от зверя
-	torch._b.visible = lit and near; body.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if body.first_person and not lit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lit and not body.first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	torch._b.visible = lit and near; body.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if body.first_person and not lit and not (first and body.rig) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lit and not body.first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	body.mesh.visible = not (body.first_person and lit)
 	_arm.spring_length = _dist
 	cam.fov = lerpf(cam.fov, (lens if lens > 0.0 else 80.0 if first else 70.0) + body.speed * 0.8, 1.0 - exp(-8.0 * d))

@@ -46,7 +46,7 @@ static func show(host: Node3D, what: String) -> void:   # what: hall, theatre
 		for k: String in Gfx.BITS: box.add_child(Gfx.bits(4, 0.5, Vector3.ONE, Vector3.UP, 1.0, Vector2.ONE, Color.WHITE, k))
 		Gfx.ring(box, 2.0, Color.WHITE, 2.0); var lb := Label3D.new(); lb.text = "Я"; lb.font = UI.bold(900); box.add_child(lb)
 	elif what == "arena":
-		for i in 4: var b := Animal.make(Animal.KINDS[i]); box.add_child(b); var r := FightRig.new(); r.dress(b, Moves.SETS[i], i % 3, Color.RED); r.play("l1", 0.15)
+		for i in Moves.SETS.size(): var b := Animal.make(Animal.KINDS[i]); box.add_child(b); var r := FightRig.new(); r.dress(b, Moves.SETS[i], i % 3, Color.RED); r.play("l1", 0.15); r.lose(b, "l", false); r.wound(b, b.global_position + Vector3(0, 0.8, 0), Vector3.BACK, i % 2 == 0)
 		for k: String in Gfx.BITS: box.add_child(Gfx.bits(4, 0.5, Vector3.ONE, Vector3.UP, 1.0, Vector2.ONE, Color.WHITE, k))
 		Gfx.ring(box, 2.0, Color.WHITE, 2.0); box.add_child(Kit.kart("c_dtomato")); var fr := MeshInstance3D.new(); fr.mesh = CylinderMesh.new(); fr.material_override = Gfx.mat("ringwall"); box.add_child(fr)
 	for i in 4: await tr.process_frame

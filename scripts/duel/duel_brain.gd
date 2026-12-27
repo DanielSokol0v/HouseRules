@@ -16,7 +16,7 @@ func _physics_process(dt: float) -> void:
 		if d.phase != "fight" or not d.live(id) or not id in d.S.f: p.wish = Vector2.ZERO; p.dash_run = false; continue
 		_think(id, p, B[id], d.S.f[id], dt)
 func _think(id: int, p: Player, b: Dictionary, f: Dictionary, dt: float) -> void:
-	b.re -= dt; b.wait -= dt; b.st -= dt; b.dt -= dt; b.nt -= dt; b.far -= dt; var w: String = d.pub.kit[id][0]
+	b.re -= dt; b.wait -= dt; b.st -= dt; b.dt -= dt; b.nt -= dt; b.far -= dt; var w: String = d.pub.kit[id][0]; var blade := d.has_blade(id); var gun := d.has_gun(id)
 	if b.re <= 0.0 or not d.live(b.tgt):
 		b.re = randf_range(1.5, 3.0); var bl := 1e9; var best := 0
 		for o: int in d.S.f: if d.live(o) and d.foes(id, o) and d.body(o): var l := Duel.flat(p.position, d.body(o).position) * (0.8 if o == b.tgt else randf_range(0.9, 1.2)); if l < bl: bl = l; best = o
@@ -31,28 +31,28 @@ func _think(id: int, p: Player, b: Dictionary, f: Dictionary, dt: float) -> void
 			b.seen = e.n; var r := randf()
 			if r < b.skill:
 				if q.get("kick", false): b.do = "back"; b.dt = 0.2
-				elif w != "pistol" and randf() < 0.45 * b.skill and f.st > 25.0: b.do = "parry"; b.dt = 0.3; b.g = maxf(0.0, left_ - 0.05)
-				elif w != "pistol" and randf() < 0.6 and f.st > 30.0: b.do = "block"; b.dt = 0.55; b.g = 0.0
+				elif blade and not w in Moves.GUN and randf() < 0.45 * b.skill and f.st > 25.0: b.do = "parry"; b.dt = 0.3; b.g = maxf(0.0, left_ - 0.05)
+				elif blade and not w in Moves.GUN and randf() < 0.6 and f.st > 30.0: b.do = "block"; b.dt = 0.55; b.g = 0.0
 				else: b.do = "roll" if randf() < 0.5 else "side"; b.dt = 0.25
 	var hold := false
 	if b.dt > 0.0:
 		match b.do:
 			"parry": b.g -= dt; hold = b.g <= 0.0
 			"block": hold = true
-			"roll": if d.act(id, "roll", Vector3(b.side, 0, -0.4 if w != "pistol" else 0.8).normalized()): b.do = ""
+			"roll": if d.act(id, "roll", Vector3(b.side, 0, -0.4 if not gun else 0.8).normalized()): b.do = ""
 			"side": if d.act(id, "step", Vector3(b.side, 0, 0)): b.do = ""
 			"back": if d.act(id, "step", Vector3.BACK): b.do = ""
-	b.tur -= dt; if b.tur < -2.5 and w != "pistol" and l < 3.0: b.tur = randf_range(0.5, 1.3) if randf() < 0.45 else -0.5   # иногда идёт за поднятым блоком
+	b.tur -= dt; if b.tur < -2.5 and blade and not w in Moves.GUN and l < 3.0: b.tur = randf_range(0.5, 1.3) if randf() < 0.45 else -0.5   # иногда идёт за поднятым блоком
 	if b.tur > 0.0 and b.wait > 0.0 and f.m == "" and f.st > 35.0: hold = true
-	var want := Moves.reach(w) + 0.10; if w == "pistol": want = 5.5 if f.ammo > 0 or f.m == "reload" else 4.5
+	var want := (Moves.reach(w) if blade else 0.8) + 0.10; if gun: want = 5.5 if f.ammo > 0 or f.m == "reload" else 4.5
 	if b.far > 0.0: want += 1.4
-	if w == "pistol":   # держит дистанцию и стреляет
+	if gun:   # держит дистанцию и стреляет
 		if f.ammo <= 0 and l > 2.6: d.act(id, "reload", Vector3.ZERO)
 		if l > 2.0 and f.ammo > 0 and f.m in ["", "shot"]:
 			hold = true; var a: Vector3 = (o.position + Vector3(0, 0.55, 0) + o.velocity * l / 46.0 * b.skill) - (p.position + Vector3(0, 0.58, 0))
-			if b.wait <= 0.0: b.wait = randf_range(0.7, 1.6) - 0.4 * b.skill; var er := lerpf(0.10, 0.030, b.skill); d.shoot(id, a.normalized() + Vector3(randf_range(-er, er), randf_range(-er, er) * 0.6, randf_range(-er, er)))
+			if b.wait <= 0.0: b.wait = (randf_range(0.7, 1.6) - 0.4 * b.skill) if w == "pistol" else 0.115 if randf() > 0.13 else randf_range(0.5, 1.1); var er := lerpf(0.10, 0.030, b.skill); d.shoot(id, a.normalized() + Vector3(randf_range(-er, er), randf_range(-er, er) * 0.6, randf_range(-er, er)))
 		elif l < 1.3 and b.wait <= 0.0: _hit(id, b, f, e, l, w)
-	elif b.wait <= 0.0 and not hold and l < Moves.reach(w) + (0.55 if f.m == "" else 0.2): _hit(id, b, f, e, l, w)
+	elif b.wait <= 0.0 and not hold and l < (Moves.reach(w) + (0.55 if f.m == "" else 0.2) if blade else 0.95): _hit(id, b, f, e, l, w)
 	elif b.next > 0 and f.m.begins_with("l"): _more(id, b, f, w)
 	if f.ch and f.cht > b.nt: d._loose(id)
 	if d.pub.kit[id][2] != "" and f.cool <= 0.0 and randf() < dt * 0.6:
@@ -71,7 +71,7 @@ func _think(id: int, p: Player, b: Dictionary, f: Dictionary, dt: float) -> void
 func _hit(id: int, b: Dictionary, f: Dictionary, e: Dictionary, l: float, _w: String) -> void:
 	if f.m != "" or f.st < 22.0: b.wait = 0.25; b.far = 0.5; return
 	var r := randf(); var m := "l1"
-	if e.g and l < 1.0 and r < 0.55: m = "kick"
+	if (e.g and l < 1.0 and r < 0.55) or not d.has_blade(id): m = "kick"
 	elif r < 0.22 or (e.m in ["stag", "guardbreak"] and r < 0.75): m = "h"
 	if d.act(id, m, Vector3.FORWARD): b.next = 0 if m != "l1" else randi() % 3; b.nt = randf_range(0.0, 0.6) if m == "h" and randf() < 0.4 else 0.0; b.wait = randf_range(0.7, 1.9) - 0.7 * b.skill
 func _more(id: int, b: Dictionary, f: Dictionary, w: String) -> void:

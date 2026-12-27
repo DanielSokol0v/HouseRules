@@ -14,12 +14,21 @@ var _word: Array = ["", 0.0, Color.WHITE]
 var _mark := 0.0
 var _faces := {}
 var _cnt := 99
+var _splats: Array = []
+func splat() -> void: for i in 4: _splats.append([Vector2(randf_range(0.2, 0.8), randf_range(0.2, 0.75)), randf_range(0.05, 0.12), 3.2, randf() * 99.0])
+func cut(id: int, by: int, part: String) -> void:
+	var me := Net.me(); var w := d.wpn(id); if id != me and by != me: return
+	var n: String = {"r": "лапу", "l": "лапу", "p": "ногу", "q": "ногу", "h": "голову", "t": "хвост", "e": "ухо", "f": "ухо"}[part]
+	if id == me: say("Вам отрезали %s. %s" % [n, "Остались одни пинки" if not d.has_blade(me) and not d.has_gun(me) else "Оружие в другой лапе" if part in ["r", "l"] and w != "pistol" else "Остался кинжал" if part == "l" else "Остался пистолет" if part == "r" else "Теперь только прыжками" if d.legs(me) == 1 and part in ["p", "q"] else "Теперь только ползком" if d.legs(me) == 0 else "Обидно, но терпимо"], Color("ffb0a0"), 2.2)
+	else: say("Отрезали %s!" % n, Color("fff0d0"), 1.2)
 class Pic extends SubViewportContainer:   # оружие в рамке
 	static func make(w: String, z: Vector2) -> Pic:
 		var f := Pic.new(); f.custom_minimum_size = z; f.stretch = true; f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := SubViewport.new(); v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_4X; v.size = Vector2i(z); f.add_child(v)
 		var put := func(n: String, p: Vector3, r: Vector3, s := 1.0) -> void: var m := Kit.kart("c_" + n); m.position = p; m.rotation = r; m.scale = Vector3.ONE * s; v.add_child(m)
 		match w:
 			"sword": put.call("dsword", Vector3(-0.32, -0.20, 0), Vector3(0, 0, -0.98), 1.0)
+			"spear": put.call("dspear", Vector3(-0.27, -0.17, 0), Vector3(0, 0, -0.98), 0.62)
+			"rifle": put.call("drifle", Vector3(-0.10, 0.03, 0), Vector3(0, 0, -PI / 2), 0.92)
 			"great": put.call("dgreat", Vector3(-0.38, -0.24, 0), Vector3(0, 0, -0.98), 0.76)
 			"shield": put.call("dsword", Vector3(-0.36, -0.22, -0.1), Vector3(0, 0, -0.98), 1.0); put.call("dshield", Vector3(0.05, 0, 0.12), Vector3(0, PI - 0.35, 0), 0.86)
 			"pistol": put.call("dpistol", Vector3(-0.20, 0.05, 0), Vector3(0, 0, -PI / 2), 1.2); put.call("ddagger", Vector3(-0.22, -0.20, 0), Vector3(0, 0, -1.35), 1.25)
@@ -68,11 +77,11 @@ func _tile(on: bool, f: Callable, z: Vector2) -> Button:   # плитка выб
 func _in(b: Button) -> VBoxContainer: var v := VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 2); b.add_child(v); return v
 func _opt(k: String, x: int) -> String: return Duel.MODES[x] if k == "mode" else ("без ботов" if x == 0 else "%d" % x) if k == "fill" else str(x * (2 if int(d.pub.opt.mode) == 1 else 1))
 func _arsenal() -> void:
-	var v := _card(940); _line(v, "Дуэль чемпионов" if d.phase == "wait" else "Арсенал", 32, Color("ffcf70"), 900)
+	var v := _card(1130); _line(v, "Дуэль чемпионов" if d.phase == "wait" else "Арсенал", 32, Color("ffcf70"), 900)
 	if d.phase != "wait": _line(v, "Новое снаряжение наденете перед следующим выходом", 15, Color(1, 1, 1, 0.7))
 	var r := HBoxContainer.new(); r.add_theme_constant_override("separation", 10); v.add_child(r)
 	for w: String in Moves.SETS:
-		var b := _tile(d.kit[0] == w, func() -> void: d.choose([w, d.kit[1], d.kit[2]]), Vector2(214, 204)); r.add_child(b); var q := _in(b); var c := CenterContainer.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; q.add_child(c); c.add_child(Pic.make(w, Vector2(180, 100))); _line(q, Moves.NAMES[w], 18, UI.GOLD if d.kit[0] == w else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.ABOUT[w], 13, Color(1, 1, 1, 0.75), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var b := _tile(d.kit[0] == w, func() -> void: d.choose([w, d.kit[1], d.kit[2]]), Vector2(176, 204)); r.add_child(b); var q := _in(b); var c := CenterContainer.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; q.add_child(c); c.add_child(Pic.make(w, Vector2(158, 92))); _line(q, Moves.NAMES[w], 18, UI.GOLD if d.kit[0] == w else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.ABOUT[w], 13, Color(1, 1, 1, 0.75), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var r2 := HBoxContainer.new(); r2.add_theme_constant_override("separation", 10); v.add_child(r2)
 	for i in 3: var b := _tile(d.kit[1] == i, func() -> void: d.choose([d.kit[0], i, d.kit[2]]), Vector2(140, 82)); r2.add_child(b); var q := _in(b); _line(q, Moves.ARMOR[i] + " броня", 15, UI.GOLD if d.kit[1] == i else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.ARM_ABOUT[i], 11, Color(1, 1, 1, 0.7), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for k: String in Moves.TRICKS: var b := _tile(d.kit[2] == k, func() -> void: d.choose([d.kit[0], d.kit[1], k]), Vector2(140, 82)); r2.add_child(b); var q := _in(b); _line(q, Moves.TRICK[k], 15, UI.GOLD if d.kit[2] == k else Color.WHITE, 800).mouse_filter = Control.MOUSE_FILTER_IGNORE; _line(q, Moves.TRICK_ABOUT[k], 11, Color(1, 1, 1, 0.7), 500).mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,6 +116,8 @@ func _over() -> void:
 func _process(dt: float) -> void:
 	if not visible or not d.on(): return
 	_no = maxf(0.0, _no - dt); _word[1] -= dt; _mark = maxf(0.0, _mark - dt); for q: Array in _pops: q[2] += dt
+	for q: Array in _splats: q[2] -= dt
+	_splats = _splats.filter(func(q: Array) -> bool: return q[2] > 0.0)
 	_pops = _pops.filter(func(q: Array) -> bool: return q[2] < 0.9); for q: Array in _feed: q[2] -= dt
 	_feed = _feed.filter(func(q: Array) -> bool: return q[2] > 0.0)
 	for id: int in d.vit:
@@ -132,13 +143,14 @@ func _paint() -> void:
 		var w := 380.0; var o := Vector2(Z.x / 2 - w / 2, Z.y - 74); var s := _hp(me); if ph != "wait": _bar(Rect2(o, Vector2(w, 18)), s[0] / 100.0, s[1] / 100.0, Color("e03a3a").lerp(Color("ff7a40"), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012)) if s[0] < 28.0 else Color("d83434"))
 		_bar(Rect2(o + Vector2(0, 26), Vector2(w, 10)), s[2] / 100.0, 0.0, Color("ff6a50") if _no > 0.0 and fmod(_no, 0.12) > 0.06 else Color("6adf6a"))
 		var k := d.r_trick(); var c := Vector2(o.x + w + 44, o.y + 16); var u: float = 1.0 - d.cool / Moves.TRICK_COOL; _hud.draw_circle(c, 25, Color(0.05, 0.02, 0.05, 0.75)); _hud.draw_arc(c, 23, -PI / 2, -PI / 2 + TAU * u, 40, UI.GOLD if u >= 1.0 else Color(0.8, 0.7, 0.5, 0.7), 5.0, true); _txt(c + Vector2(0, 7), Settings.key("use") if u >= 1.0 else str(ceili(d.cool)), 20, Color.WHITE if u >= 1.0 else Color(1, 1, 1, 0.6), 1, 850); _txt(c + Vector2(34, 6), Moves.TRICK[k], 15, Color(1, 1, 1, 0.8))
-		if r.w == "pistol":
-			for i in 6: _hud.draw_style_box(UI.box(Color("f0b860") if i < d.ammo else Color(1, 1, 1, 0.16), 4, 0, Color.WHITE, 0), Rect2(o.x - 112 + i * 15, o.y + 4, 9, 24))
+		if d.has_gun(me):
+			if Moves.GUN[r.w].auto: _txt(Vector2(o.x - 30, o.y + 28), str(d.ammo), 34, Color("f0b860") if d.ammo > 6 else Color("ff7a5a"), 2, 850); _txt(Vector2(o.x - 26, o.y + 28), "/30", 15, Color(1, 1, 1, 0.6))
+			else: for i in 6: _hud.draw_style_box(UI.box(Color("f0b860") if i < d.ammo else Color(1, 1, 1, 0.16), 4, 0, Color.WHITE, 0), Rect2(o.x - 112 + i * 15, o.y + 4, 9, 24))
 			if r.move == "reload": _txt(Vector2(o.x - 68, o.y - 6), "перезарядка", 13, UI.GOLD, 1)
 			if r.aim:
 				var q := Z / 2; for a in 4: var n := Vector2.from_angle(a * PI / 2); _hud.draw_line(q + n * 7, q + n * 16, Color(1, 0.95, 0.8, 0.95), 3.0, true)
 				_hud.draw_circle(q, 2.2, Color(1, 0.5, 0.3))
-	elif run and not d.fit(me): _txt(Vector2(Z.x / 2, Z.y - 52), "%s  бросить помидор     %s  приблизить     %s  арсенал" % [Settings.key("hit"), Settings.key("block"), Settings.key("drop")], 18, Color(1, 1, 1, 0.85), 1)
+	elif run and not d.fit(me): _txt(Vector2(Z.x / 2, Z.y - 52), "%s  бросить помидор     %s  другой боец     %s  арсенал" % [Settings.key("hit"), Settings.key("map"), Settings.key("drop")], 18, Color(1, 1, 1, 0.85), 1)
 	if ph == "wait": _txt(Vector2(Z.x / 2, 46), "Разминка. %s  %s" % [Settings.key("drop"), "арсенал и начало боя" if Net.is_host() else "арсенал, бой начнёт хозяин"], 20, UI.GOLD, 1)
 	if run: _top(Z, m)
 	var cam := get_viewport().get_camera_3d(); var z := Z / get_viewport().get_visible_rect().size
@@ -152,6 +164,7 @@ func _paint() -> void:
 		for q: Array in _pops:
 			if cam.is_position_behind(q[0]): continue
 			var u: float = q[2] / 0.9; var s := cam.unproject_position(q[0]) * z + Vector2(0, -46.0 * (1.0 - pow(1.0 - u, 2.0))); _txt(s, q[1], int(19 * q[4] * (1.0 + 0.4 * maxf(0.0, 1.0 - u * 6.0))), Color(q[3], q[3].a * (1.0 - smoothstep(0.6, 1.0, u))), 1, 850)
+	for q: Array in _splats: var z2 := Vector2(q[0].x * Z.x, q[0].y * Z.y + (3.2 - q[2]) * 26.0); var al := clampf(q[2], 0.0, 1.0) * 0.86; for i in 9: var u: Vector2 = Vector2.from_angle(q[3] + i * 0.7) * q[1] * Z.y * (0.55 + 0.4 * sin(q[3] * i)); _hud.draw_circle(z2 + u, q[1] * Z.y * (0.30 + 0.25 * absf(cos(q[3] + i * 2.0))), Color(0.78, 0.07, 0.03, al))
 	if _mark > 0.0: var o := Z / 2; for a in 4: var u := Vector2.from_angle(PI / 4 + a * PI / 2); _hud.draw_line(o + u * 9, o + u * 19, Color(1, 0.95, 0.85, _mark * 5.0), 3.0, true)
 	for i in _feed.size(): var q: Array = _feed[i]; var a := clampf(q[2], 0.0, 1.0); _txt(Vector2(Z.x - 24, 96 + i * 24), "%s  ⚔  %s" % [d.who(q[0])[0], d.who(q[1])[0]] if q[0] else "%s сгорает в кольце" % d.who(q[1])[0], 16, Color(1, 0.9, 0.8, a), 2)
 	if _word[1] > 0.0: var big: bool = _word[0].length() < 5; _txt(Vector2(Z.x / 2, Z.y * (0.36 if big else 0.70)), _word[0], 84 if big else 25, Color(_word[2], clampf(_word[1] * 4.0, 0.0, 1.0)), 1, 900)

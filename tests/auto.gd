@@ -375,8 +375,8 @@ func _spar(p: PlayHall, c: Duel, d: float) -> void:   # проверка сво�
 	var m := p.me(); var r := c.rig(m.id); if c.tgt == 0: c.tgt = c._pick_t(0)
 	var o := c.body(c.tgt); if o == null or r == null: m.wish = Vector2.ZERO; return
 	var g := o.position - m.position; g.y = 0; var l := g.length(); m.yaw = lerp_angle(m.yaw, atan2(-g.x, -g.z), 1.0 - exp(-9.0 * d)); m.wish = Vector2(0.5 * sin(t), -1.0 if l > Moves.reach(r.w) else 0.0)
-	m.pitch = -0.30; _db.w = _db.get("w", 0.0) - d; if _db.w > 0.0: return
-	_db.w = randf_range(0.3, 0.9); var q := randf(); c._up[m.id] = r.w == "pistol" or (r.w != "pistol" and q > 0.75); if c._up[m.id] != _db.get("g", false): _db.g = c._up[m.id]; c._hold.rpc_id(1, _db.g)
-	if r.w == "pistol" and l > 2.0: r.aim = true; m.pitch = -0.12; m.cam.look_at(o.position + Vector3(0, 0.55, 0)); c._fire(); return
+	m.pitch = atan2(-0.16, maxf(0.6, l)); _db.w = _db.get("w", 0.0) - d; if _db.w > 0.0: return
+	_db.w = randf_range(0.3, 0.9); var q := randf(); c._up[m.id] = c.has_gun(m.id) or q > 0.75; if c._up[m.id] != _db.get("g", false): _db.g = c._up[m.id]; c._hold.rpc_id(1, _db.g)
+	if c.has_gun(m.id) and l > 1.6: r.aim = true; m.pitch = atan2(-0.16, l); m.cam.look_at(o.position + Vector3(0, 0.55, 0)); c._fire(); _db.w = 0.0 if r.w == "rifle" else 0.4; return
 	if l < Moves.reach(r.w) + 0.3: c._want("h" if q < 0.15 else "trick" if q < 0.25 else "kick" if q < 0.35 else "l"); if q < 0.15: get_tree().create_timer(0.5).timeout.connect(func() -> void: c._heavy = false; r.charge = false; c._let.rpc_id(1))
 	elif q < 0.2: c._want("roll", Vector3(1, 0, -1).normalized())
