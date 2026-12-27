@@ -26,6 +26,7 @@ var _hush := 0.0
 var torch := false          # лапа с фонариком вытянута вперёд
 var pull := 0.0             # растягивают за лапы и голову, 0..1
 var force := ""             # поза, которую нельзя перебить снаружи
+var rig: FightRig           # боец: позы с оружием считает он
 var fluff := true           # у призраков ворса нет
 var solo := false           # для картинок: без тени и ворса
 var _fx: Node3D             # слёзы, храп, пар
@@ -215,6 +216,7 @@ func _process(d: float) -> void:
 		"torn": var j := sin(_t * 43.0) * 0.04 * (0.3 + pull); k = 20.0; p[ARML] = Vector3(0, 0, 0.12 + j); p[ARMR] = Vector3(0, 0, -0.12 + j); p[LEGL] = Vector3(0.15, 0, 0.55 + j); p[LEGR] = Vector3(0.15, 0, -0.55 + j); p[HEAD] = Vector3(0.10 + j, sin(_t * 3.0) * 0.25 * (1.0 - pull), sin(_t * 21.0) * 0.05); p[TAIL1].x = 0.6; p[EARL].z = 0.4; p[EARR].z = -0.4
 		"startle": off.y = 0.02; p[ARML] = Vector3(0, 0, 0.75 + sin(_t * 50.0) * 0.05); p[ARMR] = -p[ARML]; p[HIPS].x = 0.12; p[HEAD].x += 0.12; p[EARL].z = 0.35; p[EARR].z = -0.35; k = 26.0
 	if torch and mood in ["idle", "fear"]: p[ARMR] = Vector3(0.05 + look.y * 0.5, -1.30, 0.30 + absf(sin(_step)) * 0.05); p[FORER] = Vector3(0, -0.1, 0)
+	if rig and mood == "idle" and rig.on: rig.pose(self, d, p); off = rig.off; k = rig.k
 	_tk = lerpf(_tk, talk, 1.0 - exp(-(30.0 if talk > _tk else 14.0) * d))
 	_shout = lerpf(_shout, 1.0 if talk > 0.05 and manner == 2 else 0.0, 1.0 - exp(-(16.0 if manner == 2 else 5.0) * d))
 	_hush = lerpf(_hush, 1.0 if talk > 0.02 and manner == 0 else 0.0, 1.0 - exp(-7.0 * d))
@@ -234,6 +236,7 @@ func _process(d: float) -> void:
 	var e := 1.0 - exp(-k * d)
 	for i in 16: _pose[i] = _pose[i].lerp(p[i], e); skel.set_bone_pose_rotation(i, Basis.from_euler(_pose[i]).get_rotation_quaternion())
 	_off = _off.lerp(off, e); skel.set_bone_pose_position(HIPS, skel.get_bone_rest(HIPS).origin + _off)
+	if rig: rig.finish(self, d)
 	if _was_air and not in_air: _squash = 0.72
 	_was_air = in_air
 	_squash = lerpf(_squash, 1.0 + (clampf(rise * 0.02, -0.06, 0.08) if in_air else 0.0), 1.0 - exp(-13.0 * d))

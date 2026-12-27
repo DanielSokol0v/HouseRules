@@ -1,0 +1,139 @@
+class_name FightRig extends RefCounted
+# тело бойца: поза по приёму, лапы держат оружие (две кости и цель), доспехи на костях, след клинка
+var w := "sword"
+var armor := 1
+var move := ""
+var t := 0.0
+var dir := Vector3.FORWARD   # куда катится или шагает, в осях тела
+var block := false
+var aim := false
+var pitch := 0.0
+var charge := false          # держит замах
+var hold_t := 0.0
+var vel := Vector3.ZERO      # скорость в осях тела
+var off := Vector3.ZERO
+var k := 26.0
+var on := true               # оружие в лапах
+var main: Node3D
+var other: Node3D
+var _g := Transform3D()      # где оружие сейчас, в осях скелета до груди
+var _o := Transform3D()
+var _turn := Vector3.ZERO
+var _mid := 0.0
+var _keys: Array = []
+var _n := Vector3.RIGHT
+var _parts: Array[Node3D] = []
+var _trail: Trail
+var _hot := false
+var flash := 0.0
+var tone := Color(1.0, 0.92, 0.75)
+class Trail extends MeshInstance3D:   # лента за клинком
+	var pts: Array = []
+	var im := ImmediateMesh.new()
+	func _ready() -> void: top_level = true; mesh = im; cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; material_override = Gfx.mat("trail"); extra_cull_margin = 4.0
+	func add(a: Vector3, b: Vector3, live: bool) -> void:
+		for q: Array in pts: q[2] += get_process_delta_time()
+		pts = pts.filter(func(q: Array) -> bool: return q[2] < 0.13)
+		if live: pts.append([a, b, 0.0])
+		im.clear_surfaces(); if pts.size() < 3: return
+		global_transform = Transform3D.IDENTITY; im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for q: Array in pts: var v: float = 1.0 - q[2] / 0.13; im.surface_set_uv(Vector2(v, 0)); im.surface_add_vertex((q[0] as Vector3).lerp(q[1], 0.25)); im.surface_set_uv(Vector2(v, 1)); im.surface_add_vertex(q[1])
+		im.surface_end()
+func dress(a: Animal, weapon: String, arm: int, c := Color.TRANSPARENT) -> void:   # выдать оружие и доспехи
+	strip(); w = weapon; armor = arm; var one := {"sword": "dsword", "great": "dgreat", "shield": "dsword", "pistol": "ddagger"}; main = Kit.kart("c_" + one[w]); a.skel.add_child(main)
+	if w in ["shield", "pistol"]: other = Kit.kart("c_dshield" if w == "shield" else "c_dpistol"); a.skel.add_child(other)
+	for q: Array in [["dchest", Animal.SPINE], ["dskirt", Animal.HIPS], ["dpaull", Animal.ARML], ["dpaulr", Animal.ARMR], ["dbracl", Animal.FOREL], ["dbracr", Animal.FORER]]:
+		var ba := BoneAttachment3D.new(); a.skel.add_child(ba); ba.bone_name = a.skel.get_bone_name(q[1]); var o := Kit.kart("c_%s%d" % [q[0], arm]); o.position = -a.skel.get_bone_global_rest(q[1]).origin; ba.add_child(o); _parts.append(ba)
+	if c.a > 0.0: var ba := BoneAttachment3D.new(); a.skel.add_child(ba); ba.bone_name = a.skel.get_bone_name(Animal.SPINE); var o := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.108; tm.outer_radius = 0.140; o.mesh = tm; var sm := StandardMaterial3D.new(); sm.albedo_color = c; sm.roughness = 0.8; o.material_override = sm; o.scale = Vector3(1, 1.1, 0.84); o.position = Vector3(0, 0.548 - 0.4, 0); ba.add_child(o); _parts.append(ba)   # шарф цвета команды
+	_trail = Trail.new(); a.add_child(_trail); a.rig = self; for n: Node in [main, other]: if n: _lay(n, 2)
+	for n in _parts: _lay(n, 2)
+	_g = Moves.grip(Moves.GUARD[w], Vector3.RIGHT); _keys = Moves.GUARD[w].duplicate(); if w in Moves.OFF: _o = _side(Moves.OFF[w])
+static func _lay(n: Node, l: int) -> void:
+	if n is VisualInstance3D: n.layers = l
+	for c in n.get_children(): _lay(c, l)
+func strip() -> void:
+	for n: Node in [main, other, _trail]: if is_instance_valid(n): n.queue_free()
+	for n in _parts: if is_instance_valid(n): n.queue_free()
+	_parts.clear(); main = null; other = null; _trail = null
+func remove(a: Animal) -> void: strip(); a.rig = null; a.skel.rotation = Vector3.ZERO; a.skel.position = Vector3.ZERO; for i: int in [Animal.ARML, Animal.ARMR]: a.skel.set_bone_pose_scale(i, Vector3.ONE)
+func play(m: String, at := 0.0, d := Vector3.FORWARD) -> void: move = m; t = at; dir = d; charge = false; hold_t = 0.0
+func spec() -> Dictionary: return Moves.get_move(w, move) if move != "" else {}
+static func _side(q: Array) -> Transform3D:
+	var z := -Vector3(q[3], q[4], q[5]).normalized(); var x := Vector3.UP.cross(z).normalized(); return Transform3D(Basis(x, z.cross(x), z), Vector3(q[0], q[1], q[2]))
+func tick(d: float) -> void:   # время идёт в одном месте: здесь
+	if move == "": return
+	var q := spec(); if charge and "hold" in q and t >= q.hold: t = q.hold; hold_t += d; return
+	t += d; if t >= q.d: move = ""; t = 0.0
+func pose(a: Animal, d: float, p: Array[Vector3]) -> void:   # тело целиком; руки потом дотянутся до оружия сами
+	tick(d); var q := spec(); var key: Array = Moves.key(w, move, t) if move != "" else Moves.BLOCK[w] if block else Moves.GUARD[w]; var n := Moves.plane(w, move) if "k" in q else Vector3.RIGHT; k = 34.0 if "k" in q else 24.0; var br := sin(a._t * 2.4)
+	if move in ["parry", "deflect"]: key = Moves._mix(Moves.PARRY[w], Moves.BLOCK[w] if block else Moves.GUARD[w], smoothstep(0.14, 0.34, t)); k = 60.0
+	key = key.duplicate(); if move == "" or not "k" in q: key[2] += br * 0.008; key[8] += br * 0.015
+	if aim: key[7] = -0.55; key[9] = -0.05; key[11] = -0.45; key[12] = 0.03
+	var spread := 0.10; p[Animal.HEAD] = Vector3(a.look.y * 0.8 - key[8] * 0.8, clampf(-key[7] - key[9], -1.0, 1.0) + a.look.x * 0.3, -key[10]); p[Animal.TAIL1].y += key[7] * 0.4
+	p[Animal.HIPS] = Vector3(key[8] * 0.35, key[7], 0); p[Animal.SPINE] = Vector3(key[8] * 0.65, key[9], key[10]); off = Vector3(0, -key[12], -key[13]); var s: float = key[11]
+	p[Animal.LEGL] = Vector3(0.62 * s, -key[7] * 0.6, spread); p[Animal.LEGR] = Vector3(-0.62 * s, -key[7] * 0.6, -spread); p[Animal.FOOTL].x = -0.45 * maxf(0.0, s) - 0.30 * maxf(0.0, -s); p[Animal.FOOTR].x = -0.45 * maxf(0.0, -s) - 0.30 * maxf(0.0, s)
+	var sp := Vector2(vel.x, vel.z).length()
+	if sp > 0.25 and not move in ["roll", "die", "down", "step"] and not ("k" in q and t < q.a[1] + 0.1):   # шаг в сторону движения, а тело смотрит на противника
+		var f := Vector2(vel.x, vel.z) / sp; a._step += d * (4.5 + sp * 2.0) * (-1.0 if f.y > 0.35 else 1.0); var c := cos(a._step); var u := sin(a._step); var am := lerpf(0.45, 0.95, clampf(sp / 5.0, 0, 1)) * clampf(sp, 0.0, 1.0); var fw := absf(f.y); var h := floorf(a._step / PI); if h != a._hs: a._hs = h; a.stepped.emit()
+		p[Animal.LEGL] = Vector3(u * am * fw, 0, spread + u * am * 0.55 * f.x); p[Animal.LEGR] = Vector3(-u * am * fw, 0, -spread - u * am * 0.55 * f.x); p[Animal.FOOTL].x = -maxf(0, -c) * am * 0.9; p[Animal.FOOTR].x = -maxf(0, c) * am * 0.9; off.y += absf(c) * 0.03 * am - 0.01; p[Animal.HIPS].x -= 0.10 * f.y * -1.0 * clampf(sp / 5.0, 0, 1); p[Animal.HIPS].z -= f.x * 0.08
+	var turn := Vector3.ZERO; var tk := 22.0; _mid = 0.0
+	match move:
+		"kick":
+			var u := smoothstep(0.02, 0.15, t) * (1.0 - smoothstep(0.30, 0.55, t)); var e := smoothstep(0.10, 0.17, t) * (1.0 - smoothstep(0.28, 0.45, t)); p[Animal.LEGL] = Vector3(1.55 * u, 0, 0.05); p[Animal.FOOTL].x = -1.5 * u + 1.45 * e; p[Animal.LEGR] = Vector3(-0.25 * u, 0, -0.05); p[Animal.HIPS] = Vector3(0.30 * u, 0.25 * u, 0); p[Animal.SPINE].x = 0.12 * u; off.y = -0.02 * u; k = 34.0
+		"hurt": var u := sin(clampf(t / 0.30, 0, 1) * PI); p[Animal.SPINE] += Vector3(0.35 * u, 0.30 * u, 0.12 * u); p[Animal.HEAD].x += 0.35 * u; off.z += 0.05 * u; k = 40.0
+		"stag", "guardbreak":
+			var u := smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(q.d - 0.25, q.d, t)); var sw := sin(t * 9.0) * 0.12; p[Animal.SPINE] = Vector3(0.30 * u, -0.45 * u, sw); p[Animal.HEAD] = Vector3(0.30 * u, 0.2, -sw * 2.0); p[Animal.HIPS] = Vector3(0.12 * u, -0.3 * u, 0); off = Vector3(sw * 0.2, -0.03, 0.06 * u); p[Animal.LEGL].x = -0.45 * u + sw; p[Animal.LEGR].x = 0.30 * u - sw
+			var lo := [0, .30, .36, .02, .75, -.35, .35, 0, 0, 0, 0, 0, 0, 0]; if move == "guardbreak": lo = [0, .30, .55, .08, .55, .60, .60, 0, 0, 0, 0, 0, 0, 0]
+			key = Moves._mix(key, lo, u)
+		"roll":   # клубок катится по ходу
+			var u := clampf(t / 0.46, 0.0, 1.0); var tuck := smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.40, 0.56, t)); var ax := Vector3(dir.z, 0, -dir.x); turn = ax * TAU * (u * u * (3.0 - 2.0 * u)); tk = 999.0; _mid = tuck
+			p[Animal.HIPS] = Vector3(-0.2 * tuck, 0, 0); p[Animal.SPINE] = Vector3(-0.75 * tuck, 0, 0); p[Animal.HEAD] = Vector3(-0.55 * tuck, 0, 0); p[Animal.LEGL] = Vector3(1.5 * tuck, 0, 0.12); p[Animal.LEGR] = Vector3(1.5 * tuck, 0, -0.12); p[Animal.FOOTL].x = -1.6 * tuck; p[Animal.FOOTR].x = -1.6 * tuck; off = Vector3(0, -0.04 * tuck, 0); key = Moves._mix(key, [0, .22, .36, -.20, .75, .0, -.66, 0, 0, 0, 0, 0, 0, 0], tuck); k = 40.0
+		"step": var u := sin(clampf(t / 0.30, 0, 1) * PI); p[Animal.HIPS] = Vector3(dir.z * 0.30 * u, 0, -dir.x * 0.30 * u); p[Animal.LEGL] = Vector3(-dir.z * 0.7 * u, 0, spread + 0.45 * maxf(dir.x, 0.0) * u); p[Animal.LEGR] = Vector3(dir.z * 0.5 * u, 0, -spread + 0.45 * minf(dir.x, 0.0) * u); off.y = 0.05 * u; k = 34.0
+		"down", "die":
+			var u := smoothstep(0.0, 0.32, t); if move == "down": u *= 1.0 - smoothstep(0.95, 1.30, t)
+			turn = Vector3(1.48 * u, 0, 0); tk = 999.0; off = Vector3(0, -0.17 * u, 0); p[Animal.HEAD] = Vector3(0.1, 0.45 * u, 0.10 * u); p[Animal.HIPS] = Vector3.ZERO; p[Animal.SPINE] = Vector3.ZERO; p[Animal.LEGL] = Vector3(0.45 * u, 0, 0.22); p[Animal.LEGR] = Vector3(0.12 * u, 0, -0.25); p[Animal.FOOTL].x = -0.6 * u; key = Moves._mix(key, [0, .36, .44, .06, .95, .25, .10, 0, 0, 0, 0, 0, 0, 0], u); k = 30.0
+		"win": var j := absf(sin(t * 6.0)); off.y = j * 0.09; p[Animal.LEGL].x = 0.25 * j; p[Animal.LEGR].x = -0.2 * j; p[Animal.SPINE] = Vector3(0.10, sin(t * 3.0) * 0.15, 0); p[Animal.HEAD] = Vector3(0.22, 0, 0); key = [0, .33, .62, -.04, .10, 1.0, -.10, 0, 0, 0, 0, 0, 0, 0]
+		"shout": var u := smoothstep(0.0, 0.18, t); var e := smoothstep(0.26, 0.34, t) * (1.0 - smoothstep(0.70, 0.90, t)); p[Animal.SPINE] = Vector3(-0.35 * u + 0.75 * e, 0, 0); p[Animal.HEAD] = Vector3(-0.2 * u + 0.6 * e, 0, sin(t * 45.0) * 0.04 * e); p[Animal.LEGL] = Vector3(0.1, 0, 0.25); p[Animal.LEGR] = Vector3(0.1, 0, -0.25); off.y = -0.04 * u; key = Moves._mix(key, [0, .34, .44, .0, .85, .45, -.10, 0, 0, 0, 0, 0, 0, 0], e)
+		"reload": p[Animal.HEAD].x -= 0.35; p[Animal.SPINE].x -= 0.08
+	if move == "" or move in ["reload", "shot", "hurt"]: n = Vector3.RIGHT
+	if "spin" in q: turn = Vector3(0, Moves.spin(q, t), 0); tk = 999.0
+	if tk > 900.0: _turn = turn
+	else: _turn = Vector3.ZERO
+	a.skel.basis = (Basis(_turn.normalized(), _turn.length()) if _turn.length() > 0.001 else Basis()); var c0 := Vector3(0, 0.34, 0); a.skel.position = (c0 - a.skel.basis * c0) * _mid
+	if move == "roll": a.skel.position.y -= 0.10 * _mid
+	var e2 := 1.0 - exp(-k * d); var goal := Moves.grip(key, n); if goal.basis.z.dot(_g.basis.z) < 0.0: goal.basis = goal.basis * Basis(Vector3.UP, PI)   # клинок обоюдоострый: не проворачивать
+	_g = Transform3D(Basis(_g.basis.get_rotation_quaternion().slerp(goal.basis.get_rotation_quaternion(), e2)), _g.origin.lerp(goal.origin, e2))
+	if other:
+		var so: Array = Moves.OFF[w]
+		if w == "shield":
+			if move == "l2": var u := smoothstep(0.02, 0.13, t) * (1.0 - smoothstep(0.32, 0.6, t)); so = Moves._mix6(Moves.OFF[w], [.02, .48, -.44, .30, .10, -.95], u)
+			elif move in ["parry", "deflect"]: so = Moves.OFF_PARRY[w]
+			elif block: so = Moves.OFF_BLOCK[w]
+			elif move == "roll": so = [-.12, .42, -.24, -.2, 0, -1]
+			elif move in ["die", "down"]: so = [-.32, .42, .0, -.7, 0, -.7]
+			elif "k" in q: so = [-.24, .40, -.10, -.75, .05, -.65]
+		elif aim or move == "shot":
+			var kick := smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.08, 0.34, t)) if move == "shot" else 0.0; var pi_ := pitch + 0.55 * kick; so = [-.12, .50 + 0.10 * sin(pi_), -.36 + 0.07 * kick, 0, sin(pi_), -cos(pi_)]
+		elif move == "reload": so = [-.06, .45, -.26, .55, .55, -.63]
+		var og := _side(so); if aim or move == "shot" or (w == "shield" and (move in ["l2", "parry", "deflect"] or (block and move == ""))): og = _chest_inv(p) * og
+		_o = Transform3D(Basis(_o.basis.get_rotation_quaternion().slerp(og.basis.get_rotation_quaternion(), e2)), _o.origin.lerp(og.origin, e2))
+func _chest_inv(p: Array[Vector3]) -> Transform3D: return (Transform3D(Basis.from_euler(p[Animal.HIPS]), Vector3(0, 0.3, 0) + off) * Transform3D(Basis.from_euler(p[Animal.SPINE]), Vector3(0, 0.1, 0)) * Transform3D(Basis(), Vector3(0, -0.4, 0))).affine_inverse()
+func finish(a: Animal, d: float) -> void:   # после костей тела: лапы к рукояти, оружие на место
+	if main == null: return
+	var sk := a.skel; var g0 := sk.get_bone_global_pose(Animal.SPINE); var ch := g0 * Transform3D(Basis(), Vector3(0, -0.4, 0)); main.visible = on; if other: other.visible = on
+	if not on: return
+	var g := ch * _g; g.origin = _near(ch, 1.0, g.origin); main.transform = g; reach(sk, g0, Animal.ARML, Animal.FOREL, 1.0, g.origin)
+	if w == "great": reach(sk, g0, Animal.ARMR, Animal.FORER, -1.0, _near(ch, -1.0, g * Vector3(0, -0.13, 0)))
+	elif other:
+		var o := ch * _o; o.origin = _near(ch, -1.0, o.origin); reach(sk, g0, Animal.ARMR, Animal.FORER, -1.0, o.origin)
+		if w == "pistol": var f := -o.basis.z; other.transform = Transform3D(Basis(-o.basis.y, f, o.basis.x), o.origin)
+		else: other.transform = o
+	var q := spec(); var live: bool = "k" in q and t > q.a[0] - 0.03 and t < q.a[1] + 0.03 and not q.get("bash", false); var gt := main.global_transform; _trail.add(gt * Vector3(0, Moves.BLADE[w][0], 0), gt * Vector3(0, Moves.BLADE[w][1], 0), live)
+static func _near(ch: Transform3D, s: float, p: Vector3) -> Vector3: var sh := ch * Vector3(0.135 * s, 0.5, 0); var v := p - sh; var l := v.length(); return p if l < 0.355 else sh + v * 0.355 / l
+static func reach(sk: Skeleton3D, g0: Transform3D, arm: int, fore: int, s: float, to: Vector3) -> void:   # две кости до цели, при нужде лапа чуть вытягивается
+	var ua := Vector3(0.10 * s, -0.07, 0); var fa := Vector3(0.090 * s, -0.064, 0); var sh := g0 * sk.get_bone_rest(arm).origin; var v := to - sh; var l := maxf(v.length(), 0.03); var z := clampf(l / 0.222, 1.14, 1.55); var a := ua.length() * z; var b := fa.length() * z; l = clampf(l, absf(a - b) + 0.004, a + b - 0.002); var f := v.normalized()
+	var x := (a * a + l * l - b * b) / (2.0 * l); var h := sqrt(maxf(0.0, a * a - x * x)); var pole := g0.basis * Vector3(0.75 * s, -0.75, 0.25); pole = (pole - f * pole.dot(f)).normalized(); var el := f * x + pole * h
+	var b0 := g0.basis.orthonormalized(); var r1 := Basis(Quaternion((b0 * ua).normalized(), el.normalized())) * b0; var r2 := Basis(Quaternion((r1 * fa).normalized(), (f * l - el).normalized())) * r1
+	sk.set_bone_pose_rotation(arm, (b0.inverse() * r1).get_rotation_quaternion()); sk.set_bone_pose_scale(arm, Vector3.ONE * z); sk.set_bone_pose_rotation(fore, (r1.inverse() * r2).get_rotation_quaternion())
+func muzzle() -> Vector3: return other.global_transform * Vector3(-0.04, 0.34, 0) if other else Vector3.ZERO
+func tip() -> Vector3: return main.global_transform * Vector3(0, Moves.BLADE[w][1] * 0.6, 0) if main else Vector3.ZERO
