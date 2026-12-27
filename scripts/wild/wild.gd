@@ -302,7 +302,10 @@ func _swap(m: String) -> void:   # другая арена на том же ме
 	_music("m_w_" + m)
 @rpc("authority", "call_local", "unreliable") func _time(c: float) -> void: if not multiplayer.is_server(): clock = c if absf(c - clock) > 0.25 else lerpf(clock, c, 0.3)
 @rpc("authority", "call_local", "reliable") func _item(i: int, k: String, x: Transform3D, z: float) -> void: if here() and not i in items: _new(i, k, x, z)
-@rpc("authority", "call_local", "reliable") func _lost(i: int) -> void: if not multiplayer.is_server() and i in items: (items[i].queue_free() if is_instance_valid(items[i]) else null); items.erase(i)
+@rpc("authority", "call_local", "reliable") func _lost(i: int) -> void:
+	if multiplayer.is_server() or not i in items: return
+	var o: Variant = items[i]; items.erase(i)
+	if is_instance_valid(o): o.queue_free()
 @rpc("authority", "call_local", "reliable") func _hold(id: int, h: Dictionary) -> void:
 	var was: Dictionary = holds.get(id, {})
 	if h.is_empty(): holds.erase(id)

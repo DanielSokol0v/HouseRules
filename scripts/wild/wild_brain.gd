@@ -32,6 +32,7 @@ func _think() -> void:
 		for o: WildItem in g.items.values(): if not g.item_holder(o.iid) and o.global_position.distance_to(p.position) < 4.0 and not o.a().has("no") and o.fuse < 0.0: goal = o.global_position; foe = 0; break
 func _solid(o: Vector3) -> bool: var h := b.ray(o + Vector3(0, 0.7, 0), o - Vector3(0, 1.3, 0)); return not h.is_empty() and h.position.y > g.map().kill + 0.2 and not (h.collider.has_meta("tile") and g.map().tiles[int(h.collider.get_meta("tile"))].st >= 0.0)
 func _physics_process(d: float) -> void:
+	if not is_instance_valid(b): return
 	var p := b.p; if not g.here() or not is_instance_valid(p) or b.gone > 0.0 or g.phase in ["count", "over", "round"]: if is_instance_valid(p): p.wish = Vector2.ZERO
 	if not g.here() or not is_instance_valid(p) or b.gone > 0.0 or g.phase in ["count", "over", "round"]: return
 	_re -= d; _act -= d; _busy = maxf(0.0, _busy - d); if _re <= 0.0: _re = randf_range(0.35, 0.7); _think()
@@ -56,6 +57,7 @@ func _physics_process(d: float) -> void:
 	if l < 0.8 and foe: p.wish *= 0.2
 	_stuck = _stuck + d if p.position.distance_to(_was) < 0.02 and p.wish.length() > 0.4 else 0.0; _was = p.position; if _stuck > 0.5: _stuck = 0.0; _side = -_side; if p.is_on_floor(): p.velocity.y = p.leap
 	if _act > 0.0 or not b.able(): return
+	if foe and g.body(foe) == null: foe = 0
 	if foe and hv.get("t", "") != "p":
 		var e := g.body(foe).position - p.position; var r := e.length(); p.yaw = lerp_angle(p.yaw, atan2(-e.x, -e.z), 0.5) if r < 2.2 else p.yaw
 		if it and not it.a().get("w", false) and r < 6.0 and r > 1.5: p.yaw = atan2(-e.x, -e.z); p.pitch = 0.1; b.throw(); _act = 1.0
