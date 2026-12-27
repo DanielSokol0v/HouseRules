@@ -102,7 +102,7 @@ func _opt(k: String, x: int) -> String:
 		"fill": return "без ботов" if x == 0 else str(x)
 	return ["робкие", "обычные", "злые"][x]
 func _wait() -> void:
-	var v := _card(860, Color("8a6a3a")); _line(v, "ХАХАТУН: ТАКТИКА", 34, UI.GOLD, 900); _line(v, "Гильдия несёт Сердце Хохотуна и заводит его на точке А или Б. Орден не даёт. Деньги за раунд, оружие в лавке, смена сторон в середине матча.", 16, Color("d8c8b0"))
+	var v := _card(860, Color("8a6a3a")); _line(v, "ХОХОТУН: ТАКТИКА", 34, UI.GOLD, 900); _line(v, "Гильдия несёт Сердце Хохотуна и заводит его на точке А или Б. Орден не даёт. Деньги за раунд, оружие в лавке, смена сторон в середине матча.", 16, Color("d8c8b0"))
 	var h := _row(v, 14); h.alignment = BoxContainer.ALIGNMENT_CENTER
 	for s in 2:
 		var p := PanelContainer.new(); p.custom_minimum_size = Vector2(395, 236); var mine: bool = g.side(Net.me()) == s; p.add_theme_stylebox_override("panel", UI.box(Color(Outfit.COL[s], 0.20), 14, 3 if mine else 1, [RED, BLU][s], 12)); h.add_child(p); var q := VBoxContainer.new(); q.add_theme_constant_override("separation", 5); p.add_child(q)
@@ -124,7 +124,10 @@ func _wait() -> void:
 	else: b.add_child(UI.label("Ждём, когда хозяин начнёт", 17, Color("c8b8a0")))
 	b.add_child(UI.button("В тир", shop, Color("3a5a8a"), 18)); if Net.is_host(): b.add_child(UI.button("В холл", func() -> void: g.play.move_all("hall"), Color("5a4a5a"), 18))
 	if Net.is_host() and not g.enough(): _line(v, "Нужны игроки в обеих командах. Можно добавить ботов." if g.ready_all() else "Ждём, пока все выберут сторону.", 14, Color("c0a890"))
-static func icon(k: String) -> Texture2D: var f := "res://art/tact/ic_%s.png" % k; return load(f) if ResourceLoader.exists(f) else null
+static var _ics := {}
+static func icon(k: String) -> Texture2D:
+	if not k in _ics: var f := "res://art/tact/ic_%s.png" % k; _ics[k] = load(f) if ResourceLoader.exists(f) else null
+	return _ics[k]
 func _shop() -> void:
 	var v := _card(1130, Color("9a7436")); var me := Net.me(); var money: int = g.pub.cash.get(me, 0); var top := HBoxContainer.new(); v.add_child(top); var a := UI.label("ЛАВКА", 28, UI.GOLD, 900); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(a); top.add_child(UI.label("%d монет" % money, 26, Color("b8ffb0"), 850)); var h := _row(v, 10); h.alignment = BoxContainer.ALIGNMENT_BEGIN
 	var tip := UI.label("Наведите на товар. %s закрыть лавку." % Settings.key("shop"), 16, Color("d8c8b0")); tip.custom_minimum_size.y = 46; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; var tn := {}; for c: Array in Guns.CATS: tn[c[0]] = c[1]
@@ -225,7 +228,7 @@ func _body(z: Vector2, c: Vector2, me: int, m: TactMe) -> void:
 	for n: String in l:
 		var on := n == k; var a := 0.95 if on else 0.42 + 0.4 * clampf(_wheel, 0.0, 1.0); var ic := icon(n); if ic and Guns.is_gun(n): _hud.draw_texture_rect(ic, Rect2(z.x - 132, y - 26, 104, 34), false, Color(1, 1, 1, a)); y -= 36.0
 		else: _txt(Vector2(z.x - 32, y), _gun(n) + (" ×%d" % g.my.nades.count(n) if n in g.my.get("nades", []) and g.my.nades.count(n) > 1 else ""), 15, Color(UI.GOLD if on else BONE, a), 2); y -= 22.0
-	if Guns.is_gun(k) and not sc_on and not busy():   # перекрестие: растёт вместе с разбросом
+	if Guns.is_gun(k) and not sc_on and not busy() and m.p().cam:   # перекрестие: растёт вместе с разбросом
 		var gap := 3.0 + tan(deg_to_rad(m.sp_now)) / tan(deg_to_rad(m.p().cam.fov * 0.5)) * z.y * 0.5; var cc := Color("a8ffb0") if m.act == "" else Color(0.7, 0.8, 0.7, 0.5)
 		if w.get("scope", 0) != 2:
 			for v: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]: _hud.draw_line(c + v * (gap - 0.5), c + v * (gap + 9.5), Color(0, 0, 0, 0.6), 4.0); _hud.draw_line(c + v * gap, c + v * (gap + 9), cc, 2.0)

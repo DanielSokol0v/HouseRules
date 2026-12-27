@@ -43,7 +43,9 @@ func _process(d: float) -> void:
 	if r.move == "defuse": _reach("r", Vector3(.07 + .02 * sin(r.t * 9.0), -.20 + .01 * sin(r.t * 13.0), -.36)); _reach("l", Vector3(-.07, -.20 + .01 * sin(r.t * 11.0), -.36)); return
 	var right := held.origin; if k in ["hush", "verdict"] and r.move == "shot": right = right.lerp(g * (Guns.v3(Guns.pts(k).eject) + Vector3(0.03, 0, 0.05)), Guns2._bump(q, 0.18, 0.30, 0.80, 0.92))
 	_reach("r", right)
-	if Guns.is_gun(k): _reach("l", Guns2.paw(g, k, r.move, r.t, R.dur, Vector3(-0.14, -0.38, -0.14)))
+	var at := Vector3.ZERO
+	if Guns.is_gun(k): at = Guns2.paw(g, k, r.move, r.t, R.dur, Vector3(-0.14, -0.38, -0.14)); if r.move == "reload" and at.y > -0.30: at.z = minf(at.z, -0.29); at.y = minf(at.y, -0.135); at.x = minf(at.x, 0.05)   # лапа у затвора не лезет в глаза
+	if Guns.is_gun(k): _reach("l", at)
 	elif k == "heart": _reach("l", g * Vector3(-.11, 0, 0))
 	elif r.move == "cook": _reach("l", Vector3(-.10, -.10, -.40))
 	else: _reach("l", Vector3(-0.20, -0.36, -0.22))

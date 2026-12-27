@@ -451,10 +451,21 @@ func _tact(p: PlayHall, d: float) -> void:   # «Тактика»: --door=tact -
 	_sw += d
 	if c.phase + str(c.pub.get("round", 0)) != _st.get("ph", ""): _st.ph = c.phase + str(c.pub.get("round", 0)); _sw = 0.0; print("ТА ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " раунд ", c.pub.get("round", 0), " ", c.pub.get("map"), " живых ", c.pub.get("alive", []).size(), " ", c.pub.get("score", ""), " деньги ", c.pub.get("cash", {}).values(), " ", c.pub.get("hands", {}).values())
 	if c.phase == "wait" and c.side(Net.me()) < 0 and _sw > 0.6: _sw = 0.0; c._team.rpc_id(1, int(arg("side", str(Net.me() % 2))) if c.fits(Net.me(), int(arg("side", str(Net.me() % 2)))) else 0 if c.fits(Net.me(), 0) else 1)
+	if has("tshop") and c.phase == "buy" and _sw > 1.0 and not c.ui.store and not _st.has("sh"): _st.sh = 1; c.ui.shop()
+	if has("range") and c.phase == "wait" and _sw > 3.0 and not _st.has("tir"): _st.tir = 1; c.ui.shop()
+	if has("range") and _sw > 9.0 and _st.has("tir") and _st.tir == 1: _st.tir = 2
+	if has("range") and _sw > 11.0 and int(_sw * 3.0) != _st.get("f", 0): _st.f = int(_sw * 3.0); p.me().yaw = [0.02, 0.4, -0.3, 1.4, 3.1][int(_sw / 4.0) % 5]; p.me().pitch = -0.06; if int(_sw / 4.0) % 5 < 3: c.me_.press(); c.me_.release()
 	if has("host") and c.phase == "wait" and c.ready_all() and _sw > float(arg("warm", "2")) and not _st.has("go"):
 		_st.go = 1; var o := arg("topt", "0,5,6,1").split(","); c.opt = {"map": int(o[0]), "goal": int(o[1]), "fill": int(o[2]), "skill": int(o[3])}; c.pub.opt = c.opt; c.start(); Engine.time_scale = float(arg("speed", "1"))
 	if has("tdbg") and c.phase == "live" and fmod(_sw, 10.0) < d: var hb := int(c.bomb().get("by", 0)); print("ТБ %d %s сбор %.0f/%.0f точка %s | " % [int(_sw), c.bomb().st, c.brain.plan.get("t", 0), c.brain.plan.get("go", 0), c.brain.plan.get("site", "")], " ".join(c.pub.alive.map(func(i: int) -> String: var b: Dictionary = c.brain.B.get(i, {}); return "%s%d%s %s→%s ж%.1f п%d %s" % ["*" if i == hb else "", i, "гд"[c.side(i)], c.map().region(c.body(i).position), b.get("to", Vector3.ZERO).snapped(Vector3.ONE), b.get("jams", 0), b.path.size() if b else 0, c.S.f[i].cur])))
 	if has("host") and c.phase == "over" and _sw > 4.0: _bye(); return
+	if not has("host") and has("tgun"):   # гость: покупает, идёт к врагу и стреляет, раз в 5 с сверка
+		var me := p.me(); if c.phase == "buy" and _sw > 1.0 and not _st.has("b" + str(c.pub.round)): _st["b" + str(c.pub.round)] = 1; c._buy.rpc_id(1, "guard" if c.pub.cash.get(Net.me(), 0) >= 3000 else "spit")
+		if c.phase == "live" and c.alive(Net.me()):
+			var best: Player = null; for o: int in c.pub.alive: if c.foes(Net.me(), o) and c.body(o): var q := c.body(o); var h := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(me.position + Vector3(0, .84, 0), q.position + Vector3(0, .6, 0), 1)); if h.is_empty() and (best == null or q.position.distance_to(me.position) < best.position.distance_to(me.position)): best = q
+			if best: var v := best.position + Vector3(0, .6, 0) - me.position - Vector3(0, .84, 0); me.yaw = atan2(-v.x, -v.z); me.pitch = atan2(v.y, Vector2(v.x, v.z).length()); if fmod(_sw, 0.4) < d: c.me_.press(); c.me_.release()
+			elif c.me_.act == "" and c.me_.gun() and c.me_.gun().mag < 5: c.me_.reload()
+		if fmod(_sw, 5.0) < d: print("ГОСТЬ ", c.phase, " ", c.pub.score, " жив ", c.alive(Net.me()), " тел ", c.pub.alive.filter(func(i: int) -> bool: return c.body(i) != null).size(), "/", c.pub.alive.size(), " ствол ", c.me_.cur(), " ", c.me_.gun(), " хп ", c.hp.get(Net.me()))
 	if has("tplay") and has("host"):   # за хозяина думает тот же бот
 		var id := Net.me(); if c.phase in ["buy", "live"] and not id in c.brain.B and c.brain.B.size() > 0: c.brain.B[id] = c.brain._new(); c.brain.plan = {}
 	if has("teye") and c.phase in ["buy", "live", "end"]:

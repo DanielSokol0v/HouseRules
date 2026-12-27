@@ -112,7 +112,8 @@ func use() -> void:
 		if (g.side(Net.me()) == 0 and g.my.get("heart", false) and g.map().in_site(m.position) != "") or (g.side(Net.me()) == 1 and g.planted() and m.position.distance_to(b.p) < 1.15): act = "plant" if g.side(Net.me()) == 0 else "defuse"; at = 99.0; zoom = 0; m.velocity = Vector3.ZERO; g._work.rpc_id(1, true); return
 	var k := near_item(); if k: g._grab.rpc_id(1, k)
 func near_item() -> int:
-	var m := p(); var best := 0; var bl := 1.6; var f := -m.cam.global_basis.z
+	var m := p(); if m == null or m.cam == null: return 0
+	var best := 0; var bl := 1.6; var f := -m.cam.global_basis.z
 	for k: int in g.pub.get("item", {}): var q: Dictionary = g.pub.item[k]; var l: float = m.position.distance_to(q.p); if q.k != "kit" and l < bl and (q.p - m.cam.global_position).normalized().dot(f) > 0.5: bl = l; best = k
 	return best
 func stop_work() -> void: if act in ["plant", "defuse"]: act = ""; g._work.rpc_id(1, false); var R := r(); if R and R.move in ["plant", "defuse"]: R.move = ""

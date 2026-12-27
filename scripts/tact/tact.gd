@@ -30,7 +30,7 @@ var came := {}
 var _was := ""
 var log_ := {}
 func _ready() -> void:
-	name = "Tact"; fx = TactFx.new(); fx.g = self; add_child(fx); nades = Nades.new(); nades.g = self; add_child(nades); me_ = TactMe.new(); me_.g = self; add_child(me_); brain = TactBrain.new(); brain.g = self; add_child(brain); ui = TactUI.new(); ui.g = self; play.hud.add_child(ui)
+	name = "Tact"; fx = TactFx.new(); fx.name = "Fx"; fx.g = self; add_child(fx); nades = Nades.new(); nades.name = "Nades"; nades.g = self; add_child(nades); me_ = TactMe.new(); me_.g = self; add_child(me_); brain = TactBrain.new(); brain.g = self; add_child(brain); ui = TactUI.new(); ui.g = self; play.hud.add_child(ui)
 func on() -> bool: return phase != "off"
 func here() -> bool: return on() and play.place != null and play.place.id == "tact"
 func map() -> TactPlace: return play.place as TactPlace
