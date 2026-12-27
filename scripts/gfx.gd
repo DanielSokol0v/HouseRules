@@ -35,6 +35,23 @@ static func sparks(n: int, life: float, box: Vector3, dir: Vector3, speed: float
 	m.turbulence_enabled = true; m.turbulence_noise_strength = 0.25; m.turbulence_noise_scale = 3.0; m.turbulence_influence_min = 0.02; m.turbulence_influence_max = 0.08
 	var cr := Gradient.new(); cr.offsets = PackedFloat32Array([0.0, 0.2, 0.7, 1.0]); cr.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)]); var gt := GradientTexture1D.new(); gt.gradient = cr; m.color_ramp = gt; m.color = color
 	var q := QuadMesh.new(); q.size = Vector2.ONE * size; var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; s.vertex_color_use_as_albedo = true; s.albedo_texture = dot(); s.disable_receive_shadows = true; s.disable_fog = true; q.material = s; g.draw_pass_1 = q; return g
+static var _fx := {}
+const BITS := ["streak", "flame", "smoke", "star", "dot"]
+static func bits(n: int, life: float, box: Vector3, dir: Vector3, speed: float, size: Vector2, color: Color, kind := "dot", grav := Vector3.ZERO, spread := 35.0) -> GPUParticles3D:   # частицы с характером: росчерки, пламя, дым, звёзды
+	var g := GPUParticles3D.new(); g.amount = maxi(2, n if high else n / 2); g.lifetime = life; var m := ParticleProcessMaterial.new(); g.process_material = m; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = box; m.direction = dir; m.spread = spread; m.initial_velocity_min = speed * 0.45; m.initial_velocity_max = speed; m.gravity = grav; m.scale_min = 0.6; m.scale_max = 1.25; m.particle_flag_align_y = kind == "streak"
+	var up := kind in ["smoke", "flame"]; var sc := Curve.new(); sc.max_value = 2.0; sc.add_point(Vector2(0, 0.45 if up else 1.0)); sc.add_point(Vector2(0.35, 1.0)); sc.add_point(Vector2(1, 1.55 if up else 0.1)); var st := CurveTexture.new(); st.curve = sc; m.scale_curve = st
+	if up: m.damping_min = speed * 0.5; m.damping_max = speed * 1.1; m.angular_velocity_min = -50.0; m.angular_velocity_max = 50.0
+	var cr := Gradient.new(); cr.offsets = PackedFloat32Array([0.0, 0.08, 0.6, 1.0]); cr.colors = PackedColorArray([Color(1, 1, 1, 0.0 if kind == "smoke" else 1.0), Color.WHITE, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0)]); var gt := GradientTexture1D.new(); gt.gradient = cr; gt.use_hdr = true; m.color_ramp = gt; m.color = color
+	if not kind in _fx: _fx[kind] = mat("fx", {"kind": BITS.find(kind)})
+	var q := QuadMesh.new(); q.size = size; q.material = _fx[kind]; g.draw_pass_1 = q; return g
+static func burst(g: GPUParticles3D) -> GPUParticles3D: g.one_shot = true; g.explosiveness = 0.94; g.emitting = true; return g
+static func ring(under: Node3D, size: float, c: Color, sec := 0.45, y := 0.12) -> void:   # волна по земле
+	var m := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2.ONE * size * 2.0; m.mesh = p; if not "ring" in _fx: _fx["ring"] = mat("ring")
+	m.material_override = _fx["ring"]; m.position.y = y; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; under.add_child(m); m.set_instance_shader_parameter("tone", c); var w := m.create_tween(); w.tween_method(func(v: float) -> void: m.set_instance_shader_parameter("t", v), 0.0, 1.0, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); w.tween_callback(m.queue_free)
+static func flash(under: Node3D, c: Color, e: float, r: float, sec := 0.35, y := 0.8) -> void:   # короткий свет от вспышки
+	if not high: return
+	var l := OmniLight3D.new(); l.light_color = c; l.light_energy = e; l.omni_range = r; l.position.y = y; l.light_specular = 0.4; under.add_child(l); var w := l.create_tween(); w.tween_property(l, "light_energy", 0.0, sec).set_ease(Tween.EASE_OUT); w.tween_callback(l.queue_free)
 static func dot() -> Texture2D:
 	if _d: return _d
 	var g := Gradient.new(); g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)]); var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(0.5, 0.0); t.width = 32; t.height = 32; _d = t; return t

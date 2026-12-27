@@ -45,7 +45,7 @@ static func tmat(m: String, part: String) -> ShaderMaterial:
 	var q: Array = LOOK[m].get(part, LOOK[m].road); var o := ShaderMaterial.new(); o.shader = load("res://shaders/track.gdshader"); o.set_shader_parameter("tex", load("res://art/tex/%s.res" % q[1])); o.set_shader_parameter("nrm", load("res://art/tex/%s_n.res" % q[1])); o.set_shader_parameter("noise", Gfx.noise()); o.set_shader_parameter("style", q[0])
 	for i in 3: o.set_shader_parameter("c%d" % (i + 1), Color(q[2 + i]))
 	for i in 4: o.set_shader_parameter(["scale", "rough", "bump", "glow"][i], q[5 + i])
-	if m == "swamp": o.set_shader_parameter("water", -1.1)
+	o.set_shader_parameter("sky_c", Color(LOOK[m].sky[1])); if m == "swamp": o.set_shader_parameter("water", -1.1)
 	_mats[key] = o; return o
 func load_map(m: String) -> void:
 	if m == map: return
@@ -59,6 +59,7 @@ func load_map(m: String) -> void:
 	var it: Dictionary = track.info; var bx: Array = it.box
 	if float(it.water) > -50.0: var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(bx[1] - bx[0], bx[3] - bx[2]) * 1.6; w.mesh = pm; w.position = Vector3((bx[0] + bx[1]) / 2, it.water, (bx[2] + bx[3]) / 2); w.material_override = Gfx.mat("water"); w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _world.add_child(w)
 	for n: String in it.deco: _deco(n, it.deco[n])
+	KartLook.dust_col = Color({"grave": "565a72", "swamp": "4c5a40", "kitchen": "d8c8b0", "carnival": "a88858", "moon": "8a90e0", "mad": "7a4a50"}[m])
 	for r: Array in it.ramps: _ramp(r)
 	sm.set_shader_parameter("eye", 1.0 if m == "mad" else 0.0)
 	for i in it.pads.size(): _pad(it.pads[i], m == "mad" and i % 2 == 1)
@@ -102,18 +103,29 @@ static func _group(l: Array, cell: float) -> Array:
 		var k := Vector2i(floori(q[0] / cell), floori(q[2] / cell)); if not k in d: d[k] = []
 		d[k].append(q)
 	return d.values()
-func _ramp(r: Array) -> void:   # клин точно по физике трамплина
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 8; var v := []
+func _slab(s0: float, s1: float, xc: float, hw: float, rise: Callable, m: ShaderMaterial) -> void:   # настил, который повторяет изгиб дороги: верх, бока, торцы
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := maxi(8, int((s1 - s0) / 0.5)); var v := []; var hs := []
 	for i in n + 1:
-		var u := i / float(n); var o := track.spot(0, float(r[0]) - float(r[3]) * (1.0 - u)); var y := u * float(r[4]) + 0.03
-		for q: Array in [[-1, -0.1], [-1, y], [1, y], [1, -0.1]]: v.append(o.p + o.r * (float(r[1]) + q[0] * minf(float(r[2]), o.hw - 0.1)) + o.u * q[1])
+		var u := i / float(n); var o := track.spot(0, lerpf(s0, s1, u)); var y: float = rise.call(u); hs.append(y); var row := []
+		for q: Array in [[-1, -0.12], [-1, y], [1, y], [1, -0.12]]: row.append(o.p + o.r * (xc + q[0] * hw) + o.u * q[1])
+		v.append(row)
 	for i in n:
 		for j in 3:
-			for q: Array in [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]: st.set_uv(Vector2(j - 1 + q[1] if j == 1 else 0.0, (i + q[0]) / float(n))); st.set_smooth_group(j); st.add_vertex(v[(i + q[0]) * 4 + j + q[1]])
-	for q: int in [0, 1, 2, 0, 2, 3]: st.set_uv(Vector2(0, 0)); st.set_smooth_group(5); st.add_vertex(v[n * 4 + q])
-	st.generate_normals(); var m := MeshInstance3D.new(); m.mesh = st.commit(); var a := Gfx.mat("arrows", {"color": Color("ffb030"), "rep": 2.0, "speed": 1.2}); m.material_override = a; _world.add_child(m)
+			st.set_smooth_group(j)
+			for q: Array in [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]:
+				var y: float = (s1 - s0) * (i + q[0]) / float(n); var h: float = hs[i + q[0]]; var up: float = [0.12 + h, 0.0][q[1]] if j == 0 else [0.0, 0.12 + h][q[1]]
+				st.set_uv(Vector2(-hw if q[1] == 0 else hw, y) if j == 1 else Vector2(y, up)); st.set_uv2(Vector2(0.0 if j == 1 else 1.0, up)); st.add_vertex(v[i + q[0]][j + q[1]])
+	for e in 2:
+		st.set_smooth_group(5 + e); var k := n if e == 0 else 0
+		for q: int in ([0, 1, 2, 0, 2, 3] if e == 0 else [0, 2, 1, 0, 3, 2]): st.set_uv(Vector2(-hw if q < 2 else hw, 0.0 if q in [0, 3] else hs[k])); st.set_uv2(Vector2(1.0, hs[k] + 0.12 if q in [0, 3] else 0.0)); st.add_vertex(v[k][q])
+	st.generate_normals(); var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = m; _world.add_child(o)
+func _ramp(r: Array) -> void:   # клин точно по физике трамплина
+	var hw := track.ramp_w(r); var len := float(r[3]); _slab(float(r[0]) - len, float(r[0]), float(r[1]), hw, func(u: float) -> float: return u * float(r[4]) + 0.02, Gfx.mat("arrows", {"tex": load("res://art/tex/woodlight.res"), "nrm": load("res://art/tex/woodlight_n.res"), "base": Color("b07048"), "color": Color("ff9a28"), "half_w": hw, "len": len, "step_m": 1.35, "speed": 2.6}))
 func _pad(r: Array, bad := false) -> void:
-	var o := track.spot(0, r[0]); var h := Node3D.new(); h.transform = Transform3D(Basis(o.r, o.u, -o.t), o.p + o.r * float(r[1])); _world.add_child(h); h.add_child(Kit.kart("p_pad")); var q := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 6.0); q.mesh = pm; q.position.y = 0.07; q.material_override = Gfx.mat("arrows", {"color": Color("ff2038") if bad else Color("40ff90"), "rep": 2.0, "speed": -1.8}); h.add_child(q); h.set_meta("z", 1); if bad: var ey := Kit.kart("p_eyeball"); ey.scale = Vector3(1.1, 1.1, 0.14); ey.rotation.x = -PI / 2; ey.position.y = 0.0; h.add_child(ey)
+	var c := Color("ff2038") if bad else Color("38ff8c"); _slab(float(r[0]) - 3.0, float(r[0]) + 3.0, float(r[1]), 1.9, func(_u: float) -> float: return 0.06, Gfx.mat("arrows", {"tex": load("res://art/tex/metal.res"), "nrm": load("res://art/tex/metal_n.res"), "base": Color("5a5e78"), "color": c, "half_w": 1.9, "len": 6.0, "step_m": 1.5, "speed": 6.0, "metal": 1.0}))
+	var o := track.spot(0, r[0]); var h := Node3D.new(); h.transform = Transform3D(Basis(o.r, o.u, -o.t), o.p + o.r * float(r[1])); _world.add_child(h); h.set_meta("z", 1)
+	if bad: var ey := Kit.kart("p_eyeball"); ey.scale = Vector3(1.1, 1.1, 0.14); ey.rotation.x = -PI / 2; h.add_child(ey)
+	else: var g := Gfx.bits(16, 0.7, Vector3(1.6, 0.05, 2.6), Vector3(0, 0.25, -1), 7.0, Vector2(0.05, 0.7), c * 1.6, "streak"); g.position.y = 0.25; h.add_child(g)
 func _hazard(h: Array) -> void:
 	var n := Node3D.new(); _world.add_child(n); var o := track.spot(0, h[2]); var m: Node3D; var sc := float(h[8])
 	if h[1] == "hand": m = MeshInstance3D.new(); m.mesh = load("res://art/hand_open.res"); m.material_override = GhostHand.skin(); m.scale = Vector3.ONE * 5.0; m.rotation = Vector3(PI / 2, PI, 0)

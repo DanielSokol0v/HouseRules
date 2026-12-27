@@ -2,7 +2,7 @@ shader_type spatial;
 // полотно, обочины, земля и ограда гоночных трасс: один шейдер, вид задаёт style
 render_mode specular_schlick_ggx;
 uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic; uniform sampler2D nrm : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic; uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
-uniform int style = 0; uniform vec3 c1 : source_color = vec3(1.0); uniform vec3 c2 : source_color = vec3(1.0); uniform vec3 c3 : source_color = vec3(1.0); uniform float scale = 1.0; uniform float rough = 0.7; uniform float bump = 1.0; uniform float glow = 0.0; uniform float wide = 7.0; uniform float water = -99.0;
+uniform int style = 0; uniform vec3 c1 : source_color = vec3(1.0); uniform vec3 c2 : source_color = vec3(1.0); uniform vec3 c3 : source_color = vec3(1.0); uniform float scale = 1.0; uniform float rough = 0.7; uniform float bump = 1.0; uniform float glow = 0.0; uniform float wide = 7.0; uniform float water = -99.0; uniform vec3 sky_c : source_color = vec3(0.25, 0.22, 0.45);
 #include "res://shaders/warp.gdshaderinc"
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; if (mad_c.w > 0.5) { vec4 q = warp(wp); VERTEX += q.xyz - wp; NORMAL = warp_n(NORMAL, q.w); } }
@@ -19,6 +19,7 @@ void fragment() {
 		float k = smoothstep(0.38, 0.62, n1 * 0.6 + n2 * 0.4); a = mix(c1, c2, k) * (0.72 + 0.56 * n2); float cl = texture(noise, wp.xz * 0.45).r; a = mix(a, c3, smoothstep(0.60, 0.72, cl) * 0.35); a *= 0.55 + 0.9 * texture(tex, uv).g; float w = smoothstep(1.4, 0.1, wp.y - water); a *= 1.0 - 0.55 * w; r = mix(rough, 0.25, w);
 	} else if (style == 2) {   // брусчатка с накатанной колеёй и мхом по краям
 		uv = m * scale; vec3 t = texture(tex, uv).rgb; a = t * mix(c1, c2, smoothstep(0.35, 0.65, n2)); float rut = smoothstep(0.9, 0.1, abs(abs(m.x) - 1.9)); a *= 1.0 - 0.28 * rut; r = mix(rough, 0.38, rut); a = mix(a, c3 * (0.5 + n2), smoothstep(0.80, 1.0, edge + (n2 - 0.5) * 0.5) * 0.85);
+		float pd = smoothstep(0.58, 0.70, texture(noise, wp.xz * 0.021 + 0.7).r * 0.7 + n2 * 0.35) * smoothstep(1.0, 0.85, edge); a *= 1.0 - 0.45 * pd; r = mix(r, 0.07, smoothstep(0.3, 0.8, pd)); e = sky_c * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * 0.55 * pd; bp *= 1.0 - pd;   // лужи: в них отражается небо
 	} else if (style == 3) {   // клетчатая дорожка-скатерть с прошитым краем
 		vec2 q = step(0.5, fract(m / 2.8)); float k = (q.x + q.y) * 0.5; a = mix(c2, c1, k) * (0.8 + 0.35 * texture(tex, m * 0.7).g); float s = step(0.5, fract(UV.y * 1.1)) * smoothstep(0.06, 0.04, abs(abs(m.x) - wide * 0.90)); a = mix(a, c3, s); a = mix(a, c1 * 0.8, smoothstep(0.93, 0.94, edge));
 	} else if (style == 4) {   // крашеные доски со звёздами

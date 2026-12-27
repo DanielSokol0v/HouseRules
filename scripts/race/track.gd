@@ -60,12 +60,14 @@ static func _out(o: Spot) -> float: return absf(o.x) - (o.wl if o.x < 0.0 else o
 func along(o: Spot) -> float:   # пройдено по кругу, даже если едем в объезд
 	if o.w == 0: return o.s
 	var w := ways[o.w]; return fposmod(w.a + fposmod(w.b - w.a, length) * o.s / w.length, length)
-func bump(o: Spot) -> float:   # трамплины поверх полотна
+func ramp_w(r: Array) -> float: return minf(float(r[2]), spot(0, float(r[0])).hw - 0.1)   # половина ширины трамплина
+func bump(o: Spot, over := 0.0) -> float:   # трамплины поверх полотна; over: на сколько мысленно продлить верхний край
 	if o.w: return 0.0
 	for r: Array in info.ramps:
 		var a := fposmod(o.s - float(r[0]) + length * 0.5, length) - length * 0.5
-		if a > -float(r[3]) and a <= 0.0 and absf(o.x - float(r[1])) < float(r[2]): return (1.0 + a / float(r[3])) * float(r[4])
+		if a > -float(r[3]) and a <= over and absf(o.x - float(r[1])) < float(r[2]): return (1.0 + a / float(r[3])) * float(r[4])
 	return 0.0
+func gap(s: float, to: float) -> float: return fposmod(s - to + length * 0.5, length) - length * 0.5   # насколько s впереди отметки
 func on_ramp(o: Spot) -> bool: return bump(o) > 0.15
 var pad_no := 0
 func pad(o: Spot) -> bool:

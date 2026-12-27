@@ -10,8 +10,9 @@ var pose := "float"
 var show := 1.0
 var look_at_pos := Vector3.ZERO
 var skel := Skeleton3D.new()
-var light := OmniLight3D.new()
-var horror := Horror.new()
+var light: OmniLight3D = null
+var horror: Horror = null
+var plain := false          # только сам клоун, без страшного облика, света и огоньков
 var rage := 0.0            # бросок на жертву
 var _b := {}
 var _at: Array[Vector3] = []
@@ -53,8 +54,9 @@ func _ready() -> void:
 		else:
 			m.shader = load("res://shaders/clown_eye.gdshader"); m.set_shader_parameter("side", 1.0 if part == "eyeL" else -1.0); m.set_shader_parameter("paint", Color("6a35d9") if part == "eyeL" else Color("14b3ae"))
 		_m.append(m); _mesh.set_surface_override_material(s, m)
-	add_child(horror); horror.scale = Vector3.ONE * 1.12; horror.position.y = -0.05; horror.visible = false
-	light.position = Vector3(0, 0.7, -0.5); light.omni_range = 7.0; light.light_cull_mask = 3; add_child(light)
+	if plain: _last = global_position; return
+	horror = Horror.new(); add_child(horror); horror.scale = Vector3.ONE * 1.12; horror.position.y = -0.05; horror.visible = false
+	light = OmniLight3D.new(); light.position = Vector3(0, 0.7, -0.5); light.omni_range = 7.0; light.light_cull_mask = 3; add_child(light)
 	var face := OmniLight3D.new(); face.position = Vector3(0.35, 1.25, -0.95); face.light_color = Color("ffe6c4"); face.light_energy = 1.4; face.omni_range = 2.6; face.light_cull_mask = 4; skel.add_child(face)   # тёплый свет на лицо, чтобы была видна мимика
 	for i in 3:
 		var b := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.06; sm.height = 0.12; b.mesh = sm
@@ -63,6 +65,9 @@ func _ready() -> void:
 	_wisp = Gfx.sparks(34, 1.6, Vector3(0.10, 0.12, 0.10), Vector3(0, -1, 0.3), 0.35, 0.05, Color(0.35, 1.0, 0.62, 0.9) * 1.6); _wisp.position = Vector3(0, 0.0, 0.08); _wisp.local_coords = false; _wisp.preprocess = 0.0; add_child(_wisp)   # след из огоньков
 	_last = global_position
 
+var _own: Array = []
+var _aura := Color("5dffa0")
+func _more(_p: Dictionary) -> void: pass   # наследник добавляет свои позы
 func voice(l: Dictionary, t: float) -> void:   # речь: l из lines.json, t секунд от начала
 	var x := t / float(l.get("step", 0.05)); var i := int(x); var e: Array = l.env; var s: Array = l.get("shape", [])
 	talk = lerpf(e[i], e[mini(i + 1, e.size() - 1)], x - i) if i < e.size() else 0.0
@@ -84,12 +89,13 @@ func _process(d: float) -> void:
 	_flip = maxf(0.0, _flip - d); var scary := bad if _flip <= 0.0 else (fmod(_flip * 11.0, 1.0) < 0.5) != bad
 	var to := look_at_pos - global_position; var yaw := 0.0
 	if look_at_pos != Vector3.ZERO: yaw = clampf(wrapf(atan2(-to.x, -to.z) - global_rotation.y, -PI, PI), -0.9, 0.9)
-	_yaw = lerpf(_yaw, yaw, 1.0 - exp(-5.0 * d)); horror.visible = scary and show > 0.01; skel.visible = not scary; horror.talk = talk; horror.rage = rage; horror.show = show; horror.yaw = _yaw
-	light.light_color = Color("7dffb0").lerp(Color("ff4a3a"), evil); light.light_energy = 1.5 * show * (1.0 + 0.10 * sin(_t * 9.0) * sin(_t * 5.3))
-	for i in 3:
+	_yaw = lerpf(_yaw, yaw, 1.0 - exp(-5.0 * d))
+	if not plain: horror.visible = scary and show > 0.01; skel.visible = not scary; horror.talk = talk; horror.rage = rage; horror.show = show; horror.yaw = _yaw
+	if not plain: light.light_color = Color("7dffb0").lerp(Color("ff4a3a"), evil); light.light_energy = 1.5 * show * (1.0 + 0.10 * sin(_t * 9.0) * sin(_t * 5.3))
+	for i in 3 if not plain else 0:
 		var bt := _t * 0.85 + i / 3.0; var fr := fposmod(bt, 1.0); var sd := 1.0 if int(floor(bt)) % 2 == 0 else -1.0
 		_balls[i].visible = pose == "juggle" and show > 0.5 and not scary; _balls[i].position = Vector3(lerpf(-0.40, 0.40, fr) * sd, 0.42 + 4.0 * fr * (1.0 - fr) * 0.26, -0.42)
-	_wisp.emitting = show > 0.4 and not scary
+	if not plain: _wisp.emitting = show > 0.4 and not scary
 	if scary: return
 	# речь: ударный слог даёт кивок, вскинутую бровь и новый жест
 	var rise := talk - _env; _env = lerpf(_env, talk, 1.0 - exp(-9.0 * d)); _gt -= d
@@ -117,6 +123,7 @@ func _process(d: float) -> void:
 		"point_r": hr = Vector3(-0.62, 0.62, -0.14); wr = Vector3.ZERO; curl = 0.0; p.spine.y -= 0.22; p.head.z += 0.06
 		"scare": hl = Vector3(0.36, 0.78, -0.28); hr = Vector3(-0.36, 0.78, -0.28); wl = Vector3(0, 0, 0.9); wr = Vector3(0, 0, -0.9); mouth = 0.9; smile = 0.2; _brow = 1.0
 		"juggle": hl = Vector3(0.30, 0.38 + 0.05 * sin(_t * 9.0), -0.30); hr = Vector3(-0.30, 0.38 - 0.05 * sin(_t * 9.0), -0.30); wl = Vector3(1.2, 0, 0.2); wr = Vector3(1.2, 0, -0.2); p.head.x += 0.16; p.head.y += 0.12 * sin(_t * 5.3); happy = 0.4; smile = 0.9
+	_more(p); if _own.size(): hl = _own[0]; hr = _own[1]; wl = _own[2]; wr = _own[3]; curl = _own[4]; k = _own[5]; off = _own[6]; happy = _own[7]; mouth = _own[8]; smile = 0.8
 	# колпак, волосы и хвост отстают от движения
 	var v := (global_position - _last) / d; _last = global_position; if v.length() > 12.0: v = Vector3.ZERO
 	_drag = _drag.lerp(global_basis.orthonormalized().inverse() * v, 1.0 - exp(-4.0 * d)); var lag := _drag.limit_length(3.0)
@@ -136,5 +143,5 @@ func _process(d: float) -> void:
 	_bl -= d
 	if _bl < -0.12: _bl = randf_range(1.2, 3.8)
 	for m in _m:
-		m.set_shader_parameter("show", show); m.set_shader_parameter("aura", Color("5dffa0").lerp(Color("ff3a4a"), evil)); m.set_shader_parameter("blink", 1.0 if _bl < 0.0 else 0.0); m.set_shader_parameter("happy", happy); m.set_shader_parameter("wide", _brow)
+		m.set_shader_parameter("show", show); m.set_shader_parameter("aura", _aura.lerp(Color("ff3a4a"), evil)); m.set_shader_parameter("blink", 1.0 if _bl < 0.0 else 0.0); m.set_shader_parameter("happy", happy); m.set_shader_parameter("wide", _brow)
 		m.set_shader_parameter("look", Vector2(-(yaw - _yaw * 0.6) * 0.9, 0.12 if pose != "juggle" else -0.6 + 0.3 * sin(_t * 9.0)))

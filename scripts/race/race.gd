@@ -1,7 +1,6 @@
 class_name Race extends Node3D
 # режим «Загробный заезд». Свою машину считает её игрок, кукол и предметы раздаёт хозяин комнаты
 const PTS := [15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
-const DOLLS := ["Кукла Дуся", "Пупс Аркадий", "Манекен Гена", "Фарфоровая Зина", "Щелкунчик Лёва", "Матрёшка Клава", "Плюшевый Боря", "Марионетка Ида", "Неваляшка Рая", "Болванчик Яша", "Солдатик Тим"]
 const CLASS := [["Прогулка", 0.86], ["Поминки", 1.0], ["Преисподняя", 1.16]]
 var play: PlayHall
 var place: RacePlace
@@ -10,7 +9,7 @@ var items := RaceItems.new()
 var phase := "off"           # off garage load intro count run end
 var pub := {}
 var left := 0.0
-var opt := {"cup": 0, "map": 0, "class": 1, "all": 8}
+var opt := {"cup": 0, "map": 0, "class": 1, "all": 12}
 var karts := {}              # номер -> Kart
 var my: Kart
 var cam := Camera3D.new()
@@ -57,10 +56,11 @@ func set_opt(k: String, v: int) -> void:
 	opt[k] = v; pub.map = RacePlace.MAPS[opt.map]; _push()
 func begin() -> void:   # хозяин нажал «Поехали»
 	if not multiplayer.is_server() or phase != "garage": return
-	var ids: Array = Net.players.keys(); ids.sort(); var g: Array = []; var used := {}
-	for id: int in ids: g.append([id, Net.players[id].kind, Net.players[id].name, pub.picks.get(id, Parts.any()), 0.0]); used[Net.players[id].kind] = true
-	var free: Array = Animal.KINDS.filter(func(k: String) -> bool: return not k in used); free.shuffle(); var nm := DOLLS.duplicate(); nm.shuffle(); var n := maxi(ids.size(), mini(12, int(opt.all)))
-	for i in n - ids.size(): g.append([1001 + i, free[i], nm[i], Parts.any(), randf_range(0.35, 1.0)])
+	if Net.players.size() < 2 and not Net.solo: Snd.play("no", -4.0); ui.banner("НУЖНЫ ХОТЯ БЫ ДВОЕ", Color("ff9a3a")); return
+	var ids: Array = Net.players.keys(); ids.sort(); var g: Array = []
+	for id: int in ids: g.append([id, Net.players[id].kind, Net.players[id].name, pub.picks.get(id, Parts.any()), 0.0])
+	var free := range(11); free.shuffle(); var n := maxi(ids.size(), mini(12, int(opt.all)))
+	for i in n - ids.size(): g.append([1001 + i, "clown%d" % free[i], "Клоун " + ClownRider.NAMES[free[i]], Parts.any(), randf_range(0.35, 1.0)])
 	S.racers = g; S.pts = {}; S.n = 0; S.maps = [RacePlace.MAPS[opt.map]] if not opt.cup else RacePlace.MAPS.duplicate(); _next()
 func _next() -> void:
 	var g: Array = S.racers.duplicate(); g.shuffle()
@@ -135,7 +135,7 @@ func _make(q: Array, i: int) -> void:
 	if k.key > 1000 and multiplayer.is_server(): k.auto = true; k.brain = Brain.make(k, q[4])
 	if k.key == Net.me(): my = k
 	else:
-		var l := Label3D.new(); l.text = k.nick; l.font = UI.bold(700); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position.y = 2.2; l.pixel_size = 0.0045; l.font_size = 44; l.outline_size = 12; l.visibility_range_begin = 7.0; l.modulate = Color(Animal.TINT[k.kind]).lightened(0.35); l.visibility_range_end = 45.0; k.look.add_child(l); l.name = "Nick"
+		var l := Label3D.new(); l.text = k.nick; l.font = UI.bold(700); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position.y = 2.2; l.pixel_size = 0.0045; l.font_size = 44; l.outline_size = 12; l.visibility_range_begin = 7.0; l.modulate = ClownRider.tint(k.kind).lightened(0.35); l.visibility_range_end = 45.0; k.look.add_child(l); l.name = "Nick"
 	karts[k.key] = k; k.landed.connect(func(v: float) -> void: k.look.bounce(clampf(v * 0.35, 0.0, 5.0)); if v > 3.0: _snd("land", k, -8.0))
 	k.boosted.connect(func(lv: int) -> void: _snd("r_boost", k, -4.0 if lv > 1 else -7.0, [1.0, 0.95, 1.05, 1.2, 1.25][clampi(lv, 0, 4)])); k.fell.connect(func() -> void: _snd("r_fall", k, 0.0)); k.show_look(0.016)
 func _enter(ph: String, was: String) -> void:
@@ -389,21 +389,21 @@ func fx(k: Kart, n: String) -> void:
 func boom(n: String, p: Vector3) -> void:   # вспышка в точке; узлы сами исчезают
 	if cam.position.distance_to(p) > 90.0: return
 	var h := Node3D.new(); h.position = p; add_child(h); if mad: mad.shift(h)
-	var c := Color(1.0, 0.6, 0.2) * 1.4; var am := 26; var sp := 7.0; var sz := 0.4; var life := 0.55; var g := Vector3(0, -6, 0)
+	var near := 1.0 - clampf(cam.position.distance_to(p) / 30.0, 0.0, 1.0)
 	match n:
-		"blast", "piano": c = Color(1.0, 0.42, 0.1) * 2.0; am = 60; sp = 13.0; sz = 1.0; _shake = maxf(_shake, 1.0 - cam.position.distance_to(p) / 30.0); Snd.at("r_blast" if n == "blast" else "r_piano", h, 3.0)
-		"box": c = Color(0.75, 0.4, 1.0) * 1.8; am = 34
-		"puff": c = Color(0.75, 0.8, 0.95); g = Vector3(0, 1.5, 0); sp = 3.0; sz = 0.8
-		"stars": c = Color(1.0, 0.85, 0.3) * 1.8; am = 20; sp = 6.0
-		"trick": c = Color(0.4, 1.0, 0.7) * 1.8; am = 40; sp = 8.0; sz = 0.32; g = Vector3.ZERO
-		"ring": c = Color(1.0, 0.8, 0.3) * 1.8; am = 40; sp = 10.0; g = Vector3.ZERO
-		"bone": c = Color(1.0, 0.95, 0.8); am = 16
-		"laugh": c = Color(1.0, 0.25, 0.5) * 2.0; am = 70; sp = 16.0; sz = 0.8; g = Vector3.ZERO
-	var s := Gfx.sparks(am, life, Vector3.ONE * 0.3, Vector3.UP, sp, sz, c, g); s.preprocess = 0.0; s.one_shot = true; s.explosiveness = 0.95; (s.process_material as ParticleProcessMaterial).spread = 180.0 if n != "ring" else 180.0; h.add_child(s); s.emitting = true
-	if n in ["blast", "piano", "laugh", "ring", "trick"]:
-		var m := MeshInstance3D.new(); var t := TorusMesh.new(); t.inner_radius = 0.86; t.outer_radius = 1.0; m.mesh = t; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; mt.albedo_color = Color(c, 0.8); m.material_override = mt; m.position.y = 0.4; h.add_child(m); m.scale = Vector3.ONE * 0.3
-		var w := create_tween().set_parallel(); w.tween_property(m, "scale", Vector3.ONE * (9.5 if n == "laugh" else 5.0 if n in ["blast", "piano"] else 2.6), 0.4).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); w.tween_property(mt, "albedo_color:a", 0.0, 0.42)
-	get_tree().create_timer(1.6).timeout.connect(h.queue_free)
+		"blast", "piano":
+			var c := Color(1.0, 0.40, 0.08); _shake = maxf(_shake, near); Snd.at("r_blast" if n == "blast" else "r_piano", h, 3.0); Gfx.flash(h, c, 9.0, 13.0, 0.5); Gfx.ring(h, 6.0, c * 1.4); _puffs(h, 14, 0.55, 5.5, 2.3, c * 1.7, "flame", 0.9); _puffs(h, 12, 1.5, 4.0, 2.6, Color(0.10, 0.09, 0.12, 0.75), "smoke", 1.4); _puffs(h, 44, 0.75, 17.0, 0.07, c * 2.6, "streak", -16.0); _puffs(h, 1, 0.16, 0.0, 6.5, Color(1.0, 0.8, 0.5) * 1.2, "star", 0.0)
+		"box": var c := Color(0.72, 0.36, 1.0); Gfx.flash(h, c, 3.0, 6.0); _puffs(h, 26, 0.5, 8.0, 0.05, c * 2.2, "streak", -9.0); _puffs(h, 12, 0.65, 3.5, 0.6, Color(1.0, 0.85, 0.45) * 1.3, "star", 0.0); _puffs(h, 7, 0.5, 2.0, 1.1, c * 0.7, "flame", 0.4)
+		"puff": _puffs(h, 10, 0.8, 2.6, 1.3, Color(0.62, 0.66, 0.80, 0.7), "smoke", 0.9)
+		"stars": var c := Color(1.0, 0.82, 0.28); _puffs(h, 14, 0.8, 5.0, 0.85, c * 1.3, "star", -4.0); _puffs(h, 22, 0.4, 9.0, 0.05, c * 2.0, "streak", -12.0); Gfx.ring(h, 2.2, c, 0.35)
+		"trick": var c := Color(0.30, 1.0, 0.65); _puffs(h, 30, 0.45, 9.0, 0.05, c * 2.0, "streak", 0.0); _puffs(h, 9, 0.6, 3.5, 0.7, c * 1.2, "star", 0.0); Gfx.flash(h, c, 2.5, 6.0)
+		"ring": var c := Color(1.0, 0.72, 0.25); Gfx.ring(h, 4.2, c * 1.3, 0.5); _puffs(h, 12, 0.7, 5.0, 1.0, Color(KartLook.dust_col, 0.55), "smoke", 0.5); _puffs(h, 26, 0.45, 9.0, 0.05, c * 2.2, "streak", -10.0)
+		"bone": _puffs(h, 8, 0.5, 2.5, 0.8, Color(0.85, 0.82, 0.74, 0.7), "smoke", 0.3); _puffs(h, 12, 0.35, 6.0, 0.045, Color(1.4, 1.3, 1.1), "streak", -12.0)
+		"laugh": var c := Color(1.0, 0.12, 0.30); Gfx.flash(h, c, 7.0, 14.0, 0.6); Gfx.ring(h, 10.0, c * 1.5, 0.6); _puffs(h, 14, 0.8, 7.0, 2.4, c * 1.2, "flame", 0.8); _puffs(h, 40, 0.7, 15.0, 0.06, c * 2.4, "streak", 0.0); _puffs(h, 12, 0.9, 6.0, 1.0, Color(1.0, 0.4, 0.5) * 1.2, "star", 0.0)
+	get_tree().create_timer(2.2).timeout.connect(h.queue_free)
+static func _puffs(h: Node3D, n: int, life: float, sp: float, sz: float, c: Color, kind: String, g: float) -> void:
+	var q := Gfx.bits(n, life, Vector3.ONE * 0.25, Vector3.UP, sp, Vector2(sz, sz * 11.0) if kind == "streak" else Vector2.ONE * sz, c, kind, Vector3(0, g, 0), 180.0 if kind != "smoke" else 80.0); q.position.y = 0.35; if n == 1: q.amount = 1
+	h.add_child(q); Gfx.burst(q)
 func shade(uid: int, p: Vector3, u: float) -> void:   # растущая тень под роялем
 	if u < 0.0: if uid in _shades: _shades[uid].queue_free(); _shades.erase(uid)
 	if u < 0.0: return

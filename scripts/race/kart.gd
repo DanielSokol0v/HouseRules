@@ -145,11 +145,11 @@ func step(d: float) -> void:   # один шаг физики
 		if _trick_ready and trick <= 0.0 and air > 0.05: _trick_ready = false; trick = 0.75; trick_no = int(st * 1.9 + 4.0) % 4 if absf(st) > 0.3 else randi() % 4; _hopv = 0.0; set_meta("tr", true); tricked.emit(); race.fx(self, "trick")
 		speed = Vector2(vel.x, vel.z).length()
 	position += vel * d
-	at = track.find(position, at.w, at.s, at, maxf(6.0, vel.length() * d * 3.0)); base = track.bump(at); _walls()
+	at = track.find(position, at.w, at.s, at, maxf(6.0, vel.length() * d * 3.0)); _blocks(d); base = track.bump(at); _walls()
 	var h := at.h - base; var over := at.ground and at.x > -at.wl - 0.5 and at.x < at.wr + 0.5
 	if grounded:
 		if not over: grounded = false; air = 0.0; _hopv = 0.0
-		elif h > 0.30 + maxf(0.0, -vel.y) * d: grounded = false; air = 0.0; _hopv = 0.0; vel.y = maxf(vel.y, vel.y + (2.2 if track.bump(track.spot(at.w, at.s - 2.5)) > 0.0 or base > 0.0 else 0.0))
+		elif h > 0.30 + maxf(0.0, -vel.y) * d: grounded = false; air = 0.0; _hopv = 0.0; vel.y += _kick()
 		else: position -= at.u * h; vel -= at.u * vel.dot(at.u)
 	elif over and h <= 0.0 and h > -2.5 and vel.dot(at.u) <= 0.5:
 		position -= at.u * h; var v := -vel.dot(at.u); grounded = true; glide = false; vel -= at.u * vel.dot(at.u); landed.emit(v)
@@ -164,6 +164,23 @@ func step(d: float) -> void:   # один шаг физики
 		else: give(1.0, 1.15)
 		boosted.emit(1)
 	_progress(d)
+func _kick() -> float:   # с трамплина машина летит туда, куда он смотрит
+	for q: Array in track.info.ramps:
+		var a := track.gap(at.s, float(q[0]))
+		if at.w == 0 and a > -1.0 and a < 3.0 and absf(at.x - float(q[1])) < track.ramp_w(q) + 0.6: return clampf(speed * float(q[4]) / float(q[3]) * 0.8, 2.2, 5.0)
+	return 0.0
+func _blocks(d: float) -> void:   # бок и задняя стенка трамплина твёрдые: сквозь доски не проехать
+	if at.w: return
+	for q: Array in track.info.ramps:
+		var a := track.gap(at.s, float(q[0])); var ln := float(q[3])
+		if a < -ln or a > 0.9: continue
+		var top := (1.0 + minf(a, 0.0) / ln) * float(q[4]); var dx := at.x - float(q[1]); var w := track.ramp_w(q); if at.h > top - 0.45 or absf(dx) > w + 0.7: continue
+		var way := vel.dot(at.t) * d
+		if a - way > 0.0 and absf(dx) < w + 0.4: position += at.t * (0.9 - a); vel -= at.t * minf(vel.dot(at.t), 0.0) * 1.3; race.fx(self, "bump")
+		elif a <= 0.0:
+			var sg := signf(dx) if dx != 0.0 else 1.0; var over := w + 0.7 - absf(dx); position += at.r * sg * over; at.x += sg * over; var vn := -vel.dot(at.r) * sg
+			if vn > 0.0: vel += at.r * sg * vn
+			if vn > 4.0: race.fx(self, "bump")
 func _progress(d: float) -> void:
 	var a := track.along(at); var w := fposmod(prog, track.length); var df := fposmod(a - w + track.length * 0.5, track.length) - track.length * 0.5
 	if absf(df) < 60.0: prog += df
@@ -204,11 +221,29 @@ func shown() -> String: return trail if trail != "" else slots[0][0] if orbit() 
 func orbit() -> bool: return (slots.size() > 0 and slots[0][0] == "skull3") if mine else (_slot_net == "skull3" and trail == "")
 func show_look(d: float) -> void:   # положение машины на экране
 	if look == null: return
-	var nu := at.u if grounded and lost <= 0.0 else Vector3.UP; up = up.slerp(nu, 1.0 - exp(-(16.0 if grounded else 3.0) * d)).normalized(); var f := fwd(); f = (f - up * f.dot(up)).normalized()
-	if not grounded and lost <= 0.0 and stun <= 0.0: f = (f + Vector3.UP * clampf(vel.y * 0.022, -0.35, 0.25)).normalized()
-	var r := f.cross(up).normalized(); look.basis = Basis(r, r.cross(f), -f); look.position = position; look.size = lerpf(look.size, 0.5 if small > 0.0 else 1.0, 1.0 - exp(-8.0 * d))
-	look.drive(d, speed, steer if stun <= 0.0 else 0.0, drift if grounded else 0, {"vel": vel, "air": not grounded, "off": _off and grounded, "glide": glide, "boost": boost > 0.0 or pull > 0.0, "trick": trick, "no": trick_no, "stun": stun}); look.tint(level); look.skin(1 if star > 0.0 else 2 if ghost > 0.0 else 3 if fury > 0.0 else 0); look.visible = not (ghost > 0.0 and not mine and true) or fmod(ghost, 0.5) > 0.42
-	_wear(d); _sound()
+	if mine and not auto and look.beam == null: look.own()
+	var f := fwd(); var on := grounded and lost <= 0.0; var nu := Vector3.UP
+	if on:   # машина стоит на колёсах: передние и задние на своей высоте, поэтому на подъёме она наклоняется сама
+		var ff := (f - at.u * f.dot(at.u)).normalized(); var a := _road(position + ff * AXLE, true); var b := _road(position - ff * AXLE, true); f = (a - b).normalized() if a.distance_to(b) > 0.5 else ff; nu = (at.u - f * at.u.dot(f)).normalized()
+	up = up.slerp(nu, 1.0 - exp(-(24.0 if on else 3.0) * d)).normalized(); f = (f - up * f.dot(up)).normalized()
+	if not grounded and lost <= 0.0 and stun <= 0.0: f = (f + Vector3.UP * clampf(vel.y * 0.022, -0.30, 0.25)).normalized()
+	var r := f.cross(up).normalized(); look.basis = Basis(r, r.cross(f), -f); look.position = position; var need := 0.0; var air_h := 9.0
+	if lost <= 0.0 and at.ground:   # ни одно колесо не уходит ниже дороги или досок
+		for q: Vector3 in WHEELS: var h := _above(look.transform * q.rotated(Vector3.UP, look.yawn)); need = maxf(need, -h); air_h = minf(air_h, h)
+	_lift = maxf(minf(need, 1.2), _lift - d * 2.5); look.position += up * _lift; look.size = lerpf(look.size, 0.5 if small > 0.0 else 1.0, 1.0 - exp(-8.0 * d))
+	look.drive(d, speed, steer if stun <= 0.0 else 0.0, drift if grounded else 0, {"vel": vel, "air": not grounded, "off": _off and grounded, "glide": glide, "boost": boost > 0.0 or pull > 0.0, "trick": trick, "room": maxf(0.0, air_h + _lift), "no": trick_no, "stun": stun}); look.tint(level); look.skin(1 if star > 0.0 else 2 if ghost > 0.0 else 3 if fury > 0.0 else 0); look.visible = not (ghost > 0.0 and not mine and true) or fmod(ghost, 0.5) > 0.42
+	look.tracks(d, grounded and lost <= 0.0 and absf(speed) > 4.0 and (drift != 0 or stun > 0.0 or (gas < 0.0 and speed > 6.0 and mine)), level); _wear(d); _sound()
+const AXLE := 0.56
+const WHEELS := [Vector3(-0.6, 0, -0.62), Vector3(0.6, 0, -0.62), Vector3(-0.6, 0, 0.62), Vector3(0.6, 0, 0.62)]
+var _lift := 0.0
+var _sp := Track.Spot.new()
+func _road(p: Vector3, over := false) -> Vector3:   # точка дороги под p вместе с трамплином
+	var o := track.spot(at.w, at.s + (p - at.p).dot(at.t), _sp); if not o.ground: return p
+	o.x = (p - o.p).dot(o.r); return o.p + o.r * o.x + o.u * track.bump(o, 1.2 if over and track.bump(at) > 0.0 else 0.0)
+func _above(p: Vector3) -> float:   # насколько точка выше дороги
+	var o := track.spot(at.w, at.s + (p - at.p).dot(at.t), _sp); if not o.ground: return 9.0
+	o.x = (p - o.p).dot(o.r); if absf(o.x) > maxf(o.wl, o.wr) + 1.0: return 9.0
+	return (p - o.p).dot(o.u) - track.bump(o)
 func _wear(d: float) -> void:   # предмет позади и черепа вокруг
 	var id := shown() if mine else _slot_net; var n: int = (slots[0][1] if slots.size() else 0) if mine else _orbn; var w := "%s%d" % [id, n if id == "skull3" else 0]
 	if w != _held_id:

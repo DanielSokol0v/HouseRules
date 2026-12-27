@@ -29,6 +29,7 @@ var _wrong: Label
 var _mini: MiniMap
 var _webs: WebView
 var _fl: ColorRect
+var _fast := 0.0
 var _speed: ColorRect
 var _bw := 0.0
 var _roll := 0.0
@@ -57,7 +58,7 @@ func _garage() -> void:
 	for i in RacePlace.MAPS.size():
 		var id: String = RacePlace.MAPS[i]; var b := UI.button("", func() -> void: r.set_opt("map", i), Color("2a2450"), 15); b.custom_minimum_size = Vector2(156, 96); b.clip_contents = true; gr.add_child(b); var im := TextureRect.new(); im.texture = icon("map_" + id); im.set_anchors_and_offsets_preset(PRESET_FULL_RECT); im.offset_left = 5; im.offset_top = 5; im.offset_right = -5; im.offset_bottom = -8; im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; im.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(im)
 		var l := UI.label(RacePlace.NAMES[id], 14, Color.WHITE, 800); l.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); l.offset_top = -30; l.offset_bottom = -9; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(l); _maps[id] = b
-	for q: Array in [["cup", "Заезд", ["Одна трасса", "Кубок: все трассы"], [0, 1]], ["class", "Скорость", Race.CLASS.map(func(e: Array) -> String: return e[0]), [0, 1, 2]], ["all", "Машин на трассе", ["Только мы", "4", "8", "12"], [1, 4, 8, 12]]]:
+	for q: Array in [["cup", "Заезд", ["Одна трасса", "Кубок: все трассы"], [0, 1]], ["class", "Скорость", Race.CLASS.map(func(e: Array) -> String: return e[0]), [0, 1, 2]], ["all", "Кто едет", ["Только игроки", "Игроки и клоуны, 12 машин"], [1, 12]]]:
 		var b := UI.button("", func() -> void: r.set_opt(q[0], q[3][(q[3].find(r.opt[q[0]]) + 1) % q[3].size()]), Color("3a4a80"), 17); m.add_child(b); _opt[q[0]] = [b, q]
 	var hh := HBoxContainer.new(); hh.add_theme_constant_override("separation", 8); m.add_child(hh); _go = UI.button("ПОЕХАЛИ!", func() -> void: r.begin(), Color("c8401c"), 24); _go.size_flags_horizontal = SIZE_EXPAND_FILL; hh.add_child(_go); var bk := UI.button("В холл", func() -> void: r.play.move_all("hall"), Color("6a3050"), 17); hh.add_child(bk); _opt.back = bk
 	_who = UI.label("", 17, Color("d8d0ff"), 600); UI.pin(_who, "b", Vector2(0, 46)); _who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _g.add_child(_who); _hint = UI.label("", 15, Color(1, 1, 1, 0.7), 500); UI.pin(_hint, "b", Vector2(0, 14)); _hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _g.add_child(_hint)
@@ -87,7 +88,7 @@ func refresh() -> void:
 		for k: String in _opt:
 			if k == "back": _opt[k].visible = host; continue
 			var q: Array = _opt[k][1]; (_opt[k][0] as Button).text = "%s: %s" % [q[1], q[2][q[3].find(r.opt.get(k, q[3][0]))]]; (_opt[k][0] as Button).disabled = not host
-		_go.visible = host; var rd: Array = r.pub.get("ready", []); _rd = Net.me() in rd; _ready_b.text = "Готов, жду остальных" if _rd else "Готов!"; var n := Net.players.size()
+		_go.visible = host; var few := Net.players.size() < 2 and not Net.solo; _go.disabled = few; _go.text = "НУЖЕН ВТОРОЙ ИГРОК" if few else "ПОЕХАЛИ!"; var rd: Array = r.pub.get("ready", []); _rd = Net.me() in rd; _ready_b.text = "Готов, жду остальных" if _rd else "Готов!"; var n := Net.players.size()
 		_who.text = "Готовы: %d из %d" % [rd.size(), n] + ("" if host else ". Заезд начинает хозяин комнаты"); _hint.text = "%s%s газ и тормоз   %s%s руль   %s прыжок, занос и трюк   %s или ЛКМ предмет   %s взгляд назад" % [Settings.key("fwd"), Settings.key("back"), Settings.key("left"), Settings.key("right"), Settings.key("jump"), Settings.key("use"), Settings.key("view")]
 	if ph == "end": _results()
 func _results() -> void:
@@ -124,7 +125,7 @@ func tick(d: float) -> void:
 	else:
 		var tx := icon("it_" + k.slots[0][0]); if _slot[0].texture != tx: _slot[0].texture = tx; Snd.play("r_get", -5.0)
 		_cnt.text = "x%d" % k.slots[0][1] if k.slots[0][1] > 1 else ""
-	_slot[1].texture = icon("it_" + k.slots[1][0]) if k.slots.size() > 1 else null; (_speed.material as ShaderMaterial).set_shader_parameter("amount", lerpf((_speed.material as ShaderMaterial).get_shader_parameter("amount") if (_speed.material as ShaderMaterial).get_shader_parameter("amount") != null else 0.0, 1.0 if k.boost > 0.0 or k.pull > 0.0 else 0.35 if k.draft > 0.5 else 0.0, 1.0 - exp(-8.0 * d)))
+	_slot[1].texture = icon("it_" + k.slots[1][0]) if k.slots.size() > 1 else null; _fast = lerpf(_fast, 1.0 if k.boost > 0.0 or k.pull > 0.0 else 0.35 if k.draft > 0.5 else 0.0, 1.0 - exp(-8.0 * d)); _speed.visible = _fast > 0.02; (_speed.material as ShaderMaterial).set_shader_parameter("amount", _fast)
 class StatBar extends Control:
 	var v := 3.0
 	var _s := 0.0
@@ -155,7 +156,7 @@ class MiniMap extends Control:
 		for i in range(_p.size() - 1, -1, -1): draw_polyline(_p[i], Color(1, 1, 1, 0.92) if i == 0 else Color(0.6, 1.0, 0.75, 0.8), 6.0 if i == 0 else 3.5)
 		var st := pl.track.spot(0, 0.0); draw_line(f(st.p + st.r * 9.0), f(st.p - st.r * 9.0), Color("ff4a5a"), 4.0)
 		var o := ui.r.order(); o.reverse()
-		for k: Kart in o: var me := k == ui.r.my; draw_circle(f(k.position), 9.0 if me else 6.0, UI.INK); draw_circle(f(k.position), 7.0 if me else 4.5, UI.GOLD if me else Color(Animal.TINT[k.kind]))
+		for k: Kart in o: var me := k == ui.r.my; draw_circle(f(k.position), 9.0 if me else 6.0, UI.INK); draw_circle(f(k.position), 7.0 if me else 4.5, UI.GOLD if me else ClownRider.tint(k.kind))
 class WebView extends Control:   # паутина на экране
 	var t := 0.0
 	var l: Array = []
