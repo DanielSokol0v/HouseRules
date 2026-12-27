@@ -236,6 +236,8 @@ func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч са�
 	if has("kdbg") and c.phase == "play": _dbgk(c, d)
 	if not has("host") and c.phase == "intro" and Engine.time_scale == 1.0 and arg("speed") != "": t = float(arg("sec", "60")) - float(arg("len", "960")); Engine.time_scale = float(arg("speed"))
 	if not "st" in c.pub: return
+	if has("skeys") and c.phase == "play" and not _live: _skeys(p, c)
+	if has("map") and c.phase == "play": c.ui.map = fposmod(t, 60.0) < 8.0
 	if arg("eye") != "" and c.phase == "play":   # камера со стороны: --eye=номер (0 маньяк)
 		var id_ := c.killer() if arg("eye") == "0" else int(arg("eye")); var o: Player = c.folk.get(id_)
 		if o and is_instance_valid(o):
@@ -249,3 +251,36 @@ func _dbgk(c: Slasher, d: float) -> void:   # --kdbg: где маньяк и к�
 	_dbg -= d; if _dbg > 0.0 or c.brain.nav == null: return
 	_dbg = 4.0; var k := c.killer(); if not k in c.folk: return
 	var o: Player = c.folk[k]; var b: Dictionary = c.brain.B.get(k, {}); print("SL K %.1f,%.1f v %.1f открыто %s цель %s путь %d/%d stun %.1f ждёт %.1f застр %d" % [o.position.x, o.position.z, o.velocity.length(), c.brain.nav.open(o.position), b.get("goal"), b.get("i", 0), b.get("path", []).size(), o.stun, b.get("wait", 0.0), c.brain.stucks])
+
+func _ok(n: String, v: bool) -> void: print("SL КЛАВИШИ ", n, ": ", "да" if v else "НЕТ")
+func _hold(sec: float) -> void:   # держать E
+	var e := InputEventKey.new(); e.physical_keycode = KEY_E; e.keycode = KEY_E; e.pressed = true; Input.parse_input_event(e); await get_tree().create_timer(sec).timeout
+	var u := InputEventKey.new(); u.physical_keycode = KEY_E; u.keycode = KEY_E; u.pressed = false; Input.parse_input_event(u); await get_tree().create_timer(0.35).timeout
+func _by(p: PlayHall, v: Vector3, off := Vector3(0, 0.1, 0.6)) -> void: p.me().place(v + off, 0.0); await get_tree().create_timer(0.35).timeout
+func _skeys(p: PlayHall, c: Slasher) -> void:   # человек с клавиатурой: все действия по очереди
+	_live = true; var m := p.me(); m.bot = false; var L := c.camp(); var k := c.killer(); var me := Net.me()
+	for id: int in c.folk: if id < 0: c.folk[id].sim = false; c.folk[id].place(Vector3(-20 + id, 1, 44), 0.0)
+	c.brain.B.clear(); c.brain.set_process(false)
+	if c.bad():
+		var v: int = c.runners()[0]; var at := Vector3(-3, L.high(-3, 6), 6)
+		for n in 2:
+			c.folk[v].place(at + Vector3(0, 0.1, -1.3), 0.0); m.place(at + Vector3(0, 0.1, 0), 0.0); await get_tree().create_timer(2.4).timeout; await _tap(-1); await get_tree().create_timer(0.7).timeout
+			_ok("удар %d" % (n + 1), c.st(v) == [Life.HURT, Life.DOWN][n])
+		await get_tree().create_timer(1.8).timeout; await _hold(1.6); _ok("поднял", c.st(v) == Life.CARRY); shot("k_carry")
+		var cg: Dictionary = L.cages[0]; await _by(p, cg.p + Basis(Vector3.UP, cg.yaw) * Vector3(0, 0, 1.9), Vector3(0, 0.1, 0)); await _hold(1.5); _ok("запер", c.st(v) == Life.CAGE)
+		m.place(at, 0.0); await get_tree().create_timer(0.3).timeout; var z := m.position; await _tap(KEY_Q); await get_tree().create_timer(1.4).timeout; _ok("рывок %.1f м" % m.position.distance_to(z), m.position.distance_to(z) > 5.0)
+		t = 1e6; return
+	var q := {}; for i: int in c.pub.items: q[c.pub.items[i][0]] = c.pub.items[i][1]
+	for part: String in ["keys", "wheel", "battery", "canister"]:
+		for z in int(c.pub.need[part]):
+			for i: int in c.pub.items: if c.pub.items[i][0] == part: await _by(p, c.pub.items[i][1], Vector3(0, 0.05, 0.3)); break
+			await _tap(KEY_E); await get_tree().create_timer(0.7).timeout; _ok("взял " + part, c.pub.inv.get(me, ["", ""])[0] == part)
+			await _by(p, L.car.position, Vector3(2.4, 0.3, 0)); await _hold(7.0); _ok("поставил " + part, c.pub.got[part] == z + 1)
+	for i in L.hides.size():
+		if i % 5: continue
+		await _by(p, L.hides[i].p + Basis(Vector3.UP, L.hides[i].yaw) * Vector3(0, 0, 0.9), Vector3(0, 0.1, 0)); await _tap(KEY_E); await get_tree().create_timer(0.9).timeout; _ok("спрятался %d %s" % [i, L.hides[i].kind], me in c.pub.hid); shot("k_hide%d" % i); await _tap(KEY_E); await get_tree().create_timer(0.7).timeout; _ok("вылез", not me in c.pub.hid)
+	await _by(p, L.pals[0].p); await _tap(KEY_E); await get_tree().create_timer(0.6).timeout; _ok("заслон упал", c.pub.pals.get(0, 0) == 1); var pz := m.position; await _tap(KEY_E); await get_tree().create_timer(1.0).timeout; _ok("перепрыгнул %.1f" % m.position.distance_to(pz), m.position.distance_to(pz) > 0.8)
+	await _by(p, L.vaults[0].p + Basis(Vector3.UP, L.vaults[0].yaw) * Vector3(0, 0, 0.8), Vector3(0, 0.1, 0)); pz = m.position; await _tap(KEY_E); await get_tree().create_timer(1.2).timeout; _ok("в окно %.1f" % m.position.distance_to(pz), m.position.distance_to(pz) > 0.9)
+	await _by(p, L.leaves[0].p, Vector3(0, 0.1, 0.9)); var was: int = c.pub.doors.get(0, 0); await _tap(KEY_E); await get_tree().create_timer(0.5).timeout; _ok("дверь", c.pub.doors.get(0, 0) != was)
+	await _by(p, L.car.position, Vector3(2.4, 0.3, 0)); shot("k_car"); await _hold(33.0); _ok("мотор", c.pub.eng >= 1.0); await _by(p, L.lever.global_position, Vector3(0, 0.1, 0.8)); await _hold(10.0); _ok("ворота", c.pub.gate >= 1.0); shot("k_gate")
+	await _by(p, L.car.position, Vector3(2.4, 0.3, 0)); await _hold(2.5); _ok("сел", me in c.pub.car); shot("k_ride"); await get_tree().create_timer(20.0 if c.phase == "play" else 0.1).timeout; shot("k_over"); _ok("уехал", c.st(me) == Life.OUT); t = 1e6

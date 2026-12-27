@@ -22,7 +22,10 @@ class Face extends SubViewportContainer:   # живой портрет звер�
 		var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(0, 0, 0, 0); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color("8a80a8"); f._v.add_child(e)
 		if dead: a.mood = "dead"; f.modulate = Color(0.45, 0.5, 0.55, 0.7)
 		return f
-	func _ready() -> void: get_tree().create_timer(0.5).timeout.connect(func() -> void: _v.render_target_update_mode = SubViewport.UPDATE_DISABLED)
+	var _n := 0
+	func _process(_d: float) -> void:   # пока портрет не нарисован и видимый, обновлять; дальше картинка стоит и ничего не тратит
+		if is_visible_in_tree(): _n += 1
+		if _n > 25: _v.render_target_update_mode = SubViewport.UPDATE_DISABLED; set_process(false)
 class MapView extends Control:
 	var d: Decoy
 	func _process(_d: float) -> void: queue_redraw()
