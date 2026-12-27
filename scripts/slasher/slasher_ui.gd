@@ -77,7 +77,7 @@ func _card(w: float, c := Color("6a4a3a")) -> VBoxContainer:
 func _line(v: Node, t: String, z := 18, c := Color.WHITE, w := 600) -> Label:
 	var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l); return l
 func _dim(a := 0.55) -> void: var b := ColorRect.new(); b.color = Color(0.01, 0, 0.03, a); b.set_anchors_preset(Control.PRESET_FULL_RECT); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; _big.add_child(b)
-func _opt(k: String, x: int) -> String: return ["случайно", "кто вызвался", "бот"][x] if k == "pick" else ("без ботов" if x == 0 else str(x)) if k == "fill" else str(x)
+func _opt(k: String, x: int) -> String: return ["случайно", "кто вызвался"][x] if k == "pick" else str(x)
 func _wait() -> void:
 	var w: Array = d.pub.get("want", []); var me_in: bool = Net.me() in w
 	if not Net.is_host() or not panel:
@@ -87,10 +87,10 @@ func _wait() -> void:
 	for a: Array in Slasher.OPTS:
 		var r := HBoxContainer.new(); v.add_child(r); var l := UI.label(a[1], 18); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(l); var i: int = maxi(0, a[2].find(o[a[0]])); var n: int = a[2].size(); var x: int = o[a[0]]
 		r.add_child(UI.button("‹", func() -> void: d.set_opt(a[0], a[2][posmod(i - 1, n)]), Color("3a3070"), 16)); var t := UI.label(_opt(a[0], x), 18, UI.GOLD, 750); t.custom_minimum_size.x = 170; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; r.add_child(t); r.add_child(UI.button("›", func() -> void: d.set_opt(a[0], a[2][posmod(i + 1, n)]), Color("3a3070"), 16))
-	var hm := Net.players.size(); _line(v, "Игроков: %d, ботов: %d. Один маньяк против %d." % [hm, maxi(0, maxi(d.total(), 2) - hm), maxi(d.total(), 2) - 1], 16, Color("a8ffc4"))
+	var hm := Net.players.size(); _line(v, "Нужен хотя бы ещё один человек: ботов здесь нет." if hm < 2 else "Игроков: %d. Один маньяк против %d." % [hm, hm - 1], 16, Color("a8ffc4"))
 	if w: _line(v, "Вызвались: " + ", ".join(w.map(func(i: int) -> String: return Net.players[i].name if i in Net.players else "?")), 15, Color("ff9a80"))
 	v.add_child(UI.button("Вы вызвались быть маньяком" if me_in else "Вызваться быть маньяком", func() -> void: d._wants.rpc_id(1, not me_in), Color("7a2a24") if me_in else Color("3a2a34"), 17)); var e := HBoxContainer.new(); e.add_theme_constant_override("separation", 10); v.add_child(e)
-	var s := UI.button("Погасить костёр" if d.ready_all() else "Ждём остальных", d.start, Color("b8421f"), 24); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.disabled = not d.ready_all(); e.add_child(s); e.add_child(UI.button("Осмотреться", func() -> void: panel = false; refresh(), Color("3a4a80"), 18)); e.add_child(UI.button("В холл", func() -> void: d.play.move_all("hall"), Color("4a4460"), 18))
+	var s := UI.button("Погасить костёр" if d.enough() else "Ждём остальных", d.start, Color("b8421f"), 24); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.disabled = not d.enough(); e.add_child(s); e.add_child(UI.button("Осмотреться", func() -> void: panel = false; refresh(), Color("3a4a80"), 18)); e.add_child(UI.button("В холл", func() -> void: d.play.move_all("hall"), Color("4a4460"), 18))
 class Portrait extends SubViewportContainer:   # Мясник в рамке
 	static func make(z: Vector2) -> Portrait:
 		var f := Portrait.new(); f.custom_minimum_size = z; f.stretch = true; f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := SubViewport.new(); v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_4X; v.size = Vector2i(z); f.add_child(v); var a := Butcher.new(); a.solo = true; a.rotation.y = PI - 0.35; v.add_child(a); var c := Camera3D.new(); c.fov = 30; c.position = Vector3(0, 1.30, 2.9); v.add_child(c)

@@ -2,13 +2,13 @@ class_name Slasher extends Node
 # режим «Маньяк»: правила. Решает хозяин комнаты, остальные просят. Экран рисует slasher_ui.gd, боты думают в brain.gd
 const PARTS := {"wheel": ["Колесо", 6.0], "battery": ["Аккумулятор", 5.0], "canister": ["Канистра", 5.0], "keys": ["Ключи", 1.5]}
 const TOOLS := {"medkit": "Аптечка", "cracker": "Петарды", "toolbox": "Инструменты", "oars": "Вёсла"}
-const OPTS := [["pick", "Кто маньяк", [0, 1, 2]], ["fill", "Добить ботами до", [0, 4, 6, 8, 10, 12]], ["time", "Минут на побег", [8, 10, 12, 15]]]
+const OPTS := [["pick", "Кто маньяк", [0, 1]], ["time", "Минут на побег", [8, 10, 12, 15]]]
 const SPAWN := [[-33, 33.5], [33, 28.5], [-36, 15], [35.5, 11], [-9, 24], [17, -27], [-25, -23], [12, 14], [-9, -14.5], [33, -14], [1, -9], [-24, 26]]
 var play: PlayHall
 var ui: SlasherUI
 var phase := "off"           # off wait intro play over
 var pub := {}                # общее для всех, приходит от хозяина
-var opt := {"pick": 0, "fill": 6, "time": 12}
+var opt := {"pick": 0, "fill": 0, "time": 12}   # fill: боты, только для проверок, в игре одни живые
 var left := 0.0
 var folk := {}               # id -> Player: люди и боты
 var job := {}                # что делаю сам: {do, k, t, need}
@@ -73,12 +73,12 @@ func opening() -> void: phase = "wait"; S = {}; pub = {"opt": opt, "came": came.
 func close() -> void: phase = "off"; came = {}; pub = {}; S = {}; _push(0.0)
 func set_opt(k: String, v: int) -> void: if multiplayer.is_server() and phase == "wait": opt[k] = v; pub.opt = opt; _push()
 func ready_all() -> bool: return Net.players.keys().all(func(i: int) -> bool: return i in pub.get("came", []))
-func total() -> int: return maxi(Net.players.size(), int(pub.get("opt", opt).fill))
+func enough() -> bool: return ready_all() and (Net.players.size() > 1 or int(opt.fill) > 1)   # маньяку нужна хотя бы одна жертва
 func start() -> void:
 	if not multiplayer.is_server() or not phase in ["wait", "over"] or not here(): return
 	var ids: Array = Net.players.keys().filter(func(i: int) -> bool: return i in came); if ids.is_empty(): return
 	var names := {}; var kinds := Animal.KINDS.duplicate(); for id: int in ids: names[id] = [Net.players[id].name, Net.players[id].kind]; kinds.erase(Net.players[id].kind)
-	var bots := maxi(0, int(opt.fill) - ids.size()); if ids.size() + bots < 2: bots = 1
+	var bots := maxi(0, int(opt.fill) - ids.size()); if ids.size() + bots < 2: (opening() if phase == "over" else null); return
 	kinds.shuffle(); var bn := ["Пряник", "Кнопка", "Валенок", "Батон", "Шпроте", "Пельмень", "Укроп", "Плюшка", "Кефир", "Сырник", "Бублик", "Огурец"]; bn.shuffle(); var bl: Array = []
 	for i in bots: names[-1 - i] = [bn[i % 12], kinds[i % kinds.size()]]; bl.append(-1 - i)
 	var k: int = 0
