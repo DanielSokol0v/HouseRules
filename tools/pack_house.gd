@@ -16,6 +16,8 @@ func _init() -> void:
 			var m := md if q == "lm" else q.substr(3) + "_" + md
 			var im := Image.load_from_file("res://art_src/lm_%s.exr" % m); im.clear_mipmaps(); im.convert(Image.FORMAT_RGBH); im.compress(Image.COMPRESS_BPTC); ResourceSaver.save(ImageTexture.create_from_image(im), "res://art/lm_%s.res" % m, ResourceSaver.FLAG_COMPRESS)
 	for n in a:
+		var c := FileAccess.get_file_as_bytes("res://art_src/%s_col.bin" % n.replace("_room", "")) if n.ends_with("_room") else PackedByteArray()
+		if c.size(): var sh := ConcavePolygonShape3D.new(); sh.backface_collision = true; sh.set_faces(c.to_vector3_array()); ResourceSaver.save(sh, "res://art/%s_col.res" % n.replace("_room", ""), ResourceSaver.FLAG_COMPRESS)
 		var f := FileAccess.open("res://art_src/%s.bin" % n, FileAccess.READ)
 		if f == null: continue
 		var m := ArrayMesh.new(); var hf := Mesh.ARRAY_CUSTOM_RGBA_HALF
@@ -24,6 +26,4 @@ func _init() -> void:
 			r[Mesh.ARRAY_VERTEX] = f.get_buffer(nv * 12).to_vector3_array(); r[Mesh.ARRAY_NORMAL] = f.get_buffer(nv * 12).to_vector3_array(); r[Mesh.ARRAY_TEX_UV] = f.get_buffer(nv * 8).to_vector2_array(); r[Mesh.ARRAY_TEX_UV2] = f.get_buffer(nv * 8).to_vector2_array(); r[Mesh.ARRAY_CUSTOM0] = f.get_buffer(nv * 8); r[Mesh.ARRAY_CUSTOM1] = f.get_buffer(nv * 8); r[Mesh.ARRAY_INDEX] = f.get_buffer(nt * 12).to_int32_array()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r, [], {}, (hf << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (hf << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_name(m.get_surface_count() - 1, part)
 		ResourceSaver.save(m, "res://art/%s.res" % n, ResourceSaver.FLAG_COMPRESS); print(n, " частей ", m.get_surface_count())
-		var c := FileAccess.get_file_as_bytes("res://art_src/%s_col.bin" % n.replace("_room", "")) if n.ends_with("_room") else PackedByteArray()
-		if c.size(): var sh := ConcavePolygonShape3D.new(); sh.backface_collision = true; sh.set_faces(c.to_vector3_array()); ResourceSaver.save(sh, "res://art/%s_col.res" % n.replace("_room", ""), ResourceSaver.FLAG_COMPRESS)
 	print("готово: дом"); quit()
