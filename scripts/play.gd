@@ -456,7 +456,7 @@ func _process(d: float) -> void:
 	elif clown.pose == "juggle" and fmod(_clown_t, 22.0) < 16.0: clown.pose = "float"
 	var nd := near_door() if vote.is_empty() and not busy else {}
 	_hint.text = Settings.key("use") + "  открыть дверь «%s»" % title(nd.id).capitalize() if nd and not nd.get("shut", false) else "Заколочено. Кто-то дышит с той стороны" if nd else decoy.hint() if decoy.on() else slash.hint() if slash.on() else haunt.hint() if haunt.on() else Settings.key("use") + "  выйти из дома" if place == null and me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""
-	_keys.visible = not race.here(); _keys.text = "%s вид    %s фонарик    %s эмоции    %s микрофон    Esc меню" % [Settings.key("view"), Settings.key("torch"), Settings.key("wheel"), Settings.key("mic")]
+	_keys.visible = not race.here(); _keys.text = ("" if duel.here() else "%s вид    %s фонарик    " % [Settings.key("view"), Settings.key("torch")]) + "%s эмоции    %s микрофон    Esc меню" % [Settings.key("wheel"), Settings.key("mic")]
 	_mic.text = "Микрофон выключен (%s)" % Settings.key("mic") if not Voice.on else "Зажмите %s, чтобы говорить" % Settings.key("talk") if Settings.v.ptt and not Voice.pressed() else "Микрофон включён" + ("" if Voice.level < 0.05 else ": " + ["шёпот", "говорите", "КРИК"][Voice.manner])
 	var m := me()
 	if m and not m.bot:

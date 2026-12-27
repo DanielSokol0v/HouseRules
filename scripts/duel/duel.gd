@@ -262,6 +262,7 @@ func _wear(a: int, b: int, part: String, dmg: float, g: Vector3, last: bool, hea
 	var l: Array = lost(b).duplicate(); l.append(part); pub.lost[b] = l; if part in ["r", "l"] and wpn(b) == "shield": pub.kit[b] = ["sword"] + pub.kit[b].slice(1)
 	if not able(b, "shot") and f.m in ["shot", "reload"]: f.m = ""
 	log_["отрезано " + part] = log_.get("отрезано " + part, 0) + 1; _all(&"_cut", [b, a, part, g, l, pub.kit[b]])
+func _flown(b: Dictionary, o: int) -> float: var p := body(b.by); return p.position.distance_to(body(o).position) if p else 6.0   # очередь издалека слабее
 func _wall(a: Vector3, b: Vector3) -> bool: return not play.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a + Vector3(0, 0.6, 0), b + Vector3(0, 0.6, 0), 1)).is_empty()
 func _facing(a: Player, b: Player) -> bool: var g := a.position - b.position; g.y = 0.0; return g.length() < 0.05 or (Basis(Vector3.UP, b.body.rotation.y) * Vector3.FORWARD).dot(g.normalized()) > -0.05
 func _dodging(f: Dictionary, w: String) -> bool: var q := Moves.get_move(w, f.m) if f.m != "" else {}; return "safe" in q and f.t + (S.lag.get(f.id, 0.0) * 0.5 if f.id > 1 else 0.0) > q.safe[0] and f.t < q.safe[1]
@@ -275,7 +276,7 @@ func _land(a: int, b: int, q: Dictionary, mult: float, at: Vector3, part := "") 
 	if guard and not kick and now - B.gt < Moves.WIN[wb] + 0.02 + minf(S.lag.get(b, 0.0) if b > 1 else 0.0, 0.14) and B.gt - B.pg > 0.35:
 		A.m = "stag"; A.t = 0.0; A.ch = false; A.g = false; B.st = minf(100.0, B.st + 18.0); B.rip = a; B.ript = 1.1; B.m = "parry"; B.t = 0.0; if b in S.get("stat", {}): S.stat[b].parry += 1
 		_all(&"_act", [a, "stag", Vector3.ZERO, true]); _all(&"_act", [b, "parry", Vector3.ZERO, true]); _all(&"_blow", [a, b, "parry", 0, g, at]); return
-	var dmg: float = q.dmg * mult * Moves.TAKE[pub.kit[b][1]]; var br: float = q.get("br", 0.0); var crush: bool = mult > 1.4 or br >= 1.0
+	var dmg: float = q.dmg * float(Moves.MIGHT[wpn(a)]) * mult * Moves.TAKE[pub.kit[b][1]]; var br: float = q.get("br", 0.0); var crush: bool = mult > 1.4 or br >= 1.0
 	if guard:
 		if kick or crush: _break(a, b, g, at); return
 		B.st -= dmg * Moves.GUARD_K[wb] * (1.0 + br * 0.6); B.rest = 0.7; if B.st <= 0.0: _break(a, b, g, at); return
@@ -340,7 +341,7 @@ func _fly(d: float) -> void:   # пули летят у хозяина, оста
 				f.st -= float(G.shield); f.rest = 0.6; _all(&"_poof", [k, hit[1], 1])
 				if f.st <= 0.0: _break(b.by, o, g, hit[1])
 			else:
-				var head: bool = hit[1].y - p.position.y > 0.62; var dm: float = float(G.head if head else G.dmg) * Moves.TAKE[pub.kit[o][1]] * (0.5 if gd else 1.0); var np := _near_part(o, hit[1] - g * 0.4, hit[1] + g * 0.4); if phase == "wait": dm = 0.0
+				var head: bool = hit[1].y - p.position.y > 0.62; var dm: float = float(G.head if head else G.dmg) * (lerpf(1.0, 0.5, clampf((_flown(b, o) - 4.0) / 7.0, 0.0, 1.0)) if G.auto else 1.0) * Moves.TAKE[pub.kit[o][1]] * (0.5 if gd else 1.0); var np := _near_part(o, hit[1] - g * 0.4, hit[1] + g * 0.4); if phase == "wait": dm = 0.0
 				f.hp -= dm; if b.by in S.get("stat", {}): S.stat[b.by].dmg += int(dm)
 				_all(&"_poof", [k, hit[1], 0]); _all(&"_blow", [b.by, o, "head" if head else "shot", roundi(dm), g, hit[1]])
 				if np and np[1] < 0.03 and np[0] != "h": _wear(b.by, o, np[0], dm * 1.3, g, false, false)
@@ -457,7 +458,7 @@ func _sweep_up() -> void:
 	var v := body(id); var r := rig(id); if v == null or r == null or not here(): return
 	var j := v.body.skel.global_transform * v.body.skel.get_bone_global_pose(FightRig.LIMB[part][0]).origin
 	for b: RigidBody3D in r.lose(v.body, part): arena().add_child(b); _keep(b); b.linear_velocity = g * randf_range(1.6, 2.8) + Vector3(randf_range(-0.6, 0.6), randf_range(2.0, 3.0), randf_range(-0.6, 0.6)); b.angular_velocity = Vector3(randf_range(-7, 7), randf_range(-7, 7), randf_range(-7, 7))
-	_worn[id] = str(pub.kit[id], team(id)); _fluff(j, g, 12); Snd.at("rip", v, 3.0, randf_range(0.95, 1.1)); arena().roar(1.0, 2.5); Snd.at("d_cheer", v, -10.0, 1.15); ui.cut(id, by, part)
+	_worn[id] = str(pub.kit[id], team(id)); _fluff(j, g, 12); Snd.at("rip", v, 3.0, randf_range(0.95, 1.1)); arena().roar(1.0, 2.5); Snd.at("d_cheer", v, -10.0, 1.15); get_tree().create_timer(0.12).timeout.connect(func() -> void: if here() and phase == "fight" and not (id == Net.me() and dead(id)): ui.cut(id, by, part))
 func mag() -> int: return Moves.GUN.get(wpn(Net.me()), {"mag": 6}).mag
 func _spot(p: Vector3, sec: float) -> Node3D: var n := Node3D.new(); n.position = p; arena().add_child(n); get_tree().create_timer(sec).timeout.connect(n.queue_free); return n
 func _puff(n: int, life: float, c: Color, k: String, sp: float, z: float, gr: float, g: Vector3) -> GPUParticles3D: return Gfx.burst(Gfx.bits(n, life, Vector3.ONE * 0.05, (g + Vector3(0, 0.5, 0)).normalized(), sp, Vector2.ONE * z, c, k, Vector3(0, gr, 0), 75.0))

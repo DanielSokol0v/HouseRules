@@ -92,7 +92,8 @@ const ALL := {
 const BLADE := {"sword": [.06, .70], "great": [.14, 1.20], "shield": [.06, .70], "pistol": [.04, .34], "spear": [.40, 1.16], "rifle": [.40, .64]}   # от и до по клинку
 const SETS := ["sword", "great", "spear", "shield", "pistol", "rifle"]
 # стрельба: патронов, пауза, урон в тело и в голову, разброс, во сколько обходится щиту, жмёт ли сам
-const GUN := {"pistol": {"mag": 6, "gap": .42, "dmg": 17.0, "head": 25.0, "spread": .004, "shield": 8.0, "auto": false}, "rifle": {"mag": 30, "gap": .11, "dmg": 5.0, "head": 8.0, "spread": .022, "shield": 3.5, "auto": true}}
+const GUN := {"pistol": {"mag": 6, "gap": .42, "dmg": 13.0, "head": 20.0, "spread": .004, "shield": 8.0, "auto": false}, "rifle": {"mag": 30, "gap": .11, "dmg": 3.2, "head": 4.8, "spread": .036, "shield": 3.5, "auto": true}}
+const MIGHT := {"sword": 1.30, "great": .92, "spear": 1.28, "shield": 1.48, "pistol": .96, "rifle": .95}   # поправка силы, чтобы наборы были равны
 const HOLD := {"great": -.13, "spear": .21, "rifle": .19}   # где на оружии вторая лапа
 const NAMES := {"sword": "Меч", "great": "Двуручник", "shield": "Меч и щит", "pistol": "Кинжал и пистолет", "spear": "Копьё", "rifle": "Калаш"}
 const ABOUT := {"sword": "Быстрые серии, удобное парирование, отбивает пули.", "great": "Дальний и тяжёлый. Сильный удар ломает блок, но замах виден.", "shield": "Крепкий блок, самое доброе окно парирования, толчок щитом.", "pistol": "Шесть тяжёлых пуль и короткий клинок. Слаб вблизи.", "spear": "Достаёт раньше всех, колет и метёт по кругу.", "rifle": "Очередь на 30 патронов и штык. Блока нет."}

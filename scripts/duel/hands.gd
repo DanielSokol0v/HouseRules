@@ -19,6 +19,7 @@ func _build() -> void:
 	_sk.clear(); _brace.clear(); main = null; other = null
 	for q: String in ["r", "l"]: if not q in r.lost: _arm(q)
 	if r.main: main = _copy(r.main)
+	var l := OmniLight3D.new(); l.light_cull_mask = 2; l.omni_range = 1.3; l.omni_attenuation = 0.6; l.light_energy = 0.55; l.light_color = Color("ffe6cc"); l.light_specular = 0.2; l.shadow_enabled = false; l.position = Vector3(0, 0.12, 0.15); add_child(l)   # подсветка: экранные тени у самой камеры глухие
 	if r.other: other = _copy(r.other)
 func _copy(n: Node3D) -> Node3D: var o: Node3D = n.duplicate(); add_child(o); o.visible = true; _calm(o); return o
 static func _calm(n: Node) -> void:
