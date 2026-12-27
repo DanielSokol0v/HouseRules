@@ -106,7 +106,8 @@ func gone(id: int) -> void:   # игрок вышел
 func _serve(d: float) -> void:
 	if not Net.online() or S.is_empty(): return
 	if phase == "tale":
-		if left <= 0.0: phase = "play"; var w := {}; var ids := crew(); for i in ids.size(): var a: float = i * TAU / ids.size() + 0.4; w[ids[i]] = [Vector3(sin(a) * 4.2, 0.1, cos(a) * 4.2), a]
+		if left <= 0.0:
+			phase = "play"; var w := {}; var ids := crew(); for i in ids.size(): var a: float = i * TAU / ids.size() + 0.4; w[ids[i]] = [Vector3(sin(a) * 4.2, 0.1, cos(a) * 4.2), a]
 			_all(&"_port", [w, true]); _push(0.0); S.card = 95.0
 		return
 	if phase != "play": return
@@ -162,7 +163,7 @@ func _present(id: int, n: String, i: int, note := "") -> void:
 		if o.has("s"): x.s = o.s; x.dc = _dc(o); x.b = stat(id, o.s); x.h = helpers(id) * 2; x.slip = -3 if hero(id).buff.has("slip") else 0; x.aid = _aid(id, o.s); x.p = clampi(21 - (x.dc - x.b - x.h - x.slip), 1, 19) * 5
 		L.append(x)
 	S.talk[id] = {"i": i, "n": n, "src": src}; _to(id, &"_scene", [{"w": sc.w, "t": note if note != "" else _text(sc.t), "o": L, "i": i, "n": n}])
-func _dc(o: Dictionary) -> int: return int(o.dc) + [-2, 0, 2][int(pub.opt.diff)] - (3 if flag("easy") and o.s in ["dex", "str"] else 0)
+func _dc(o: Dictionary) -> int: return int(o.dc) + [-2, 0, 2][int(pub.opt.diff)] - (3 if flag("easy") and o.s in ["dex", "str"] else 0) - (2 * pub.keys.size() if o.get("ease", false) else 0)
 func _once(n: String, o: Dictionary, q: int) -> String: return o.nf if String(o.get("nf", "")).begins_with("once_") else "o_%s_%d" % [n, q]
 func _aid(id: int, st: String) -> String:
 	for k: String in hero(id).bag: if Tale.ITEMS[k].get("aid", "") == st: return k
@@ -185,7 +186,8 @@ func vote(y: bool) -> void: _voted.rpc_id(1, y)
 	pub.vote["yes" if y else "no"].append(id); _push(); _tally(false)
 func _tally(late: bool) -> void:
 	var v: Dictionary = pub.vote; var n := crew().size(); var y: int = v.yes.size(); var no: int = v.no.size()
-	if y * 2 > n or (late and y > no) or (y + no >= n and y > no): pub.vote = {}; _push(); if v.by in S.talk: _do(v.by, v.q, v.aid)
+	if y * 2 > n or (late and y > no) or (y + no >= n and y > no):
+		pub.vote = {}; _push(); if v.by in S.talk: _do(v.by, v.q, v.aid)
 	elif late or no * 2 >= n or y + no >= n: pub.vote = {}; _push(); _all(&"_note", ["Большинство против"])
 func _do(id: int, q: int, aid: bool) -> void:
 	var t: Dictionary = S.talk[id]; var o: Dictionary = t.src[q][1]; if o.get("g", 0) > 0: pub.gold -= int(o.g)
@@ -218,7 +220,8 @@ func again() -> void: _again.rpc_id(1)
 func _settle(id: int) -> void:
 	var P: Dictionary = S.pend[id]; S.pend.erase(id); S.talk.erase(id)
 	if P.has("o"):
-		if not P.good: S.tried[[P.i, P.n, P.q, 0 if P.grade == "fumble" else id]] = 1; _count(id, "fail", 1); S.stat[id].fail += 1
+		if not P.good:
+			S.tried[[P.i, P.n, P.q, 0 if P.grade == "fumble" else id]] = 1; _count(id, "fail", 1); S.stat[id].fail += 1
 		elif String(P.fx).contains("once"): pub.flags[_once(P.n, P.o, P.q)] = 1
 	_to(id, &"_scene", [{}]); if P.good and P.i >= 0: S.last = P.i
 	apply(id, P.fx, P.i, P.n); _push()
@@ -241,7 +244,8 @@ func apply(id: int, fx: String, i := -1, n := "") -> void:
 			"rest": S.shop = _stock(); for o: int in crew(): hero(o).luck = maxi(hero(o).luck, 1 + stat(o, "luk") / 2)
 			"item": give(id, v)
 			"loot": loot(id, num)
-			"key": var k := n.trim_suffix("_win").trim_suffix("_no"); if i >= 0 and not k in Tale.ITEMS: k = land().spots[i].sc
+			"key":
+				var k := n.trim_suffix("_win").trim_suffix("_no"); if i >= 0 and not k in Tale.ITEMS: k = land().spots[i].sc
 				if k in Tale.ITEMS and not has_key(k): pub.keys.append(k); _done(i); _all(&"_got_key", [k, id]); _xp(20); _say("q_key%d" % clampi(pub.keys.size(), 1, 3), 0.0)
 			"done": _done(i)
 			"win": pass
@@ -255,10 +259,11 @@ func apply(id: int, fx: String, i := -1, n := "") -> void:
 			"side": var k := _side_for(n, v); if k != "" and not k in pub.sides: pub.sides[k] = 2 if flag("got_" + k) else 1; _all(&"_note", ["Новое задание: " + String(Tale.SIDES[k].n)]); _present(id, n, i, "«%s»." % String(Tale.SIDES[k].t)) if pub.sides[k] == 1 else null
 			"honey", "ore", "post", "kite", "tome", "hat": var k: String = SIDE_OF[a[0]]; pub.flags["got_" + k] = 1; pub.sides[k] = 2; _done(i); _all(&"_note", ["%s: готово. Верните заказчику" % Tale.SIDES[k].n])
 			"pay": pub.sides[v] = 3; _say("q_side", 20.0); apply(id, Tale.SIDES[v].fx, -1, "pay")
-			"shop": _to(id, &"_shop_open")
+			"shop": pub.shop = S.shop; _push(); _to(id, &"_shop_open")
 			"riddle": var used: Array = S.get_or_add("riddles", []); var L := range(Tale.RIDDLES.size()).filter(func(x: int) -> bool: return not x in used); var rd: int = L.pick_random() if L else 0; used.append(rd); _riddle(id, rd, a[1], a[2], i)
 			"lucky": _present(id, a[1] if d20(id) + stat(id, "luk") * 2 >= 10 else a[2], i)
-			"code": if v == "!" or v == land().plan.lock: _done(i); pub.flags.open = 1; _xp(15); _all(&"_note", ["За стеной тяжело щёлкнуло. Дверь в логово открыта"])
+			"code":
+				if v == "!" or v == land().plan.lock: _done(i); pub.flags.open = 1; _xp(15); _all(&"_note", ["За стеной тяжело щёлкнуло. Дверь в логово открыта"])
 				else: hurt(id, 4); _all(&"_note", ["Рычаги щёлкнули и ударили током. Не тот порядок"])
 			"secret": _done(i); _xp(20); _say("q_secret", 0.0)
 			"mark": _done(i); pub.marks += 1; _all(&"_note", ["Меченый кубик ведущего: %d из 3" % pub.marks]); _say("q_mark%d" % clampi(pub.marks, 1, 3), 0.0)
@@ -267,7 +272,8 @@ func apply(id: int, fx: String, i := -1, n := "") -> void:
 			"clown": fray.clown()
 			"curtain": _over(S.get("fin", "lost"))
 			"ambush": if not fighting(): var t := Atlas.tile(pos(id)); var L: Array = Array(a.slice(1)) if a.size() > 1 else [Tale.BIOMES[land().plan.tiles[t]].foes.pick_random(), Tale.BIOMES[land().plan.tiles[t]].foes.pick_random()] if t > 0 else ["pin", "moth"]; fray.begin(id, L, -1, "", 0)
-			"swap": var ids: Array = crew().filter(func(x: int) -> bool: return not in_fray(x)); var w := {}; for k in ids.size(): w[ids[k]] = [pos(ids[(k + 1) % ids.size()]) + Vector3(0, 0.1, 0), randf() * TAU]
+			"swap":
+				var ids: Array = crew().filter(func(x: int) -> bool: return not in_fray(x)); var w := {}; for k in ids.size(): w[ids[k]] = [pos(ids[(k + 1) % ids.size()]) + Vector3(0, 0.1, 0), randf() * TAU]
 				if ids.size() > 1: _all(&"_port", [w, false])
 			"dance": _all(&"_dance")
 	_push()
@@ -294,7 +300,8 @@ func give(id: int, k: String) -> void:
 	elif h.bag.size() < BAG: h.bag.append(k)
 	else: pub.gold += int(t.g) / 2; _to(id, &"_note", ["Сумка полна. %s продан за %d монет" % [t.n, int(t.g) / 2]]); return
 	_all(&"_card_item", [k, id])
-func loot(id: int, tier: int) -> void: var t := tier; if randf() < 0.10 + 0.04 * stat(id, "luk"): t = mini(3, t + 1)
+func loot(id: int, tier: int) -> void:
+	var t := tier; if randf() < 0.10 + 0.04 * stat(id, "luk"): t = mini(3, t + 1)
 	give(id, (Tale.TIER[t] as Array).pick_random())
 func _xp(n: int) -> void:
 	for id: int in crew():
@@ -302,7 +309,8 @@ func _xp(n: int) -> void:
 		while h.lvl < 5 and h.xp >= Tale.xp_for(h.lvl): h.lvl += 1; h.hp = most(id); h.luck += 1; _all(&"_level", [id, h.lvl])
 func _count(id: int, k: String, n: int, once := -1) -> void:   # личное тайное задание
 	var h := hero(id); if h.is_empty() or h.sec[2] or Tale.SECRETS[h.sec[0]][2] != k: return
-	if once >= 0: var u: Dictionary = S.get_or_add("seen", {}); if u.has([id, once]): return
+	if once >= 0:
+		var u: Dictionary = S.get_or_add("seen", {}); if u.has([id, once]): return
 		u[[id, once]] = 1
 	h.sec[1] += n; if h.sec[1] >= int(Tale.SECRETS[h.sec[0]][3]): h.sec[2] = true; h.luck += 2; pub.gold += 25; _all(&"_note", ["%s выполняет тайное задание «%s»: +25 монет" % [who(id)[0], Tale.SECRETS[h.sec[0]][0]]])
 func _float(id: int, t: String, c: Color) -> void: _all(&"_floated", [id, t, c])
@@ -321,9 +329,10 @@ func buy(i: int) -> void: _buy.rpc_id(1, i)
 	var id := _by(); if not multiplayer.is_server() or phase != "play" or not id in pub.hero or i < 0 or i >= S.shop.size() or pos(id).distance_to(_mole()) > 6.0: return
 	var g := price(S.shop[i]); if g > pub.gold or hero(id).bag.size() >= BAG: return
 	pub.gold -= g; var k: String = S.shop[i]; if Tale.ITEMS[k].k != "u": S.shop.remove_at(i)
-	give(id, k); _push(); _to(id, &"_shop_open")
+	pub.shop = S.shop; give(id, k); _push(); _to(id, &"_shop_open")
 func price(k: String) -> int: return int(Tale.ITEMS[k].g * (0.7 if flag("cheap") else 1.0))
-func _mole() -> Vector3: for s: Dictionary in land().spots: if s.sc == "mole": return s.p
+func _mole() -> Vector3:
+	for s: Dictionary in land().spots: if s.sc == "mole": return s.p
 	return Vector3.ZERO
 func bag(what: String, i: int, to := 0) -> void: _bag.rpc_id(1, what, i, to)
 @rpc("any_peer", "call_local", "reliable") func _bag(what: String, i: int, to: int) -> void:
@@ -333,7 +342,8 @@ func bag(what: String, i: int, to := 0) -> void: _bag.rpc_id(1, what, i, to)
 	var k: String = h.bag[i]; var t: Dictionary = Tale.ITEMS[k]
 	match what:
 		"use":
-			if t.k != "u": h.bag.remove_at(i); if h[t.k] != "": h.bag.append(h[t.k])
+			if t.k != "u":
+				h.bag.remove_at(i); if h[t.k] != "": h.bag.append(h[t.k])
 				h[t.k] = k; h.hp = mini(h.hp, most(id))
 			elif t.has("heal"): h.bag.remove_at(i); heal(id, t.heal, id)
 			else: _to(id, &"_note", ["Это пригодится в бою" if not t.has("aid") else "Сработает само, когда выберете проверку с подсказкой"]); return
@@ -353,10 +363,12 @@ func _over(e: String) -> void:
 	if not here(): ui.refresh(); return
 	if was != ph or old.get("round", 0) != pub.get("round", 0): stage.enter(ph)
 	stage.dress(old); ui.refresh()
-func arrived() -> void: stage.setup(); _came.rpc_id(1); if on(): _was = phase; stage.enter(phase); stage.dress({})
+func arrived() -> void:
+	stage.setup(); _came.rpc_id(1); if on(): _was = phase; stage.enter(phase); stage.dress({})
 	ui.refresh()
 func leave() -> void: talk = {}; roll = {}; stage.leave(); _was = "off"; _old = {}
-@rpc("authority", "call_local", "reliable") func _scene(t: Dictionary) -> void: talk = t; if t: Snd.play("talk0", -10.0, 1.1); roll = {} if roll.get("by", 0) == me() else roll
+@rpc("authority", "call_local", "reliable") func _scene(t: Dictionary) -> void:
+	talk = t; if t: Snd.play("talk0", -10.0, 1.1); roll = {} if roll.get("by", 0) == me() else roll
 	ui.refresh(true)
 @rpc("authority", "call_local", "reliable") func _result(r: Dictionary) -> void:
 	if r.by == me(): talk = {}; roll = r; roll.t = 0.0
@@ -370,7 +382,8 @@ func leave() -> void: talk = {}; roll = {}; stage.leave(); _was = "off"; _old = 
 @rpc("authority", "call_local", "reliable") func _ouch(id: int) -> void: stage.ouch(id)
 @rpc("authority", "call_local", "reliable") func _got_key(k: String, id: int) -> void: ui.item(k, id, true); Snd.play("h_chime", -2.0); ui.log_("%s добывает: %s" % [who(id)[0], Tale.ITEMS[k].n], Color("ffe07a"))
 @rpc("authority", "call_local", "reliable") func _card_item(k: String, id: int) -> void: ui.item(k, id, false); ui.log_("%s получает: %s" % [who(id)[0], Tale.ITEMS[k].n], Tale.RAR[Tale.ITEMS[k].r])
-@rpc("authority", "call_local", "reliable") func _level(id: int, l: int) -> void: ui.pop(pos(id) + Vector3(0, 1.8, 0), "Уровень %d!" % l, Color("ffe07a")); if id == me(): ui.note("Уровень %d: больше здоровья, удары крепче%s" % [l, ", новая способность" if l in [2, 3] else ""])
+@rpc("authority", "call_local", "reliable") func _level(id: int, l: int) -> void:
+	ui.pop(pos(id) + Vector3(0, 1.8, 0), "Уровень %d!" % l, Color("ffe07a")); if id == me(): ui.note("Уровень %d: больше здоровья, удары крепче%s" % [l, ", новая способность" if l in [2, 3] else ""])
 	stage.level(id)
 @rpc("authority", "call_local", "reliable") func _card(c: int, id: int) -> void: ui.card(c, id); Snd.play("whoosh", -6.0)
 @rpc("authority", "call_local", "reliable") func _shop_open() -> void: ui.shop = true; ui.refresh(true)
@@ -385,7 +398,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if phase == "tale" and (e.is_action("jump") or e.is_action("use")): skip(); return
 	if e.is_action("map"): ui.toggle(); get_viewport().set_input_as_handled(); return
 	if phase != "play": return
-	if pub.get("vote", {}): if e.is_action("yes"): vote(true)
+	if pub.get("vote", {}):
+		if e.is_action("yes"): vote(true)
 		elif e.is_action("no"): vote(false)
 	if ui.busy(): return
 	if e.is_action("use"): use(); get_viewport().set_input_as_handled()

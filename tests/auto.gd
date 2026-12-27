@@ -74,10 +74,12 @@ func _racing(p: PlayHall, d: float) -> void:   # гонка: выбрать, п�
 	if r.phase == "run" and arg("give") != "" and r.my and r.my.slots.is_empty() and Engine.get_process_frames() % 90 == 0: var g := arg("give").split(","); var it := g[(_k + Engine.get_process_frames() / 90) % g.size()]; r.my.slots = [[it, RaceItems.DB[it][2]]]; r.my.rollt = 0.0
 	if r.phase != log_in.get("ph", ""): log_in.ph = r.phase; print("RACE ", arg("name"), " ", snappedf(t, 0.1), " ", r.phase, " ", r.pub.get("map", ""), " карт ", r.karts.size(), " узлов ", get_tree().get_node_count(), " ", (r.pub.res.map(func(q: Array) -> String: return "%s %.1f +%d" % [q[1], q[3], q[4]]) if r.phase == "end" else ""))
 var _k := 0
+var _qb := false
 func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
 	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _duel(p, d)
+	if p and p.quest and p.quest.here() and not _qb: _qb = true; var qb := Node.new(); qb.set_script(load("res://tests/quest_bot.gd")); qb.p = p; qb.a = self; add_child(qb)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
 		for k in 3: await get_tree().create_timer(1.1).timeout; shot("i_%s_%d" % [last, k])
@@ -85,7 +87,7 @@ func _process(d: float) -> void:
 	if p == null or p.me() == null: return
 	th += d; fps.append(d); var m := p.me(); m.bot = not _live or has("film")
 	if _live: pass
-	elif p.slash.here() or p.haunt.here() or p.duel.here(): pass
+	elif p.slash.here() or p.haunt.here() or p.duel.here() or p.quest.here(): pass
 	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
 	elif _hold_: pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
@@ -97,7 +99,7 @@ func _process(d: float) -> void:
 		if not Voice.on: Voice.on = true
 		Voice.feed(x, 48000.0)
 	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")):
-		asked = true; if arg("door") in ["camp", "manor", "arena"]: p.move_all(arg("door"))
+		asked = true; if arg("door") in ["camp", "manor", "arena", "quest"]: p.move_all(arg("door"))
 		else: p.ask(arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
 	if p.place: _mode(p, d)

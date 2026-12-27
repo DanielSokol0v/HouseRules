@@ -1,0 +1,353 @@
+class_name Stage extends Node
+# постановка «Приключения»: одежда героев, вступление, камера, бой на глазах, говорящие жители, великан Хохотун за горами
+const MAILS := {"quilt": 0, "clips": 1, "lids": 2, "curtain": 0}
+const HELD := {"warrior": ["dsword", 1.0], "mage": ["qstaff", 1.0], "archer": ["qbow", 1.0], "rogue": ["ddagger", 1.15], "paladin": ["qhammer", 1.0], "cleric": ["qbell", 1.0], "bard": ["qlute", 1.0], "alchemist": ["qflask", 1.1]}
+const FAR := ["mage", "archer", "cleric", "bard", "alchemist"]
+# чем светит способность: цвет, частицы, звук, летит ли до цели
+const LOOK := {"spark": ["ff7a2a", "flame", "q_fire", 1], "frost": ["7ad8ff", "star", "q_ice", 1], "storm": ["a8c0ff", "streak", "thunder", 0], "snare": ["c8a060", "dot", "q_arrow", 1], "smoke": ["8a8a9a", "smoke", "d_roll", 0], "smite": ["ffe28a", "star", "d_slam", 0], "ward": ["8ac8ff", "star", "q_magic", 0], "oath": ["ffd24a", "star", "q_heal", 0], "mend": ["8dffb0", "star", "q_heal", 0], "bless": ["fff0b0", "star", "q_heal", 0], "raise": ["b0ffd0", "star", "q_heal", 0], "mock": ["ff7ad0", "star", "h_giggle", 1], "march": ["ffb04a", "star", "q_heal", 0], "lull": ["b08aff", "star", "h_chime", 0], "fire": ["ff6a20", "flame", "q_fire", 1], "acid": ["9aff4a", "smoke", "d_splat", 1], "brew": ["70e0a0", "smoke", "q_heal", 0], "taunt": ["ff5040", "star", "d_shout", 0],
+	"dust": ["e0c890", "smoke", "q_magic", 1], "spore": ["b0d060", "smoke", "d_splat", 0], "web": ["f0f0f0", "streak", "stretch", 1], "goo": ["e060b0", "dot", "d_splat", 1], "pins": ["d0d8e0", "streak", "q_arrow", 1], "fear": ["80ffd0", "smoke", "h_giggle", 0], "vines": ["60a040", "streak", "stretch", 0], "howl": ["c0c0ff", "smoke", "groan1", 0], "guard": ["a0a8b8", "star", "d_block", 0], "storm_": ["e8d8a0", "smoke", "wind", 0], "cutall": ["e8f0ff", "streak", "s_swing", 0], "flame": ["ff8a30", "flame", "q_fire", 1], "cheat": ["ff4060", "star", "zap", 0], "burn": ["ff7a2a", "flame", "q_fire", 0]}
+var d: Quest
+var cam: Camera3D
+var cl: Clown                # ведущий: за столом или великан за горами
+var gear := {}               # id -> {sig, n: [узлы]}
+var acts := {}               # id -> [что делает, сколько, цель]
+var fight := {}              # foes: [куклы], n
+var tt := -1.0               # время вступления
+var _giant := 0.0            # сколько ещё великан стоит за горами
+var _rise := 0.0
+var _gdir := Vector3(0, 0, -1)
+var _mini: Array[Node3D] = []
+var _clouds: Node3D
+var _eye := Transform3D()
+var _snap := true
+var _shake := 0.0
+var _focus := Vector3.ZERO
+var _foc := 0.0
+var _spin := 0.0
+var _who := 0                # с кем говорю: место
+var _crown := {}
+var _dead_t := {}
+var _held := false
+func P(id: int) -> Player: return d.play.players.get(id)
+func land() -> QuestPlace: return d.land()
+func ready_() -> bool: return land() != null and land().plan.size() > 0
+# ---------- вход и выход ----------
+func setup() -> void:
+	cam = Camera3D.new(); cam.fov = 62; cam.far = 700.0; cam.near = 0.05; land().add_child(cam); cl = Clown.new(); land().add_child(cl); cl.scale = Vector3.ONE * 1.6; cl.position = QuestPlace.STUDY + Vector3(0, 1.5, -3.3); cl.rotation.y = PI; _snap = true; acts = {}; fight = {}; tt = -1.0
+	for id: int in d.play.players: var p := P(id); p.low = -9999.0
+func leave() -> void:
+	for id: int in gear.keys(): _strip(id)
+	for id: int in d.play.players: _free(id)
+	gear = {}; acts = {}; fight = {}; _mini = []; cam = null; cl = null; _clouds = null; tt = -1.0; var m := d.play.me(); if m: m.lock_third = false; m.frozen = false; m.pace = Vector2(Player.WALK, Player.RUN); m.cam.current = true
+func _free(id: int) -> void:
+	var p := P(id); if p == null: return
+	p.pin = Callable(); p.pose = ""; p.body.extra = Callable(); p.body.rotation.x = 0.0; p.body.scale = Vector3.ONE; p.tall = 1.0; p.eye = 0.86; p.home = Vector3(0, 0.5, 10); p.low = -8.0
+func enter(ph: String) -> void:
+	if not d.here(): return
+	_snap = true; _drop_minis()
+	match ph:
+		"wait":
+			_fight_off(); land().wipe(); _sit(); d.play.me().cam.current = true; Snd.music("m_tale", -15.0)
+		"tale":
+			_fight_off(); d.play._flash.color.a = 1.0; land().wipe(); land().build(int(d.pub.seed), d.pub.story); _sit(); tt = 0.0; cam.current = true; Snd.music("m_tale", -15.0); create_tween().tween_property(d.play._flash, "color:a", 0.0, 1.2)
+		"play":
+			if land().plan.is_empty() or int(land().plan.seed) != int(d.pub.seed): land().build(int(d.pub.seed), d.pub.story)
+			tt = -1.0; for id: int in d.play.players: var p := P(id); p.pin = Callable(); p.pose = ""; p.body.extra = _act.bind(id); p.home = Vector3(0, 0.6, 4)
+			if d.play.me().position.y < -200.0: d.play.me().place(Vector3(randf_range(-3, 3), 0.2, 4.0), 0.0)   # пришёл позже всех
+			d.play.me().cam.current = true
+		"over":
+			_fight_off(); tt = -1.0; var ids := d.crew(); if land().plan.is_empty(): return
+			for i in ids.size():
+				if P(ids[i]): var a := (i - (ids.size() - 1) / 2.0) * 0.42; P(ids[i]).place(Vector3(sin(a) * 4.6, 0.1, cos(a) * 4.6), PI + a); P(ids[i]).pose = "cheer" if Tale.ENDS[d.pub.result.end][2] > 0 else "cry"
+			cam.current = true; Snd.music("m_result" if Tale.ENDS[d.pub.result.end][2] > 0 else "m_hall_dark", -13.0)
+func _sit() -> void:   # все за столом
+	var ids: Array = d.play.players.keys(); ids.sort(); var n := ids.size()
+	for i in n:
+		var p := P(ids[i]); var c := (i * 12 / maxi(1, n)); var a := (c + 0.5) * TAU / 12
+		if d.phase == "tale": var t := Transform3D(Basis(Vector3.UP, a), QuestPlace.STUDY + Vector3(sin(a), 0.0, cos(a)) * 2.02 + Vector3(0, 0.62, 0)); p.pin = func() -> Transform3D: return t; p.pose = "sit"
+		else: p.pin = Callable(); p.pose = ""; p.body.extra = Callable(); p.place(QuestPlace.STUDY + Vector3(sin(a) * 3.2, 0.1, cos(a) * 3.2), a)
+func _drop_minis() -> void:
+	for m in _mini: if is_instance_valid(m): m.queue_free()
+	_mini.clear(); if is_instance_valid(_clouds): _clouds.queue_free()
+	_clouds = null
+# ---------- одежда ----------
+func _strip(id: int) -> void:
+	for n: Node in gear.get(id, {}).get("n", []): if is_instance_valid(n): n.queue_free()
+	gear.erase(id)
+func _on(a: Animal, bone: int, model: String, p: Vector3, r := Vector3.ZERO, k := 1.0) -> Node3D:
+	var ba := BoneAttachment3D.new(); a.skel.add_child(ba); ba.bone_name = a.skel.get_bone_name(bone); var o := Kit.kart("c_" + model); o.position = p; o.rotation = r; o.scale = Vector3.ONE * k; o.layers = 2; ba.add_child(o); return ba
+func crown(a: Animal) -> Vector3:   # где макушка у этого зверя, от кости головы
+	if a.kind in _crown: return _crown[a.kind]
+	var h := a.skel.get_bone_global_rest(Animal.HEAD).origin; var y := h.y + 0.3
+	for s in a.mesh.mesh.get_surface_count(): for v: Vector3 in a.mesh.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]: if absf(v.x) > 0.05 and absf(v.x) < 0.09 and absf(v.z - h.z) < 0.05: y = maxf(y, v.y)
+	_crown[a.kind] = Vector3(0, y - h.y, 0); return _crown[a.kind]
+static func outfit(st: Stage, a: Animal, c: String, armor := "") -> Array:   # шапка, броня, оружие
+	var L: Array = []; L.append(st._on(a, Animal.HEAD, "qhat_" + c, st.crown(a) + Vector3(0, -0.035, 0), Vector3.ZERO, 1.16)); var h: Array = HELD[c]; var fr := a.skel.get_bone_global_rest(Animal.FORER).origin
+	L.append(st._on(a, Animal.FORER, h[0], Vector3(-0.31, 0.385, 0) - fr, Vector3(-1.57, 0, 0), 0.85 * h[1])); var ml: int = maxi(Tale.CLASSES[c].mail, MAILS.get(armor, -1))
+	if c == "warrior": L.append(st._on(a, Animal.FOREL, "dshield", Vector3(0.33, 0.39, -0.05) - a.skel.get_bone_global_rest(Animal.FOREL).origin, Vector3(0, 0.5, 0), 0.82))
+	if ml >= 0: for q: Array in [["dchest", Animal.SPINE], ["dskirt", Animal.HIPS], ["dpaull", Animal.ARML], ["dpaulr", Animal.ARMR]]: L.append(st._on(a, q[1], "%s%d" % [q[0], ml], -a.skel.get_bone_global_rest(q[1]).origin))
+	return L
+func dress(_old_pub: Dictionary) -> void:
+	if not d.here(): return
+	for id: int in d.play.players:
+		var h := d.hero(id); var p := P(id); if h.is_empty() or h.cls == "": _strip(id); continue
+		var sig: String = str(p.body.get_instance_id()) + h.cls + h.a; if gear.get(id, {}).get("sig", "") != sig: _strip(id); gear[id] = {"sig": sig, "n": outfit(self, p.body, h.cls, h.a)}
+	if not ready_() or d.phase == "wait": return
+	land().mood = d.pub.get("mood", "day"); if d.pub.get("keys", []).size() >= 3 and land().mood == "day": land().mood = "night"
+	if d.fighting() and d.pub.fray.boss: land().mood = "storm"
+	for i: int in d.pub.get("done", []): if i < land().spots.size(): land().settle(land().spots[i], tt >= 0.0)
+	for D: Dictionary in land().plan.deeps:
+		if d.flag("open") and D.main: land().open_lock(D.n)
+		for s: Dictionary in land().spots: if s.get("deep_n", -1) == D.n and s.sc == "secret" and s.id in d.pub.done: land().open_secret(D.n)
+	if d.fighting(): _fight_on()
+	elif fight: _fight_off()
+# ---------- перемещения ----------
+func port(w: Dictionary, dark: bool) -> void:
+	var mine: bool = d.me() in w; if mine and dark: create_tween().tween_property(d.play._flash, "color:a", 1.0, 0.22); Snd.play("whoosh", -8.0); await get_tree().create_timer(0.28).timeout
+	if not d.here(): return
+	for id: int in w:
+		var p := P(id); if p == null: continue
+		var q: Vector3 = w[id][0]; if q.y > -50.0 and ready_(): q.y = maxf(q.y, land().high(q.x, q.z) + 0.15)
+		p.pin = Callable(); p.pose = ""; p.place(q, w[id][1])
+	_snap = true; if mine and dark: await get_tree().create_timer(0.15).timeout; create_tween().tween_property(d.play._flash, "color:a", 0.0, 0.5)
+func ouch(id: int) -> void:
+	act(id, "hurt"); if P(id): Snd.at("s_grunt", P(id), -4.0, randf_range(1.2, 1.5))
+	if id == d.me(): _shake = 0.5; d.ui.sting()
+func rolled(r: Dictionary) -> void: if r.by == d.me() or d.pos(d.me()).distance_to(r.p) < 16.0: Snd.play("q_dice", -3.0)
+func level(id: int) -> void:
+	var p := P(id); if p == null: return
+	Gfx.ring(p, 1.6, Color("ffe07a"), 0.7); boom(p.global_position + Vector3(0, 0.6, 0), Color("ffe07a"), "star", 26); Snd.at("q_win", p, -4.0)
+func dance() -> void: var m := d.play.me(); if m and d.phase == "play" and not d.in_fray(d.me()): m.emote("dance")
+# ---------- позы героев ----------
+func act(id: int, a: String, to := Vector3.ZERO) -> void: acts[id] = [a, 0.0, to]
+func _bump(x: float, a: float, b: float, c: float) -> float: return smoothstep(0.0, a, x) if x < a else 1.0 if x < b else 1.0 - smoothstep(b, c, x)
+func _act(p: Array[Vector3], id: int) -> Vector3:
+	var o := Vector3.ZERO; var L := Animal.ARML; var R := Animal.ARMR; var S := Animal.SPINE; var H := Animal.HIPS; var D := Animal.HEAD; var fl: bool = d.in_fray(id) and not d.hero(id).get("down", false); var c: String = d.hero(id).get("cls", "warrior"); var q: Array = acts.get(id, ["", 9.0, Vector3.ZERO]); var t: float = q[1]
+	if d.hero(id).get("down", false) and d.fighting(): return o
+	if fl or q[0] != "":   # стойка: колени мягкие, оружие впереди
+		var br := sin(Time.get_ticks_msec() * 0.003 + id % 7); p[S].x -= 0.10; p[R] = Vector3(0.85 + 0.05 * br, -0.35, 0.18); p[Animal.FORER].x += 0.35; p[L] = Vector3(0.6, 0.35, -0.15); p[Animal.LEGL].x += 0.12; p[Animal.LEGR].x -= 0.10; o.y -= 0.02 + 0.008 * br
+	match q[0]:
+		"hit":
+			var w := _bump(t, 0.16, 0.20, 0.30); var a := _bump(t, 0.34, 0.42, 0.75) if t > 0.2 else 0.0
+			if c in ["archer"]: p[L] = Vector3(1.45, 0.25, -0.1); p[R] = Vector3(1.35, -0.5 - 0.7 * w, 0.2); p[H].y += 0.35 * (w + a) * 0.5
+			else: p[R] = Vector3(2.5 * w + 1.15 * a, -0.5 * w + 0.55 * a, 0.3 * w); p[S].y += -0.45 * w + 0.55 * a; p[S].x += 0.18 * w - 0.35 * a; p[H].x -= 0.18 * a
+		"spin": var a := smoothstep(0.1, 0.7, t); p[H].y += a * TAU * 2.0 if t < 0.72 else 0.0; p[R] = Vector3(0.4, 0, -1.2); p[L] = Vector3(0.4, 0, 1.2)
+		"cast": var a := _bump(t, 0.3, 0.6, 1.0); o.y += 0.10 * a; p[S].x += 0.24 * a; p[D].x += 0.22 * a; p[L] = Vector3(0.4 * a + 0.5, 0, 1.25 * a); p[R] = Vector3(2.4 * a + 0.5, 0, -0.2 * a)
+		"throw": var w := _bump(t, 0.2, 0.26, 0.36); var a := _bump(t, 0.4, 0.46, 0.8) if t > 0.26 else 0.0; p[R] = Vector3(2.9 * w + 1.5 * a, 0, 0.3 * w); p[S].x += 0.25 * w - 0.25 * a
+		"song": var a := _bump(t, 0.2, 1.1, 1.4); p[L] = Vector3(0.95 * a, 0.5 * a, -0.1); p[R] = Vector3(0.75 * a + 0.35 * a * sin(t * 22.0), -0.55 * a, 0.2); p[H].z += 0.12 * a * sin(t * 9.0); o.y += 0.03 * a * absf(sin(t * 9.0)); p[D].z += 0.12 * a * sin(t * 4.5)
+		"guard": var a := _bump(t, 0.15, 0.9, 1.3); p[L] = Vector3(1.4 * a, 0.7 * a, 0); p[R] = Vector3(1.2 * a, -0.6 * a, 0); o.y -= 0.10 * a; p[S].x -= 0.15 * a
+		"hurt": var a := exp(-t * 6.0); o.z += 0.16 * a; p[H].x += 0.32 * a; p[D].x += 0.4 * a; p[S].z += 0.2 * a * sin(t * 30.0)
+	return o
+# ---------- бой: выход на поле ----------
+func _slot(who: int) -> Vector3:   # где стоит, в осях поля
+	var f: Dictionary = d.pub.fray
+	if who > 0:
+		var L: Array = f.who; var i := L.find(who); var m := mini(6, L.size() - i / 6 * 6); return Vector3((i % 6 - (m - 1) / 2.0) * 1.35, 0, 2.5 + (i / 6) * 1.15 + 0.22 * absf(i % 6 - (m - 1) / 2.0))
+	var j := -1 - who; var n: int = f.foes.size()
+	if f.boss: return Vector3(0, 0, -2.5) if j == 0 else Vector3([-2.6, 2.6, -4.0, 4.0][(j - 1) % 4], 0, -1.7 - 0.5 * ((j - 1) / 2))
+	var row := mini(n, 4) if j < 4 else n - 4; return Vector3((j % 4 - (row - 1) / 2.0) * 1.65, 0, -2.3 - 1.4 * (j / 4) + 0.2 * absf(j % 4 - (row - 1) / 2.0))
+func at(who: int) -> Vector3:
+	var q: Vector3 = (d.pub.fray.at as Transform3D) * _slot(who); if q.y > -50.0: q.y = land().high(q.x, q.z)
+	return q
+func _where(who: int) -> Vector3:   # с учётом выпада
+	var p := at(who); var q: Array = acts.get(who, ["", 9.0, Vector3.ZERO]); if q[0] in ["hit", "spin"] and q[2] != Vector3.ZERO: var v: Vector3 = q[2] - p; v.y = 0; var l := v.length(); p += v / maxf(l, 0.01) * maxf(0.0, l - 1.05) * _bump(q[1], 0.30, 0.44, 0.85); if p.y > -50.0: p.y = land().high(p.x, p.z)
+	return p
+func body_of(who: int) -> Node3D: return (P(who) as Node3D) if who > 0 else (fight.foes[-1 - who] as Node3D) if fight and -1 - who < fight.foes.size() else null
+func _fight_on() -> void:
+	var f: Dictionary = d.pub.fray; var fresh := fight.is_empty(); if fresh: fight = {"foes": [], "spot": int(f.spot)}; _snap = true; Snd.play("whoosh", -4.0); var near: bool = d.in_fray(d.me()); if near: d.play._flash.color.a = 1.0; create_tween().tween_property(d.play._flash, "color:a", 0.0, 0.45); Snd.music("m_qboss" if f.boss else "m_qfight", -12.0, 0.4); d.ui.arm_({})
+	if fresh and fight.spot >= 0: var s: Dictionary = land().spots[fight.spot]; for p: Puppet in s.get("pups", []) + ([s.pup] if s.has("pup") and (s.sc in ["boss"] or s.sc.begins_with("k_")) else []): p.visible = false
+	while fight.foes.size() < f.foes.size():
+		var i: int = fight.foes.size(); var k: String = f.foes[i].k; var o: Node3D
+		if k == "clown": var c := Clown.new(); c.scale = Vector3.ONE * 2.2; c.target_evil = 1.0; o = c
+		else: o = Puppet.make(k, float(Tale.FOES[k].s) * (1.25 if not Tale.FOES[k].get("boss", false) else 1.0))
+		land().add_child(o); fight.foes.append(o); var q := at(-1 - i); o.global_position = q; o.rotation.y = (f.at as Transform3D).basis.get_euler().y + PI; if not fresh: boom(q + Vector3(0, 0.5, 0), Color("ffb060"), "smoke", 14)
+		if f.foes[i].hp <= 0: o.visible = false
+	for id: int in f.who:
+		var p := P(id); if p == null: continue
+		var g: Dictionary = {"id": id}; if not p.pin.is_valid(): p.pin = _pin.bind(g.id); p.body.extra = _act.bind(id)
+	for id: int in d.play.players: if not id in f.who and P(id).pin.is_valid(): P(id).pin = Callable(); P(id).pose = ""
+func _pin(id: int) -> Transform3D:
+	if not d.fighting() or not d.in_fray(id): var p := P(id); return Transform3D(Basis(Vector3.UP, p.body.rotation.y), p.position)
+	var p := _where(id); var to: Vector3 = d.pub.fray.at * Vector3(0, 0, -2.5); var q: Array = acts.get(id, ["", 9.0, Vector3.ZERO]); if q[0] in ["hit", "cast", "throw"] and q[2] != Vector3.ZERO: to = q[2]
+	return Transform3D(Basis(Vector3.UP, atan2(p.x - to.x, p.z - to.z)), p)
+func _fight_off() -> void:
+	if fight.is_empty(): return
+	for o: Node3D in fight.foes: if is_instance_valid(o): o.queue_free()
+	if ready_() and fight.spot >= 0 and fight.spot < land().spots.size() and not fight.spot in d.pub.get("done", []): var s: Dictionary = land().spots[fight.spot]; for p: Puppet in s.get("pups", []) + ([s.pup] if s.has("pup") else []): p.visible = true
+	fight = {}; acts = {}; _snap = true
+	for id: int in d.play.players: var p := P(id); if p.pin.is_valid(): p.pin = Callable(); p.pose = ""; p.body.rotation.x = 0.0; p.place(p.position, p.body.rotation.y)
+	d.ui.arm_({})
+# ---------- бой: удары ----------
+func boom(p: Vector3, c: Color, kind: String, n := 18, k := 1.0) -> void:
+	var g := Gfx.burst(Gfx.bits(n, 0.7 if kind != "smoke" else 1.3, Vector3.ONE * 0.18 * k, Vector3.UP, 2.6 * k, (Vector2(0.03, 0.5) if kind == "streak" else Vector2(0.5, 0.6) if kind in ["flame", "smoke"] else Vector2(0.22, 0.22)) * k, Color(c.r * 1.7, c.g * 1.7, c.b * 1.7, 0.55 if kind == "smoke" else 1.0), kind, Vector3(0, -2.0 if kind in ["star", "dot"] else 0.4, 0), 80.0)); land().add_child(g); g.global_position = p; get_tree().create_timer(2.4).timeout.connect(func() -> void: if is_instance_valid(g): g.queue_free())
+func _fly(a: Vector3, b: Vector3, c: Color, sec: float, kind := "") -> void:   # искра или стрела летит дугой
+	var n := Node3D.new(); land().add_child(n); n.global_position = a; if kind == "arrow": var m := Kit.kart("c_dspear"); m.scale = Vector3(0.6, 0.42, 0.6); m.rotation.x = -PI / 2; m.position.z = 0.2; n.add_child(m)
+	else: var g := Gfx.bits(22, 0.35, Vector3.ONE * 0.05, Vector3.UP, 0.4, Vector2(0.28, 0.28), Color(c.r * 2, c.g * 2, c.b * 2), "dot"); g.local_coords = false; n.add_child(g); var l := OmniLight3D.new(); l.light_color = c; l.light_energy = 2.0; l.omni_range = 4.0; n.add_child(l)
+	var h := 0.5 if kind == "arrow" else 0.8; var tw := n.create_tween(); tw.tween_method(func(u: float) -> void:
+		var q := a.lerp(b, u) + Vector3(0, sin(u * PI) * h, 0); var v := q - n.global_position; if v.length() > 0.01: n.look_at(q + v, Vector3.UP if absf(v.normalized().y) < 0.95 else Vector3.RIGHT)
+		n.global_position = q, 0.0, 1.0, sec); tw.tween_callback(n.queue_free)
+func _foe_act(who: int, a: String) -> void:
+	var o := body_of(who); if o is Puppet: (o as Puppet).play(a)
+	elif o is Clown: (o as Clown).pose = {"hit": "scare", "cast": "point_l", "hurt": "laugh", "die": "bow"}.get(a, "float"); (o as Clown).rage = 1.0 if a == "hit" else 0.3
+func blow(e: Dictionary) -> void:
+	if fight.is_empty() or not ready_(): return
+	var by: int = e.by; var who := body_of(by); if who == null: return
+	var hits: Array = e.hits; var c: String = d.hero(by).get("cls", "") if by > 0 else ""; var sk: String = e.get("sk", ""); if sk == "storm" and by < 0: sk = "storm_"
+	var far := c in FAR or sk in LOOK; var tgt := Vector3.ZERO; var aimed: Array = hits.filter(func(q: Array) -> bool: return q[0] != by and body_of(q[0]) != null)
+	if aimed: tgt = at(aimed[0][0])
+	var a: String = e.act; var hold := 0.36; var chest := who.global_position + Vector3(0, 0.8, 0)
+	if a in ["hit", "cast", "throw", "song", "spin", "guard"]:
+		if by > 0:
+			act(by, a, tgt if a != "spin" else Vector3.ZERO); if far and a == "hit": acts[by][2] = Vector3.ZERO
+		elif a != "guard": _foe_act(by, a); acts[by] = [a, 0.0, tgt if a == "hit" else Vector3.ZERO]
+	elif a in ["item", "env"]:
+		act(by, "throw" if a == "env" or Tale.ITEMS.get(e.get("item", ""), {}).has("blast") else "cast")
+	elif a == "call": _foe_act(by, "cast"); Snd.at("groan2", who, 2.0)
+	if by > 0 and e.has("n"): d.ui.toss(who.global_position + Vector3(0, 1.75, 0), int(e.n), int(e.b)); Snd.at("click", who, -4.0, 1.5)
+	if tgt != Vector3.ZERO: _focus = (tgt + who.global_position) / 2.0; _foc = 1.6
+	if a == "hit": Snd.at("q_arrow" if c == "archer" else "d_swing" if c != "paladin" and not Tale.FOES.get(d.fray.foe(by).k if by < 0 else "", {}).get("boss", false) else "d_big", who, -2.0)
+	if a == "guard": Snd.at("d_block", who, -8.0, 0.8)
+	if sk in LOOK or (far and a == "hit"):
+		var q: Array = LOOK.get(sk, [{"mage": "8ab0ff", "archer": "ffe0a0", "cleric": "ffe9a0", "bard": "ff8ad8", "alchemist": "a0ff70"}.get(c, "ffffff"), "star", "", 1]); hold = 0.62 if q[3] else 0.5; var col := Color(q[0]); if q[2] != "": Snd.at(q[2], who, 0.0, randf_range(0.93, 1.07))
+		if q[3]:
+			for h: Array in aimed: _fly(chest, at(h[0]) + Vector3(0, 0.7, 0), col, 0.42, "arrow" if c == "archer" else "")
+		else: boom(chest, col, q[1], 22); Gfx.ring(who, 1.6, col, 0.6)
+	if e.get("item", "") != "" and Tale.ITEMS[e.item].has("blast"): hold = 0.55; _fly(chest, d.pub.fray.at * Vector3(0, 0.4, -2.4), Color("ffb040"), 0.5)
+	await get_tree().create_timer(hold).timeout
+	if fight.is_empty() or not d.here() or not d.fighting(): return
+	var col := Color(LOOK[sk][0]) if sk in LOOK else Color("fff0c8")
+	if a == "env" and hits.size() > 0 and hits[0][0] < 0: var mid: Vector3 = d.pub.fray.at * Vector3(0, 0, -2.5); _shake = 0.9; Snd.at("d_slam", who, 4.0); for i in 6: boom(mid + Vector3(randf_range(-2, 2), 0.3, randf_range(-1, 1)), Color("c8b090"), "smoke", 8, 1.6)
+	if e.get("item", "") != "" and Tale.ITEMS[e.item].has("blast"): var mid: Vector3 = d.pub.fray.at * Vector3(0, 0.5, -2.4); boom(mid, Color("ff9a30"), "flame", 40, 2.0); Snd.at("r_blast", who, 2.0); _shake = 0.9
+	if sk == "storm": for h: Array in aimed: _bolt(at(h[0]))
+	for h: Array in hits: _land(h, by, col, sk)
+	for w: int in e.get("dead", []):
+		if w < 0: _foe_act(w, "die"); Snd.at("rip", body_of(w), 0.0, 1.1); _dead_t[w] = 0.0
+		else: Snd.at("gasp", P(w), 2.0, 0.9); boom(P(w).position + Vector3(0, 0.6, 0), Color("fff4e0"), "dot", 30)
+	if e.get("gold", 0) > 0: Snd.at("q_coin", who); d.ui.pop(chest + Vector3(0, 0.8, 0), "+%d монет" % e.gold, Color("ffd24a"))
+func _bolt(p: Vector3) -> void:
+	var im := ImmediateMesh.new(); im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP); var x := Vector3.ZERO; var r := cam.global_basis.x
+	for i in 12: var q := p + Vector3(0, (11 - i) * 0.8, 0) + x; im.surface_add_vertex(q - r * 0.05); im.surface_add_vertex(q + r * 0.05); x = Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)) if i < 10 else Vector3.ZERO
+	im.surface_end(); var m := MeshInstance3D.new(); m.mesh = im; var t := StandardMaterial3D.new(); t.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; t.albedo_color = Color(3.0, 3.4, 5.0); t.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = t; land().add_child(m); boom(p + Vector3(0, 0.3, 0), Color("b0c8ff"), "star", 16); get_tree().create_timer(0.16).timeout.connect(m.queue_free); _shake = 0.6
+func _land(h: Array, by: int, col: Color, sk: String) -> void:
+	var o := body_of(h[0]); if o == null: return
+	var p := o.global_position + Vector3(0, 0.7 if h[0] > 0 else minf(1.6, (o as Puppet).tall() * 0.55) if o is Puppet else 1.4, 0); var up := p + Vector3(0, 0.8, 0)
+	match h[2]:
+		"miss": d.ui.pop(up, "мимо", Color(1, 1, 1, 0.8)); Snd.at("d_roll", o, -8.0, 1.3)
+		"hit", "crit", "burn":
+			var big: bool = h[2] == "crit"; d.ui.pop(up, "-%d" % h[1], Color("ffcf40") if big else Color("ff8a70") if h[0] > 0 else Color.WHITE, 1.6 if big else 1.0); boom(p, col, LOOK[sk][1] if sk in LOOK else "star", 26 if big else 12, 1.3 if big else 0.9); Snd.at("d_hit2" if big else "d_hit", o, 0.0, randf_range(0.92, 1.1)); _shake = maxf(_shake, 0.7 if big else 0.28)
+			if big: Gfx.flash(o, Color("ffd890"), 4.0, 5.0)
+			if h[0] > 0:
+				act(h[0], "hurt"); if h[0] == d.me(): d.ui.sting()
+			elif d.fray.foe(h[0]).hp > 0: _foe_act(h[0], "hurt")
+		"heal": d.ui.pop(up, "+%d" % h[1], Color("8dffb0")); boom(p, Color("8dffb0"), "star", 14)
+		"rise": d.ui.pop(up, "Снова в строю!", Color("b0ffd0")); boom(p, Color("b0ffd0"), "star", 26); Snd.at("q_heal", o)
+		"ward": boom(p, Color("8ac8ff"), "star", 14); d.ui.pop(up, "щит", Color("a8d8ff"))
+		"stun": d.ui.pop(up, "обездвижен", Color("ffe0a0"))
+		"sleep": d.ui.pop(up, "Z-z-z", Color("c0a8ff"))
+		_: boom(p, Color("ffe9a0"), "star", 12); d.ui.pop(up, {"aid": "+4 к удару", "bless": "+3 к броскам", "march": "+3 к урону"}.get(h[2], ""), Color("ffe9a0"))
+# ---------- разговор ----------
+func spot() -> Dictionary: var i := int(d.talk.get("i", -1)); return land().spots[i] if ready_() and i >= 0 and i < land().spots.size() else {}
+func hail() -> void:   # житель заговорил: рот, лепет и поворот к гостю
+	var s := spot(); if s.is_empty(): return
+	var sec := clampf(String(d.talk.t).length() * 0.045, 1.2, 6.0); var m := d.play.me(); var v: Vector3 = s.p - m.position; m.yaw = atan2(-v.x, -v.z); m.body.rotation.y = m.yaw
+	if s.has("pup") and is_instance_valid(s.pup) and s.pup.visible: s.pup.say(sec); _chirp(s.pup, sec)
+func _chirp(o: Puppet, sec: float) -> void:
+	var k := clampf(1.05 / maxf(0.7, o.tall()), 0.55, 1.35) * (0.9 + 0.05 * (o.kind.hash() % 5)); var t := 0.0
+	while t < sec and is_instance_valid(o) and o.is_inside_tree() and o.chat > 0.0: Snd.at("talk%d" % (randi() % 8), o, -3.0, k * randf_range(0.92, 1.1)); var w := randf_range(0.11, 0.24); t += w; await get_tree().create_timer(w).timeout
+# ---------- каждый кадр ----------
+func giant(sec: float) -> void:   # ведущий выглядывает из-за гор
+	if not ready_() or land().where != "world" or cam == null: return
+	var c := get_viewport().get_camera_3d(); if c and _giant <= 0.0: _gdir = -c.global_basis.z; _gdir.y = 0; _gdir = _gdir.normalized()
+	_giant = maxf(_giant, sec + 1.2)
+func _process(dt: float) -> void:
+	if not d.here() or cam == null or not is_instance_valid(cam): return
+	var me := d.play.me(); if me == null: return
+	for k: int in acts: acts[k][1] += dt; if acts[k][1] > 1.5: acts[k][0] = ""
+	_shake = move_toward(_shake, 0.0, dt * 1.6); _foc -= dt; _spin += dt; var ft: Array = []
+	for id: int in d.play.players:
+		var p := P(id); ft.append(p.position); var h := d.hero(id); var dn: bool = h.get("down", false) and d.fighting(); var b: Dictionary = h.get("buff", {}); var k := 1.32 if b.has("big") else 0.66 if b.has("small") else 1.0; p.body.scale = p.body.scale.lerp(Vector3.ONE * k, 1.0 - exp(-4.0 * dt)); p.tall = p.body.scale.x; p.eye = 0.86 * p.body.scale.x
+		if d.phase == "play": p.pose = "dead" if dn else ""; p.body.rotation.x = lerpf(p.body.rotation.x, 1.45 if dn else 0.0, 1.0 - exp(-8.0 * dt)); if dn: p.body.position.y = 0.12
+		for n: Node3D in gear.get(id, {}).get("n", []): if is_instance_valid(n): n.visible = not p.body.first_person
+	if ready_(): land().feet = ft
+	_people(dt, me); _fighters(dt); _host(dt); _view(dt, me)
+	var ph := d.phase; var free: bool = d.ui.busy() or d.in_fray(d.me()) or d.play.stopped(); me.frozen = ph in ["tale", "over"] or d.in_fray(d.me()) or d.ui.busy(); me.lock_third = d.in_fray(d.me()); me.pace = Vector2(Player.WALK, Player.RUN) * (1.28 if d.hero(d.me()).get("buff", {}).has("wind") else 1.12)
+	if ph == "tale": free = d.play.stopped()
+	if not me.bot and DisplayServer.window_is_focused(): var want := Input.MOUSE_MODE_VISIBLE if free or ph == "over" else Input.MOUSE_MODE_CAPTURED; if Input.mouse_mode != want: Input.mouse_mode = want
+	if ph == "play" and me.position.y > -60.0 and ready_() and not me.pin.is_valid() and me.position.y < land().high(me.position.x, me.position.z) - 4.0: me.place(land().on_land(me.position) + Vector3(0, 0.6, 0), me.yaw)
+	if ph == "play" and not d.in_fray(d.me()): Snd.music("m_quest" if land().where == "world" and land().mood == "day" else "m_manor" if land().where == "deep" else "m_hall_dark", -16.0, 2.0)
+func _people(_dt: float, me: Player) -> void:
+	if not ready_(): return
+	for s: Dictionary in land().spots:
+		if not s.has("pup") or not is_instance_valid(s.pup) or not s.pup.is_visible_in_tree(): continue
+		var g: float = me.position.distance_to(s.p); if g > 9.0: s.pup.look_to(s.pup.global_position - s.pup.global_basis.z * 3.0 + Vector3(0, 0.8, 0)); continue
+		s.pup.look_to(me.position + Vector3(0, 0.8, 0)); if g < 5.0 and s.get("folk", "") != "" and not s.get("hi", false): s.hi = true; s.pup.play("cheer"); get_tree().create_timer(1.2).timeout.connect(func() -> void: if is_instance_valid(s.pup) and s.pup.act == "cheer": s.pup.play(""))
+func _fighters(dt: float) -> void:
+	if fight.is_empty() or not d.fighting(): return
+	for i in fight.foes.size():
+		var o: Node3D = fight.foes[i]; var w: int = -1 - i; if not is_instance_valid(o) or i >= d.pub.fray.foes.size(): continue
+		var q := _where(w) if d.pub.fray.foes[i].hp > 0 else at(w); if o is Clown: q.y += 1.6; (o as Clown).look_at_pos = d.pub.fray.at * Vector3(0, 1, 2.5)
+		if o is Puppet: (o as Puppet).speed = lerpf((o as Puppet).speed, clampf(o.global_position.distance_to(q) / maxf(dt, 0.001) / 4.0, 0.0, 1.0), 0.3); (o as Puppet).look_to(d.pub.fray.at * Vector3(0, 0.8, 2.5))
+		o.global_position = o.global_position.lerp(q, 1.0 - exp(-22.0 * dt)); if w in _dead_t: _dead_t[w] += dt; if _dead_t[w] > 1.3: o.visible = false; boom(o.global_position + Vector3(0, 0.3, 0), Color("fff4e0"), "smoke", 10); _dead_t.erase(w)
+func _host(dt: float) -> void:   # Хохотун: речь одна на всех телах
+	var L: Array = d.play._line; var on := L.size() > 0; if on: cl.voice(L[0], L[1])
+	else: cl.talk = 0.0
+	cl.pose = d.play.clown.pose if on else "juggle" if fmod(_spin, 20.0) > 15.0 and land().where == "study" else "float"; cl.target_evil = d.play.clown.target_evil if on else 0.0
+	var study := land().where == "study"; _giant -= dt
+	if study: cl.visible = true; cl.scale = Vector3.ONE * 1.6; cl.position = QuestPlace.STUDY + Vector3(sin(_spin * 0.6) * 0.35, 1.35 + 0.12 * sin(_spin * 1.3), -3.15); cl.rotation.y = PI; cl.look_at_pos = d.play.me().position + Vector3(0, 0.8, 0) if tt < 0.0 else QuestPlace.STUDY + Vector3(0, 1, 2); _rise = 0.0; return
+	_rise = move_toward(_rise, 1.0 if _giant > 0.0 else 0.0, dt * 0.9); cl.visible = _rise > 0.01 and land().where == "world"; if not cl.visible: return
+	cl.scale = Vector3.ONE * 95.0; var e := smoothstep(0.0, 1.0, _rise); cl.position = _gdir * 195.0 + Vector3(0, lerpf(-190.0, -42.0, e) + sin(_spin) * 2.0, 0); cl.rotation.y = atan2(_gdir.x, _gdir.z); cl.look_at_pos = get_viewport().get_camera_3d().global_position
+	for q: Clown in [cl]: if q._wisp: q._wisp.visible = false
+func _clear(a: Vector3, b: Vector3) -> Vector3:   # камера не залезает в стену
+	var sp := land().get_world_3d().direct_space_state; var q := PhysicsRayQueryParameters3D.create(a, b, 1); var r := sp.intersect_ray(q); if r: b = a.lerp(r.position, 0.88)
+	if b.y > -50.0: b.y = maxf(b.y, land().high(b.x, b.z) + 0.45)
+	return b
+func _view(dt: float, me: Player) -> void:
+	var use := false; var p := Vector3.ZERO; var to := Vector3.ZERO; var k := 4.0; var fov := 62.0
+	if d.phase == "tale" and tt >= 0.0: tt += dt; _film(); return
+	if d.phase == "over" and ready_(): use = true; var a := PI + sin(_spin * 0.15) * 0.5 + PI; p = Vector3(sin(a) * 8.4, 2.7, cos(a) * 8.4); to = Vector3(0, 1.5, 0); k = 2.0
+	elif d.in_fray(d.me()) and fight:
+		use = true; var T: Transform3D = d.pub.fray.at; var S := _slot(d.me()); var deep := T.origin.y < -50.0; var f := T * Vector3(0, 0.9, -2.3); var big: bool = d.pub.fray.boss
+		if d.pub.fray.turn == "intro":
+			var a := _spin * 0.35; p = T * Vector3(sin(a) * 2.0, 0.9 if big else 1.5, 1.6); to = T * Vector3(0, 1.7 if big else 0.9, -2.6); k = 3.0
+		elif d.fray.my_turn():
+			p = T * Vector3(S.x * 0.55 + 1.7, 2.35, S.z + (2.7 if not deep else 2.3)); to = T * Vector3(S.x * 0.2, 1.1 if big else 0.75, -1.6); fov = 64.0
+		else: var sd := 1.0 if sin(_spin * 0.12) > 0.0 else -1.0; p = T * Vector3(sd * (4.7 + 0.3 * sin(_spin * 0.4)), 2.3, 2.7); to = _focus.lerp(T * Vector3(0, 0.8, -0.4), 0.45) + Vector3(0, 0.6, 0) if _foc > 0.0 else T * Vector3(0, 0.8, -0.5); k = 3.0; fov = 58.0
+		if p.y > -50.0: p.y = maxf(p.y, land().high(p.x, p.z) + 1.3)
+		f = f
+	elif d.phase == "play" and d.talk and spot():
+		var s := spot(); use = true; var v: Vector3 = (s.p - me.position).normalized(); v.y = 0; var hh := 0.85; if s.has("pup") and is_instance_valid(s.pup) and s.pup.is_visible_in_tree(): hh = clampf(s.pup.tall() * 0.72, 0.6, 2.4)
+		var r := Vector3(-v.z, 0, v.x); to = s.p + Vector3(0, hh, 0) + r * 0.25; p = _clear(to, me.position - v * 1.25 + r * 0.95 + Vector3(0, 1.35 + hh * 0.18, 0)); fov = 50.0; k = 5.0
+	if not use:
+		if cam.current and d.phase in ["play", "wait"]: me.cam.current = true
+		_snap = true; return
+	var T2 := Transform3D(Basis.looking_at(to - p, Vector3.UP), p); if _snap or not cam.current: _eye = T2; _snap = false
+	_eye = _eye.interpolate_with(T2, 1.0 - exp(-k * dt)); cam.global_transform = _eye; cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-4.0 * dt)); if _shake > 0.0: cam.h_offset = sin(_spin * 91.0) * 0.05 * _shake; cam.v_offset = cos(_spin * 77.0) * 0.05 * _shake
+	else: cam.h_offset = 0.0; cam.v_offset = 0.0
+	if not cam.current: cam.current = true
+# ---------- вступление: стол, карта, облака, долина ----------
+func _film() -> void:
+	var s := QuestPlace.STUDY; var T := tt; var st: Dictionary = Tale.STORIES[d.pub.story]; var p: Vector3; var to: Vector3; var fov := 58.0; var tale_: float = Snd.lines[st.voice].len; var A := 1.2; var B := A + tale_ + 0.4; var E := B + 2.9
+	if T > A and not _held: _held = true; if d.phase == "tale": d.play.speak(st.voice, "talk", 0.0)
+	if T < A: _held = false
+	var ln: Array = Snd.lines[st.voice].env; var act2 := A + tale_ * 0.62
+	if T < E:
+		if T < A + tale_ * 0.30: var u := T / (A + tale_ * 0.30); var a := lerpf(0.55, -0.35, smoothstep(0.0, 1.0, u)); p = s + Vector3(sin(a) * 4.2, 2.35, cos(a) * 3.7); to = s + Vector3(0, 1.35, -1.6)
+		elif T < B: var u := (T - A - tale_ * 0.30) / (tale_ * 0.7 + 0.4); var a := lerpf(-0.9, 0.5, u); p = s + Vector3(sin(a) * 1.15, lerpf(1.75, 1.28, u), cos(a) * 1.15); to = s + Vector3(0, 0.86, 0); fov = lerpf(50.0, 40.0, u)
+		else: var u := clampf((T - B) / (E - B), 0.0, 1.0); var q := u * u * u; p = s + Vector3(0.0, lerpf(2.5, 0.84, q), lerpf(1.1, 0.02, q)); to = s + Vector3(0, 0.80, -0.05); fov = lerpf(58.0, 80.0, q)
+		if T > A + tale_ * 0.30 and _mini.is_empty(): _figures()
+		for i in _mini.size():
+			var m := _mini[i]; var t0 := (A + tale_ * 0.34 + i * 0.35) if i < 4 else act2; var u := clampf((T - t0) / 0.35, 0.0, 1.0); m.visible = u > 0.0; m.position.y = 0.0 + s.y + float(m.get_meta("y")) + (1.0 - u * u) * 0.5; if u >= 1.0 and not m.has_meta("k"): m.set_meta("k", 1); Snd.at("knock", m, -10.0 if i < 4 else 0.0, 1.8 if i < 4 else 0.8); if i == 4: (m as Puppet).play("cast")
+		if T > B and not land().has_meta("go"): land().set_meta("go", 1); d.play.speak("q_go", "point_l", 0.0); Snd.play("whoosh", -2.0, 0.7)
+		if T > E - 0.35: d.play._flash.color = Color(0.93, 0.95, 1.0, clampf((T - E + 0.35) / 0.35, 0.0, 1.0))
+	else:
+		if land().has_meta("go"): land().remove_meta("go"); _drop_minis(); _sky(); Snd.music("m_quest", -13.0, 1.0); land().feet = []
+		var u := clampf((T - E) / maxf(6.0, 33.0 - E), 0.0, 1.0); d.play._flash.color = Color(0.93, 0.95, 1.0, clampf(1.0 - (T - E) / 1.1, 0.0, 1.0)) if T - E < 1.2 else Color(0, 0, 0, clampf((T - 33.2) / 0.5, 0.0, 1.0)); var h := smoothstep(0.0, 1.0, u); var a := lerpf(2.5, 0.0, h); var r := lerpf(92.0, 15.0, pow(h, 0.8)); p = Vector3(sin(a) * r, lerpf(78.0, 4.2, pow(h, 0.62)), cos(a) * r); p.y = maxf(p.y, land().high(p.x, p.z) + 3.0); to = Vector3(0, lerpf(0.0, 2.2, h), 0) + Vector3(-sin(a), 0, -cos(a)) * lerpf(20.0, 0.0, h); fov = lerpf(72.0, 60.0, h)
+		if T > E + 4.2 and _giant <= 0.0 and not land().has_meta("hi"): land().set_meta("hi", 1); _gdir = -Vector3(p.x, 0, p.z).normalized(); giant(6.0); d.play.speak("q_land", "talk", 0.0)
+		if _clouds: _clouds.visible = u < 0.5
+	cam.global_transform = Transform3D(Basis.looking_at(to - p, Vector3.UP if absf((to - p).normalized().y) < 0.98 else Vector3(0, 0, -1)), p); cam.fov = fov; if not cam.current: cam.current = true
+	ln = ln
+func _figures() -> void:   # фигурки на карте, пятый: злодей
+	var s := QuestPlace.STUDY; var L := ["owl", "bear", "hedge", "cat"]
+	for i in 5: var o := Puppet.make(L[i] if i < 4 else Tale.STORIES[d.pub.story].boss, 0.17 if i < 4 else 0.20); land().add_child(o); var a := i * 1.4 + 0.4; o.position = s + (Vector3(sin(a) * 0.30, 0.815, cos(a) * 0.24) if i < 4 else Vector3(0, 0.815, -0.08)); o.set_meta("y", 0.815); o.visible = false; o.rotation.y = PI + randf_range(-0.6, 0.6); _mini.append(o)
+func _sky() -> void:   # облака, сквозь которые падает камера
+	land().remove_meta("hi") if land().has_meta("hi") else null; _clouds = Node3D.new(); land().add_child(_clouds); var g := Gfx.bits(46, 30.0, Vector3(70, 7, 70), Vector3(1, 0, 0.3), 1.2, Vector2(46, 26), Color(1.0, 1.0, 1.06, 0.20), "smoke"); g.preprocess = 14.0; g.position.y = 56.0; g.custom_aabb = AABB(Vector3(-120, -40, -120), Vector3(240, 80, 240)); _clouds.add_child(g)

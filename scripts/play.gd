@@ -1,15 +1,16 @@
 class_name PlayHall extends Node3D
 # Холл в игре: игроки, призрак, двери, голосование, призрачные руки, комната за дверью
-const DESC := {"hide": "Один водит, остальные прячутся.", "king": "Залезь на вершину и никого не пускай.", "shoot": "Все против всех, кто последний, тот и мыл посуду.", "race": "Гробы на колёсах, заносы и рояль на голову.", "logic": "Думать придётся. Даже тебе.", "last": "Остров сжимается, выживет один.", "wild": "Добывай, строй, переживи ночь.", "horror": "Там темно. И кто-то дышит.", "secret": "Даже призрак не помнит, что там.", "decoy": "Театр, задания и кто-то чужой в вашей компании.", "b2": "Лагерь, сломанная машина и маньяк с тесаком. Кто-то из вас.", "b3": "Старый дом, прятки и дворецкий, который всё ещё считает.", "b4": "Колизей, клинки и трибуны, полные призраков. Помидоры прилагаются.", "up": "Обратно, к свету."}
-const BELOW := {"decoy": "ПОДМЕНА", "b2": "МАНЬЯК", "b3": "ПРОКЛЯТОЕ ПОМЕСТЬЕ", "b4": "ДУЭЛЬ ЧЕМПИОНОВ", "up": "НАВЕРХ, В ХОЛЛ"}
-const TRIP := {"horror": "cellar", "decoy": "theatre", "race": "race", "b2": "camp", "b3": "manor", "b4": "arena", "up": "hall"}   # куда ведёт дверь
-const AT := {"cellar": Vector3(200, 0, 0), "theatre": Vector3(400, 0, 0), "race": Vector3(0, 0, 0), "camp": Vector3(0, 0, 0), "manor": Vector3(0, 0, 0), "arena": Vector3(0, 0, 0)}
+const DESC := {"hide": "Один водит, остальные прячутся.", "king": "Залезь на вершину и никого не пускай.", "shoot": "Все против всех, кто последний, тот и мыл посуду.", "race": "Гробы на колёсах, заносы и рояль на голову.", "logic": "Думать придётся. Даже тебе.", "last": "Остров сжимается, выживет один.", "wild": "Добывай, строй, переживи ночь.", "horror": "Там темно. И кто-то дышит.", "secret": "Даже призрак не помнит, что там.", "decoy": "Театр, задания и кто-то чужой в вашей компании.", "b2": "Лагерь, сломанная машина и маньяк с тесаком. Кто-то из вас.", "b3": "Старый дом, прятки и дворецкий, который всё ещё считает.", "b4": "Колизей, клинки и трибуны, полные призраков. Помидоры прилагаются.", "b5": "Хохотун рассказывает сказку. Вы в ней фигурки, решает кубик.", "up": "Обратно, к свету."}
+const BELOW := {"decoy": "ПОДМЕНА", "b2": "МАНЬЯК", "b3": "ПРОКЛЯТОЕ ПОМЕСТЬЕ", "b4": "ДУЭЛЬ ЧЕМПИОНОВ", "b5": "ПРИКЛЮЧЕНИЕ", "up": "НАВЕРХ, В ХОЛЛ"}
+const TRIP := {"horror": "cellar", "decoy": "theatre", "race": "race", "b2": "camp", "b3": "manor", "b4": "arena", "b5": "quest", "up": "hall"}   # куда ведёт дверь
+const AT := {"cellar": Vector3(200, 0, 0), "theatre": Vector3(400, 0, 0), "race": Vector3(0, 0, 0), "camp": Vector3(0, 0, 0), "manor": Vector3(0, 0, 0), "arena": Vector3(0, 0, 0), "quest": Vector3(0, 0, 0)}
 var place: Place             # где мы, если не в холле
 var decoy: Decoy
 var race: Race
 var slash: Slasher
 var haunt: Haunting
 var duel: Duel
+var quest: Quest
 var hall: Hall
 var players := {}
 var clown: Clown
@@ -50,7 +51,7 @@ func _ready() -> void:
 	clown.scale = Vector3.ONE * 1.8
 	clown.position = Vector3(0, 3.2, -1)
 	clown.rotation.y = PI
-	_ui(); decoy = Decoy.new(); decoy.play = self; add_child(decoy); hud.move_child(decoy.ui, 0); race = Race.new(); race.play = self; add_child(race); slash = Slasher.new(); slash.play = self; add_child(slash); hud.move_child(slash.ui, 0); haunt = Haunting.new(); haunt.play = self; add_child(haunt); hud.move_child(haunt.ui, 0); duel = Duel.new(); duel.play = self; add_child(duel); hud.move_child(duel.ui, 0)
+	_ui(); decoy = Decoy.new(); decoy.play = self; add_child(decoy); hud.move_child(decoy.ui, 0); race = Race.new(); race.play = self; add_child(race); slash = Slasher.new(); slash.play = self; add_child(slash); hud.move_child(slash.ui, 0); haunt = Haunting.new(); haunt.play = self; add_child(haunt); hud.move_child(haunt.ui, 0); duel = Duel.new(); duel.play = self; add_child(duel); hud.move_child(duel.ui, 0); quest = Quest.new(); quest.play = self; add_child(quest); hud.move_child(quest.ui, 0)
 	seer = Visions.new(); seer.play = self; add_child(seer); seer.clear(HALL_SPOTS.duplicate())
 	Net.changed.connect(_sync); Net.arrived.connect(func(id: int) -> void: if multiplayer.is_server() and place and id != 1: _where.rpc_id(id, place.id)); Net.arrive()
 	_sync()
@@ -66,7 +67,7 @@ func _sync() -> void:
 			Voice.out.erase(id)
 			vote.get("votes", {}).erase(id)
 			_caught.erase(id)
-			if multiplayer.is_server(): decoy.gone(id); race.gone(id); slash.gone(id); haunt.gone(id); duel.gone(id)
+			if multiplayer.is_server(): decoy.gone(id); race.gone(id); slash.gone(id); haunt.gone(id); duel.gone(id); quest.gone(id)
 			if id in _hands: _hands[id].queue_free(); _hands.erase(id)
 	for i in ids.size():
 		if ids[i] in players: continue
@@ -306,6 +307,7 @@ func _start(i: int, n: int) -> Array:   # где встать после пер�
 	if place and place.id == "race": return [Vector3(i * 1.5, -300, 0), 0.0]
 	if place and place.id == "camp": var a := i * TAU / n; return [Vector3(sin(a) * 3.6, 0.1, cos(a) * 3.6), a]
 	if place and place.id == "arena": var a := i * TAU / n; return [Vector3(sin(a) * 5.6, 0.1, cos(a) * 5.6), a]
+	if place and place.id == "quest": var a := (i + 0.5) * TAU / n; return [QuestPlace.STUDY + Vector3(sin(a) * 3.2, 0.1, cos(a) * 3.2), a]
 	if place and place.id == "manor": return [Vector3((i % 4 - 1.5) * 1.1, 0.1, 7.6 - (i / 4) * 1.1), 0.0]
 	if place and place.id == "theatre": var a := i * TAU / n; return [AT.theatre + Vector3(sin(a) * 2.5, 0.05, 20 + cos(a) * 2.5), a]
 	var q: Dictionary
@@ -320,15 +322,16 @@ func land(n: String) -> void:   # вся компания оказывается
 	if place and place.id == "camp": slash.leave()
 	if place and place.id == "manor": haunt.leave()
 	if place and place.id == "arena": duel.leave()
+	if place and place.id == "quest": quest.leave()
 	if place: remove_child(place); place.queue_free(); place = null
 	var up := n == "hall"; hall.visible = up; hall.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED; clown.visible = up
 	if up: hall.we.environment = hall.env; hall.mood(0.6); hall.fx.set_process(true)
-	else: place = RacePlace.create() if n == "race" else CampPlace.create() if n == "camp" else ManorPlace.create() if n == "manor" else ArenaPlace.create() if n == "arena" else Place.make(n); place.position = AT[n]; add_child(place); hall.we.environment = place.env
+	else: place = RacePlace.create() if n == "race" else CampPlace.create() if n == "camp" else ManorPlace.create() if n == "manor" else ArenaPlace.create() if n == "arena" else QuestPlace.create() if n == "quest" else Place.make(n); place.position = AT[n]; add_child(place); hall.we.environment = place.env
 	var ids := players.keys(); ids.sort()
 	for i in ids.size(): var p: Player = players[ids[i]]; var s := _start(i, ids.size()); p.place(s[0], s[1]); _fit(p); if not up and p.mine: p.first = true
 	var sp: Array[Vector3] = []
 	if up: sp = HALL_SPOTS.duplicate()
-	elif not n in ["camp", "manor", "arena"]: for v: Array in ([[-5.5, 0, -9.8], [5.5, 0, -9.8], [-5.6, 0, 1.6], [5.6, 0, 1.6]] if n == "cellar" else [[-18, 0, -14], [18, 0, -14], [-10, 0, -10.5], [10, 0, -10.5], [-10, 0, 15], [10, 0, 15], [0, 0.6, -11], [-7, 0, 14.8], [7, 0, 14.8], [-14, 0, 5], [14, 0, 14.5]]): sp.append(Vector3(v[0], v[1], v[2]) + AT[n])
+	elif not n in ["camp", "manor", "arena", "quest"]: for v: Array in ([[-5.5, 0, -9.8], [5.5, 0, -9.8], [-5.6, 0, 1.6], [5.6, 0, 1.6]] if n == "cellar" else [[-18, 0, -14], [18, 0, -14], [-10, 0, -10.5], [10, 0, -10.5], [-10, 0, 15], [10, 0, 15], [0, 0.6, -11], [-7, 0, 14.8], [7, 0, 14.8], [-14, 0, 5], [14, 0, 14.5]]): sp.append(Vector3(v[0], v[1], v[2]) + AT[n])
 	seer.clear(sp, Vector2(45.0, 100.0) if up else Vector2(25.0, 60.0)); Snd.music("m_hall" if up else "m_garage" if n == "race" else "m_hall_dark", -13.0 if up or n == "race" else -17.0); busy = false
 	if n == "theatre":
 		if multiplayer.is_server(): decoy.opening()
@@ -345,12 +348,15 @@ func land(n: String) -> void:   # вся компания оказывается
 	elif n == "arena":
 		if multiplayer.is_server(): duel.opening()
 		duel.arrived()
+	elif n == "quest":
+		if multiplayer.is_server(): quest.opening()
+		quest.arrived()
 	elif n == "cellar" and _been == false: _been = true; get_tree().create_timer(1.2).timeout.connect(func() -> void: speak("b1", "talk", 1.0))
 	_down.rpc_id(1, n); if _due != "" and _due != n: var x := _due; _due = ""; land(x); return
 	_due = ""
 	if me(): me().frozen = n == "race"; if n != "race": me().cam.current = true
 	if multiplayer.is_server(): for id: int in Net.here: if id != 1 and id in Net.players: _where.rpc_id(id, n)
-	if n in ["theatre", "camp", "manor", "arena"]: await Warm.show(self, n)
+	if n in ["theatre", "camp", "manor", "arena", "quest"]: await Warm.show(self, n)
 	await get_tree().create_timer(0.35).timeout; create_tween().tween_property(_flash, "color:a", 0.0, 0.6)
 var _been := false
 var _landed := {}           # у хозяина: кто уже где
@@ -359,7 +365,7 @@ var _due := ""
 	var s := multiplayer.get_remote_sender_id(); _landed[s if s else 1] = n
 const HALL_SPOTS: Array[Vector3] = [Vector3(-8.5, 4.2, -8.0), Vector3(8.5, 4.2, -8.0), Vector3(-8.5, 4.2, 3.0), Vector3(8.5, 4.2, 3.0), Vector3(0, 4.2, -12.6), Vector3(-9.0, 0, -9.8), Vector3(9.0, 0, -9.8), Vector3(5.0, 4.2, -12.4)]
 func move_all(n: String) -> void:   # хозяин переводит всех сразу
-	if multiplayer.is_server(): decoy.close(); race.close(); slash.close(); haunt.close(); duel.close(); land(n)
+	if multiplayer.is_server(): decoy.close(); race.close(); slash.close(); haunt.close(); duel.close(); quest.close(); land(n)
 @rpc("authority", "call_remote", "reliable") func _where(n: String) -> void:   # кто отстал или пришёл позже, догоняет
 	if busy: _due = n; return
 	if n == (place.id if place else "hall"): return
@@ -455,7 +461,7 @@ func _process(d: float) -> void:
 	elif clown.pose == "float" and fmod(_clown_t, 22.0) > 16.0: clown.pose = "juggle"
 	elif clown.pose == "juggle" and fmod(_clown_t, 22.0) < 16.0: clown.pose = "float"
 	var nd := near_door() if vote.is_empty() and not busy else {}
-	_hint.text = Settings.key("use") + "  открыть дверь «%s»" % title(nd.id).capitalize() if nd and not nd.get("shut", false) else "Заколочено. Кто-то дышит с той стороны" if nd else decoy.hint() if decoy.on() else slash.hint() if slash.on() else haunt.hint() if haunt.on() else Settings.key("use") + "  выйти из дома" if place == null and me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""
+	_hint.text = Settings.key("use") + "  открыть дверь «%s»" % title(nd.id).capitalize() if nd and not nd.get("shut", false) else "Заколочено. Кто-то дышит с той стороны" if nd else decoy.hint() if decoy.on() else slash.hint() if slash.on() else haunt.hint() if haunt.on() else quest.hint() if quest.here() else Settings.key("use") + "  выйти из дома" if place == null and me() and not busy and me().position.z > 11.8 and absf(me().position.x) < 2.2 else ""
 	_keys.visible = not race.here(); _keys.text = ("" if duel.here() else "%s вид    %s фонарик    " % [Settings.key("view"), Settings.key("torch")]) + "%s эмоции    %s микрофон    Esc меню" % [Settings.key("wheel"), Settings.key("mic")]
 	_mic.text = "Микрофон выключен (%s)" % Settings.key("mic") if not Voice.on else "Зажмите %s, чтобы говорить" % Settings.key("talk") if Settings.v.ptt and not Voice.pressed() else "Микрофон включён" + ("" if Voice.level < 0.05 else ": " + ["шёпот", "говорите", "КРИК"][Voice.manner])
 	var m := me()

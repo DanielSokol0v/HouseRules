@@ -21,7 +21,7 @@ def door(id, pos, yaw, col, shut):   # кованая дверь в каменн
     if shut:
         for y, a, w in ((.75, .22, 1.9), (1.35, -.30, 1.95), (1.85, .12, 1.8)): K.at(np.array(pos) + K.M @ np.array([0, y, .36]), yaw, 0, a).box(P, 'woodlight', (0, 0, 0), (w, .20, .05), .015); [K.ball(P, 'iron', (q * (w / 2 - .12), dy, .03), .018, 6) for q in (-1, 1) for dy in (-.04, .04)]; K.at(pos, yaw)
     B.I['doors'].append(dict(id=id, pos=list(map(float, pos)), yaw=float(yaw), big=1., color=col, shut=shut)); f = np.array(pos) + K.M @ np.array([0, 2.2, .9]); K.at(); B.lamp(f, col, 7 if shut else 30, 12 if shut else 40, .15); B.sign('? ? ?' if shut else NAMES[id], np.array(pos) + np.array([np.sin(yaw), 0, np.cos(yaw)]) * .32 + [0, 2.62, 0], yaw, 1.3)
-OPEN = ('b2', 'b3', 'b4'); NAMES = dict(decoy='ПОДМЕНА', b2='МАНЬЯК', b3='ПОМЕСТЬЕ', b4='ДУЭЛЬ')   # какие двери уже не заколочены
+OPEN = ('b2', 'b3', 'b4', 'b5'); NAMES = dict(decoy='ПОДМЕНА', b2='МАНЬЯК', b3='ПОМЕСТЬЕ', b4='ДУЭЛЬ', b5='СКАЗКА')   # какие двери уже не заколочены
 door('decoy', (0, 0, Z0), 0, 'ff3040', False); [door(k, (s * W, 0, z), -s * pi / 2, c, k not in OPEN) for k, s, z, c in (('b2', -1, -1.2, '7a50ff'), ('b3', 1, -1.2, '30ff90'), ('b4', -1, -6.2, 'ff9030'), ('b5', 1, -6.2, '50a0ff'))]
 # лестница наверх и дверь домой
 B.ramp(-1.3, 1.3, 4.6, 8.0, 1.6, 'z', 1, 9, 'stone'); K.solid((0, .8, 8.4), (2.6, 1.6, .8)); [K.box(R, 'brick', (s * 1.5, .95, 6.3), (.36, 1.9, 3.4), .04, True) for s in (-1, 1)]; [K.box(R, 'stone', (s * 1.5, 1.95, 6.3), (.46, .12, 3.5), .03) for s in (-1, 1)]

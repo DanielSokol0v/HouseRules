@@ -109,7 +109,8 @@ func _walls(body: StaticBody3D) -> void:   # невидимая граница: 
 		var h := Vector2(Atlas.hub(k).x, Atlas.hub(k).z)
 		for e: int in [k - 1, k, k + 4]:
 			var u := ang(posmod(e, 6)); var s := Vector2(u.y, -u.x); var c: Vector2 = h + u * (Atlas.AP + 3.2)
-			if e == k - 1 and k in POCKET: for g in [-1.0, 1.0]: wall.call(c + s * g * 9.0, u, 13.0); wall.call(h + s * g * 2.9 + u * (Atlas.AP + 5.5), s, 7.0)
+			if e == k - 1 and k in POCKET:
+				for g in [-1.0, 1.0]: wall.call(c + s * g * 9.0, u, 13.0); wall.call(h + s * g * 2.9 + u * (Atlas.AP + 5.5), s, 7.0)
 			else: wall.call(c, u, 27.0)
 	for k: int in POCKET: var u := ang(k - 1); var c: Vector2 = u * (Atlas.STEP + Atlas.AP + float(POCKET[k])); for i in 14: var a := i * TAU / 14; var v := Vector2(sin(a), cos(a)); if v.dot(-u) < 0.88: wall.call(c + v * 7.6, v, 3.5)
 # ---------- трава, вода, туман ----------
