@@ -1,6 +1,6 @@
 class_name Hall extends Node3D
 # холл: модель, свет для персонажей, туман, таблички дверей
-const NAMES := {"hide": "ПРЯТКИ", "king": "ДУЭЛЬ ЧЕМПИОНОВ", "shoot": "ТАКТИКА", "race": "ЗАГРОБНЫЙ ЗАЕЗД", "logic": "ЗАГАДКИ", "last": "ПОСЛЕДНИЙ ВЫЖИВШИЙ", "wild": "ВЫЖИВАНИЕ", "secret": "ПРИКЛЮЧЕНИЕ"}
+const NAMES := {"hide": "ПРЯТКИ", "king": "ДУЭЛЬ ЧЕМПИОНОВ", "shoot": "ТАКТИКА", "race": "ЗАГРОБНЫЙ ЗАЕЗД", "logic": "КУЧА МАЛА", "last": "ПОСЛЕДНИЙ ВЫЖИВШИЙ", "wild": "ВЫЖИВАНИЕ", "secret": "ПРИКЛЮЧЕНИЕ"}
 var info: Dictionary
 var env: Environment
 var we := WorldEnvironment.new()

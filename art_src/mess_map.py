@@ -18,17 +18,17 @@ def fbm(x, z, s, f, o=4):
 HS = np.array([M.hs(s) for s in np.linspace(-9, M.TOT, 4000)]); hs = lambda s: np.interp(s, np.linspace(-9, M.TOT, 4000), HS); GAPS = [(M.S1[i], M.S1[i] + q[4]) for i, q in enumerate(M.SEC) if q[4] > 0]
 def height(x, z):   # -> высота, зона, насколько это дорога
     ro, th = np.hypot(x, z), np.arctan2(z, x) - M.A0; th = th % (2 * pi); n1, n2 = fbm(x, z, 5, .35, 3) - .5, fbm(x, z, 6, .35, 3) - .5; y = np.full(x.shape, np.nan); zone = np.zeros(x.shape, int); road = np.zeros(x.shape)
-    T = []   # витки: внутренний край, внешний край, высота, дорога ли
+    CH = [np.zeros(x.shape, bool)]; T = []   # витки: внутренний край, внешний край, высота, дорога ли
     T.append((np.zeros_like(x), np.full_like(x, M.RC) + n1 * .8, np.full_like(x, M.TOP), np.ones(x.shape, bool), np.full_like(x, M.TOT)))
     for k in range(3, -2, -1):
         f = th + 2 * pi * k; s = np.interp(f, M.FI, M.SS) + np.minimum(0, f) * M.R0 + n1 * .9; ok = (f > -.16) & (f < M.F); gap = np.zeros(x.shape, bool)
         for a, b in GAPS: gap |= (s > a) & (s < b)
-        r = np.interp(f, M.FI, M.RR); w = M.W + .0 * r; T.append((r - w + n2 * .7, r + w + n1 * 1.1, hs(s), ok & ~gap, s))
-    T.append((np.full_like(x, 82.), np.full_like(x, 99.), np.full_like(x, -20.), np.ones(x.shape, bool), np.zeros_like(x)))
+        r = np.interp(f, M.FI, M.RR); w = M.W + .0 * r; T.append((r - w + n2 * .7, r + w + n1 * 1.1, hs(s) - 15. * gap, ok, s)); CH.append(gap)
+    CH.append(np.zeros(x.shape, bool)); T.append((np.full_like(x, 82.), np.full_like(x, 99.), np.full_like(x, -20.), np.ones(x.shape, bool), np.zeros_like(x)))
     ao, ah, as_ = T[0][1], T[0][2], T[0][4]; done = ro <= ao; y[done] = M.TOP; zone[done] = 4; road[done] = 1; strat = fbm(x * .4, z * .4, 9, .5, 3)
-    for ri, rx, h, ok, s in T[1:]:
+    for (ri, rx, h, ok, s), gap in zip(T[1:], CH[1:]):
         between = ~done & ok & (ro < ri); t = np.clip((ri - ro) / np.maximum(.3, ri - ao), 0, 1); m = 5.; q = t * m + strat * 1.5; st = np.floor(q) + np.clip((q % 1 - .35) / .45, 0, 1); f = np.clip(t * .55 + (st - strat * 1.5) / m * .45, 0, 1); f = np.where(t < .02, 0, np.where(t > .98, 1, f)); yy = h + (ah - h) * f + (fbm(x, z, 11, .22, 4) - .5) * 5.5 * np.minimum(1, 4 * t * (1 - t)); y = np.where(between, yy, y); zs = np.where(t > .5, as_, s); zone = np.where(between, np.interp(zs, ZS, ZI).round().astype(int), zone); done |= between
-        band = ~done & ok & (ro <= rx); y = np.where(band, h, y); zone = np.where(band, np.interp(s, ZS, ZI).round().astype(int), zone); road = np.where(band, 1, road); done |= band; ao, ah, as_ = np.where(ok, rx, ao), np.where(ok, h, ah), np.where(ok, s, as_)
+        band = ~done & ok & (ro <= rx); y = np.where(band, h, y); zone = np.where(band, np.interp(s, ZS, ZI).round().astype(int), zone); road = np.where(band & ~gap, 1, road); done |= band; ao, ah, as_ = np.where(ok, rx, ao), np.where(ok, h, ah), np.where(ok, s, as_)
     return y, zone, road
 ZS, ZI = [], []
 for i, q in enumerate(M.SEC): ZS += [M.S0[i] + .01, (M.S0[i + 1] if i + 1 < len(M.SEC) else M.TOT + 9) - .01]; ZI += [q[0], q[0]]
@@ -36,7 +36,7 @@ N = 226; X = np.linspace(-84, 84, N); gx, gz = np.meshgrid(X, X, indexing='ij');
 for _ in range(3):   # скалы без гребёнки, дорога остаётся ровной
     P0 = np.pad(Yh, 1, mode='edge'); Yb = (P0[1:-1, 1:-1] * 4 + 2 * (P0[:-2, 1:-1] + P0[2:, 1:-1] + P0[1:-1, :-2] + P0[1:-1, 2:]) + P0[:-2, :-2] + P0[2:, 2:] + P0[:-2, 2:] + P0[2:, :-2]) / 16; Yh = np.where((RD > 0) | (Yh < -19), Yh, Yb)
 gsx, gsz = np.gradient(Yh, X, X); stp = np.clip(np.hypot(gsx, gsz) - .8, 0, 1) * (RD < 1); q_ = lambda s: fbm(gx * .5 + Yh * .45, gz * .5 - Yh * .33, s, .9, 3) - .5
-gx = gx + stp * q_(31) * 1.5; gz = gz + stp * q_(32) * 1.5
+gx = gx + stp * q_(31) * .9; gz = gz + stp * q_(32) * .9
 V = np.stack([gx, Yh, gz], -1); top = {0: 'm1top', 1: 'm2top', 2: 'm3top', 3: 'm4top', 4: 'm5top'}; side = {0: 'm1rock', 1: 'm2rock', 2: 'm3rock', 3: 'm4rock', 4: 'm5rock'}; B = {}
 for i in range(N - 1):
     for j in range(N - 1):
@@ -51,6 +51,7 @@ gy = lambda x, z: float(np.interp(z, X, [np.interp(x, X, Yh[:, j]) for j in rang
 def island(p, r, h, zt='m3top', zs='m3rock', sq=1., seed=0):
     q = np.random.default_rng(seed + 5); n = 18; ph = q.uniform(0, 6, 4); rr = [r * (1 + .10 * sin(2 * t + ph[0]) + .07 * sin(3 * t + ph[1]) + .05 * sin(5 * t + ph[2])) for t in np.arange(n) / n * 2 * pi]; prof = [(0., .0), (.6, .0), (.95, -.02), (1.05, -.10), (.96, -.25), (.70, -.48), (.44, -.75), (.12, -1.), (0., -1.06)]; V_ = []
     for k, (a, b) in enumerate(prof): V_ += [(p[0] + a * rr[j] * cos(t) * (1 + .10 * sin(k * 2.1 + j)) * (1 if k else 1), p[1] + b * h * (1 + .16 * sin(j * 1.9 + k)) if k > 2 else p[1] + b * h, p[2] + a * rr[j] * sin(t) * sq) for j, t in enumerate(np.arange(n) / n * 2 * pi)]
+    INFO.setdefault('hull', []).append([round(float(v), 3) for q_ in V_[n:] for v in q_])
     F = [[k * n + j, k * n + (j + 1) % n, (k + 1) * n + (j + 1) % n, (k + 1) * n + j] for k in range(len(prof) - 1) for j in range(n)]; c = cell(p[0], p[2]); K.at(); K.put(c, zt, V_, F[:2 * n], True, ref='keep'); K.put(c, zs, V_, F[2 * n:], True, ref='keep'); tri(V_, F)
 P = lambda s, d=0., y=0.: M.at(s, d, y); a_ = lambda s, d=0., y=0., turn=0.: At(P(s, d, y), M.yaw(s) + turn)
 def ring(p): INFO['rings'].append([round(float(v), 3) for v in p]); a = At(p, 0.); a(); a.tube('cast', [(0, .0, 0), (0, -.10, 0)], .035, 7).tube('brass', [(.17 * cos(t), -.27 + .17 * sin(t), 0) for t in np.linspace(0, 2 * pi, 17)], .032, 7)
@@ -150,7 +151,7 @@ for i, (z, l, up, kind, gl, gu) in enumerate(M.SEC):
     elif kind == 'draw': mover('draw', 'm_draw', s1 + .1, 0., rel(y1 - .1, s1 + .1), [gl + .5, .24, 2.4], rise=1.25, crank=[round(float(v), 3) for v in P(s1 - 1.8, EX - .8)], plate=[round(float(v), 3) for v in P(s1 - 3.4, .6)]); post(e + .9, EX - .6, 3.2)
     elif kind == 'updraft': island(P(mid, .2, rel(y1 + 1.6, mid)), 1.7, 3., seed=8); INFO['vents'].append(dict(k='wind', p=[round(float(v), 3) for v in P(s1 + 1.6, .4, rel(y1 - 6, s1 + 1.6))], r=1.7, h=14., v=7., on=5., off=3.5, ph=0.)); INFO['vents'].append(dict(k='wind', p=[round(float(v), 3) for v in P(e - 1.6, -.2, rel(y1 - 6, e - 1.6))], r=1.7, h=17., v=8., on=5., off=3.5, ph=4.))
     elif kind == 'swing': island(P(s1 + 3.4, .8, rel(y1 + .2, s1 + 3.4)), 1.5, 3., seed=9); mover('pend', 'm_plat', s1 + 8.4, .2, rel(y1 + .7, s1 + 8.4), [2.4, .2, 2.4], amp=[2.4, 0, 0], per=6.5, wait=0.); p = P(s1 + 8.4, .2, rel(y1 + 9., s1 + 8.4)); island(p, 1.7, 2.4, seed=10); post(s1 - .9, 1.6, 3.2); post(e + .9, 1.6, 3.2)
-    elif kind == 'ship': mover('sail', 'm_ship', mid, .2, rel(y1 + .3, mid), [4.6, .5, 2.4], amp=[5.0, .6, 0], per=17., wait=.18); island(P(mid, -4.4, rel(y1 + 1., mid)), 1.4, 3., seed=12)
+    elif kind == 'ship': mover('sail', 'm_ship', mid, .2, rel(y1 + .95, mid), [4.6, .5, 2.4], amp=[4.5, .95, 0], per=17., wait=.18); island(P(mid, -4.4, rel(y1 + 1., mid)), 1.4, 3., seed=12)
     elif kind == 'wind': island(P(s1 + 3., -1.0, rel(y1 + .6, s1 + 3.)), 1.3, 2.6, seed=13); island(P(s1 + 6.6, 1.2, rel(y1 + 1.7, s1 + 6.6)), 1.3, 2.6, seed=14); INFO['vents'].append(dict(k='gust', p=[round(float(v), 3) for v in P(mid, 0, rel(y1 + 1, mid))], r=6., v=4.2, on=2.4, off=4., ph=0., dir=[round(float(v), 3) for v in (P(mid, 1.) - P(mid, 0.)) * [1, 0, 1]])); post(e + .9, 1.6, 3.2)
     elif kind in ('crack', 'floe'):
         for k, q in enumerate(np.arange(s1 + .9, e - .3, 1.85)): d_ = (.2 if kind == 'crack' else (-1.1 if k % 2 else 1.1)); INFO['floes'].append([*[round(float(v), 3) for v in P(q, d_, rel(y1 + gu * (q - s1) / gl - .32, q))], round(M.yaw(q), 3), 1.0 if kind == 'crack' else 1.15])
@@ -162,6 +163,11 @@ for i, (z, l, up, kind, gl, gu) in enumerate(M.SEC):
 c = At((0, M.TOP, 0), 0.); c(); [column(At((5.2 * cos(t), M.TOP, 5.2 * sin(t)), -t)(), 3.4 if k % 2 else 2.2, .42, k % 2 == 0) for k, t in enumerate(np.arange(7) / 7 * 2 * pi)]; c(); [c.box('m_ruin', (s * 1.7, 2.1, 0), (.8, 4.2, .8), .06) for s in (-1, 1)]; [hard(c, (s * 1.7, 2.1, 0), (.8, 4.2, .8)) for s in (-1, 1)]; c.tube('m_ruin', [(1.9 * cos(t), 4.2 + 1.3 * sin(t), 0) for t in np.linspace(0, pi, 13)], .42, 8, False); c.box('m5top', (0, .10, 0), (4.6, .2, 3.), .04); hard(c, (0, .1, 0), (4.6, .2, 3.)); INFO['bell'] = [0, round(M.TOP + 4.3, 2), 0]
 [island(P(q, d_, y_), r_, h_, zt, zs, seed=int(q)) for q, d_, y_, r_, h_, zt, zs in ((190, 15, 5, 3.2, 5, 'm3top', 'm3rock'), (205, 22, -3, 4.2, 7, 'm3top', 'm3rock'), (225, 17, 8, 2.6, 4, 'm3top', 'm3rock'), (240, 24, 1, 3.8, 6, 'm3top', 'm3rock'), (262, 20, 9, 3., 5, 'm4top', 'm4rock'))]
 for q, d_ in ((21, -3.0), (66, 3.6), (128, -3.4), (196, 3.2), (251, -3.3), (300, 3.4)): INFO['ducks'].append([round(float(v), 3) for v in P(q, d_, .1)])   # спрятанные уточки
+# толстая дорога: поверхность из треугольников тонкие доски пропускает, а выпуклые плиты нет
+INFO['slab'] = []
+for i, q in enumerate(M.SEC):
+    n = max(1, round(q[1] / 1.25)); S_ = np.linspace(M.S0[i] - (.1 if i else .0), M.S1[i], n + 1)
+    for a, b in zip(S_[:-1], S_[1:]): INFO['slab'].append([round(float(v), 3) for s, d in ((a, -M.W), (a, M.W - .35), (b, M.W - .35), (b, -M.W)) for v in M.at(s, d, -.012)])
 INFO.update(ledge=[[round(M.S0[i], 2), round(M.S1[i], 2), M.SEC[i][0], *[round(float(v), 2) for v in P((M.S0[i] + M.S1[i]) / 2)], *[round(float(v), 2) for v in P(M.S0[i] + 3)], round(M.yaw(M.S0[i] + 3), 3)] for i in range(len(M.SEC))], zones=M.ZN, top=M.TOP, kinds=[q[3] for q in M.SEC])
 for k_ in ('fire',): INFO[k_] += [q for q in L.INFO.get(k_, [])]
 json.dump(INFO, open(f'{HERE}/../art/mess.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); K.col = COL; write_col(f'{OUT}/mess_col.bin', K)

@@ -81,7 +81,7 @@ func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
 	if Snd._name != _mus: _mus = Snd._name; print("МУЗЫКА %.0f %s" % [t, _mus])
-	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _duel(p, d)
+	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _duel(p, d)
 	if p and p.quest and p.quest.here() and not _qb: _qb = true; var qb := Node.new(); qb.set_script(load("res://tests/quest_bot.gd")); qb.p = p; qb.a = self; add_child(qb)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
@@ -92,6 +92,7 @@ func _process(d: float) -> void:
 	if _live: pass
 	elif p.slash.here() or p.haunt.here() or p.duel.here() or p.quest.here(): pass
 	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
+	elif p.place and p.place.id == "mess": pass
 	elif _hold_ or has("walk"): pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
@@ -102,7 +103,7 @@ func _process(d: float) -> void:
 		if not Voice.on: Voice.on = true
 		Voice.feed(x, 48000.0)
 	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")):
-		asked = true; if arg("door") in ["camp", "manor", "arena", "quest", "tact"]: p.move_all(arg("door"))
+		asked = true; if arg("door") in ["camp", "manor", "arena", "quest", "tact", "mess"]: p.move_all(arg("door"))
 		else: p.ask(arg("below", "decoy") if arg("door") == "horror" else arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
 	if has("walk"): _walk(p, d)
@@ -474,3 +475,9 @@ func _tact(p: PlayHall, d: float) -> void:   # «Тактика»: --door=tact -
 		if not _st.get("who", 0) in l or fmod(t, 7.0) < d: _st.who = l.pick_random()
 		var o := c.body(_st.who); var at := o.position + Vector3(0, 0.75, 0); var w := at + Basis(Vector3.UP, o.yaw) * Vector3(0.55, 0.45, 1.7); var h := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, w, 1)); if h: w = (h.position as Vector3).lerp(at, 0.1)
 		_ec.current = true; _ec.position = _ec.position.lerp(w, 1.0 - exp(-10.0 * d)); _ec.look_at(at + Basis(Vector3.UP, o.yaw) * Vector3(0, -0.1, -2.0))
+
+var _mt: Node
+func _mess(p: PlayHall, _d: float) -> void:   # «Куча мала»: --door=mess --mtry=physics|tour
+	if _mt or not p.mess.here() or p.busy or arg("mtry") == "" or not multiplayer.is_server(): return
+	if not p.mess.ready_all(): return
+	_mt = load("res://tests/mess_try.gd").new(); add_child(_mt); _mt.g = p.mess; _mt.go(arg("mtry"))
