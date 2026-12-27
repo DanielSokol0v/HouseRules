@@ -1,10 +1,6 @@
 class_name QuestPlace extends Place
-# мир «Приключения»: кабинет ведущего, тот же кабинет огромным вокруг стола, семь плиток на столе и подземелья под ними. Собирается по раскладке из atlas.gd
+# мир «Приключения»: кабинет ведущего, куда приходят сначала, долина из семи краёв внутри карты (рельеф и воздух в realm.gd) и подземелья под ней. Собирается по раскладке из atlas.gd
 const STUDY := Vector3(0, -300, 0)
-const BIG := 64.0            # во сколько раз кабинет больше для фигурок
-const LOOK := {   # земля: текстура, два цвета, тропа, лужи, шаг текстуры; воздух
-	"village": ["ground", "7fa04e", "a3b05a", "c9a674", "6a7a86", 3.0], "forest": ["ground", "4c7a3e", "6f6a34", "8d6a48", "55707a", 3.0], "swamp": ["ground", "5d7038", "4a5348", "6c5a40", "4f6a3c", 3.0], "grave": ["ground", "62706a", "565c74", "7f7884", "4a566a", 3.0], "castle": ["ground", "82a05a", "9aa860", "b4aa9c", "7088a0", 3.0],
-	"cave": ["sand", "b0906c", "85705a", "a08870", "6a7078", 4.0], "shroom": ["ground", "7c5a98", "4f7a88", "a686b0", "5a4a90", 3.0], "field": ["sand", "d6b456", "b09a44", "a87c4c", "7a8a90", 4.0], "snow": ["velvet", "eef3ff", "cfdcf2", "b9c6de", "a8c8e8", 2.0]}
 var plan := {}
 var spots: Array = []        # то же, что в раскладке, плюс node, pup
 var W: Node3D                # всё, что пересобирается
@@ -13,9 +9,9 @@ var _b: StaticBody3D
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
 var _rain: GPUParticles3D
-var _snow: GPUParticles3D
+var realm: Realm
+var feet: Array = []         # где стоят игроки: трава расступается
 var _slots: Array = []
-var _bolt := 0.0
 var _mix := [0.0, 0.0]       # ночь, гроза
 var mood := "day"
 var where := "study"         # где сейчас мои глаза
@@ -28,8 +24,8 @@ static func create() -> QuestPlace: var p := QuestPlace.new(); p.id = "quest"; r
 func _ready() -> void:
 	info = {"doors": [], "gates": [], "rooms": [], "signs": []}; if _cols.is_empty(): _cols = JSON.parse_string(FileAccess.get_file_as_string("res://art/camp_col.json"))
 	Kit.surround(Color("8a6a5a"), Color("3a2c44"), Vector3(0.4, 0.75, 0.5).normalized()); env.background_mode = Environment.BG_COLOR; env.background_color = Color("1a1220"); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.35; env.glow_enabled = true; env.glow_intensity = 0.65; env.glow_bloom = 0.03; env.glow_hdr_threshold = 1.05
-	env.ssao_enabled = Gfx.high; env.ssao_radius = 0.8; env.ssao_intensity = 1.8; env.fog_enabled = true; env.fog_sky_affect = 0.0; env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.04; if Gfx.high: Gfx.air(env, 0.010, Color("b0a0a0")); env.ssr_enabled = false
-	_sun = DirectionalLight3D.new(); _sun.shadow_enabled = true; _sun.shadow_blur = 1.2; _sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if Gfx.high else DirectionalLight3D.SHADOW_ORTHOGONAL; _sun.directional_shadow_max_distance = 62.0 if Gfx.high else 34.0; add_child(_sun); _sun.look_at_from_position(Vector3.ZERO, Vector3(-0.42, -0.80, -0.50))
+	env.ssao_enabled = Gfx.high; env.ssao_radius = 0.8; env.ssao_intensity = 1.8; env.fog_enabled = true; env.fog_sky_affect = 0.0; env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.04; if Gfx.high: Gfx.air(env, 0.0035, Color("d0c4c0")); env.ssr_enabled = false
+	_sun = DirectionalLight3D.new(); _sun.shadow_enabled = true; _sun.shadow_blur = 1.2; _sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if Gfx.high else DirectionalLight3D.SHADOW_ORTHOGONAL; _sun.directional_shadow_max_distance = 80.0 if Gfx.high else 34.0; add_child(_sun); _sun.look_at_from_position(Vector3.ZERO, -Vector3(0.42, 0.40, 0.50))
 	_fill = DirectionalLight3D.new(); _fill.light_specular = 0.2; add_child(_fill); _fill.look_at_from_position(Vector3.ZERO, Vector3(0.6, -0.35, 0.7)); _study(); Snd.bed("wind", -30.0, self); _tick(0.0)
 # ---------- кабинет ----------
 func _study() -> void:
@@ -52,80 +48,29 @@ func put(n: String, p: Vector3, yaw := 0.0, k := 1.0, solid := true, under: Node
 func _lamp(p: Vector3, c := Color("ffb468"), e := 1.8, r := 7.0, live := false) -> OmniLight3D:
 	var l := OmniLight3D.new(); l.position = p; l.light_color = c; l.light_energy = e; l.omni_range = r; l.omni_attenuation = 1.2; l.shadow_enabled = false; l.distance_fade_enabled = true; l.distance_fade_begin = 34.0; l.distance_fade_length = 10.0; l.set_meta("e", e); W.add_child(l); if live: _flames.append(l)
 	return l
-func high(x: float, z: float) -> float:   # рельеф плитки: холмики там, где ничего не стоит
-	var k := Atlas.tile(Vector3(x, 0, z)); if k < 0: return 0.0
-	var h := Atlas.hub(k); var q := Vector2(x - h.x, z - h.z); var m := 1.0
-	for e in 6: var a := e * TAU / 6; m = minf(m, smoothstep(0.4, 4.0, Atlas.AP - (q.x * sin(a) + q.y * cos(a)))); var u := Vector2(sin(a), cos(a)); var al := q.dot(u); if al > 0.0: m = minf(m, smoothstep(1.4, 3.6, absf(q.x * u.y - q.y * u.x)))
-	m = minf(m, smoothstep(6.5, 9.5, q.length())); for c: Array in _slots: m = minf(m, smoothstep(c[2], c[2] + 2.6, Vector2(x - c[0], z - c[1]).length()))
-	return m * (0.45 + 0.42 * sin(x * 0.46 + 1.0) * cos(z * 0.41) + 0.16 * sin(x * 1.1 + z * 0.7)) if m > 0.0 else 0.0
+func high(x: float, z: float) -> float: return realm.high(x, z) if realm else 0.0
+func on_land(p: Vector3) -> Vector3: return Vector3(p.x, high(p.x, p.z), p.z)
 func _busy(x: float, z: float, r: float) -> bool:
 	for c: Array in _slots: if Vector2(x - c[0], z - c[1]).length() < float(c[2]) + r: return true
 	return false
-func _road(x: float, z: float, k: int) -> float:   # до ближайшей тропы
-	var h := Atlas.hub(k); var q := Vector2(x - h.x, z - h.z); var b := maxf(0.0, q.length() - 3.6) if k else maxf(0.0, q.length() - 5.4)
-	for e in 6: var a := e * TAU / 6; var u := Vector2(sin(a), cos(a)); if q.dot(u) > 0.0: b = minf(b, absf(q.x * u.y - q.y * u.x))
-	for s in 6:
-		var a := Atlas.face(s); var u := Vector2(sin(a), cos(a)); var al := q.dot(u); if al > 0.0 and al < 11.0: b = minf(b, absf(q.x * u.y - q.y * u.x) + 1.15)
-	return b
 func build(sd: int, story: String) -> void:
 	if plan and plan.seed == sd and plan.story == story: return
 	wipe(); plan = Atlas.make(sd, story); W = Node3D.new(); W.name = "World"; add_child(W); _b = StaticBody3D.new(); W.add_child(_b); spots = []; for s: Dictionary in plan.spots: spots.append(s.duplicate())
-	_slots = []
-	for s: Dictionary in spots: if s.tile >= 0: _slots.append([s.p.x, s.p.z, 5.0 if s.sc == "gate" else 3.6 if s.sc != "foe" else 2.6])
+	realm = Realm.new(); W.add_child(realm); realm.begin(sd, plan.tiles); _slots = []
+	for s: Dictionary in spots:
+		if s.tile == -2: continue
+		_slots.append([s.p.x, s.p.z, 5.0 if s.sc == "gate" else 3.6 if s.sc != "foe" else 2.6])
 	for s in 6: var p := Atlas.slot(0, s, 13.8); _slots.append([p.x, p.z, 4.8])
-	seed(sd); _table(); for k in 7: _ground(k); _wood(k)
+	for c: Array in _slots: realm.slot(c[0], c[1], c[2])
+	for s: Dictionary in spots: if s.tile != -2: s.p.y = high(s.p.x, s.p.z)
+	seed(sd); realm.light(env, _sun, _fill); realm.build(_b); realm.plant(func(x: float, z: float) -> bool: return _busy(x, z, -1.7)); realm.dress(); for k in 7: _wood(k)
+	_rim()
 	_village(); for s: Dictionary in spots: _dress(s)
 	for D: Dictionary in plan.deeps: _crypt(D)
 	randomize(); _weather()
 func wipe() -> void:
 	if W: W.queue_free(); W = null
-	plan = {}; spots = []; doors_ = {}; _sails.clear(); _bob.clear(); _flames = _flames.filter(func(l: OmniLight3D) -> bool: return is_instance_valid(l) and not l.is_queued_for_deletion() and l.get_parent().get_parent() == self); _rain = null; _snow = null; fight_free()
-# ---------- стол ----------
-func _table() -> void:
-	var y := Atlas.TABLE - 0.81 * BIG; var g := Node3D.new(); g.position = Vector3(0, y, 0); g.scale = Vector3.ONE * BIG; W.add_child(g)
-	for q: Array in [["qroom", Vector3.ZERO, 0.0], ["qtable", Vector3.ZERO, 0.0]]: var o := put(q[0], q[1], q[2], 1.0, false, g); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 8: var a := (i + 0.5) * TAU / 8 + PI; if i != 0 and i != 7: put("qchair", Vector3(sin(a), 0, cos(a)) * 2.15, a, 1.0, false, g).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_box(Transform3D(Basis.from_scale(Vector3(210, 2, 210)), Vector3(0, Atlas.TABLE - 1.0, 0)))
-	for i in 24: var a := i * TAU / 24; _box(Transform3D(Basis(Vector3.UP, a).scaled(Vector3(26, 16, 1)), Vector3(sin(a), 0, cos(a)) * 95.5 + Vector3(0, 5, 0)))
-	var t := Atlas.TABLE; for q: Array in [["p_mug", 82, 0.55, 0.9, 1.0, 5.0, 7.0], ["p_teapot", 84, 4.35, 2.2, 1.0, 6.5, 9.0], ["p_cookie", 74, 0.05, 0.3, 1.0, 3.0, 1.0], ["p_cookie", 78, 0.12, 1.1, 1.0, 3.0, 1.0], ["p_match", 77, 1.52, 0.4, 1.0, 0.0, 0.0], ["p_sugar", 74, 5.72, 0.6, 1.0, 1.9, 3.5], ["p_bigcandle", 82.0, 1.98, 0.0, 1.0, 1.9, 9.0], ["p_bigcandle", 85.0, 2.75, 0.0, 0.8, 1.6, 7.0], ["p_spoon", 80, 3.75, 1.5, 1.0, 0.0, 0.0], ["p_salt", 76, 5.05, 0.4, 1.0, 2.1, 7.0], ["p_jar", 84, 2.5, 0.0, 0.8, 2.9, 7.0], ["p_books", 82, 3.22, 0.7, 7.0, 0.0, 0.0]]:
-		var p := Vector3(sin(q[2]), 0, cos(q[2])) * float(q[1]) + Vector3(0, t, 0); put(q[0], p, q[3], q[4], false); if q[5] > 0.0: _rod(p, q[5], q[6])
-		if q[0] == "p_bigcandle": _lamp(p + Vector3(0, 11.5 * float(q[4]), 0), Color("ffb060"), 5.0, 26.0, true)
-		if q[0] == "p_books": _box(Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3(7, 5.6, 5.6)), p + Vector3(0, 2.8, 0)))
-	for q: Array in [[78, 5.4, 4.2, 0.9], [71, 2.1, 3.0, 2.0]]: var d := Die.make(q[2]); d.position = Vector3(sin(q[1]) * q[0], t + 0.80 * float(q[2]), cos(q[1]) * q[0]); d.still(1 + int(q[0]) % 20); d.rotate_y(q[3]); W.add_child(d); _rod(d.position - Vector3(0, 0.8 * float(q[2]), 0), q[2] * 0.8, q[2] * 1.6)
-	for e in 6:   # канты и линейки-сходни вниз на стол
-		var a := e * TAU / 6 + 0.0; for k in 7:
-			var h := Atlas.hub(k); var n := Vector3(sin(a), 0, cos(a)); var p := h + n * (Atlas.AP + 0.25); var beyond := h + n * Atlas.STEP; var outer := true; for j in 7: if Atlas.hub(j).distance_to(beyond) < 1.0: outer = false
-			if not outer and (h.x > beyond.x + 0.01 or (absf(h.x - beyond.x) < 0.02 and h.z > beyond.z)): continue
-			put("qedge", p, a, 1.0, false); _box(Transform3D(Basis(Vector3.UP, a).scaled(Vector3(24.3, 1.0, 0.56)), p + Vector3(0, -0.47, 0)))
-			if outer:
-				put("qskirt", p, a, 1.0, false); _box(Transform3D(Basis(Vector3.UP, a).scaled(Vector3(24, 1.8, 1.0)), p + Vector3(0, -0.98, 0) - n * 0.4))
-				if k > 0 and e == k - 1: _ruler(p + n * 0.1, a)
-func _ruler(p: Vector3, a: float) -> void:
-	var L := 7.4; var tilt := asin(1.9 / L); var b := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, tilt); var c := p + Vector3(0, -0.98, 0) + Vector3(sin(a), 0, cos(a)) * (L * cos(tilt) / 2); var m := MeshInstance3D.new(); var x := BoxMesh.new(); x.size = Vector3(2.4, 0.14, L); m.mesh = x; m.material_override = Kit.mat("woodlight", false, false); m.transform = Transform3D(b, c); W.add_child(m); _box(Transform3D(b.scaled_local(Vector3(2.4, 0.14, L)), c))
-	for i in 15: var t := MeshInstance3D.new(); var y := BoxMesh.new(); y.size = Vector3(0.9 if i % 5 == 0 else 0.5, 0.006, 0.05); t.mesh = y; var s := StandardMaterial3D.new(); s.albedo_color = Color("2a1a18"); t.material_override = s; t.position = Vector3(1.2 - y.size.x / 2, 0.073, -L / 2 + 0.25 + i * 0.49); m.add_child(t)
-# ---------- земля ----------
-func _ground(k: int) -> void:
-	var n := 26 if Gfx.high else 18; var h := Atlas.hub(k); var b: String = plan.tiles[k]; var v := PackedVector3Array(); var c := PackedColorArray(); var id := PackedInt32Array(); var row := {}; var g := FastNoiseLite.new(); g.seed = plan.seed + k; g.frequency = 0.09
-	var U := Vector2(sin(TAU / 12), cos(TAU / 12)) * Atlas.R / n; var V := Vector2(sin(-TAU / 12), cos(-TAU / 12)) * Atlas.R / n
-	for i in range(-n, n + 1):
-		for j in range(-n, n + 1):
-			if absi(i + j) > n: continue
-			var q := U * i + V * j; row[Vector2i(i, j)] = v.size(); var x := h.x + q.x; var z := h.z + q.y; v.append(Vector3(q.x, high(x, z), q.y)); var w := 1.0 - smoothstep(0.9, 2.3, _road(x, z, k)); var wet := 0.0; var gn := g.get_noise_2d(q.x, q.y)
-			if b == "swamp": wet = smoothstep(0.10, 0.32, gn) * (1.0 - w) * smoothstep(21.0, 18.0, q.length())
-			elif b in ["village", "forest", "field"]: wet = 0.35 * smoothstep(0.25, 0.45, gn) * w
-			elif b == "snow": wet = smoothstep(0.28, 0.42, gn) * smoothstep(21.0, 18.0, q.length()) * 0.8
-			c.append(Color(w, clampf(0.5 + gn, 0.0, 1.0), wet))
-	for i in range(-n, n + 1):
-		for j in range(-n, n + 1):
-			var a := Vector2i(i, j); if not a in row: continue
-			var p := Vector2i(i + 1, j); var q := Vector2i(i, j + 1); var r := Vector2i(i + 1, j - 1)
-			if p in row and q in row: id.append_array(PackedInt32Array([row[a], row[p], row[q]]))
-			if p in row and r in row: id.append_array(PackedInt32Array([row[a], row[r], row[p]]))
-	if (v[id[1]] - v[id[0]]).cross(v[id[2]] - v[id[0]]).y > 0.0: for i in range(0, id.size(), 3): var t := id[i + 1]; id[i + 1] = id[i + 2]; id[i + 2] = t
-	var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = v; ar[Mesh.ARRAY_COLOR] = c; ar[Mesh.ARRAY_INDEX] = id; var st := SurfaceTool.new(); st.create_from_arrays(ar); st.generate_normals(); var ms := st.commit(); var m := MeshInstance3D.new(); m.mesh = ms; m.position = h; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var L: Array = LOOK[b]
-	m.material_override = Gfx.mat("quest_ground", {"tex": load("res://art/tex/%s.res" % L[0]), "nrm": load("res://art/tex/%s_n.res" % L[0]), "road": load("res://art/tex/sand.res"), "road_n": load("res://art/tex/sand_n.res"), "ca": Color(L[1]), "cb": Color(L[2]), "cp": Color(L[3]), "cw": Color(L[4]), "size": L[5], "gloss": 0.25 if b == "snow" else 0.0}); W.add_child(m)
-	var cs := CollisionShape3D.new(); cs.shape = ms.create_trimesh_shape(); cs.position = h; _b.add_child(cs)
-	var rim := Gfx.sparks(24, 9.0, Vector3(16, 1.6, 16), Vector3(1, 0.2, 0.3), 0.2, 0.05, {"swamp": Color(0.6, 1.6, 0.5), "shroom": Color(1.5, 0.7, 1.7), "grave": Color(0.5, 1.3, 1.1), "snow": Color(1.2, 1.3, 1.6)}.get(b, Color(1.5, 1.1, 0.5))); rim.position = h + Vector3(0, 1.5, 0); W.add_child(rim)
+	plan = {}; spots = []; doors_ = {}; _sails.clear(); _bob.clear(); _flames = _flames.filter(func(l: OmniLight3D) -> bool: return is_instance_valid(l) and not l.is_queued_for_deletion() and l.get_parent().get_parent() == self); _rain = null; realm = null
 # ---------- растительность: участками ----------
 const GROW := {   # что растёт: [модель, штук, от тропы, размер от, до, ствол]
 	"village": [["pine3", 5, 3.0, 0.7, 1.0, 0.25], ["bush", 9, 2.6, 0.5, 0.8, 0.0], ["p_tuft", 170, 1.6, 0.5, 1.1, 0.0], ["fern", 14, 2.2, 0.6, 1.0, 0.0]],
@@ -143,14 +88,23 @@ func _wood(k: int) -> void:
 		var n: int = q[1]; var small := n > 30; if small and not Gfx.high: n /= 3
 		n = int(n * 1.6); var L: Array = []; var tr := 0
 		while L.size() < n and tr < n * 25:
-			tr += 1; var a := randf() * TAU; var r := sqrt(randf()) * 21.0; var p := h + Vector3(sin(a), 0, cos(a)) * r; var ok: bool = Atlas.tile(p) == k and _road(p.x, p.z, k) > float(q[2]); if not ok: continue
-			for e in 6: var u := e * TAU / 6; var d := p - h; if d.x * sin(u) + d.z * cos(u) > Atlas.AP - (0.5 if small else 1.6): ok = false
-			if not ok or _busy(p.x, p.z, -1.6 if small else 0.4): continue
+			tr += 1; var a := randf() * TAU; var r := sqrt(randf()) * 23.0; var p := h + Vector3(sin(a), 0, cos(a)) * r; var ok := realm.out(p.x, p.z) < 0.5 and realm.road(p.x, p.z) > float(q[2]); if not ok or q[0] == "p_tuft": continue
+			if _busy(p.x, p.z, -1.6 if small else 0.4): continue
 			if not small: for t: Array in taken: if Vector2(p.x - t[0], p.z - t[1]).length() < t[2] + 1.0: ok = false
 			if not ok: continue
 			var s := randf_range(q[3], q[4]); p.y = high(p.x, p.z) - 0.03; L.append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3(s, s * randf_range(0.9, 1.12), s)), p)); if not small: taken.append([p.x, p.z, 1.2])
 			if q[5] > 0.0: _rod(p - Vector3(0, 0.3, 0), q[5] * s / 0.7, 3.0)
 		_swarm(q[0], L, h, small)
+func _rim() -> void:   # лес на склонах вокруг долины
+	var kinds := {"village": ["pine3", "pine1"], "forest": ["pine0", "pine2"], "swamp": ["p_mangrove", "pine1"], "grave": ["p_deadtree", "pine1"], "castle": ["pine3", "pine0"], "cave": ["rock2", "pine3"], "shroom": ["p_shroom", "p_shroom"], "field": ["pine3", "pine1"], "snow": ["pine0", "pine1"]}
+	var L := {}; for i in (900 if Gfx.high else 420):
+		var a := randf() * TAU; var r := randf_range(54.0, 118.0); var x := sin(a) * r; var z := cos(a) * r; var o := realm.out(x, z); if o < 2.0 or realm.pocket(x, z) < 1.6: continue
+		var y := realm.high(x, z); if y > 24.0 or absf(realm.high(x + 1.0, z) - y) + absf(realm.high(x, z + 1.0) - y) > 1.9: continue
+		var n: String = (kinds[plan.tiles[realm.here(Vector3(x, 0, z))]] as Array)[randi() % 2]; var s := randf_range(0.7, 1.25) * (1.8 if n == "p_shroom" else 0.8 if n == "p_mangrove" else 1.0); var key := [n, int(a / TAU * 8)]; if not key in L: L[key] = []
+		L[key].append(Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * s), Vector3(x, y - 0.25, z)))
+	for k: Array in L:
+		var m := Vector3.ZERO; for t: Transform3D in L[k]: m += t.origin
+		_swarm(k[0], L[k], m / L[k].size())
 func _swarm(n: String, l: Array, at: Vector3, small := false, wind := true) -> void:
 	if l.is_empty(): return
 	var src: Mesh = load("res://art/%s.res" % (n if n.begins_with("p_") else "c_" + n)).duplicate(); for i in src.get_surface_count(): src.surface_set_material(i, Kit.kart_mat(src.surface_get_name(i).get_slice("|", 1), wind and not n in ["rock0", "rock1", "rock2", "qsnowman", "qicec"] and not n.begins_with("p_tomb")))
@@ -281,27 +235,25 @@ func arena(p: Vector3) -> Transform3D:   # середина боя; наши с�
 	if p.y < -100.0 and p.y > -200.0:
 		for D: Dictionary in plan.deeps:
 			if absf(p.x - D.at.x) < 128.0: var q := Atlas.room(D, p); var c: Vector3 = D.at + Vector3(q.x, 0, q.y) * 16.0; return Transform3D(Basis(Vector3.UP, PI if D.kind.get(q, "") == "boss" else 0.0), c + (Vector3(0, 0, -0.4) if D.kind.get(q, "") == "boss" else Vector3.ZERO))
-	var k := Atlas.tile(p); if k > 0: return Transform3D(Basis(Vector3.UP, 0.0), Atlas.hub(k))
+	var k := Atlas.tile(p); if k > 0: return Transform3D(Basis(Vector3.UP, 0.0), on_land(Atlas.hub(k)))
 	if k == 0 or p.length() < 60.0: return Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 12.0))
-	var a := atan2(p.x, p.z); return Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * 74.0, Atlas.TABLE, cos(a) * 74.0))
+	return Transform3D(Basis(Vector3.UP, atan2(p.x, p.z)), on_land(p))
 func fight_free() -> void: pass
 func room_at(p: Vector3) -> String:
 	if p.y < -200.0: return "Кабинет ведущего"
 	if p.y < -100.0:
 		for D: Dictionary in plan.get("deeps", []): if absf(p.x - D.at.x) < 128.0: return {"entry": "Прихожая", "guard": "Караулка", "riddle": "Зал трёх рычагов", "trap": "Коридор неприятностей", "boss": "Логово", "treasure": "Сокровищница", "altar": "Чёрный алтарь", "secret": "Тайник", "prison": "Темница", "vault": "Кладовая"}.get(D.kind.get(Atlas.room(D, p), ""), "Ход")
-	var k := Atlas.tile(p); return Tale.BIOMES[plan.tiles[k]].n if k >= 0 and plan else "Столешница"
+	var k := Atlas.tile(p); return Tale.BIOMES[plan.tiles[k]].n if k >= 0 and plan else "Тайная поляна"
 # ---------- погода и свет ----------
-func _weather() -> void:
-	_rain = Gfx.bits(520, 0.75, Vector3(13, 0.2, 13), Vector3(0.12, -1, 0.05), 17.0, Vector2(0.018, 0.55), Color(0.7, 0.8, 1.0, 0.5), "streak", Vector3.ZERO, 2.0); _rain.emitting = false; W.add_child(_rain); _snow = Gfx.sparks(220, 6.0, Vector3(19, 5, 19), Vector3(0.2, -1, 0.1), 0.9, 0.09, Color(1.1, 1.15, 1.3), Vector3(0, -0.12, 0)); W.add_child(_snow); _snow.position = Vector3(0, 6, 0); var at := (plan.tiles as Array).find("snow"); _snow.visible = at > 0; if at > 0: _snow.position = Atlas.hub(at) + Vector3(0, 6, 0)
+func _weather() -> void: _rain = Gfx.bits(700, 0.75, Vector3(14, 0.2, 14), Vector3(0.18, -1, 0.05), 17.0, Vector2(0.018, 0.6), Color(0.7, 0.8, 1.0, 0.5), "streak", Vector3.ZERO, 2.0); _rain.emitting = false; W.add_child(_rain)
 func _tick(d: float) -> void:
-	var c := get_viewport().get_camera_3d() if is_inside_tree() else null; var p := c.global_position if c else STUDY; where = "study" if p.y < -200.0 else "deep" if p.y < -80.0 else "world"; var w := where == "world"
-	_mix[0] = move_toward(_mix[0], float(mood == "night"), d * 0.5); _mix[1] = move_toward(_mix[1], float(mood == "storm"), d * 0.5); var n: float = _mix[0]; var s: float = _mix[1]; _sun.visible = w; _fill.visible = w
-	_sun.light_color = Color("ffe2b4").lerp(Color("8ea6ff"), n).lerp(Color("a8b4c8"), s); _sun.light_energy = lerpf(lerpf(1.55, 0.50, n), 0.65, s); _fill.light_color = Color("ff9a60").lerp(Color("5a70d0"), maxf(n, s)); _fill.light_energy = lerpf(0.42, 0.20, maxf(n, s))
-	_bolt = maxf(0.0, _bolt - d * 3.0); if s > 0.9 and w and randf() < d * 0.12: _bolt = 1.0; Snd.play("slam", -14.0, 0.35)
-	if _bolt > 0.0: _sun.light_energy += 2.5 * _bolt * absf(sin(_bolt * 21.0))
-	env.ambient_light_color = Color("8a7a88").lerp(Color("5a64a0"), n).lerp(Color("6a7488"), s) if w else Color("7a6468") if where == "study" else Color("6a6488"); env.ambient_light_energy = lerpf(0.62, 0.50, maxf(n, s)) if w else 0.55 if where == "study" else 0.95; env.fog_light_color = Color("5a4048").lerp(Color("222a58"), n).lerp(Color("4a5464"), s) if w else Color("241820"); env.fog_density = lerpf(0.0012, 0.006, maxf(s, n * 0.4)) if w else 0.004 if where == "study" else 0.022
+	var c := get_viewport().get_camera_3d() if is_inside_tree() else null; var p := c.global_position if c else STUDY; where = "study" if p.y < -200.0 else "deep" if p.y < -80.0 else "world"; var w := where == "world" and realm != null
+	_mix[0] = move_toward(_mix[0], float(mood == "night"), d * 0.35); _mix[1] = move_toward(_mix[1], float(mood == "storm"), d * 0.35); _sun.visible = w; _fill.visible = w
+	if w: realm.tick(d, p, _mix[0], _mix[1], feet)
+	else:
+		env.adjustment_contrast = 1.04; env.adjustment_saturation = 1.12; env.background_mode = Environment.BG_COLOR; env.ambient_light_color = Color("7a6468") if where == "study" else Color("6a6488"); env.ambient_light_energy = 0.55 if where == "study" else 0.95; env.fog_light_color = Color("241820"); env.fog_density = 0.004 if where == "study" else 0.022; env.fog_height_density = 0.0; env.fog_aerial_perspective = 0.0; env.fog_sun_scatter = 0.0
 	if _rain: _rain.emitting = mood == "storm" and w; if c: _rain.position = p + Vector3(0, 9, 0)
-	if W: W.visible = where != "study" or mood == "peek"
+	if W: W.visible = where != "study"
 func _process(d: float) -> void:
 	_t += d; _tick(d); for g in _sails: if is_instance_valid(g): g.rotation.z += d * 0.55
 	for i in _flames.size(): if is_instance_valid(_flames[i]): _flames[i].light_energy = float(_flames[i].get_meta("e")) * (1.0 + 0.13 * sin(_t * 11.0 + i) + 0.10 * sin(_t * 17.3 + i * 2.0))

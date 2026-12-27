@@ -5,7 +5,6 @@ const AP := 20.785           # до середины грани
 const STEP := 42.07          # между серединами плиток
 const DEEP_Y := -150.0
 const CELL := 4.0
-const TABLE := -1.9          # столешница
 static func hub(k: int) -> Vector3: return Vector3.ZERO if k == 0 else Vector3(sin((k - 1) * TAU / 6), 0, cos((k - 1) * TAU / 6)) * STEP   # 0 деревня, 1..6 вокруг
 static func slot(k: int, s: int, r := 13.5) -> Vector3: var a := s * TAU / 6 + TAU / 12; return hub(k) + Vector3(sin(a), 0, cos(a)) * r
 static func face(s: int) -> float: return s * TAU / 6 + TAU / 12   # лицом к середине плитки
@@ -49,8 +48,8 @@ static func make(sd: int, story: String) -> Dictionary:
 			add.call(sc, slot(k, s, far), face(s), k, x)
 		var fr := range(6); _mix(g, fr); var kinds: Array = Tale.BIOMES[b].foes
 		for i in (2 if k % 2 else 1): var a: float = fr[i] * TAU / 6; add.call("foe", hub(k) + Vector3(sin(a), 0, cos(a)) * 11.5, a, k, {"foes": [kinds[g.randi() % 3], kinds[g.randi() % 3], kinds[g.randi() % 3]], "r": 3.4})
-	# на столешнице за краем мира: то, что ведущий спрятал
-	for q: Array in [["mark", 82.0, 2.05], ["mark", 86.0, PI + 0.22], ["chest", 80.0, -1.25]]: add.call(q[0], Vector3(sin(q[2]) * q[1], TABLE, cos(q[2]) * q[1]), q[2], -1)
+	# потайные поляны в горах: то, что ведущий спрятал
+	for q: Array in [["mark", 3], ["mark", 4], ["chest", 6]]: var a: float = (q[1] - 1) * TAU / 6; var r: float = STEP + AP + Realm.POCKET[q[1]] + 1.5; add.call(q[0], Vector3(sin(a) * r, 0, cos(a) * r), a, -1)
 	var n := 0
 	for s: Dictionary in P.spots.duplicate(): if s.sc == "gate": P.deeps.append(_deep(g, s, n, s.deep == st.end, P, add)); s.to = n; n += 1
 	return P
