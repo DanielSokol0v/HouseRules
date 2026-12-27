@@ -320,7 +320,7 @@ func _view(dt: float, me: Player) -> void:
 		f = f
 	elif d.phase == "play" and d.talk and spot():
 		var s := spot(); use = true; var v: Vector3 = (s.p - me.position).normalized(); v.y = 0; var hh := 0.85; if s.has("pup") and is_instance_valid(s.pup) and s.pup.is_visible_in_tree(): hh = clampf(s.pup.tall() * 0.72, 0.6, 2.4)
-		var r := Vector3(-v.z, 0, v.x); to = s.p + Vector3(0, hh, 0) + r * 0.25; p = _clear(to, me.position - v * 1.25 + r * 0.95 + Vector3(0, 1.35 + hh * 0.18, 0) - v * 0.35); to.y -= to.distance_to(p) * 0.27; fov = 56.0; k = 5.0
+		var r := Vector3(-v.z, 0, v.x) * (-1.0 if s.sc == "hedge" else 1.0); to = s.p + Vector3(0, hh, 0) + r * 0.25; p = _clear(to, me.position - v * 1.25 + r * 0.95 + Vector3(0, 1.35 + hh * 0.18, 0) - v * 0.35); to.y -= to.distance_to(p) * 0.27; fov = 56.0; k = 5.0
 	if not use:
 		if cam.current and d.phase in ["play", "wait"]: me.cam.current = true
 		_snap = true; return

@@ -116,9 +116,9 @@ func refresh(force := false) -> void:
 		"tale": pass
 		"over": _over()
 		"play":
-			if d.talk: _talk()
+			if shop: _shop()
+			elif d.talk: _talk()
 			elif d.roll: _roll()
-			elif shop: _shop()
 			elif book != "": _book()
 			if d.pub.get("vote", {}): _vote()
 # ---------- выбор героя ----------
@@ -154,7 +154,7 @@ func _talk() -> void:
 		var t: String = o.t; var tail := ""
 		if o.has("s"): tail = "   [%s, шанс %d%%%s]" % [Tale.STAT[o.s].to_lower(), int(o.p), ", друзья рядом +%d" % o.h if o.h else ""]
 		if o.c != "": t = "(%s) " % Tale.CLASSES[o.c].n + t
-		if o.g > 0: tail += "   [%d монет]" % o.g
+		if o.g > 0 and not "монет" in t: tail += "   [%d монет]" % o.g
 		if o.v: tail += "   [решают все]"
 		if o.no != "": tail = "   (%s)" % o.no
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h); var b := choice("%d. %s%s" % [k, t, tail], func() -> void: d.pick(o.q), o.no == "", 17); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.set_meta("k", k); h.add_child(b); if o.bye: b.modulate = Color(1, 1, 1, 0.8)
@@ -262,7 +262,7 @@ func press(what: String, a := "") -> void:
 	if L.is_empty(): note("Некого"); return
 	arm = {} if arm.get("what", "") == what and arm.get("a", "") == a else {"what": what, "a": a, "n": n}; _bsig = ""
 func _fight_bar() -> void:
-	var on := d.fighting() and d.in_fray(d.me()) and d.phase == "play"; var my := on and d.fray.my_turn(); var H := d.hero(d.me()); var sig: String = "" if not on else str(my) + str(arm) + str(H.bag) + str(d.pub.fray.cd.get(d.me())) + str(d.pub.fray.env) + str(H.down) + d.pub.fray.turn + str(H.lvl) + str(_bagged) + str(d.fray.ours().size()); if sig == _bsig: return
+	var on := d.fighting() and d.in_fray(d.me()) and d.phase == "play"; var my := on and d.fray.my_turn(); var H := d.hero(d.me()); var sig: String = "-" if not on else str(my) + str(arm) + str(H.bag) + str(d.pub.fray.cd.get(d.me())) + str(d.pub.fray.env) + str(H.down) + d.pub.fray.turn + str(H.lvl) + str(_bagged) + str(d.fray.ours().size()); if sig == _bsig: return
 	_bsig = sig; _clean(_bar); if not on: return
 	var s := Sheet.make(0, 20); UI.pin(s, "b", Vector2(0, 14)); _bar.add_child(s); var v := s.v()
 	if not my: line(v, "Вы без чувств. Друзья ещё могут вас поднять" if H.down else "Бой начинается" if d.pub.fray.turn == "intro" else "Враги ходят" if d.pub.fray.turn != "us" else "Ждём остальных" if d.fray.ours().size() > 1 else "Ход сделан", 18, INK, 700, true).custom_minimum_size.x = 460; return
@@ -337,7 +337,7 @@ func _paint() -> void:
 	var y2 := Z.y - 60.0; var shown := 0; for q in range(_logs.size() - 1, -1, -1):
 		if shown >= 6 or _logs[q][2] <= 0.0 or busy(): break
 		var f := face(500); var t: String = _logs[q][0]; var w := minf(520.0, Z.x * 0.3); var P := f.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, 14); y2 -= P.y + 3; var a := clampf(_logs[q][2], 0.0, 1.0); _hud.draw_multiline_string_outline(f, Vector2(20, y2 + 14), t, HORIZONTAL_ALIGNMENT_LEFT, w, 14, -1, 5, Color(0.06, 0.03, 0.02, 0.8 * a)); _hud.draw_multiline_string(f, Vector2(20, y2 + 14), t, HORIZONTAL_ALIGNMENT_LEFT, w, 14, -1, Color(_logs[q][1], a)); shown += 1
-	i = 0; for q: Array in _notes: var a := clampf(q[1], 0.0, 1.0); _txt(Vector2(Z.x / 2, 178 + i * 30), q[0], 20, Color(1.0, 0.92, 0.7, a), 1); i += 1
+	i = 0; for q: Array in _notes: var a := clampf(q[1], 0.0, 1.0); _txt(Vector2(Z.x / 2, (104 if d.talk else 178) + i * 30), q[0], 20, Color(1.0, 0.92, 0.7, a), 1); i += 1
 	if d.fighting(): _foes(Z, c)
 	var k := _scale(); for q: Array in _pops:
 		if c.is_position_behind(q[0]): continue

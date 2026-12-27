@@ -55,9 +55,12 @@ func _go(d: Quest, me: int, m: Player) -> void:
 		else: d.accept()
 	elif d.fighting() and d.in_fray(me): _fight(d, me)
 	elif d.fighting(): d.fray.join()
+	elif d.ui.shop: _buy(d, me)
 	elif d.talk: _talk(d)
-	elif d.ui.shop: d.ui.shop = false; d.shut()
 	else: _walk(d, me, m)
+func _buy(d: Quest, me: int) -> void:
+	var L: Array = d.pub.get("shop", []); for i in L.size(): if d.pub.gold >= d.price(L[i]) and d.hero(me).bag.size() < Quest.BAG and L[i] in ["potion", "elixir", "bomb"]: d.buy(i); print("КУПИЛ ", L[i]); return
+	d.ui.shop = false; d.shut()
 func _talk(d: Quest) -> void:
 	var L: Array = d.talk.o.filter(func(o: Dictionary) -> bool: return o.no == "" and not o.bye); if float(d.stage._spin) - ft < float(a.arg("read", "0.8")): return
 	ft = d.stage._spin; var k := "%s_%s" % [d.talk.n, d.talk.i]; log_[k] = log_.get(k, 0) + 1
@@ -91,6 +94,7 @@ func _walk(d: Quest, me: int, m: Player) -> void:
 		var v: int = seen.get(s.id, 0); if v > int(a.arg("visits", "3")): return 98
 		if a.arg("aim") == "fight": return v if s.sc == "foe" else 50
 		if a.arg("aim") == "boss": return v if s.sc == "boss" else 50
+		if a.arg("aim") == "wild": return 97 if s.tile == 0 or s.sc == "foe" else 1 + v * 20 + (s.id * 7) % 13
 		if s.sc == "foe": return 40 + v
 		if s.sc.begins_with("k_"): return 1 + v if H.lvl >= int(a.arg("lv", "2")) or v > 0 else 30 + v
 		if s.sc == "boss": return 60
