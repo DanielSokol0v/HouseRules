@@ -1,5 +1,4 @@
 extends SceneTree
-const RaceP := preload("res://scripts/race/race_place.gd")
 # значки предметов гонки и снимки трасс для меню -> art/icons. godot --path . -s tools/icons.gd
 func _init() -> void: run.call_deferred()
 func run() -> void:
@@ -7,7 +6,7 @@ func run() -> void:
 	var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color("b0b0d8"); e.environment.ambient_light_energy = 0.9; v.add_child(e); var l := DirectionalLight3D.new(); l.rotation = Vector3(-0.7, 0.5, 0); l.light_energy = 1.5; v.add_child(l); var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = 1.27; c.position = Vector3(0, 0, 6); v.add_child(c)
 	for n: String in IT.DB:
 		var m: Node3D; if n == "hand": m = MeshInstance3D.new(); m.mesh = load("res://art/hand_open.res"); m.material_override = K.mat("jgreen", false, false)
-		elif n == "wisp": m = MeshInstance3D.new(); m.mesh = RaceP.wisp()
+		elif n == "wisp": m = MeshInstance3D.new(); m.mesh = load("res://scripts/race/race_place.gd").wisp()
 		else: m = K.model("it_" + n, false, false)
 		var b: AABB = m.mesh.get_aabb(); var h := Node3D.new(); h.rotation = Vector3(-0.28, PI - 0.45, 0) if n != "hand" else Vector3(-PI / 2 + 0.3, 0, 0); h.scale = Vector3.ONE / maxf(b.size.x, maxf(b.size.y, b.size.z * 0.85)); if n == "skull3": h.scale *= 0.72
 		if n == "bat":
