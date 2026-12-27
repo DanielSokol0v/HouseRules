@@ -5,8 +5,10 @@ var a := AStar3D.new()
 var _at := {}                # клетка -> номера точек на разной высоте
 static func read(f: String) -> Floors:
 	var n := Floors.new(); var d := FileAccess.get_file_as_bytes(f); var k := d.decode_u32(0); var pts := d.slice(4, 4 + k * 12).to_float32_array(); var ln := d.slice(4 + k * 12).to_int32_array(); n.a.reserve_space(k)
-	for i in k: var p := Vector3(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]); n.a.add_point(i, p); var c := cell(p); if c in n._at: n._at[c].append(i)
-	else: n._at[c] = [i]
+	for i in k:
+		var p := Vector3(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]); n.a.add_point(i, p); var c := cell(p)
+		if not c in n._at: n._at[c] = []
+		n._at[c].append(i)
 	for i in ln.size() / 2: n.a.connect_points(ln[i * 2], ln[i * 2 + 1])
 	return n
 static func cell(p: Vector3) -> Vector2i: return Vector2i(floori(p.x / S), floori(p.z / S))
@@ -32,8 +34,10 @@ func path(p: Vector3, q: Vector3) -> PackedVector3Array:
 	return r
 func some(p: Vector3, r0: float, r1: float, tries := 24) -> Vector3:   # случайная точка в кольце вокруг p, на любом этаже
 	var n := a.get_point_count()
-	for t in tries: var k := randi() % n; if a.is_point_disabled(k): continue
-	else: var q := a.get_point_position(k); var l := q.distance_to(p); if l > r0 and l < r1: return q
+	for t in tries:
+		var k := randi() % n
+		if a.is_point_disabled(k): continue
+		var q := a.get_point_position(k); var l := q.distance_to(p); if l > r0 and l < r1: return q
 	return Vector3.INF
 static func long(l: PackedVector3Array) -> float:
 	var r := 0.0; for i in range(1, l.size()): r += l[i].distance_to(l[i - 1])

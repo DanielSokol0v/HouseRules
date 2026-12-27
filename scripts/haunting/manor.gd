@@ -5,6 +5,8 @@ var hides: Array = []
 var spots: Array = []
 var nav: Floors
 var mirrors: Array[Mirror] = []
+const ALTAR := 0.91
+var out := 0.0               # сколько ещё свечи не горят
 var gloom := 1.0             # к какому настроению идёт дом
 var _env0: Color
 var _candles: Array[OmniLight3D] = []
@@ -58,12 +60,13 @@ func room_at(p: Vector3) -> String:
 func flash() -> void: _fl = 1.0; get_tree().create_timer(randf_range(0.4, 1.8)).timeout.connect(func() -> void: Snd.play("thunder", -9.0, randf_range(0.8, 1.1)))
 func _apply() -> void:
 	RenderingServer.global_shader_parameter_set("mood", _mood); var pw := 1.0
+	if out > 0.0: pw = 0.02 if out > 0.8 else lerpf(1.0, 0.02, out / 0.8)
 	if _flick > 0.0: pw = 0.15 + 0.85 * absf(sin(_t * 31.0) * sin(_t * 17.0))
 	RenderingServer.global_shader_parameter_set("power", pw); RenderingServer.global_shader_parameter_set("flash", _fl * (0.6 + 0.4 * sin(_t * 60.0))); var k := lerpf(1.0, 0.20, _mood) * pw
 	_key.light_color = Color("ffd9ac").lerp(Color("8ca8ff"), _mood); _key.light_energy = 0.75 * k + _fl * 0.8; _back.light_color = Color("ff9a5a").lerp(Color("6a8cff"), _mood); _back.light_energy = 0.6 * k + 0.05
 	env.ambient_light_color = Color("5a5068") * (0.3 + 0.7 * k) + Color("20284a") * 0.5 * _mood; env.fog_light_color = Color("3a2c40").lerp(Color("070a16"), _mood); env.fog_density = lerpf(0.004, 0.030, _mood)
 func _process(d: float) -> void:
-	_t += d; _mood = move_toward(_mood, gloom, d * 1.1); _flick = maxf(0.0, _flick - d); _fl = maxf(0.0, _fl - d * 2.4); _storm -= d
+	_t += d; _mood = move_toward(_mood, gloom, d * 1.1); _flick = maxf(0.0, _flick - d); out = maxf(0.0, out - d); _fl = maxf(0.0, _fl - d * 2.4); _storm -= d
 	if _storm < 0.0: _storm = randf_range(14.0, 38.0); flash()
 	_apply(); for l in _candles: l.light_energy = l.get_meta("e") * (1.0 + 0.24 * sin(_t * 11.0) * sin(_t * 4.3))
 	var c := get_viewport().get_camera_3d()

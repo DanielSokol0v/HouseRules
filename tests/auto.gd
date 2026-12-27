@@ -77,7 +77,7 @@ var _k := 0
 func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
-	if p: _racing(p, d); _slash(p, d)
+	if p: _racing(p, d); _slash(p, d); _haunt(p, d)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
 		for k in 3: await get_tree().create_timer(1.1).timeout; shot("i_%s_%d" % [last, k])
@@ -85,7 +85,7 @@ func _process(d: float) -> void:
 	if p == null or p.me() == null: return
 	th += d; fps.append(d); var m := p.me(); m.bot = not _live or has("film")
 	if _live: pass
-	elif p.slash.here(): pass
+	elif p.slash.here() or p.haunt.here(): pass
 	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
 	elif _hold_: pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
@@ -97,7 +97,7 @@ func _process(d: float) -> void:
 		if not Voice.on: Voice.on = true
 		Voice.feed(x, 48000.0)
 	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")):
-		asked = true; if arg("door") == "camp": p.move_all("camp")
+		asked = true; if arg("door") in ["camp", "manor"]: p.move_all(arg("door"))
 		else: p.ask(arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
 	if p.place: _mode(p, d)
@@ -225,6 +225,33 @@ var _st := {}
 var _ec: Camera3D
 var _sw := 0.0
 var _sm := 0
+var _hk := {}
+func _haunt(p: PlayHall, d: float) -> void:   # «Поместье»: --door=manor --hopt=сложность,добить,минут --speed=4 --seed=1
+	var c := p.haunt; if not c.here() or p.busy: return
+	if c.phase != _st.get("ph", ""):
+		_st.ph = c.phase; _sw = 0.0; var r: Dictionary = c.pub.get("result", {}); print("HA ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " ", {"win": r.win, "out": r.out, "all": r.all, "docs": r.docs, "time": r.time} if r else "")
+		if c.phase == "over" and has("host"): print("HA явления ", c.omens.count, " он ", c.mind.log_, " охот ", c.mind.hunts, " застреваний ", c.brain.stucks, " худший кадр мс ", _worst)
+	_sw += d
+	if has("host") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")):
+		_sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("hopt", "1,4,30").split(","); c.opt = {"diff": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.sd = int(arg("seed", "0")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
+	if has("host") and c.phase == "over" and _sw > 6.0:
+		if _sm < int(arg("matches", "1")): c.opening()
+		else: _bye(); return
+	if not has("host") and c.phase == "intro" and Engine.time_scale == 1.0 and arg("speed") != "": t = float(arg("sec", "60")) - float(arg("len", "960")); Engine.time_scale = float(arg("speed"))
+	if c.phase != "play": return
+	if _sw > 2.0: _worst = maxi(_worst, int(d * 1000.0 / Engine.time_scale))
+	if arg("eye") != "":
+		var tg: Node3D = c.mob if arg("eye") == "mob" else c.folk.get(int(arg("eye")))
+		if tg and is_instance_valid(tg) and tg.position.y > -10.0:
+			if _ec == null: _ec = Camera3D.new(); _ec.fov = 70; p.add_child(_ec)
+			_ec.current = true; var y := tg.rotation.y if arg("eye") == "mob" else (tg as Player).body.rotation.y; var a := tg.position + Vector3(0, 1.4, 0); var w := tg.position + Basis(Vector3.UP, y + float(arg("side", "2.6"))) * Vector3(0, 1.9, -3.0); var h := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, w, 1)); if h: w = h.position.lerp(a, 0.15)
+			_ec.position = _ec.position.lerp(w, 1.0 - exp(-8.0 * d)); if _ec.position.distance_to(a) > 0.3: _ec.look_at(a)
+	if not has("host"): return
+	var tm := "HA   %d:%02d " % [int(c.S.tm) / 60, int(c.S.tm) % 60]
+	for id: int in c.pub.st: if c.pub.st[id][0] != _hk.get(id, -1): _hk[id] = c.pub.st[id][0]; if c.S.tm > 0.5: print(tm, c.who(id)[0], " ", Life.NAMES[_hk[id]])
+	for k: String in ["keys", "free", "fuses", "power", "solved", "put", "stage", "toy"]: if str(c.pub[k]) != _hk.get(k, ""): _hk[k] = str(c.pub[k]); print(tm, k, " ", _hk[k])
+	if has("dbg") and fmod(c.S.tm, 20.0) < d: print(tm, "страх ", int(c.S.fear), " он ", c.mind.st, " ", c.manor().room_at(c.mind.p), " цель ", c.mind.tgt, " записок ", c.pub.docs.size(), " круг ", snappedf(c.pub.hold, 0.01), " | ", c.brain.B.keys().map(func(i: int) -> String: return "%s:%s/%s %s" % [c.who(i)[0], c.brain.B[i].plan, c.brain.B[i].on, c.manor().room_at(c.pos(i))]))
+var _worst := 0
 func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч сам собой. --door=camp --sopt=кто,добить,минут --killer --speed=4
 	var c := p.slash; if not c.here() or p.busy: return
 	if c.phase != _st.get("ph", ""): _st.ph = c.phase; print("SL ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " маньяк ", c.killer(), " ", c.pub.get("result", {})); _sw = 0.0
