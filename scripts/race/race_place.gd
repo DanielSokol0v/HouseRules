@@ -8,8 +8,13 @@ const LOOK := {
 		"sky": ["0a0a2c", "4a3a78", "1c1a50", "fff0c0", Vector3(0.75, 0.30, -0.6), 0.985, 1.0, 1.0, 0.0], "fog": ["3c3468", 0.0060], "sun": ["b4c4ff", 1.25, Vector3(-0.62, -0.9, 0)], "amb": ["7678c4", 1.05], "back": ["ff9a50", 0.30]},
 	"swamp": {"road": [2, "ground", "d0a878", "a88c60", "4f8a40", 0.22, 0.7, 1.3, 0.0], "road_deck": [8, "wood", "d8a878", "a07850", "4f7a3a", 1.0, 0.7, 1.2, 0.0], "side": [1, "ground", "4a6a34", "3a5a3c", "7a9a40", 1.0, 0.9, 1.0, 0.0], "land": [1, "ground", "3f6436", "2c4a38", "6a9040", 1.0, 0.95, 1.0, 0.0], "curb": [0, "bark", "c8a880", "8a7458", "ffffff", 0.6, 0.8, 1.2, 0.0], "rail": [0, "bark", "d0ac80", "8f7656", "ffffff", 0.7, 0.8, 1.4, 0.0], "edge": [0, "bark", "a08868", "6c5a48", "ffffff", 0.5, 0.85, 1.2, 0.0],
 		"sky": ["04140f", "2f6a50", "0f3a34", "d8ffb0", Vector3(-0.6, 0.34, -0.7), 0.984, 0.7, 1.3, 0.0], "fog": ["1f5444", 0.0095], "sun": ["c0ffd8", 1.5, Vector3(-0.75, 0.7, 0)], "amb": ["5cb090", 1.05], "back": ["ff9a50", 0.35]},
-	"kitchen": {"road": [3, "fabric", "b02a3a", "e8d4b4", "ffd860", 1.0, 0.85, 0.7, 0.0], "side": [3, "fabric", "2a4a88", "b8c4dc", "ffd860", 1.0, 0.85, 0.6, 0.0], "curb": [6, "fabric", "ffe9b0", "e0a030", "ffffff", 0.45, 0.6, 0.0, 0.0], "rail": [6, "enamel", "ff5a6a", "fff4e6", "ffffff", 0.38, 0.30, 0.0, 0.0], "edge": [0, "woodlight", "ffd9a0", "d8a468", "ffffff", 0.5, 0.6, 1.0, 0.0], "table": [0, "wood", "c88a58", "a8683c", "ffffff", 0.22, 0.45, 0.8, 0.0], "table_side": [0, "wood", "b87848", "986038", "ffffff", 0.3, 0.5, 0.8, 0.0], "counter": [0, "marblew", "f4eee8", "dcd4dc", "ffffff", 0.16, 0.22, 0.5, 0.0], "counter_side": [7, "enamel", "4aa0a0", "58b0b0", "2a6a70", 0.8, 0.5, 0.0, 0.0], "floor": [7, "enamel", "cdbb9c", "8a4636", "4a3028", 0.32, 0.30, 0.0, 0.0], "wall": [7, "enamel", "c8b088", "bca078", "8a6a48", 0.45, 0.45, 0.0, 0.0],
-		"sky": ["2a1a30", "4a3040", "3a2438", "ffe0a0", Vector3(0.0, 1.0, 0.1), 1.1, 0.0, 0.0, 0.0], "fog": ["7a4a50", 0.0022], "sun": ["ffcf98", 1.0, Vector3(-0.95, 0.55, 0)], "amb": ["9a7aa0", 0.62], "back": ["7aa0ff", 0.55]},
+	"kitchen": {"road": [13, "linen", "efe0bc", "a8282e", "2c4a86", 1.6, 0.92, 0.9, 0.0], "side": [0, "beam", "b98a58", "8a5c38", "ffffff", 0.6, 0.6, 0.9, 0.0], "curb": [0, "beam", "d8a868", "b07c48", "ffffff", 0.8, 0.55, 0.8, 0.0], "rail": [0, "beam", "a06c40", "7a4c2c", "ffffff", 0.7, 0.6, 1.1, 0.0], "edge": [0, "beam", "a87848", "805030", "ffffff", 0.6, 0.6, 1.0, 0.0],
+		"road_board": [8, "beam", "e0b478", "c89860", "f4e8d0", 1.0, 0.6, 0.9, 0.0], "side_board": [0, "beam", "d0a068", "b08048", "ffffff", 0.6, 0.6, 0.9, 0.0], "road_stone": [2, "flags", "c0b4a4", "988c88", "6a6a48", 0.16, 0.6, 1.3, 0.0], "side_stone": [0, "flags", "a8988c", "88807c", "ffffff", 0.5, 0.75, 1.2, 0.0], "curb_stone": [0, "stone", "c8bcac", "a89c94", "ffffff", 0.5, 0.75, 1.1, 0.0], "rail_stone": [0, "stone", "b4a89c", "8c8480", "ffffff", 0.55, 0.8, 1.2, 0.0], "edge_stone": [0, "stone", "a09488", "787070", "ffffff", 0.4, 0.8, 1.2, 0.0],
+		"road_floor": [2, "flags", "b89c80", "8c7a6c", "c8a058", 0.12, 0.5, 1.4, 0.0], "side_floor": [1, "ground", "c89a50", "a87c3c", "e8c878", 1.0, 0.95, 1.2, 0.0], "road_yard": [2, "flags", "e0b888", "b89068", "5c8a3c", 0.20, 0.85, 1.3, 0.0], "side_yard": [1, "ground", "5a8a38", "44703a", "90a848", 1.0, 0.95, 1.0, 0.0], "rail_yard": [0, "bark", "b08860", "7c6044", "ffffff", 0.7, 0.8, 1.4, 0.0],
+		"road_leaf": [14, "leafy", "86c850", "3c8c38", "f0ff9c", 1.0, 0.42, 1.1, 0.0], "curb_leaf": [0, "leafy", "c8e878", "a0d058", "ffffff", 0.5, 0.45, 0.8, 0.0], "rail_leaf": [0, "beam", "a4e060", "6cb03c", "ffffff", 0.6, 0.6, 1.3, 0.0], "edge_leaf": [0, "beam", "84c04c", "5a9838", "ffffff", 0.5, 0.65, 1.3, 0.0], "stalk": [0, "beam", "a8dc5c", "5ca040", "ffffff", 0.7, 0.62, 1.5, 0.0],
+		"road_cloud": [15, "marblew", "fff0dc", "f0b8c0", "ffd060", 1.0, 0.45, 0.4, 1.0], "curb_cloud": [0, "gold", "ffdc80", "e8b050", "ffffff", 0.6, 0.3, 0.8, 0.0], "rail_cloud": [0, "gold", "ffe08c", "f0b858", "ffffff", 0.6, 0.3, 0.8, 0.0], "edge_cloud": [0, "marblew", "fff4e8", "f0c8d0", "ffffff", 0.4, 0.5, 0.5, 0.0], "road_plank": [8, "beam", "c89058", "a06c40", "7a5030", 1.0, 0.6, 1.2, 0.0],
+		"table": [0, "beam", "c88c54", "a0683c", "ffffff", 0.16, 0.42, 1.0, 0.0], "table_side": [0, "beam", "a87044", "805030", "ffffff", 0.25, 0.5, 1.0, 0.0], "counter": [0, "flags", "b8aca0", "988c88", "ffffff", 0.11, 0.55, 1.1, 0.0], "counter_side": [0, "stone", "b0a294", "847a78", "ffffff", 0.13, 0.8, 1.4, 0.0], "floor": [0, "flags", "b49a80", "87766a", "ffffff", 0.06, 0.48, 1.3, 0.0], "wall": [0, "stone", "c4ae94", "988878", "ffffff", 0.10, 0.85, 1.4, 0.0], "beams": [0, "beam", "8a5c3c", "684028", "ffffff", 0.10, 0.7, 1.1, 0.0], "keep": [0, "stone", "a8a0b0", "7c7890", "ffffff", 0.10, 0.85, 1.4, 0.0], "roof": [0, "roof", "a85c5c", "804454", "ffffff", 0.16, 0.7, 1.2, 0.0], "land": [1, "ground", "5c9a40", "3f7a3c", "a8b850", 1.0, 0.97, 1.0, 0.0],
+		"sky": ["24306c", "e88a6c", "8a5a94", "ffe8b0", Vector3(0.80, 0.34, 0.45), 0.985, 0.5, 1.4, 0.0], "fog": ["8a6a60", 0.0007], "sun": ["ffc88c", 1.45, Vector3(-0.72, 0.75, 0)], "amb": ["c0a490", 0.62], "back": ["8aa8ff", 0.45]},
 	"carnival": {"road": [4, "wood", "6a3f9a", "7a4cac", "ffd050", 1.0, 0.55, 0.8, 0.0], "side": [1, "ground", "c89a58", "a88048", "e0c070", 1.0, 0.95, 0.8, 0.0], "land": [1, "ground", "5f8a4a", "4a7050", "7fa050", 1.0, 0.97, 1.0, 0.0], "curb": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.5, 0.4, 0.0, 0.10], "rail": [6, "enamel", "ff4a5a", "fff2e0", "ffffff", 0.33, 0.35, 0.0, 0.08], "edge": [6, "enamel", "3f62d8", "ffd050", "ffffff", 0.25, 0.5, 0.0, 0.05],
 		"sky": ["140a34", "a03c7c", "4a1f6c", "ffe2a0", Vector3(-0.5, 0.30, -0.8), 0.986, 0.8, 1.0, 0.0], "fog": ["6a2c70", 0.0042], "sun": ["ffc8e0", 1.15, Vector3(-0.7, 2.4, 0)], "amb": ["9a6cb8", 0.9], "back": ["ffa040", 0.5]},
 	"moon": {"road": [5, "enamel", "2a2a80", "4a2a90", "ffd878", 1.0, 0.1, 0.0, 1.0], "side": [5, "enamel", "2a2a80", "4a2a90", "ffd878", 1.0, 0.1, 0.0, 1.0], "curb": [6, "enamel", "ffd878", "fff4c8", "ffffff", 0.3, 0.3, 0.0, 0.55], "rail": [6, "enamel", "7ad0ff", "e0a0ff", "ffffff", 0.2, 0.2, 0.0, 0.55], "edge": [6, "enamel", "4a3ab0", "7a4ad0", "ffffff", 0.12, 0.3, 0.0, 0.35],
@@ -42,20 +47,23 @@ func _ready() -> void:
 static func tmat(m: String, part: String) -> ShaderMaterial:
 	var key := m + part
 	if key in _mats: return _mats[key]
-	var q: Array = LOOK[m].get(part, LOOK[m].road); var o := ShaderMaterial.new(); o.shader = load("res://shaders/track.gdshader"); o.set_shader_parameter("tex", load("res://art/tex/%s.res" % q[1])); o.set_shader_parameter("nrm", load("res://art/tex/%s_n.res" % q[1])); o.set_shader_parameter("noise", Gfx.noise()); o.set_shader_parameter("style", q[0])
+	var q: Array = LOOK[m].get(part, LOOK[m].get(part.get_slice("_", 0), LOOK[m].road)); var o := ShaderMaterial.new(); o.shader = load("res://shaders/track.gdshader"); o.set_shader_parameter("tex", load("res://art/tex/%s.res" % q[1])); o.set_shader_parameter("nrm", load("res://art/tex/%s_n.res" % q[1])); o.set_shader_parameter("noise", Gfx.noise()); o.set_shader_parameter("style", q[0])
 	for i in 3: o.set_shader_parameter("c%d" % (i + 1), Color(q[2 + i]))
 	for i in 4: o.set_shader_parameter(["scale", "rough", "bump", "glow"][i], q[5 + i])
 	o.set_shader_parameter("sky_c", Color(LOOK[m].sky[1])); if m == "swamp": o.set_shader_parameter("water", -1.1)
 	_mats[key] = o; return o
+signal chop(p: Vector3)      # великан рубанул
+var giant: GiantCook
 var _bed: AudioStreamPlayer    # звук места: лягушки, кухня, толпа
 func load_map(m: String) -> void:
 	if m == map: return
 	if _bed: _bed.queue_free()
 	_bed = Snd.bed("b_" + m, -19.0, self); map = m; track = Track.read(m); if _world: remove_child(_world); _world.queue_free()
+	giant = null
 	_world = Node3D.new(); add_child(_world); hz.clear(); boxes.clear(); wisps.clear(); _spin.clear(); _bm.clear(); clock = 0.0; var L: Dictionary = LOOK[m]; var s: Array = L.sky; var sm: ShaderMaterial = _sky.sky_material
 	for i in 4: sm.set_shader_parameter(["top", "low", "mid", "moon"][i], Color(s[i]))
 	Kit.surround(Color(s[1]).lightened(0.15), Color(s[2]), s[4]); sm.set_shader_parameter("moon_dir", s[4]); for i in 4: sm.set_shader_parameter(["size", "stars", "clouds", "milky"][i], s[5 + i])
-	env.fog_light_color = Color(L.fog[0]); env.fog_density = L.fog[1]; env.ambient_light_color = Color(L.amb[0]); env.ambient_light_energy = L.amb[1]; _sun.light_color = Color(L.sun[0]); _sun.light_energy = L.sun[1]; _sun.rotation = L.sun[2]; _rim.light_color = Color(L.back[0]); _rim.light_energy = L.back[1]; _rim.rotation = Vector3(-0.35, L.sun[2].y + PI, 0)
+	env.fog_light_color = Color(L.fog[0]); env.fog_density = L.fog[1]; env.ambient_light_color = Color(L.amb[0]); env.ambient_light_energy = L.amb[1]; _sun.light_color = Color(L.sun[0]); _sun.light_energy = L.sun[1]; _sun.rotation = L.sun[2]; _sun.light_cull_mask = 0xFFFFF & ~512; _rim.light_cull_mask = 0xFFFFF & ~512; _rim.light_color = Color(L.back[0]); _rim.light_energy = L.back[1]; _rim.rotation = Vector3(-0.35, L.sun[2].y + PI, 0)
 	var g := MeshInstance3D.new(); g.mesh = load("res://art/trk_%s.res" % m); _world.add_child(g)
 	for i in g.mesh.get_surface_count(): g.set_surface_override_material(i, tmat(m, g.mesh.surface_get_name(i).get_slice("|", 1)))
 	_walls.clear(); _solid(g.mesh, [Transform3D()]); var it: Dictionary = track.info; var bx: Array = it.box
@@ -143,23 +151,30 @@ func _pad(r: Array, bad := false) -> void:
 	else: var g := Gfx.bits(16, 0.7, Vector3(1.6, 0.05, 2.6), Vector3(0, 0.25, -1), 7.0, Vector2(0.05, 0.7), c * 1.6, "streak"); g.position.y = 0.25; h.add_child(g)
 func _hazard(h: Array) -> void:
 	var n := Node3D.new(); _world.add_child(n); var o := track.spot(0, h[2]); var m: Node3D; var sc := float(h[8])
-	if h[1] == "hand": m = MeshInstance3D.new(); m.mesh = load("res://art/hand_open.res"); m.material_override = GhostHand.skin(); m.scale = Vector3.ONE * 5.0; m.rotation = Vector3(PI / 2, PI, 0)
+	if h[0] == "chop":   # тень ножа поперёк дороги, сам нож в руке великана
+		m = MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(o.hw * 2.0 + 1.0, 3.4); m.mesh = q; m.material_override = Gfx.mat("chop"); (m.material_override as ShaderMaterial).set_shader_parameter("seed", float(h[7])); m.position.y = 0.08; sc = 1.0
+		if giant == null: giant = GiantCook.new(); _world.add_child(giant); giant.position = Vector3(o.p.x - 8.0, -0.25, -100.5)
+	elif h[1] == "hand": m = MeshInstance3D.new(); m.mesh = load("res://art/hand_open.res"); m.material_override = GhostHand.skin(); m.scale = Vector3.ONE * 5.0; m.rotation = Vector3(PI / 2, PI, 0)
 	else: m = MeshInstance3D.new(); m.mesh = _mesh(h[1]); m.scale = Vector3.ONE * sc
 	n.add_child(m); n.basis = Basis(o.r, o.u, -o.t); n.position = o.p
 	if h[0] == "swing" and h[1] != "h_chand": var g := MeshInstance3D.new(); g.mesh = _mesh("h_gate"); g.basis = n.basis; g.position = o.p; _world.add_child(g)
 	if h[0] == "fall":
 		var c := MeshInstance3D.new(); var cm := TorusMesh.new(); cm.inner_radius = 1.5; cm.outer_radius = 1.8; c.mesh = cm; c.scale.y = 0.1; c.material_override = Kit.mat("gpink", false, false); n.add_child(c); c.name = "Mark"
-	hz.append({"type": h[0], "node": n, "m": m, "s": float(h[2]), "x": float(h[3]), "r": float(h[4]), "amp": float(h[5]), "per": float(h[6]), "ph": float(h[7]), "k": h[1], "now": [0.0, 0.0, -9.0]})
+	hz.append({"type": h[0], "node": n, "m": m, "s": float(h[2]), "x": float(h[3]), "r": float(h[4]), "amp": float(h[5]), "per": float(h[6]), "ph": float(h[7]), "k": h[1], "z": float(h[8]) if h.size() > 8 else 1.0, "now": [0.0, 0.0, -9.0]})
+	if h[0] == "chop": hz[-1].at = o.p; giant.spots.append(hz[-1])
 func _move_hz(h: Dictionary) -> void:   # где помеха сейчас: s, x, высота центра; -9 значит не мешает
 	var t: float = clock + h.ph; var u := fposmod(t, h.per) / float(h.per); var n: Node3D = h.node; var m: Node3D = h.m
 	match h.type:
+		"chop":
+			var q := GiantCook.phase(h, clock); var dn := GiantCook.down(q); (m as MeshInstance3D).material_override.set_shader_parameter("k", clampf((q - 0.14) / 0.26, 0.0, 1.0) if q < 0.41 else 0.0); h.now = [h.s, 0.0, 0.8 if dn else -9.0]
+			if dn != h.get("dn", false): h.dn = dn; if dn: chop.emit(h.at)
 		"cross": var x: float = h.amp * sin(u * TAU); m.position = Vector3(x, h.r, 0); m.rotation.z = -x / h.r; h.now = [h.s, x, h.r]
 		"swing": var a := 0.95 * sin(u * TAU); n.position = track.spot(0, h.s).p; m.position = Vector3(9.5 * sin(a), 9.5 * (1.0 - cos(a)) + 0.15, 0); m.rotation.z = a; h.now = [h.s, 9.5 * sin(a), 1.1 + 9.5 * (1.0 - cos(a))]
 		"pop": var k := smoothstep(0.0, 0.06, u - 0.45) * (1.0 - smoothstep(0.0, 0.08, u - 0.9)); m.position = Vector3(h.x, -3.6 * (1.0 - k) + (1.4 if h.k == "hand" else 0.0) + (0.12 if u > 0.33 and u < 0.45 else 0.0), 0); m.visible = u > 0.3; h.now = [h.s, h.x, 0.8 if k > 0.5 else -9.0]; if h.k == "hand": m.rotation.z = sin(t * 5.0) * 0.18
 		"fall":
-			var c := floori(t / h.per); var x: float = h.amp * sin(c * 2.4 + h.s); var y := lerpf(42.0, 0.9, u / 0.45) if u < 0.45 else 0.9; m.position = Vector3(x, y, 0); m.rotation.y = t * 3.0; m.visible = u < 0.88; m.scale = Vector3.ONE * 1.3 * (1.0 - smoothstep(0.8, 0.88, u)) + Vector3.ONE * 0.01; h.now = [h.s, x, 0.9 if u > 0.40 and u < 0.85 else -9.0]; var mk := n.get_node("Mark"); mk.position = Vector3(x, 0.08, 0); mk.visible = u < 0.45
+			var c := floori(t / h.per); var x: float = h.amp * sin(c * 2.4 + h.s); var y := lerpf(42.0, 0.9, u / 0.45) if u < 0.45 else 0.9; m.position = Vector3(x, y, 0); m.rotation.y = t * 3.0; m.visible = u < 0.88; m.scale = Vector3.ONE * 1.3 * h.z * (1.0 - smoothstep(0.8, 0.88, u)) + Vector3.ONE * 0.01; h.now = [h.s, x, 0.9 if u > 0.40 and u < 0.85 else -9.0]; var mk := n.get_node("Mark"); mk.position = Vector3(x, 0.08, 0); mk.visible = u < 0.45
 		"run": var s: float = h.s - h.amp * (u - 0.5); var o := track.spot(0, s); n.position = o.p; n.basis = Basis(o.r, o.u, -o.t); m.position = Vector3(h.x, 0.0, 0); m.rotation.x = h.amp * u / 0.7; m.position = Vector3(h.x, 0.7, 0) - m.basis * Vector3(0, 1.9, 0); m.visible = u > 0.03 and u < 0.97; h.now = [s, h.x, 0.7 if m.visible else -9.0]
-const CRY := {"jack": "z_jack", "hand": "z_hand", "h_log": "z_log", "h_tent": "z_tent", "p_pin": "z_pin", "h_ball": "z_ball", "h_fork": "z_fork", "h_jack": "z_box", "h_pend": "z_pend", "p_star": "z_star", "h_chand": "z_chand", "h_eye": "z_eye", "h_arm": "z_arm"}
+const CRY := {"jack": "z_jack", "hand": "z_hand", "h_log": "z_log", "h_tent": "z_tent", "p_pin": "z_pin", "h_ball": "z_ball", "h_fork": "z_fork", "h_jack": "z_box", "h_pend": "z_pend", "p_star": "z_star", "giant": "z_chop", "h_pinw": "z_pin", "h_cabb": "z_ball", "h_applr": "z_ball", "p_eggg": "z_star", "h_chand": "z_chand", "h_eye": "z_eye", "h_arm": "z_arm"}
 func _cry(h: Dictionary, o: Array) -> void:   # помеха подаёт голос: выскочила, качнулась мимо, покатилась
 	var a: Array = h.now; var go: bool = signf(a[1]) != signf(o[1]) if h.type in ["cross", "swing"] else o[2] < -1.0 and a[2] > -1.0
 	if h.type == "fall": var u := fposmod(clock + h.ph, h.per) / float(h.per); go = u < h.get("u", 0.0); h.u = u
@@ -169,12 +184,13 @@ func hz_hit(o: Track.Spot, y: float) -> bool:   # задела ли помеха
 	if o.w: return false
 	for h in hz:
 		if h.now[2] < -1.0: continue
-		var ds := fposmod(o.s - h.now[0] + track.length * 0.5, track.length) - track.length * 0.5; var wd: float = 3.6 if h.type == "run" else h.r + 0.45
+		var ds := fposmod(o.s - h.now[0] + track.length * 0.5, track.length) - track.length * 0.5; var wd: float = 3.6 if h.type == "run" else 99.0 if h.type == "chop" else h.r + 0.45
 		if absf(ds) < h.r + 0.7 and absf(o.x - h.now[1]) < wd and absf(y + 0.5 - h.now[2]) < h.r + 0.45: return true
 	return false
 func _process(d: float) -> void:
 	_t += d; if _world == null: return
-	clock += d; for h in hz: var o: Array = h.now; _move_hz(h); _cry(h, o)
+	clock += d; if giant: giant.tick(d, clock)
+	for h in hz: var o: Array = h.now; _move_hz(h); _cry(h, o)
 	for q: Array in _spin: q[0].rotate_object_local((q[1] as Vector3).normalized(), (q[1] as Vector3).length() * d)
 	for i in boxes.size(): boxes[i][1] = maxf(0.0, boxes[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, boxes[i][1]); _bm[0].set_instance_transform(i, Transform3D(Basis(Vector3(0.35, 1, 0.2).normalized(), _t * (1.2 if not boxes[i][4] else -2.6) + i).scaled(Vector3.ONE * maxf(k * (1.0 if not boxes[i][4] else 1.0 + 0.13 * sin(_t * 11.0)), 0.001)), boxes[i][0] + Vector3(0, 0.12 * sin(_t * 2.0 + i), 0)))
 	for i in wisps.size(): wisps[i][1] = maxf(0.0, wisps[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, wisps[i][1]); _wm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(k * 1.25, 0.001)), wisps[i][0] + Vector3(0, 0.10 * sin(_t * 3.0 + i), 0)))

@@ -1,7 +1,7 @@
 # расстановка вещей вдоль трасс: модель -> [[x, y, z, поворот, размер]]. Лицо вещи (+Z) к дороге
 import numpy as np
-pi = np.pi
-def place(n, tr, near, sc, main, paths, S):
+pi = np.pi; sin_ = np.sin
+def place(n, tr, near, sc, main, paths, S, M=None):
     out = {}; G = tr['ground']
     def add(m, x, y, z, yaw=0., s=1.): out.setdefault(m, []).append([round(float(q), 2) for q in (x, y, z, yaw, s)])
     def by(m, u, side, off, s=1., turn=0., dy=0., snap=True):   # у края дороги; side -1 слева, 1 справа
@@ -27,11 +27,50 @@ def place(n, tr, near, sc, main, paths, S):
         over('p_hut', 9.4, 1.0, 0) if False else None; row('p_pole', 0, 20, 21, .5, 1.1, dy=0.)
         mix(sc([('p_hut', 3, 7, 26, 1.2, 1.6, 5, 'face'), ('p_stump', 12, 4, 40, .9, 1.8, 3.2), ('p_mangrove', 90, 3.0, 50, 1.0, 2.0, 2.6), ('p_shroom', 80, .9, 20, .9, 2.6, .9), ('p_cauldron', 10, 1.6, 12, 1.0, 1.7, 1.3), ('p_reeds', 150, .8, 22, .9, 1.6, .7), ('p_lily', 110, .8, 26, .9, 2.0, 1.2, 'wet'), ('jack', 20, 1.0, 10, .7, 1.2, .8, 'dry', 'face')]))
     if n == 'kitchen':
-        T = 25.75; C = 12.75; F = -.25
-        for m, x, y, z, a, s in (('p_teapot', 18, T, -28, .6, 1.5), ('p_mug', 52, T, 14, 2.4, 1.05), ('p_plate', 8, T, 14, 0, .9), ('p_cupcake', 38, T, -32, 0, 1.0), ('p_cupcake', 64, T, -46, 0, .8), ('p_bigcandle', -32, T, 14, 0, 1.2), ('p_bigcandle', 76, T, 12, 0, 1.2), ('p_cheese', -18, T, -38, 2.2, 1.3), ('p_salt', 44, T, -74, 2.9, 1.25), ('p_jar', 70, T, -80, 0, 1.2), ('p_bottle', -30, T, -82, 0, 1.0), ('p_bottle', 90, T, -76, 0, 1.0), ('p_spoon', -20, T, 17, 1.2, 1.1), ('p_fork', 40, T, 50, 1.57, .9), ('p_sugar', 28, T, 18, .4, 1.4), ('p_sugar', -4, T, -88, 0, 1.4), ('p_cookie', 60, T, -84, 0, 1.0), ('p_cookie', -66, T, 40, .5, 1.1), ('p_match', -46, T, 40, .2, 1.0), ('p_mug', -4, T, -46, .8, .8), ('p_plate', 78, T, 28, 0, .55),
-                                ('p_jar', -150, C, -60, 0, 2.0), ('p_teapot', -146, C, -20, .5, 2.0), ('p_bottle', -80, C, -80, 0, 1.4), ('p_salt', -94, C, -72, 1.0, 1.6), ('p_jar', -132, C, -84, 0, 1.6), ('p_cheese', -76, C, -36, 1.2, 1.0), ('p_bigcandle', -128, C, 0, 0, 1.4),
-                                ('p_cheese', -10, F, 46, .4, 1.8), ('p_sugar', 20, F, 90, .4, 2.0), ('p_match', -30, F, 96, .3, 1.8), ('p_cookie', 50, F, 92, 0, 1.8), ('p_cookie', -90, F, 90, 0, 1.5), ('p_bottle', 130, F, 80, 0, 2.0), ('p_jar', 100, F, 100, 0, 2.0), ('p_mug', 66, F, 40, 1.0, 1.6), ('jack', 0, F, 54, 0, 4.0), ('jack', 34, F, 56, .3, 3.0), ('p_leg', -64, F, 42, 0, 1.02), ('p_leg', 78, F, 42, 0, 1.02), ('p_leg', 84, F, -80, 0, 1.02), ('p_leg', -30, F, -80, 0, 1.02)): add(m, x, y, z, a, s)
-        [add('p_cabinet', x, F, -141, 0, 1.15) for x in (-20, 32, 84, 136)]; [add('p_cabinet', x, F, 141, pi, 1.15) for x in (-150, -98, -46, 110, 162)]; [add('p_cabinet', 191, F, z, -pi / 2, 1.15) for z in (-90, -38, 14, 66)]; add('p_window', 60, 44, -149, 0, 1.25); add('p_window', -60, 44, -149, 0, 1.25); add('p_window', 199, 44, -20, -pi / 2, 1.25); add('p_bigclock', -189, 62, -20, pi / 2, 1.6); [add('p_lamp', x, T, z, a, 1.5) for x, z, a in ((24, 10, 3.14), (84, -8, -1.6), (46, -46, 0), (-44, 12, 1.6))]
+        T = 25.75; C = 12.75; F = -.25; X = 230; r = np.random.default_rng(5)
+        SIZE = dict(p_tankard=3.6, p_loaf=7, p_wheel=6.6, p_carrot=5, p_chopped=5, p_cabbage=3.2, p_onion=3, p_apple=3.4, p_jugc=4.4, p_bowl=6.2, p_wspoon=6, p_candleg=4.4, p_roast=8.8, p_barrel=6.5, p_sackg=4.8, p_bucketg=4.8, p_pie=6.3, p_trapg=4.5, jack=1.0, p_stoolg=11)
+        def fit(m, x, y, z, a=0., s=1.):   # не ставим на дорогу
+            q = [np.hypot(o.P[:, 0] - x, o.P[:, 2] - z)[np.abs(o.P[:, 1] - y) < 9] - np.maximum(*o.ow)[np.abs(o.P[:, 1] - y) < 9] for o in paths]; d = min([v.min() for v in q if len(v)] or [99])
+            if d < SIZE.get(m, 3) * s + .3: print('  мешает дороге', m, x, z, round(float(d - SIZE.get(m, 3) * s), 1)); return
+            add(m, x, y, z, a, s)
+        for q in (('p_candleg', 22, -26, .4, 1.2), ('p_tankard', 52, -20, 2.4, 1.1), ('p_bowl', 6, -34, 0, 1.0), ('p_loaf', 44, -38, .5, 1.0), ('p_wheel', -18, -40, 2.2, 1.0), ('p_apple', 66, -26, 0, .9), ('p_jugc', 112, -36, 2.0, 1.15), ('p_candleg', 104, -24, 0, 1.), ('p_pie', 60, 18, 0, .95), ('p_tankard', 86, 17, .3, .95), ('p_jugc', -2, 17, 1.4, .95), ('p_apple', -36, 14, 1., .85), ('p_onion', -22, 16, 0, .8), ('p_wspoon', 114, 11, .4, .9), ('p_bowl', 138, 12, 0, 1.1), ('p_candleg', 140, 48, 0, 1.2), ('p_cabbage', -70, 44, 0, 1.0), ('p_trapg', 112, 50, .3, 1.1), ('p_loaf', 20, 49, 3.0, .6), ('p_wheel', -30, 49, .3, .75), ('p_onion', 60, 50, 0, .9),
+                  ('p_cabbage', 92, -86, 0, 1.5), ('p_cabbage', 101, -87, 1.5, 1.2), ('p_carrot', 60, -50, 2.8, .9), ('p_carrot', 30, -46, .2, .9), ('p_chopped', 42, -48, 1., .9), ('p_cabbage', 82, -50, .4, 1.), ('p_apple', -8, -88, 0, 1.1), ('p_sackg', 134, -80, .4, 1.3), ('p_jugc', 146, -60, .4, 1.2), ('p_candleg', -31, -86, 0, 1.3), ('p_tankard', 146, -20, 2.6, 1.1)): fit(q[0], q[1], T, q[2], q[3], q[4])
+        for q in (('p_jugc', -146, -62, 0, 2.2), ('p_barrel', -150, -20, .5, 1.3), ('p_tankard', -80, -80, 1., 1.5), ('p_candleg', -90, -74, 0, 1.4), ('p_sackg', -130, -80, .3, 2.0), ('p_wheel', -138, -40, 1.2, 1.4), ('p_pie', -74, -38, 0, 1.0), ('p_candleg', -140, 2, 0, 1.7), ('p_onion', -90, -26, 0, .8), ('p_roast', -160, -46, .6, 1.3)): fit(q[0], q[1], C, q[2], q[3], q[4])
+        for q in (('p_stoolg', -40, 108, .4, 1.3), ('p_barrel', 74, 124, 0, 2.2), ('p_barrel', 104, 128, .6, 2.0), ('p_barrel', 89, 126, .3, 1.7), ('p_sackg', 130, 126, .3, 2.6), ('p_sackg', 148, 116, 1.3, 2.2), ('p_bucketg', 60, 106, .5, 1.8), ('p_barrel', 206, 128, .3, 2.6), ('p_bucketg', 190, 118, 1.2, 2.0), ('p_sackg', -120, 116, .3, 2.6), ('p_cabbage', -96, 106, 0, 1.8), ('p_cabbage', -86, 114, 1., 1.5), ('p_trapg', 24, 96, .5, 1.3), ('p_wheel', 132, 56, .7, 1.2), ('p_onion', 0, 48, .4, 1.5), ('p_apple', 30, 50, 1.4, 1.5), ('p_carrot', 60, 48, .3, 1.7), ('p_loaf', -70, 90, 2., 1.1), ('p_chopped', 80, 60, 0, 1.2), ('p_barrel', 206, 40, .3, 2.4), ('p_barrel', 208, -50, 1., 2.6), ('p_sackg', 204, -84, .3, 2.8), ('p_stoolg', 176, -60, .2, 1.6), ('p_barrel', -40, -150, .3, 2.4), ('p_barrel', -70, -160, .3, 2.6), ('p_sackg', 130, -170, .3, 3.0)): fit(q[0], q[1], F, q[2], q[3], q[4])
+        [add('p_leg', x, F, z, 0, 1.02) for x in (-66, 140) for z in (46,)]; [add('p_leg', x, F, -86, 0, 1.02) for x in (-28, 140)]; add('p_leg', 40, F, 50, 0, 1.02)
+        add('p_hearth', 0, F, 148, pi, 1.05); add('p_kettle', 0, 19, 138, .2, .75)
+        for z, a, x_ in ((-200, 0., (-150, -96, -20, 150, 206)), (150, pi, (-160, -100, 74, 150))): [add('p_windowg', x, 46, z, a, 1.25) for x in x_]
+        for z, a, x_ in ((-200, 0., (-124, -58, 116, 180)), (150, pi, (-130, -60, 60, 112, 190))): [add('p_postg', x, F, z, a, 1.1) for x in x_]; [add('p_torchg', x, 44, z + (8.5 if a == 0 else -8.5), a, 1.) for x in x_]
+        [add('p_trussg', x, 121, -25, 0, 1.) for x in (-124, -60, 0, 60, 116, 180)]; [add('p_postg', X, F, z, -pi / 2, 1.1) for z in (-160, -110, -50, 52, 128)]; [add('p_windowg', X, 46, z, -pi / 2, 1.25) for z in (-135, -80)]; [add('p_bannerg', X - .5, 88, z, -pi / 2, 1.1) for z in (-22, 88)]
+        [add('p_windowg', -190, 50, z, pi / 2, 1.25) for z in (-150, 60, 110)]; [add('p_postg', -190, F, z, pi / 2, 1.1) for z in (-120, 34, 86)]; add('p_shelfg', -190, 52, -62, pi / 2, 1.1); add('p_shelfg', -190, 70, -62, pi / 2, 1.1); add('p_shelfg', 60, 74, -200, 0, 1.3); add('p_shelfg', 60, 96, -200, 0, 1.3); [add('p_bannerg', x, 96, -199.5, 0, 1.2) for x in (-58, 178)]; [add('p_bannerg', x, 98, 149.5, pi, 1.2) for x in (-60, 60)]; add('p_bigclock', -189, 100, -110, pi / 2, 1.4)
+        [add('p_herbs', x, 98, z, a, 1.3) for x, z, a in ((-100, -40, 0), (90, 10, .3), (10, 90, 1.5), (150, -30, 1.2))]; [add('p_trussg', 0, 100, z, pi / 2, .9) for z in ()]
+        [add('p_gateg', X - .4, F, 88, -pi / 2, 1.), add('p_gateg', X + 8.4, F, 88, pi / 2, 1.), add('p_gateg', X - .4, 55, 15.5, -pi / 2, 1.), add('p_gateg', X + 8.4, 55, 15.5, pi / 2, 1.)]
+        # двор
+        [add('p_towerg', x, -2, z, a, 1.) for x, z, a in ((246, -214, 0), (246, 166, 1.))]; Y = [q for q in ((258, 112), (252, 66), (300, 122), (364, 100), (380, 50), (366, 10), (258, 40), (290, 134), (344, 118), (270, 128))]
+        [add('p_sunfl', x, -.4, z, r.uniform(-.6, .6) - (pi / 2 if x > 330 else 0), r.uniform(.9, 1.5)) for x, z in Y]; [add('p_fenceg', 262 + i * 14.6, -.3, 74 if i < 1 else 116 + 3 * sin_(i), .05 * i, 1.) for i in range(8)]
+        for m, cnt, s0, s1, d0, d1 in (('fir', 130, 3.0, 6.0, 70, 330), ('tree1', 60, 2.4, 4.5, 50, 300), ('p_shroom', 26, 2.0, 5.5, 10, 70), ('p_cabbage', 16, 1.2, 2.2, 8, 40), ('p_deadtree', 8, 2.0, 3.0, 60, 200), ('jack', 26, 2.0, 5.0, 8, 60)):
+            k = 0
+            while k < cnt:
+                x, z = r.uniform(262, 690), r.uniform(-380, 480); d = np.hypot(main.P[:, 0] - x, main.P[:, 2] - z)[main.P[:, 1] < 40].min() - 8
+                if d < d0 or d > d1 or np.hypot(x - 312, z - 62) < 44: continue
+                y = tr['yard'](x, z); add(m, x, y - .2, z, r.uniform(0, 6.28), r.uniform(s0, s1)); k += 1
+        # стебель: листья на побегах и стволе, стручки
+        for i, (x, y, z, a) in enumerate(M.brace): add('p_leafg', x, y - .2, z, np.arctan2(x - 312, z - 62), r.uniform(.42, .62))
+        for y in np.arange(8, 190, 5.5):
+            a = y * .9 + r.uniform(-.3, .3); R_ = float(np.interp(y, [0, 20, 205], [9.5, 6.8, 4.6])); s_ = r.uniform(.45, .75) if y < 78 else r.uniform(.9, 1.7); add('p_leafg', 312 + R_ * np.sin(a), y, 62 + R_ * np.cos(a), a, s_)
+            if y > 14 and r.random() < .5: b_ = a + 1.6; add('p_pod', 312 + (R_ + .6) * np.sin(b_), y, 62 + (R_ + .6) * np.cos(b_), b_, r.uniform(.6, 1.))
+        # облака под дорогой и вокруг, на них замок, арфа и гусыня
+        q = main.at(32.3)
+        while main.u[q] < 38.7:
+            for sd in (-1, 0, 1): p_ = main.P[q] + main.R[q] * sd * (main.hw[q] + 3.4 + r.uniform(0, 2.5)); add('p_cloud', p_[0], p_[1] - (4.6 + r.uniform(0, .8) if sd == 0 else r.uniform(2.6, 3.4)), p_[2], r.uniform(0, 6.28), r.uniform(1.3, 1.7))
+            q += 3
+        for cx, cz, y, R_, k in ((372, -70, 71, 30, 26), (300, -22, 68, 10, 9), (296, -128, 74, 34, 28), (392, 30, 66, 26, 18), (312, 62, 128, 34, 22)):
+            for i in range(k): a = i * 2.4; q_ = R_ * np.sqrt((i + .5) / k); add('p_cloud', cx + q_ * np.cos(a), y - .5 - r.uniform(0, 2.5), cz + q_ * np.sin(a), r.uniform(0, 6.28), r.uniform(2.6, 4.4) * (.7 if R_ < 12 else 1))
+        for m, x, y, z, a, s_ in (('p_harp', 366, 74, -64, -1.2, 1.3), ('p_goose', 300, 71, -22, .9, 1.15), ('p_eggg', 292, 71.5, -14, 0, 1.0), ('p_eggg', 310, 71.5, -10, 1, .8), ('p_towerg', 306, 62, -148, 0, .5), ('p_towerg', 272, 62, -134, 1, .38), ('p_towerg', 332, 62, -130, 2, .42), ('p_goose', 392, 70, 28, -1.6, 1.4), ('p_eggg', 384, 70.5, 40, 0, 1.3)): add(m, x, y, z, a, s_)
+        for i in range(90):
+            a = r.uniform(0, 6.28); q_ = r.uniform(90, 420); x, z = 330 + q_ * np.cos(a), -10 + q_ * np.sin(a)
+            if x > 262: add('p_cloud', x, r.uniform(50, 110), z, r.uniform(0, 6.28), r.uniform(4, 10))
+        [add('p_star', x, 100 + r.uniform(-14, 30), z, r.uniform(0, 6), r.uniform(1.5, 3)) for x, z in zip(r.uniform(270, 460, 30), r.uniform(-190, 120, 30))]
     if n == 'carnival':
         P = paths[1]; i = P.n // 2; row('p_bulbpole', 0, 22, 19, .7, 1.0); over('p_clownhead', 6.95, 1.0, -.1); [over('p_bulbarch', u, (max(main.ow[0][main.at(u)], main.ow[1][main.at(u)]) + .8) / 8.8, -.1) for u in (3.4, 5.3, 9.0, 16.9, 19.0, 20.7)]; [over('p_bulbarch', q, .52, -.1, 1) for q in (.35, .5, .65)]
         mix(sc([('p_ferris', 1, 14, 40, 1.35, 1.35, 11, 'face'), ('p_bigtop', 3, 6, 50, 1.0, 1.4, 17, 'face'), ('p_carousel', 3, 4, 26, 1.2, 1.5, 6.5), ('p_tent', 14, 2, 40, 1.0, 1.6, 4.4), ('p_tentb', 14, 2, 40, 1.0, 1.6, 4.0), ('p_booth', 34, 1.6, 12, 1.1, 1.4, 2.6, 'face'), ('p_popcorn', 14, 1.2, 9, 1.0, 1.4, 1.2, 'face'), ('p_balloons', 34, 1.0, 14, 1.0, 1.7, .8), ('jack', 20, .8, 9, .9, 1.4, .8, 'face'), ('tree0', 40, 34, 68, 1.2, 1.9, 2.4)]))

@@ -249,6 +249,7 @@ def hzs():   # голоса помех на трассах: у каждой св
     q = tt(.7); save('z_tent', st(np.tanh(2 * (fil(nz(.7), 250, 1900) * np.exp(-q * 12) + .8 * sw(260, 70, .7) * np.exp(-q * 8))) + .5 * fil(nz(.7), 900, 4000) * np.exp(-((q - .12) / .04) ** 2)), .8)
     save('z_pin', st(fil(nz(2.4), 50, 340) * (1 + .7 * np.sin(T * 7 * tt(2.4))) * hump(2.4) + .25 * fil(nz(2.4), 600, 1800) * (np.sin(T * 7 * tt(2.4)) > .6) * hump(2.4)), .85)
     q = tt(.5); save('z_ball', st(np.sin(T * np.cumsum(150 + 190 * np.exp(-q * 16)) / SR) * np.exp(-q * 9) + .4 * fil(nz(.5), 300, 2400) * np.exp(-q * 30)), .75)
+    q = tt(1.3); th = np.sin(T * np.cumsum(46 + 90 * np.exp(-q * 22)) / SR) * np.exp(-q * 6); save('z_chop', st(np.tanh(2.2 * (1.3 * th + .9 * fil(nz(1.3), 200, 2600) * np.exp(-q * 32))) + .30 * sum(np.sin(T * f * q) * np.exp(-q * k) for f, k in ((1130, 5), (1890, 6), (2870, 8), (4310, 10))) + .25 * fil(nz(1.3), 90, 500) * np.exp(-((q - .22) / .07) ** 2)), .9)
     q = tt(1.1); save('z_fork', st(sum(np.sin(T * f * q) * np.exp(-q * k) for f, k in ((1870, 4), (3120, 5), (4650, 7), (6240, 9))) * .4 + .8 * fil(nz(1.1), 900, 6000) * np.exp(-q * 45)), .7)
     q = tt(.9); save('z_box', st(np.sin(T * np.cumsum(320 + 240 * np.sin(T * 13 * q) * np.exp(-q * 3.5)) / SR) * np.exp(-q * 3.6) + .4 * fil(saw(1., np.cumsum(420 + 90 * np.sin(T * 6 * q)) / SR), 700, 2400) * (np.sin(T * 8 * q) > 0) * np.exp(-q * 2)), .7)
     q = tt(1.2); save('z_pend', st(wh(1.2, 120, 800) + .7 * bell(43, 1.2) * .5 + .5 * np.exp(-((q - .6) / .02) ** 2) * np.sin(T * 1500 * q)), .75)

@@ -113,9 +113,12 @@ func _own(key: int) -> bool: var by := _by(); return by == key or by == 1   # с
 var _was := "off"
 # у каждого
 func arrived() -> void:
-	place = play.place; ui.visible = true; Voice.rule = _hear; cam.current = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; var c := ConfigFile.new(); c.load(Settings._path); picked = Parts.fix(c.get_value("race", "parts", [0, 0, 0])); if phase == "off": pub = {"map": "grave", "picks": {}, "ready": []}
+	place = play.place; place.chop.connect(_chopped); ui.visible = true; Voice.rule = _hear; cam.current = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; var c := ConfigFile.new(); c.load(Settings._path); picked = Parts.fix(c.get_value("race", "parts", [0, 0, 0])); if phase == "off": pub = {"map": "grave", "picks": {}, "ready": []}
 	place.load_map(pub.get("map", "grave")); _enter(phase, "off"); _came.rpc_id(1); pick(picked, false); if not _heard: _heard = true; Voice.heard.connect(func(i: int, lv: float, mn: int) -> void: if i in karts and karts[i].look: karts[i].look.rider.talk = lv; karts[i].look.rider.manner = mn)
 var _heard := false
+func _chopped(p: Vector3) -> void:   # великан рубанул: доска подпрыгивает, летит стружка
+	var near := clampf(1.0 - cam.global_position.distance_to(p) / 60.0, 0.0, 1.0); if near <= 0.0: return
+	_shake = maxf(_shake, near * 0.9); _puffs(p + Vector3(0, 0.4, 0), 14, 0.7, 5.0, 1.6, Color(0.95, 0.72, 0.42, 0.7), "smoke", 0.5)
 func leave() -> void:
 	Voice.rule = Callable(); Voice.plain(); _wipe(); ui.visible = false; place = null; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func _hear(_id: int, p: Node, _mn: int) -> bool:   # в гонке все говорят как по рации
@@ -197,6 +200,7 @@ func _process(d: float) -> void:
 	if phase == "count": _count(d)
 	items.tick(d); for k: Kart in karts.values(): k.show_look(d)
 	_camera(d); if mad: mad.tick(d)
+	if place.giant: place.giant.eyes_to = my.position if my else cam.position
 	if my: place.dust_at(cam.position)
 	_judge(d); ui.tick(d)
 var _beep := 9

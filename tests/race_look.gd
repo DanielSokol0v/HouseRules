@@ -8,3 +8,9 @@ func run() -> void:
 		var s := lerpf(s0, s1, i / float(n)); var o := p.track.spot(0, s); var q := p.track.spot(0, s + 9.0); c.position = o.p + o.u * hh; c.look_at(q.p + Vector3(0, 1.0 if hh < 4.0 else 0.0, 0)); p.dust_at(c.position)
 		for k in 5: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/h_%02d.png" % [a[1], i])
+	if a[2] == "kitchen" and a.size() > 7 and a[7] == "giant":   # великан в разные мгновения удара
+		p.clock = 0.0; p.giant.eyes_to = Vector3(60, 27, -50)
+		for k in 6:
+			for j in 45: await get_tree().process_frame
+			c.position = [Vector3(96, 40, -50), Vector3(60, 34, -40), Vector3(30, 29, -62)][k % 3]; c.look_at(Vector3(60, 52, -100) if k % 3 < 2 else Vector3(60, 30, -75)); for j in 3: await get_tree().process_frame
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/z_%02d.png" % [a[1], k])
