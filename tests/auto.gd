@@ -96,7 +96,7 @@ func _process(d: float) -> void:
 	elif _hold_ or has("walk"): pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
-	m.first = has("first") or p.place != null; m.lit = m.lit if _live else has("torch")
+	m.first = has("first") or (p.place != null and not p.place.id in ["wild", "mess"]); m.lit = m.lit if _live else has("torch")
 	if has("voice"):
 		var x := PackedVector2Array(); x.resize(int(48000 * d)); var man := int(th / 2.0) % 3; var am: float = [0.012, 0.10, 0.55][man]; var on := fmod(th, 2.0) < 1.5
 		for q in x.size(): var v := ((randf() * 2.0 - 1.0) * am if man == 0 else sin((th + q / 48000.0) * 1300.0) * am * (0.7 + 0.3 * sin(th * 20.0))) if on else randf() * 0.001; x[q] = Vector2(v, v)
@@ -483,6 +483,18 @@ func _mess(p: PlayHall, _d: float) -> void:   # «Куча мала»: --door=me
 	_mt = load("res://tests/mess_try.gd").new(); add_child(_mt); _mt.g = p.mess; _mt.go(arg("mtry"))
 
 func _wild(p: PlayHall, _d: float) -> void:   # «Дикая потасовка»: --door=wild --wtry=moves|games|look
+	if p.wild.here() and not p.busy and has("wsee"): _wsee(p.wild)
 	if _mt or not p.wild.here() or p.busy or arg("wtry") == "" or not multiplayer.is_server(): return
 	if not p.wild.ready_all(): return
 	_mt = load("res://tests/wild_try.gd").new(); add_child(_mt); _mt.g = p.wild; _mt.go(arg("wtry"), arg("wopt"))
+
+var _wb: WildBrain
+var _wtk := 0
+func _wsee(g: Wild) -> void:   # обе стороны печатают, что видят: сверка сети
+	var b: WildBody = g.bodies.get(Net.me()); if b == null: return
+	if not multiplayer.is_server():
+		b.p.bot = true; if not is_instance_valid(_wb): _wb = WildBrain.new(); _wb.g = g; _wb.b = b; add_child(_wb)
+	if int(g.clock) / 4 == _wtk: return
+	_wtk = int(g.clock) / 4; var l := []; for id: int in g.folk: if g.body(id): var o := g.body(id).position; l.append("%d:%.1f,%.1f,%.1f" % [signi(id) if id > 1 else id, o.x, o.y, o.z])
+	var t := []; for i: int in g.items: var o: Vector3 = g.items[i].global_position; t.append("%s:%.1f,%.1f,%.1f" % [g.items[i].k, o.x, o.y, o.z])
+	print("СЕТЬ ", _wtk * 4, " ", g.phase, " ", g.mode(), " ", g.pub.get("map"), " ts", g.pub.get("ts"), " живы", g.pub.get("alive", []).size(), " | ", " ".join(l), " | ", " ".join(t), " | руки ", g.holds.values().filter(func(h: Dictionary) -> bool: return not h.is_empty()).size())

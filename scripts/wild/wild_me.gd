@@ -20,8 +20,11 @@ func _physics_process(_d: float) -> void:
 	var m := b(); if m == null or not g.here() or m.p == null: return
 	if not m.p.bot: m.duck = ok() and Input.is_action_pressed("duck"); m.p.dash_run = Input.is_action_pressed("run"); m.p.low_walk = m.duck and m.slide <= 0.0 and m.able()
 	m.p.frozen = g.phase == "count" and m.gone <= 0.0 or g.ui.busy()
-	if m.gone > 0.0: _watch(m)
-func _watch(m: WildBody) -> void:   # вылетевший смотрит за дракой со стороны
+	m.p.away = m.gone > 0.0 and g.phase in ["go", "round", "over"]
+var _eye := Vector3(0, 9, 12)
+func _process(d: float) -> void:   # рука камеры двигает её в физическом кадре, поэтому ставим здесь
+	var m := b(); if m and g.here() and m.p and m.p.away: _watch(m, d)
+func _watch(m: WildBody, d: float) -> void:   # вылетевший смотрит за дракой со стороны
 	var c := m.p.cam; if c == null: return
 	var o := Vector3.ZERO; var n := 0; for id: int in g.pub.get("alive", []): if g.body(id) and id != m.id and g.body(id).position.y > -20.0: o += g.body(id).position; n += 1
-	o = o / n if n else Vector3.ZERO; c.top_level = true; var a := g.clock * 0.08; var to := o * 0.6 + Vector3(cos(a) * 11.0, 7.5, sin(a) * 11.0); c.global_position = c.global_position.lerp(to, 0.06) if c.global_position.distance_to(to) < 40.0 else to; c.look_at(o + Vector3(0, 0.6, 0))
+	o = o / n if n else Vector3.ZERO; c.top_level = true; var a := g.clock * 0.08; var to := o * 0.6 + Vector3(cos(a) * 11.0, 7.5, sin(a) * 11.0); _eye = _eye.lerp(to, 1.0 - exp(-3.0 * d)); c.global_position = _eye; c.look_at(o + Vector3(0, 0.6, 0))

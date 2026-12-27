@@ -374,7 +374,7 @@ func leave() -> void:
 	for id: int in folk:
 		if not is_instance_valid(folk[id]): continue
 		var p: Player = folk[id]; if id < 0: p.queue_free(); continue
-		p.pin = Callable(); p.body.extra = Callable(); p.body.skel.transform = Transform3D(); p.visible = true; p.collision_layer = 2; p.pose = ""; p.rate = 1.0; p.grip = 1.0; p.weigh = 1.0; p.leap = 6.0; p.lean = 0.0; p.pace = Vector2(Player.WALK, Player.RUN); p.push = Vector3.ZERO; p.stun = 0.0; p.low = -8.0; p.collision_mask = 9 if p.mine else 0; p.platform_floor_layers = 0xFFFFFFFF; p.tag(true)
+		p.away = false; p.pin = Callable(); p.body.extra = Callable(); p.body.skel.transform = Transform3D(); p.visible = true; p.collision_layer = 2; p.pose = ""; p.rate = 1.0; p.grip = 1.0; p.weigh = 1.0; p.leap = 6.0; p.lean = 0.0; p.pace = Vector2(Player.WALK, Player.RUN); p.push = Vector3.ZERO; p.stun = 0.0; p.low = -8.0; p.collision_mask = 9 if p.mine else 0; p.platform_floor_layers = 0xFFFFFFFF; p.tag(true)
 		for o: Player in folk.values(): if is_instance_valid(o) and o != p: p.remove_collision_exception_with(o)
 	for b: Node in bodies.values() + brains.values(): if is_instance_valid(b): b.queue_free()
 	folk = {}; bodies = {}; brains = {}; acts = {}; holds = {}; items = {}; _was = "off"; _tune = ""; host_clown = null; me_.free_()

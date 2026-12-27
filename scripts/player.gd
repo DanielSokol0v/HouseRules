@@ -21,6 +21,7 @@ var bot := false             # для проверок
 var wish := Vector2.ZERO
 var _arm: SpringArm3D
 var _zoom := 3.4
+var away := false          # камеру ведёт режим, а не сам игрок
 var _dist := 3.4
 var _emote := ""
 var _send := 0.0
@@ -231,6 +232,7 @@ func _process(d: float) -> void:
 	body.position.y = lerpf(body.position.y, -0.22 if body.mood in ["sit", "sleep"] else 0.0, 1.0 - exp(-12.0 * d))   # сидит на полу
 	body.look = Vector2(clampf(wrapf(yaw - body.rotation.y, -PI, PI), -0.9, 0.9), clampf(pitch * 0.6, -0.5, 0.5))
 	if not mine: return
+	if away: body.first_person = false; body.mesh.visible = true; return
 	if grabbed:   # смотрим со стороны, как нас тащат
 		if not cam.top_level: cam.top_level = true; body.first_person = false
 		var want := global_position + drag * 3.2 + Vector3(0, 1.7, 0); want.x = clampf(want.x, box.position.x, box.end.x); want.z = clampf(want.z, box.position.z, box.end.z)

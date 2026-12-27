@@ -1,18 +1,20 @@
 class_name WildPose
 # позы «Дикой потасовки»: поверх обычной походки, по названию действия и времени с его начала
 const LONG := {"punchl": 0.34, "punchr": 0.34, "kick": 0.75, "shove": 0.42, "swing": 0.5, "slam": 0.72, "throw": 0.40, "stag": 0.42, "rise": 0.55, "land": 0.35, "wob": 0.7}
+static func paw(p: Player, right: bool) -> Vector3:   # где сейчас сама лапа, в осях тела
+	var s := p.body.skel; var i := Animal.FORER if right else Animal.FOREL; return Basis(Vector3.UP, p.body.rotation.y).inverse() * (s.global_transform * (s.get_bone_global_pose(i) * Vector3(-0.09 if right else 0.09, 0, 0)) - p.global_position - Vector3(0, p.body.position.y, 0))
 static func grip_at(g: Wild, p: Player, id: int, it: WildItem) -> Transform3D:   # где предмет в лапах
 	var a: Array = g.acts.get(id, ["", 0.0]); var t: float = a[1]; var b := Basis(Vector3.UP, p.body.rotation.y); var o := p.global_position + Vector3(0, p.body.position.y, 0); var w: Dictionary = it.a()
 	if w.get("big", false):
-		var up := 1.36 + it.radius() * 0.72; var f := 0.0
+		var up := 1.25 + (float(w.s[1]) if w.s[0] == "s" else float(w.s[2]) * 0.5) * it.size; var f := 0.0
 		if a[0] == "throw": f = sin(clampf(t / 0.2, 0, 1) * PI / 2) * 0.5
 		return Transform3D(b, o + b * Vector3(0, up, -f) + Vector3(0, sin(p.body._step * 2.0) * 0.02, 0))
-	if not w.get("w", false): return Transform3D(b, o + b * Vector3(0.10, 0.62, -0.46 - it.radius() * 0.4))
+	if not w.get("w", false): return Transform3D(b, o + b * ((paw(p, true) + paw(p, false)) * 0.5 + Vector3(0, 0.02, -it.radius() * 0.72)))
 	var an := 0.35; var up := 0.35   # замах: угол вокруг тела, подъём
 	if a[0] == "swing":
 		var u := t / 0.5; an = lerpf(-1.5, 1.7, smoothstep(0.20, 0.55, u)) if u > 0.02 else 0.0; an = lerpf(an, 0.35, smoothstep(0.7, 1.0, u)); up = lerpf(0.35, 0.05, smoothstep(0.0, 0.4, u))
 	elif a[0] == "slam": var u := t / 0.72; up = lerpf(1.7, -0.55, smoothstep(0.38, 0.58, u)) if u > 0.1 else lerpf(0.35, 1.7, u * 10.0); an = 0.1; up = lerpf(up, 0.35, smoothstep(0.8, 1.0, u))
-	var r: float = 0.44 * it.size + 0.06; var dir := Vector3(sin(an + PI / 2 - 1.75) * cos(up), sin(up), -cos(an + PI / 2 - 1.75) * cos(up)); var hand := Vector3(0.16, 0.66, -0.34); var x := dir.normalized(); var z := x.cross(Vector3.UP).normalized() if absf(x.y) < 0.95 else Vector3.BACK; var y := z.cross(x)
+	var r: float = (0.24 if it.k == "chair" else 0.44) * it.size + 0.04; var dir := Vector3(sin(an + PI / 2 - 1.75) * cos(up), sin(up), -cos(an + PI / 2 - 1.75) * cos(up)); var hand := paw(p, true); var x := dir.normalized(); var z := x.cross(Vector3.UP).normalized() if absf(x.y) < 0.95 else Vector3.BACK; var y := z.cross(x)
 	return Transform3D(b * Basis(x, y, z), o + b * (hand + x * r))
 static func apply(g: Wild, p: Player, id: int, b: Array) -> Vector3:
 	var a: Array = g.acts.get(id, ["", 0.0]); var t: float = a[1]; var n: String = a[0]; var h: Dictionary = g.holds.get(id, {}); var off := Vector3.ZERO; var turn := Vector3.ZERO; var s := p.body._t
@@ -20,7 +22,7 @@ static func apply(g: Wild, p: Player, id: int, b: Array) -> Vector3:
 	if h.get("t", "") == "i":   # предмет
 		var it: WildItem = g.items.get(h.id)
 		if is_instance_valid(it) and it.a().get("big", false): b[AL] = Vector3(0.1, 0.35, 1.30); b[AR] = Vector3(0.1, -0.35, -1.30); b[Animal.SPINE].x -= 0.05
-		elif is_instance_valid(it) and it.a().get("w", false): b[AL] = Vector3(0.15, 1.45, -0.05); b[AR] = Vector3(0.15, -1.15, 0.05)
+		elif is_instance_valid(it) and it.a().get("w", false): b[AL] = Vector3(0.15, 1.45, -0.05); b[AR] = Vector3(0.15, -1.25, 0.05)
 		else: b[AL] = Vector3(0.1, 1.35, -0.15); b[AR] = Vector3(0.1, -1.35, 0.15)
 	elif h.get("t", "") == "p":
 		if h.mode == "lift": b[AL] = Vector3(0.1, 0.35, 1.30); b[AR] = Vector3(0.1, -0.35, -1.30)

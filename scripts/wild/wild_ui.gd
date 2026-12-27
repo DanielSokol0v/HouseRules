@@ -114,7 +114,7 @@ func _paint() -> void:
 	if g.phase == "wait" and not panel: _txt(Vector2(c.x, 40), "Разминка. %s: выбрать игру и арену" % Settings.key("map"), 19, UI.GOLD, 1)
 	for i in _feed.size(): _txt(Vector2(Z.x - 24, 110 + i * 24), _feed[i][0], 16, Color(_feed[i][1], minf(1.0, _feed[i][2])), 2, 650)
 	if task and g.phase == "go": _txt(Vector2(24, Z.y - 28), ("★ " if task[2] else "") + "Задание: %s  %d/%d" % [WildRules.TASKS[task[0]][0].to_lower(), mini(task[1], WildRules.TASKS[task[0]][1]), WildRules.TASKS[task[0]][1]], 15, UI.GOLD if task[2] else Color("d8c8b0"), 0, 600)
-	if count > 0.6 and g.phase == "count": var n := ceili(count - 0.6); var u := fposmod(count - 0.6, 1.0); _txt(Vector2(c.x, c.y - 40), str(n), int(90 + 50 * u), Color(UI.GOLD, minf(1.0, u * 3.0)), 1, 900); _txt(Vector2(c.x, 150), Wild.MODE[g.mode()][0], 40, UI.GOLD, 1, 900); _txt(Vector2(c.x, 186), Wild.MODE[g.mode()][1], 18, BONE, 1, 600); if g.side(Net.me()) >= 0: _txt(Vector2(c.x, 224), "Вы за команду: %s" % TNAME[g.side(Net.me())], 24, TEAM[g.side(Net.me())], 1, 850)
+	if count > 0.6 and g.phase == "count": var n := ceili(count - 0.6); var u := fposmod(count - 0.6, 1.0); _txt(Vector2(c.x, c.y + 60), str(n), int(90 + 50 * u), Color(UI.GOLD, minf(1.0, u * 3.0)), 1, 900); _txt(Vector2(c.x, 150), Wild.MODE[g.mode()][0], 40, UI.GOLD, 1, 900); _txt(Vector2(c.x, 186), Wild.MODE[g.mode()][1], 18, BONE, 1, 600); if g.side(Net.me()) >= 0: _txt(Vector2(c.x, 224), "Вы за команду: %s" % TNAME[g.side(Net.me())], 24, TEAM[g.side(Net.me())], 1, 850)
 	if b.gone > 0.0 and g.phase == "go": _txt(Vector2(c.x, Z.y - 60), "Сейчас вернётесь" if not g.mode() in ["last", "storm"] else "Вы вылетели. Смотрим, кто останется", 20, BONE, 1)
 	if _word[1] > 0.0: _txt(Vector2(c.x, Z.y * 0.70), _word[0], 21, Color(_word[2], minf(1.0, _word[1] * 3.0)), 1)
 	if _head[2] > 0.0 and count <= 0.0: var al := minf(1.0, minf(_head[2] * 2.0, (_head[4] - _head[2]) * 5.0 + 0.2)); _txt(Vector2(c.x, Z.y * 0.24), _head[0], 46, Color(_head[3], al), 1, 900); _txt(Vector2(c.x, Z.y * 0.24 + 34), _head[1], 19, Color(1, 1, 1, al), 1)
@@ -138,10 +138,10 @@ func _score(Z: Vector2, c: Vector2) -> void:
 	if g.teams():
 		for i in 2: var x := c.x + (-118 if i == 0 else 118); _hud.draw_style_box(UI.box(Color(TEAM[i].darkened(0.45), 0.88), 10, 2, TEAM[i], 0), Rect2(x - 48, 14, 96, 46)); _txt(Vector2(x, 48), str(g.pub.ts[i]), 30, Color.WHITE, 1, 900)
 	else:
-		var ids: Array = g.pub.score.keys(); ids.sort_custom(func(a: int, b: int) -> bool: return g.pub.score[a] > g.pub.score[b]); var y := 40.0
+		var ids: Array = g.pub.score.keys(); ids.sort_custom(func(a: int, b: int) -> bool: return g.pub.score[a] > g.pub.score[b]); var y := 78.0
 		for id: int in ids.slice(0, 12): var dead: bool = m in ["last", "storm"] and not id in g.pub.alive; _hud.draw_circle(Vector2(32, y - 6), 8.0, Color(Animal.TINT[g.kind(id)], 0.35 if dead else 1.0)); _txt(Vector2(48, y), "%s%s" % [g.who(id), "" if m == "storm" else "   %d" % g.pub.score[id]], 16, Color(UI.GOLD if id == Net.me() else BONE, 0.4 if dead else 1.0), 0, 650); y += 22.0
 	if m in WildRules.TIME:
-		_txt(Vector2(c.x, 46), clock_(left), 28, UI.GOLD if left > 30.0 else Color("ff7a5a"), 1, 850); if m in WildRules.GOAL: _txt(Vector2(c.x, 68), "до %d" % WildRules.GOAL[m], 14, BONE, 1, 600)
+		_txt(Vector2(c.x, 46), clock_(left if g.phase == "go" else float(WildRules.TIME[m])), 28, UI.GOLD if left > 30.0 or g.phase != "go" else Color("ff7a5a"), 1, 850); if m in WildRules.GOAL: _txt(Vector2(c.x, 68), "до %d" % WildRules.GOAL[m], 14, BONE, 1, 600)
 	elif m == "last": _txt(Vector2(c.x, 42), "Раунд %d из %d" % [g.pub.get("round", 1), WildRules.ROUNDS], 22, UI.GOLD, 1); _txt(Vector2(c.x, 66), "на арене: %d" % g.pub.alive.size(), 16, BONE, 1)
 	else: _txt(Vector2(c.x, 42), "на ногах: %d" % g.pub.alive.size(), 22, UI.GOLD, 1)
 	if g.phase != "go": return

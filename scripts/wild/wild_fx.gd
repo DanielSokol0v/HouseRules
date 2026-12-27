@@ -19,7 +19,7 @@ static func hit(g: Wild, z: int, v: Vector3, b: float, kd: String, by: int) -> v
 		_: n = "w_" + kd.trim_prefix("item_")
 	if n != "": at(g, n, p, 0.0 if big else -4.0, r)
 	if kd == "item_soft": feathers(g, p)
-	puff(g, p, 5 if not big else 12, Color(2.6, 2.0, 0.7), s, 3.0 if not big else 5.0, "star"); puff(g, p, 4, Color(0.95, 0.9, 0.85, 0.45), 0.45, 1.6)
+	puff(g, p, 5 if not big else 12, Color(2.6, 2.0, 0.7), s, 3.0 if not big else 5.0, "star")
 	if big: Gfx.flash(q, Color("ffe0a0"), 2.2, 3.0, 0.18); shake(g, p, 6.0, 0.35); at(g, "w_yelp%d" % (1 + absi(z) % 3), p, -5.0, 1.25 - 0.05 * (absi(z) % 7))
 	if by == Net.me(): g.ui.mark(big)
 	if z == Net.me(): g.ui.hurt(v, b)
