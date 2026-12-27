@@ -71,6 +71,9 @@ var tread := 0.0            # насколько громче или тише ш
 var deep := 0.0              # высота шага, 0: сама по росту
 var _shk := 0.0
 func shake(k: float) -> void: _shk = maxf(_shk, k)
+var grip := 1.0             # как цепко стоит: на льду меньше, тяжелее разгон
+var weigh := 1.0            # притяжение
+var lean := 0.0             # крен взгляда: качка
 var lens := 0.0             # свой угол обзора, 0: обычный
 static func make(i: int, k: String, n: String) -> Player:
 	var p := Player.new()
@@ -187,13 +190,13 @@ func _physics_process(d: float) -> void:
 		var dir := Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y)
 		if dir.length() > 1.0: dir = dir.normalized()
 		var sp := (pace.x * 0.62 if low_walk else pace.y if (dash_run if bot or puppet else Input.is_action_pressed("run")) else pace.x) * rate
-		var ac := 14.0 if is_on_floor() else 5.0
+		var ac := (14.0 if is_on_floor() else 5.0) * grip
 		var hv := Vector3(velocity.x, 0, velocity.z).lerp(dir * sp, 1.0 - exp(-ac * d))
 		if push != Vector3.ZERO: hv = push
 		if gust != Vector3.ZERO: hv = gust; gust = gust.move_toward(Vector3.ZERO, 26.0 * d)
 		velocity.x = hv.x
 		velocity.z = hv.z
-		if not is_on_floor(): velocity.y -= (15.0 if velocity.y > 0 else 21.0) * d
+		if not is_on_floor(): velocity.y -= (15.0 if velocity.y > 0 else 21.0) * weigh * d
 		elif hop and not frozen and not bot and not puppet and Input.is_action_pressed("jump"): velocity.y = leap; Snd.at("jump", self, -10.0, randf_range(0.9, 1.15)); _emote = ""
 		if dir.length() > 0.1: _emote = ""
 		var was := is_on_floor()
@@ -242,7 +245,7 @@ func _process(d: float) -> void:
 	var rl := _reach(); body.first_person = (near and first) or (not first and rl < 1.45)
 	_eye = lerpf(_eye, 0.34 if pose == "crawl" else eye * 0.62 if low_walk else eye, 1.0 - exp(-9.0 * d)); _arm.position = Vector3(0, lerpf(1.12 * tall, _eye, clampf(1.0 - _dist / 1.5, 0, 1)), 0) + Basis(Vector3.UP, yaw) * Vector3(_free_side(), 0, 0)
 	_arm.rotation = Vector3(pitch + deg_to_rad(punch.y), yaw - deg_to_rad(punch.x), 0); var fp := clampf(1.0 - _dist, 0.0, 1.0) * clampf(body.speed / 4.0, 0.0, 1.0) * float(is_on_floor()); var st := body._step   # походка: взгляд покачивается, на шаге чуть проседает
-	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, minf(rl, _dist)); cam.rotation.z = sin(st) * 0.006 * fp
+	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, minf(rl, _dist)); cam.rotation.z = sin(st) * 0.006 * fp + lean
 	torch.sway(d, Vector2(yaw, pitch), st, body.speed)
 	if _dist > 0.45: torch.position = Vector3(0.0, 0.0, -_dist + 0.25)   # со стороны луч идёт от зверя
 	torch._b.visible = lit and near; body.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if body.first_person and not lit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lit and not body.first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

@@ -81,7 +81,7 @@ func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
 	if Snd._name != _mus: _mus = Snd._name; print("МУЗЫКА %.0f %s" % [t, _mus])
-	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _duel(p, d)
+	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _wild(p, d); _duel(p, d)
 	if p and p.quest and p.quest.here() and not _qb: _qb = true; var qb := Node.new(); qb.set_script(load("res://tests/quest_bot.gd")); qb.p = p; qb.a = self; add_child(qb)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
@@ -92,7 +92,7 @@ func _process(d: float) -> void:
 	if _live: pass
 	elif p.slash.here() or p.haunt.here() or p.duel.here() or p.quest.here(): pass
 	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
-	elif p.place and p.place.id == "mess": pass
+	elif p.place and p.place.id in ["mess", "wild"]: pass
 	elif _hold_ or has("walk"): pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
@@ -103,7 +103,7 @@ func _process(d: float) -> void:
 		if not Voice.on: Voice.on = true
 		Voice.feed(x, 48000.0)
 	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")):
-		asked = true; if arg("door") in ["camp", "manor", "arena", "quest", "tact", "mess"]: p.move_all(arg("door"))
+		asked = true; if arg("door") in ["camp", "manor", "arena", "quest", "tact", "mess", "wild"]: p.move_all(arg("door"))
 		else: p.ask(arg("below", "decoy") if arg("door") == "horror" else arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
 	if has("walk"): _walk(p, d)
@@ -481,3 +481,8 @@ func _mess(p: PlayHall, _d: float) -> void:   # «Куча мала»: --door=me
 	if _mt or not p.mess.here() or p.busy or arg("mtry") == "" or not multiplayer.is_server(): return
 	if not p.mess.ready_all(): return
 	_mt = load("res://tests/mess_try.gd").new(); add_child(_mt); _mt.g = p.mess; _mt.go(arg("mtry"))
+
+func _wild(p: PlayHall, _d: float) -> void:   # «Дикая потасовка»: --door=wild --wtry=moves|games|look
+	if _mt or not p.wild.here() or p.busy or arg("wtry") == "" or not multiplayer.is_server(): return
+	if not p.wild.ready_all(): return
+	_mt = load("res://tests/wild_try.gd").new(); add_child(_mt); _mt.g = p.wild; _mt.go(arg("wtry"), arg("wopt"))

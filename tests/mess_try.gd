@@ -99,12 +99,12 @@ func climb() -> void:
 				"lift", "draw", "crack", "floe": pass
 				"steam": yes = await path([P(s1 - 0.7), P(s1 + 2.9, 0.6, M.h1[i] - 0.23 - P(s1 + 2.9).y), P(s1 + 7.0, -0.6, M.h1[i] - 0.23 - P(s1 + 7.0).y), end], 5.6)
 				"updraft": yes = await path([P(s1 - 0.7)]) and await hop(func() -> Vector3: return P((s1 + e) / 2, 0.2, M.h1[i] + 1.6 - P((s1 + e) / 2).y), 5.6, 22.0, 0.7, 0) and await hop(func() -> Vector3: return end, 7.0, 22.0, 0.7, 1)
-				"swing": yes = await path([P(s1 - 0.7), P(s1 + 3.4, 0.8, M.h1[i] + 0.2 - P(s1 + 3.4).y), on_("pend", 0, 0.05), end], 4.6)
+				"swing": yes = await path([P(s1 - 0.7), P(s1 + 3.4, 0.8, M.h1[i] + 0.2 - P(s1 + 3.4).y), on_("pend", 0, 0.05), end], 5.4)
 				"ship": yes = await path([P(s1 - 0.7), on_("sail", 0, 0.05, Vector3(0, 0, 0)), end], 5.0)
 				"wind": yes = await path([P(s1 - 0.7), P(s1 + 3.0, -1.0, M.h1[i] + 0.6 - P(s1 + 3.0).y), P(s1 + 6.6, 1.2, M.h1[i] + 1.7 - P(s1 + 6.6).y), end], 5.6)
-				"icewall": yes = await path([P(s1 - 1.6, -2.9), P(s1 - 0.2, -2.9, M.h1[i] + 1.3 - P(s1 - 0.2).y), P(s1 - 0.1, 1.6, M.h1[i] + 2.9 - P(s1 - 0.1).y), P(e + 0.9, 1.6), end], 9.0)
+				"icewall": yes = await path([P(s1 - 1.8, -1.7), P(s1 - 0.4, -1.7, M.h1[i] + 1.3 - P(s1 - 0.4).y), P(s1 - 0.4, 1.2, M.h1[i] + 2.7 - P(s1 - 0.4).y), P(e + 0.9, 1.2), end], 9.0)
 				"pillars": yes = await path([P(s1 - 0.7), on_("pump", 0, 0.0), on_("pump", 1, 0.0), on_("pump", 2, 0.0), on_("pump", 3, 0.0), end], 4.4)
-				"hammer": yes = await path([P(s1 - 5.4, 2.6), P(s1 - 3.6, 2.6, 0.9), P(s1 - 2.2, 2.4, 1.9), P(e + 0.9, 2.4), end])
+				"hammer": yes = await path([P(s1 - 4.6, 2.6), P(s1 - 2.9, 2.6, 1.1), P(s1 - 1.4, 2.4, 2.4), P(e + 0.9, 2.4), end])
 			if yes or i in [5, 7, 12, 13]:
 				if not yes: yes = await _more(i, s1, e, end)
 			print("   ", M.k[i], " попытка ", tr + 1, " ", yes, " %.1f с " % (g.clock - t), " стою ", p.position, " цель ", end)
