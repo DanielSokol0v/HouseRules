@@ -42,7 +42,7 @@ func _solid(n: String, t: Transform3D, body: StaticBody3D = null) -> void: for b
 func _box(t: Transform3D, body: StaticBody3D = null) -> void: var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = t.basis.get_scale(); c.shape = s; c.transform = t.orthonormalized(); (body if body else _b).add_child(c)
 func _rod(p: Vector3, r: float, h: float) -> void: var c := CollisionShape3D.new(); var s := CylinderShape3D.new(); s.radius = r; s.height = h; c.shape = s; c.position = p + Vector3(0, h / 2, 0); _b.add_child(c)
 func put(n: String, p: Vector3, yaw := 0.0, k := 1.0, solid := true, under: Node3D = null) -> MeshInstance3D:   # n без «c_» для наших, с «p_» для чужих
-	var o := Kit.kart(n if n.begins_with("p_") or n.begins_with("it_") else "c_" + n); var t := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k), p); o.transform = t; (under if under else W).add_child(o)
+	var o := Kit.kart(n if n.begins_with("p_") or n.begins_with("it_") or n.begins_with("i_") else "c_" + n); var t := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k), p); o.transform = t; (under if under else W).add_child(o)
 	if solid and n in _cols: _solid(n, t if under == null else under.transform * t)
 	return o
 func _lamp(p: Vector3, c := Color("ffb468"), e := 1.8, r := 7.0, live := false) -> OmniLight3D:
@@ -137,7 +137,7 @@ func _dress(s: Dictionary) -> void:
 		"hive": on.call("qhive", Vector3.ZERO, 0.0, 1.25); var b := Gfx.sparks(14, 2.4, Vector3(0.7, 0.4, 0.7), Vector3.UP, 0.7, 0.07, Color(1.6, 1.1, 0.2)); b.position.y = 1.2; n.add_child(b)
 		"icec": on.call("qicec", Vector3.ZERO, 0.0, 1.25); on.call("qicec", Vector3(1.8, 0, 0.8), 1.7, 0.7); _lamp(s.p + Vector3(0, 1.4, 0), Color("90d0ff"), 1.6, 6.0)
 		"kite": on.call("pine0", Vector3(0, -0.1, 0.3), 0.6, 0.62); _rod(s.p, 0.34, 3.0); s.lid = _kite(n, Vector3(-0.9, 3.3, -1.1)); s.pup = _doll(n, "wolf", 1.0, Vector3(1.6, 0, -0.7), 0.3)
-		"tome": on.call("dstump" if s.tile >= 0 else "qcoffin", Vector3.ZERO, 0.0, 0.7); var o: Node3D = on.call("qk_book", Vector3(0, 0.95, 0), 0.0, 1.5); o.rotation.x = 0.6; _bob.append(o); o.set_meta("y", 0.95); s.lid = o; _rod(s.p, 0.6, 0.7); _lamp(s.p + Vector3(0, 1.6, 0), Color("ff80c0"), 1.3, 4.0)
+		"tome": on.call("dstump" if s.tile >= 0 else "qcoffin", Vector3.ZERO, 0.0, 0.7); var o: Node3D = on.call("i_tome", Vector3(0, 0.95, 0), 0.0, 1.5); o.rotation.x = 0.6; _bob.append(o); o.set_meta("y", 0.95); s.lid = o; _rod(s.p, 0.6, 0.7); _lamp(s.p + Vector3(0, 1.6, 0), Color("ff80c0"), 1.3, 4.0)
 		"hat": on.call("qscare" if t == "field" else "qsnowman", Vector3.ZERO, 0.0, 1.0); s.lid = on.call("qhat_bard", Vector3(0.0, 2.12 if t == "field" else 2.02, 0), 0.4, 1.1)
 		"gate": _gate(s, n)
 		"foe":

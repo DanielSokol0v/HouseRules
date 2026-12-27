@@ -31,12 +31,18 @@ static func mat(n: String, mapped := false, baked := true, lm := "") -> Material
 		if mapped: var q := lm + "_" if lm != "" else ""; m.set_shader_parameter("lm_warm", load("res://art/lm_%swarm.res" % q)); m.set_shader_parameter("lm_dark", load("res://art/lm_%sdark.res" % q))
 	_m[key] = m; return m
 static func kart(n: String) -> MeshInstance3D:   # деталь машины: лак, запечённые тени, качание
+	if n.begins_with("c_i_"): n = n.substr(2)
 	var o := MeshInstance3D.new(); o.mesh = load("res://art/%s.res" % n); o.name = n
+	if n.begins_with("i_"): o.material_override = plush(n); return o   # лепная вещь
 	for i in o.mesh.get_surface_count(): o.set_surface_override_material(i, kart_mat(o.mesh.surface_get_name(i).get_slice("|", 1)))
 	return o
 static func phantom(c: Color, gain := 1.0, tex := "res://art/tex/wood.res", key := "phantom#g") -> ShaderMaterial:
 	if key in _m: return _m[key]
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/phantom.gdshader"); m.set_shader_parameter("tint", c); m.set_shader_parameter("gain", gain); m.set_shader_parameter("tex", load(tex)); m.set_shader_parameter("grime", Gfx.noise()); _m[key] = m; return m
+static func plush(n: String) -> ShaderMaterial:   # запечённая лепка: art/skins/<имя>
+	if n in _m: return _m[n]
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/plush.gdshader"); for q: Array in [["tex", ""], ["nrm", "_n"], ["orm", "_m"]]: m.set_shader_parameter(q[0], load("res://art/skins/%s%s.res" % [n, q[1]]))
+	_m[n] = m; return m
 static var _env := {}
 static func surround(a: Color, b: Color, moon: Vector3) -> void:   # что отражают лаковые вещи на этой карте
 	_env = {"sky_a": a, "sky_b": b, "moon": moon}; for k: String in _m: if "#" in k and _m[k] is ShaderMaterial: for q: String in _env: _m[k].set_shader_parameter(q, _env[q])

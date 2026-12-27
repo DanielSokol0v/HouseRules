@@ -98,7 +98,7 @@ def make_look(n, F):
                 elif k == 'shorts': o = shorts(n, P_, C_, g)
                 elif k == 'shoe': o = shoe(n, P_, C_)
                 elif k == 'sole': o = sole(P_, C_)
-                elif k in dolls.EXTRA: o = dolls.EXTRA[k](P_, N_, C_)
+                elif k in dolls.EXTRA: o = dolls.EXTRA['shine' if k == 'metal' and n[:2] == 'i_' else k](P_, N_, C_)
                 c[q], h[q], r[q] = o
         x, y, z = p.T; front = z < -.02; ax = np.abs(x); e = np.hypot((ax - ex) / er[0], (y - ey) / er[1]); c = np.where((hd & front)[:, None], c * (1 - .42 * ss(1.28, 1.02, e))[:, None], c)
         ck = np.exp(-(((ax - ex - .066) / .036) ** 2 + ((y - ey + .092) / .025) ** 2) * 1.4) * (hd & front); c = ov(c, 'ff7d86', ck * F.get('blush', .55)); g = np.array([k in ('gloss', 'horn', 'skin', 'metal', 'felt', 'ivory', 'leath', 'wood', 'bark') for k in kinds]); near = D0[:, g].min(-1) if g.any() else np.full(len(p), 9.); mm = np.hypot(x / (mr[0] * 1.15), (y - mo[1]) / (mr[1] * 1.5)); keep = ss(.0, .016, near) * np.where(hd & front, ss(1.10, 1.65, e) * ss(1., 1.7, mm), 1); cl = np.array([k in ('shirt', 'shorts', 'shoe', 'sole', 'strap') for k in kinds]); fur = fur * keep * (ss(.0, .012, D0[:, cl].min(-1)) if cl.any() else 1.); return np.clip(c, 0, 1), h, np.clip(r, .08, 1), fur

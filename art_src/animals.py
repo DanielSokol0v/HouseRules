@@ -2,7 +2,7 @@
 # из них же берутся цвета и привязка к костям. Пишет <зверь>.bin (вершины, нормали, цвета, кости, веса, треугольники) и bones.json. Оси Godot: Y вверх, лицо в -Z.
 import sys, os, json, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(globals().get('SRC', __file__))))
-import numpy as np, bpy, pyopenvdb as vdb, skin, coat, dolls
+import numpy as np, bpy, pyopenvdb as vdb, skin, coat, dolls, things
 A = sys.argv[sys.argv.index('--') + 1:]; OUT = A[0]; ONLY = A[1].split(',') if len(A) > 1 else None; VX = .0085; TEX = OUT + '/skins'; os.makedirs(TEX, exist_ok=True)
 BONES = [  # имя, родитель, где сустав
  ('hips', None, (0, .30, 0)), ('spine', 'hips', (0, .40, 0)), ('head', 'spine', (0, .56, 0)), ('earL', 'head', (.17, .95, .02)), ('earR', 'head', (-.17, .95, .02)), ('jaw', 'head', (0, .66, -.1)),
@@ -74,6 +74,7 @@ def base(fur, belly, shirt, shorts, shoe, head=(.255, .225, .225), hy=.755, arm=
     b.cap((.075, .27, 0), (.078, .20, 0), .062, .064, shorts, 'legL', .02, True).cap((.079, .17, 0), (.080, .10, 0), .044, .042, arm, 'footL', .018, True).ell((.082, .050, -.025), (.062, .048, .092), shoe, 'footL', .012, both=True).ell((.082, .018, -.025), (.066, .018, .097), 'f4f1ea', 'footL', .004, both=True)
     return b
 def make(n):
+    if n[:2] == 'i_': things.ell, things.cap = ell, cap; return things.make(n, Body)
     if n in dolls.NAMES: return dolls.make(n, base, Body, ell, cap, stripes, lambda p, w, f, o=0: np.clip((np.cos(p * f + o) - w) * 14, 0, 1))
     F = dict(eye=(.098, .775), er=(.052, .064), iris='3a2418', mouth=(0, .665), mr=(.050, .030), cheek='ff8f8f'); zig = lambda p, w, f, o=0: np.clip((np.cos(p * f + o) - w) * 14, 0, 1)
     if n == 'rat':
@@ -161,15 +162,15 @@ def shell(b, lo, hi, tris):   # поверхность тела: сетка из
     for _ in range(2): N = grad(b, P); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; P = P - N * np.clip(b.dist(P), -.008, .008)[:, None]
     f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); return P, N, (T[:, ::-1] if (f * N[T[:, 0]]).sum() > 0 else T)   # Godot: лицевая сторона по часовой стрелке
 def flat(b, name, c, r, off, bone='head', e=.006): p, u, t = patch(b, c, r, 0, off); nn = grad(b, p, e); nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9; w = np.zeros((len(p), len(BONES))); w[:, BI[bone]] = 1; return (name, p, nn, np.zeros((len(p), 4)), np.ones((len(p), 4)), u, w, t[:, ::-1] if (np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]) * nn[t[:, 0]]).sum() > 0 else t)
-def steel(b, n, P):   # где металл: по ближайшей части
-    q = np.array([coat.kind(n, c, p[2], b) == 'metal' for c, p in zip(b.C, b.P)])
-    return np.zeros(len(P)) if n not in dolls.NAMES or not q.any() else np.clip((b.cols(P)[:, ~q].min(-1) - b.cols(P)[:, q].min(-1)) / .004 + .5, 0, 1)
+def steel(b, n, P, what='metal'):   # где металл: по ближайшей части
+    q = np.array([coat.kind(n, c, p[2], b) == what for c, p in zip(b.C, b.P)])
+    return np.zeros(len(P)) if n not in dolls.NAMES and n[:2] != 'i_' or not q.any() else np.ones(len(P)) if q.all() else np.clip((b.cols(P)[:, ~q].min(-1) - b.cols(P)[:, q].min(-1)) / .004 + .5, 0, 1)
 def build(n):
-    hand = n[:4] == 'hand'; b, F = make_hand(n == 'hand_grab') if hand else make(n); lo, hi = (np.array((-.40, -.24, -.50)), np.array((.40, .24, .44))) if hand else (np.array((-.62, -.02, -.50)), np.array((.62, F.get('hi', 1.36), .66))); P, N, T = shell(b, lo, hi, 9000 if hand else 13000); face = {k: v for k, v in F.items() if k in ('iris', 'slit', 'bar') or n in dolls.NAMES}
+    hand = n[:4] == 'hand'; b, F = make_hand(n == 'hand_grab') if hand else make(n); lo, hi = (np.array((-.40, -.24, -.50)), np.array((.40, .24, .44))) if hand else (np.array((-.62, -.02, -.50)), np.array((.62, F.get('hi', 1.36), .66))); P, N, T = shell(b, lo, hi, 9000 if hand else 7000 if n[:2] == 'i_' else 13000); face = {k: v for k, v in F.items() if k in ('iris', 'slit', 'bar') or n in dolls.NAMES}
     if hand: C, W, KM = b.paint(P); skin.write(f'{OUT}/{n}.bin', [('body', P, N, np.zeros((len(P), 4)), np.c_[C, np.ones(len(P))], KM, W, T)]); return face
     vi, T, uv, tg, fur = skin.bake(b, P, N, T, coat.make_look(n, F), coat.tangent(b), f'{TEX}/{n}', int(os.environ.get('SIZE', 1024))); P, N = P[vi], N[vi]; W = b.paint(P)[1]
-    ey = F['eye']; out = [('body', P, N, tg, np.c_[fur, steel(b, n, P), np.zeros(len(P)), np.ones(len(P))], uv, W, T), flat(b, 'eyeL', ey, F['er'], .012), flat(b, 'eyeR', (-ey[0], ey[1]), F['er'], .012)]
-    if not F.get('nomouth'): out.append(flat(b, 'mouth', F['mouth'], F['mr'], .001))
+    ey = F['eye']; out = [('body', P, N, tg, np.c_[fur, steel(b, n, P), steel(b, n, P, 'glow'), np.ones(len(P))], uv, W, T)] + ([] if F.get('thing') else [flat(b, 'eyeL', ey, F['er'], .012), flat(b, 'eyeR', (-ey[0], ey[1]), F['er'], .012)])
+    if not F.get('nomouth') and not F.get('thing'): out.append(flat(b, 'mouth', F['mouth'], F['mr'], .001))
     skin.write(f'{OUT}/{n}.bin', out); print('ЗВЕРЬ', n, len(P), 'вершин', len(T), 'треугольников', flush=True); return face
 bone = [dict(name=a, parent=b, at=c) for a, b, c in BONES]; L = ONLY or ALL
 for n in L: json.dump(dict(face=build(n)), open(f'{OUT}/{n}.json', 'w'))

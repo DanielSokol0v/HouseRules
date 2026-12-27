@@ -11,7 +11,7 @@ func _init() -> void:
 		var im := Image.load_from_file("res://art_src/skins/" + jobs[i]); var n := jobs[i].get_basename(); var nor := n.ends_with("_n"); im.generate_mipmaps(nor)
 		im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if nor else Image.COMPRESS_SOURCE_GENERIC if n.ends_with("_m") else Image.COMPRESS_SOURCE_SRGB); done[i] = im, jobs.size()))
 	for i in jobs.size(): ResourceSaver.save(ImageTexture.create_from_image(done[i]), "res://art/skins/%s.res" % jobs[i].get_basename(), ResourceSaver.FLAG_COMPRESS)
-	for n: String in ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig", "clown", "butcher", "stalker", "hand_open", "hand_grab", "horror", "owl", "mole", "toad", "bear", "cat", "hedge", "beaver", "moth", "shroom", "spool", "wolf", "dummy", "slime", "pin", "sheet", "bog", "sock", "queen", "tailor", "drag"]:
+	for n: String in ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig", "clown", "butcher", "stalker", "hand_open", "hand_grab", "horror", "owl", "mole", "toad", "bear", "cat", "hedge", "beaver", "moth", "shroom", "spool", "wolf", "dummy", "slime", "pin", "sheet", "bog", "sock", "queen", "tailor", "drag"] + _things():
 		if only.size() and n not in only: continue
 		var f := FileAccess.open("res://art_src/%s.bin" % n, FileAccess.READ)
 		if f == null: continue
@@ -24,9 +24,11 @@ func _init() -> void:
 			var part := f.get_buffer(8).get_string_from_ascii(); var nv := f.get_32(); var nt := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX)
 			var v3 := func() -> PackedVector3Array: return PackedVector3Array(f.get_buffer(nv * 12).to_vector3_array())
 			a[Mesh.ARRAY_VERTEX] = v3.call(); a[Mesh.ARRAY_NORMAL] = v3.call()
+			if n.begins_with("i_"): a[Mesh.ARRAY_VERTEX] = q_(a[Mesh.ARRAY_VERTEX])
 			if v2: a[Mesh.ARRAY_TANGENT] = f.get_buffer(nv * 16).to_float32_array()
 			a[Mesh.ARRAY_COLOR] = f.get_buffer(nv * 16).to_color_array(); a[Mesh.ARRAY_TEX_UV] = f.get_buffer(nv * 8).to_vector2_array()
 			a[Mesh.ARRAY_BONES] = f.get_buffer(nv * 16).to_int32_array(); a[Mesh.ARRAY_WEIGHTS] = f.get_buffer(nv * 16).to_float32_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(nt * 12).to_int32_array()
+			if n.begins_with("i_"): a[Mesh.ARRAY_BONES] = null; a[Mesh.ARRAY_WEIGHTS] = null
 			var forms: Array[Array] = []
 			for q in shapes: var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = v3.call(); b[Mesh.ARRAY_NORMAL] = v3.call(); b[Mesh.ARRAY_TANGENT] = a[Mesh.ARRAY_TANGENT]; forms.append(b)
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, forms); m.surface_set_name(m.get_surface_count() - 1, part)
@@ -38,6 +40,13 @@ func _init() -> void:
 	var o := FileAccess.open("res://art/dolls.json", FileAccess.WRITE); o.store_string(JSON.stringify(D)); o.close()
 	print("готово: звери"); quit()
 
+func q_(p: PackedVector3Array) -> PackedVector3Array:   # вещь: середина в нуле, половина размера
+	for i in p.size(): p[i] = (p[i] - Vector3(0, 0.5, 0)) * 0.5
+	return p
+func _things() -> Array:
+	var o := []
+	for f in DirAccess.get_files_at("res://art_src"): if f.begins_with("i_") and f.ends_with(".bin"): o.append(f.get_basename())
+	return o
 const SHELLS := 7
 func _fur(n: String, a: Array) -> void:   # ворс: копии мохнатых мест друг над другом, номер слоя в UV2.x
 	var col: PackedColorArray = a[Mesh.ARRAY_COLOR]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var used := PackedInt32Array(); var map := {}; var tri := PackedInt32Array()

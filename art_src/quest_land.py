@@ -164,36 +164,6 @@ def qchest_l(K): chestl(K)
 def qmimic_b(K): chestb(K, 'qshelfw'); [tooth(K, (-.30 + .10 * i, .39, -.215), .11, .026, (0, 1, 0)) for i in range(7)]; [K.tube('p', 'qshelfw', [(s * .26, .06, 0), (s * .34, .0, -.05), (s * .36, -.0, -.16)], [.06, .05, .04], 9) for s in (-1, 1)]; K.tube('p', 'cpink', [(0, .40, .05), (0, .43, -.20), (.02, .30, -.36), (.05, .12, -.40), (.05, .07, -.50)], [.09, .10, .09, .075, .03], 12)
 @mdl
 def qmimic_h(K): chestl(K, 'qshelfw'); [tooth(K, (-.30 + .10 * i, .0, -.465), .11, .026, (0, -1, 0)) for i in range(7)]; [eye(K, (s * .14, .19, -.36), .075, white='cyel') for s in (-1, 1)]; [K.tube('p', 'pit', [(s * .05, .235, -.42), (s * .23, .29, -.36)], .016, 6) for s in (-1, 1)]
-@mdl
-def qbag(K): K.lathe('p', 'dleat', (0, 0, 0), [(0, 0), (.13, .0), (.17, .07), (.14, .17), (.055, .225), (.09, .28), (.0, .27)], 18); K.tube('p', 'gold', ring((0, .225, 0), .062, 'y', 17), .012, 6); btn(K, (0, .11, -.165), .035, 0, .2, 'gold')
-@mdl
-def qk_needle(K): K.tube('p', 'gold', [(0, -.45, 0), (0, .30, 0)], [.002, .018], 9); K.tube('p', 'gold', [(.028 * cos(a), .36 + .085 * sin(a), 0) for a in np.linspace(0, 2 * pi, 23)], .013, 8); K.tube('p', 'cred', [(0, .37, 0), (.08, .30, .02), (.03, .15, .05), (.10, .0, .02), (.04, -.12, .03)], .007, 6)
-@mdl
-def qk_button(K): btn(K, (0, 0, 0), .22, 0, 0, 'gold', 'cred')
-@mdl
-def qk_spool(K): [K.lathe('p', 'gold', (0, y, 0), [(0, 0), (.13, 0), (.14, .012), (.14, .03), (.10, .045), (0, .045)], 24) for y in (-.18, .135)]; [K.tube('p', 'gteal', ring((0, -.125 + .02 * i, 0), .10 + .006 * sin(i * 2), 'y', 23), .012, 6) for i in range(13)]
-@mdl
-def qk_ball(K): K.ball('p', 'white', (0, 0, 0), .15, 22); [K.tube('p', 'ivory', [(.152 * cos(a), .152 * sin(a) * .5, .152 * sin(a) * .86) for a in np.linspace(0, 2 * pi, 25)], .003, 4)]; K.tube('p', 'gteal', ring((0, 0, 0), .20, 'y', 27), .007, 6)
-@mdl
-def qk_lamp(K): lantern(K, 0, -.25, 0, 1.0); K.tube('p', 'iron', ring((0, .33, 0), .06, 'z', 17), .012, 6)
-@mdl
-def qk_shears(K): [(poly(K, 'gold', [(s * -.012, -.02), (s * .035, .0), (s * .02, .34), (s * -.004, .42)], .006, .004), K.tube('p', 'velvetr', [(s * .075 + .062 * cos(a), -.13 + .075 * sin(a), 0) for a in np.linspace(0, 2 * pi, 21)], .016, 9)) for s in (-1, 1)]; K.ball('p', 'bronze', (0, .02, 0), (.02, .02, .018), 10)
-@mdl
-def qk_match(K): K.box('p', 'woodlight', (0, 0, 0), (.035, .55, .035), .006).ball('p', 'cred', (0, .30, 0), (.040, .062, .040), 14).ball('p', 'gwarm', (0, .33, 0), (.020, .030, .020), 8)
-@mdl
-def qk_tape(K): K.at((0, 0, 0), 0, -pi / 2); K.lathe('p', 'qtape', (0, -.05, 0), [(.10, 0), (.18, 0), (.18, .10), (.10, .10), (.10, 0)], 30); K.lathe('p', 'qcard', (0, -.052, 0), [(.085, 0), (.10, 0), (.10, .104), (.085, .104), (.085, 0)], 30); K.at(); K.put('p', 'qtape', [(.10, .148, -.05), (.10, .148, .05), (.30, .19, .05), (.30, .19, -.05)], [[0, 1, 2, 3]], ref=(0, 9, 0)); K.put('p', 'qtape', [(.10, .146, -.05), (.10, .146, .05), (.30, .188, .05), (.30, .188, -.05)], [[0, 1, 2, 3]], ref=(0, -9, 0))
-@mdl
-def qk_foil(K): g = np.random.default_rng(3); K.ball('p', 'steel', (0, 0, 0), .15, 9, False); [K.ball('p', 'steel', tuple(norm(g.normal(0, 1, 3)) * .10), .08, 6, False) for _ in range(12)]
-@mdl
-def qk_book(K): K.box('p', 'velvetr', (0, 0, 0), (.30, .40, .09), .012).box('p', 'page', (.012, 0, 0), (.29, .37, .072), .004); btn(K, (0, .02, -.05), .065, 0, 0, 'gold'); [K.box('p', 'gold', (x, y, -.044), (.05, .05, .012), .004) for x in (-.12, .12) for y in (-.17, .17)]
-@mdl
-def qk_bomb(K): K.ball('p', 'pit', (0, 0, 0), .13, 20); K.lathe('p', 'iron', (0, .11, 0), [(.05, 0), (.05, .05), (0, .05)], 14); K.tube('p', 'coir', [(0, .15, 0), (.03, .22, 0), (.09, .24, .02)], .012, 6); K.ball('p', 'gwarm', (.10, .245, .02), .025, 8)
-@mdl
-def qk_scroll(K): K.at((0, 0, 0), 0, 0, pi / 2 - .3); K.tube('p', 'page', [(0, -.20, 0), (0, .20, 0)], .055, 16); [K.ball('p', 'cred', (0, s * .22, 0), .032, 10) for s in (-1, 1)]; K.tube('p', 'velvetr', ring((0, 0, 0), .058, 'y', 19), .014, 6); K.at()
-@mdl
-def qk_ring(K): K.tube('p', 'gold', ring((0, 0, 0), .12, 'z', 31), .022, 10); K.ball('p', 'cred', (0, .15, 0), (.045, .04, .045), 14)
-@mdl
-def qk_bread(K): K.ball('p', 'dough', (0, 0, 0), (.21, .10, .12), 20); [K.tube('p', 'cream', [(-.10 + .10 * i - .03, .085, -.06), (-.10 + .10 * i + .03, .095, .05)], .012, 6) for i in range(3)]
 # ---------- подземелья: клетка 4 м ----------
 TH = {'cave': 'qrockb', 'crypt': 'qstoneg', 'castle': 'qstonew'}
 def dwall(t, arch=False):
