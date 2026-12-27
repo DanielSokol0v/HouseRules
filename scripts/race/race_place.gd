@@ -58,7 +58,7 @@ func load_map(m: String) -> void:
 	env.fog_light_color = Color(L.fog[0]); env.fog_density = L.fog[1]; env.ambient_light_color = Color(L.amb[0]); env.ambient_light_energy = L.amb[1]; _sun.light_color = Color(L.sun[0]); _sun.light_energy = L.sun[1]; _sun.rotation = L.sun[2]; _rim.light_color = Color(L.back[0]); _rim.light_energy = L.back[1]; _rim.rotation = Vector3(-0.35, L.sun[2].y + PI, 0)
 	var g := MeshInstance3D.new(); g.mesh = load("res://art/trk_%s.res" % m); _world.add_child(g)
 	for i in g.mesh.get_surface_count(): g.set_surface_override_material(i, tmat(m, g.mesh.surface_get_name(i).get_slice("|", 1)))
-	var it: Dictionary = track.info; var bx: Array = it.box
+	_walls.clear(); _solid(g.mesh, [Transform3D()]); var it: Dictionary = track.info; var bx: Array = it.box
 	if float(it.water) > -50.0: var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(bx[1] - bx[0], bx[3] - bx[2]) * 1.6; w.mesh = pm; w.position = Vector3((bx[0] + bx[1]) / 2, it.water, (bx[2] + bx[3]) / 2); w.material_override = Gfx.mat("water"); w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _world.add_child(w)
 	for n: String in it.deco: _deco(n, it.deco[n])
 	KartLook.dust_col = Color({"grave": "565a72", "swamp": "4c5a40", "kitchen": "d8c8b0", "carnival": "a88858", "moon": "8a90e0", "mad": "7a4a50"}[m])
@@ -67,19 +67,29 @@ func load_map(m: String) -> void:
 	for i in it.pads.size(): _pad(it.pads[i], m == "mad" and i % 2 == 1)
 	for b: Array in it.boxes: boxes.append([track.place(b[0], b[1], 0.95), 0.0, b[0], b[1], b.size() > 2])
 	for b: Array in it.wisps: wisps.append([track.place(b[0], b[1], 0.75), 0.0, b[0], b[1]])
-	_bm = [_swarm("it_box", boxes.size())]; _wm = _swarm("it_wisp", wisps.size())
+	_bm = [_swarm("it_box", boxes.size())]; _wm = _swarm("", wisps.size())
 	for h: Array in it.hz: _hazard(h)
 	var dust := Gfx.sparks(260, 9.0, Vector3(40, 9, 40), Vector3(1, 0.3, 0.2), 0.5, 0.09, Color({"grave": "8affb0", "swamp": "a0ff70", "kitchen": "ffe0a0", "carnival": "ff90d0", "moon": "c0d8ff", "mad": "ff5060"}[m]) * 1.3); dust.name = "Dust"; _world.add_child(dust); dust.local_coords = false
+var _walls: Array[Shape3D] = []
+func _solid(m: Mesh, l: Array) -> void:   # стены только для камеры: слой 16, машины считают дорогу по кривой
+	var sh := m.create_trimesh_shape(); if sh == null: return
+	sh.backface_collision = true; _walls.append(sh); var b := StaticBody3D.new(); b.collision_layer = 16; b.collision_mask = 0; _world.add_child(b)
+	for t: Transform3D in l: PhysicsServer3D.body_add_shape(b.get_rid(), sh.get_rid(), t)
 func dust_at(p: Vector3) -> void: var n := _world.get_node_or_null("Dust") if _world else null; if n: n.position = p + Vector3(0, 5, 0)
 func _swarm(n: String, c: int) -> MultiMesh:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _mesh(n); mm.instance_count = c; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800)); _world.add_child(o); return mm
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _mesh(n) if n else wisp(); mm.instance_count = c; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800)); _world.add_child(o); return mm
+static func wisp() -> Mesh:   # синее пламя: квадрат лицом к камере
+	if _wq == null: _wq = QuadMesh.new(); _wq.size = Vector2(1.15, 1.5); _wq.center_offset = Vector3(0, 0.12, 0); _wq.material = Gfx.mat("wispfire", {"noise": Gfx.noise()})
+	return _wq
+static var _wq: QuadMesh
 static func _mesh(n: String) -> Mesh:
 	var m: Mesh = load("res://art/%s.res" % n)
 	for i in m.get_surface_count(): if m.surface_get_material(i) == null: m.surface_set_material(i, Kit.kart_mat(m.surface_get_name(i).get_slice("|", 1), not n.begins_with("it_")))
 	return m
 static func _tr(q: Array) -> Transform3D: return Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * float(q[4])), Vector3(q[0], q[1], q[2]))
 func _deco(n: String, l: Array) -> void:
-	var m := _mesh(n); var big := m.get_aabb().size.length(); var far := 55.0 if n == "p_tuft" else 0.0 if big > 7.0 else clampf(big * 45.0, 60.0, 190.0)
+	var m := _mesh(n); var big := m.get_aabb().size.length(); if big > 3.0 and not n in SOFT and n != "p_cloud" and n != "p_start": var near: Array = l.filter(func(q: Array) -> bool: return _close(q, big)).map(func(q: Array) -> Transform3D: return _tr(q)); if near: _solid(m, near)
+	var far := 55.0 if n == "p_tuft" else 0.0 if big > 7.0 else clampf(big * 45.0, 60.0, 190.0)
 	if n in SPIN or n == "p_ferris":
 		for q: Array in l:
 			var o := MeshInstance3D.new(); o.mesh = m; o.transform = _tr(q); _world.add_child(o)
@@ -99,6 +109,9 @@ func _deco(n: String, l: Array) -> void:
 		for q: Array in l:
 			k += 1; if n == "p_shroom" and k % 4: continue
 			var o := OmniLight3D.new(); o.position = _tr(q) * (LIT[n][0] as Vector3); o.light_color = Color(LIT[n][1]); o.light_energy = 2.6; o.omni_range = 9.0 if n != "p_bigcandle" else 26.0; o.omni_attenuation = 1.2; o.light_specular = 0.5; o.distance_fade_enabled = true; o.distance_fade_begin = 45.0; o.distance_fade_length = 15.0; _world.add_child(o)
+func _close(q: Array, big: float) -> bool:   # достанет ли до неё камера
+	var r := (big * float(q[4]) * 0.6 + 16.0) ** 2; for w in track.ways: for i in range(0, w.n, 6): if Vector2(w.P[i].x - q[0], w.P[i].z - q[2]).length_squared() < r: return true
+	return false
 static func _group(l: Array, cell: float) -> Array:
 	var d := {}
 	for q: Array in l:
@@ -164,6 +177,6 @@ func _process(d: float) -> void:
 	clock += d; for h in hz: var o: Array = h.now; _move_hz(h); _cry(h, o)
 	for q: Array in _spin: q[0].rotate_object_local((q[1] as Vector3).normalized(), (q[1] as Vector3).length() * d)
 	for i in boxes.size(): boxes[i][1] = maxf(0.0, boxes[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, boxes[i][1]); _bm[0].set_instance_transform(i, Transform3D(Basis(Vector3(0.35, 1, 0.2).normalized(), _t * (1.2 if not boxes[i][4] else -2.6) + i).scaled(Vector3.ONE * maxf(k * (1.0 if not boxes[i][4] else 1.0 + 0.13 * sin(_t * 11.0)), 0.001)), boxes[i][0] + Vector3(0, 0.12 * sin(_t * 2.0 + i), 0)))
-	for i in wisps.size(): wisps[i][1] = maxf(0.0, wisps[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, wisps[i][1]); _wm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _t * 3.0 + i).scaled(Vector3.ONE * maxf(k * 1.7, 0.001)), wisps[i][0] + Vector3(0, 0.10 * sin(_t * 3.0 + i), 0)))
+	for i in wisps.size(): wisps[i][1] = maxf(0.0, wisps[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, wisps[i][1]); _wm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(k * 1.25, 0.001)), wisps[i][0] + Vector3(0, 0.10 * sin(_t * 3.0 + i), 0)))
 func gate(_i: int, _s: bool) -> void: pass
 func flicker(_s := 0.7) -> void: pass

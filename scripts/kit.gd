@@ -11,6 +11,8 @@ static func mat(n: String, mapped := false, baked := true, lm := "") -> Material
 	elif kind == "glow": var g := StandardMaterial3D.new(); g.albedo_color = Color.BLACK; g.emission_enabled = true; g.emission = Color(d.color); g.emission_energy_multiplier = d.emit; g.disable_fog = true; g.disable_receive_shadows = true; _m[key] = g; return g
 	elif kind == "jelly": var j := StandardMaterial3D.new(); j.albedo_color = Color(d.color); j.roughness = 0.22; j.metallic_specular = 0.7; j.rim_enabled = true; j.rim = 0.7; j.rim_tint = 0.4; j.emission_enabled = true; j.emission = Color(d.color); j.emission_energy_multiplier = d.emit; _m[key] = j; return j   # глянцевое и чуть светится
 	elif kind == "phantom": return kart_mat(n)
+	elif kind == "fire":
+		m.shader = load("res://shaders/tongue.gdshader"); m.set_shader_parameter("noise", Gfx.noise()); m.set_shader_parameter("gain", d.emit); if n == "fireb": m.set_shader_parameter("core", Color("d8f4ff")); m.set_shader_parameter("body", Color("2a86ff")); m.set_shader_parameter("rim", Color("0a22d8"))
 	elif kind == "glass": m.shader = load("res://shaders/glass.gdshader")
 	elif kind == "lamp": m.shader = load("res://shaders/lamp.gdshader")
 	elif kind == "pane": m.shader = load("res://shaders/pane.gdshader")
@@ -49,7 +51,7 @@ static func surround(a: Color, b: Color, moon: Vector3) -> void:   # что от
 static func kart_mat(n: String, wind := false) -> Material:
 	var key := n + ("#w" if wind else "#k"); if key in _m: return _m[key]
 	if _defs.is_empty(): _defs = JSON.parse_string(FileAccess.get_file_as_string("res://art/mats.json"))
-	var d: Dictionary = _defs[n]; var kind: String = d.get("kind", ""); if kind == "glass": return mat(n, false, false)
+	var d: Dictionary = _defs[n]; var kind: String = d.get("kind", ""); if kind in ["glass", "fire"]: return mat(n, false, false)
 	if kind == "phantom": return phantom(Color(d.color), d.emit, "res://art/tex/%s.res" % d.tex, key)
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/kart.gdshader"); var c := Color(d.get("avg" if kind == "flame" else "color", "ffffff")); var en: bool = d.tex == "enamel"
 	for q: Array in [["tex", ""], ["nrm", "_n"], ["orm", "_m"]]: m.set_shader_parameter(q[0], load("res://art/tex/%s%s.res" % [d.tex, q[1]]))

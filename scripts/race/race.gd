@@ -56,10 +56,9 @@ func set_opt(k: String, v: int) -> void:
 	opt[k] = v; pub.map = RacePlace.MAPS[opt.map]; _push()
 func begin() -> void:   # хозяин нажал «Поехали»
 	if not multiplayer.is_server() or phase != "garage": return
-	if Net.players.size() < 2 and not Net.solo: Snd.play("no", -4.0); ui.banner("НУЖНЫ ХОТЯ БЫ ДВОЕ", Color("ff9a3a")); return
 	var ids: Array = Net.players.keys(); ids.sort(); var g: Array = []
 	for id: int in ids: g.append([id, Net.players[id].kind, Net.players[id].name, pub.picks.get(id, Parts.any()), 0.0])
-	var free := range(11); free.shuffle(); var n := maxi(ids.size(), mini(12, int(opt.all)))
+	var free := range(11); free.shuffle(); var n := maxi(maxi(ids.size(), 6 if ids.size() < 2 else 2), mini(12, int(opt.all)))   # одному всегда есть с кем ехать
 	for i in n - ids.size(): g.append([1001 + i, "clown%d" % free[i], "Клоун " + ClownRider.NAMES[free[i]], Parts.any(), randf_range(0.35, 1.0)])
 	S.racers = g; S.pts = {}; S.n = 0; S.maps = [RacePlace.MAPS[opt.map]] if not opt.cup else RacePlace.MAPS.duplicate(); _next()
 func _next() -> void:
@@ -454,10 +453,16 @@ func _camera(d: float) -> void:
 	var want := k.position - f * dist + Vector3(0, hh, 0); var lk := k.position + f * 3.5 + Vector3(0, 0.95, 0)
 	if k.lost > 0.0: want = cam.position.lerp(want, 0.4)
 	if _cp == Vector3.ZERO or _cp.distance_to(want) > 25.0 or back != _bk: _cp = want; _cl = lk
-	_bk = back; _cp += k.vel * d; _cl += k.vel * d; _cp = _cp.lerp(want, 1.0 - exp(-9.0 * d)); _cl = _cl.lerp(lk, 1.0 - exp(-14.0 * d)); cam.position = _cp + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.10
+	_bk = back; _cp += k.vel * d; _cl += k.vel * d; _cp = _cp.lerp(want, 1.0 - exp(-9.0 * d)); _cl = _cl.lerp(lk, 1.0 - exp(-14.0 * d)); cam.position = _eye(k.position + k.up * 1.05, _cp, d) + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.10
 	if cam.position.distance_to(_cl) > 0.1: cam.look_at(_cl)
 	cam.rotation.z = lerpf(cam.rotation.z, 0.0, 0.5) - k.look.lean * 0.35; _fov = lerpf(_fov, 70.0 + clampf(k.speed / 23.0, 0.0, 1.4) * 8.0 + (13.0 if k.boost > 0.0 or k.pull > 0.0 else 0.0), 1.0 - exp(-6.0 * d)); cam.fov = _fov
 var _bk := false
+var _arm := 9.0              # сколько места за машиной до стены
+func _eye(a: Vector3, b: Vector3, d: float) -> Vector3:   # камера не выходит за стены, землю и большие вещи
+	var v := b - a; var L := v.length(); if L < 0.1: return b
+	var u := v / L; var side := u.cross(Vector3.UP).normalized() * 0.28; var free := L; var sp := get_viewport().world_3d.direct_space_state
+	for o: Vector3 in [Vector3.ZERO, side, -side]: var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + u * (L + 0.35) + o, 16)); free = free if h.is_empty() else minf(free, maxf(0.9, (h.position - a).dot(u) - 0.35))
+	_arm = free if free < _arm else lerpf(_arm, free, 1.0 - exp(-4.0 * d)); return a + u * minf(L, _arm)
 # движение по сети
 func _net(d: float) -> void:
 	_send -= d

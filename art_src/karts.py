@@ -325,4 +325,4 @@ def wisp(K):   # огонёк: язычок загнут, по бокам язы
     def fl(c, k, bend): V = [(c[0] + k * (r * cos(j / n * 2 * pi) + bend * max(0, y) ** 2 * 1.6), c[1] + k * y, c[2] + k * r * sin(j / n * 2 * pi)) for r, y in prof for j in range(n)]; m = len(prof); K.put('k', 'jblue', V, [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(m - 1) for j in range(n)] + [list(range(n)), list(range((m - 1) * n, m * n))], True)
     fl((0, 0, 0), 1., 1.); fl((-.10, .03, .02), .45, -1.2); fl((.10, .04, .02), .40, 1.6)
     [K.ball('k', 'black', (s * .045, .0, -.12), (.018, .030, .012), 6) for s in (-1, 1)]
-one('it_wisp', wisp)
+# огонёк теперь пламя: shaders/wispfire.gdshader

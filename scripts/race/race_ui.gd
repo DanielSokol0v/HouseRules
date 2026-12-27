@@ -88,7 +88,7 @@ func refresh() -> void:
 		for k: String in _opt:
 			if k == "back": _opt[k].visible = host; continue
 			var q: Array = _opt[k][1]; (_opt[k][0] as Button).text = "%s: %s" % [q[1], q[2][q[3].find(r.opt.get(k, q[3][0]))]]; (_opt[k][0] as Button).disabled = not host
-		_go.visible = host; var few := Net.players.size() < 2 and not Net.solo; _go.disabled = few; _go.text = "НУЖЕН ВТОРОЙ ИГРОК" if few else "ПОЕХАЛИ!"; var rd: Array = r.pub.get("ready", []); _rd = Net.me() in rd; _ready_b.text = "Готов, жду остальных" if _rd else "Готов!"; var n := Net.players.size()
+		_go.visible = host; _go.text = "ПОЕХАЛИ!" if Net.players.size() > 1 else "ПОЕХАЛИ С КЛОУНАМИ!"; var rd: Array = r.pub.get("ready", []); _rd = Net.me() in rd; _ready_b.text = "Готов, жду остальных" if _rd else "Готов!"; var n := Net.players.size()
 		_who.text = "Готовы: %d из %d" % [rd.size(), n] + ("" if host else ". Заезд начинает хозяин комнаты"); _hint.text = "%s%s газ и тормоз   %s%s руль   %s прыжок, занос и трюк   %s или ЛКМ предмет   %s взгляд назад" % [Settings.key("fwd"), Settings.key("back"), Settings.key("left"), Settings.key("right"), Settings.key("jump"), Settings.key("use"), Settings.key("view")]
 	if ph == "end": _results()
 func _results() -> void:
