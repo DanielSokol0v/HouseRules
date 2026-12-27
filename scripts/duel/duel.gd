@@ -415,7 +415,7 @@ var _up := {}
 @rpc("authority", "call_local", "reliable") func _back(id: int, at: Vector3, yaw: float) -> void:
 	var p := body(id); if p == null: return
 	p.place(at, yaw); var r := rig(id); if r: r.move = ""
-	Gfx.ring(p, 1.4, Color("60ffa0"), 0.6); Snd.at("ghost", p, -8.0, 1.5); _dress(); if id == Net.me(): ammo = mag(); cool = 0.0; tgt = 0; p.pitch = -0.08
+	Gfx.ring(p, 1.4, Color("60ffa0"), 0.6); Snd.at("ghost", p, -8.0, 1.5); _dress(); if id == Net.me(): ammo = mag(); cool = 0.0; tgt = 0; p.pitch = -0.08; p._dist = 0.0
 @rpc("authority", "call_local", "reliable") func _blow(a: int, b: int, kind: String, n: int, g: Vector3, at: Vector3) -> void:   # что вышло из удара: искры, звук, толчок
 	var v := body(b); if v == null or not here(): return
 	log_[("бот" if a < 0 else "я" if a > 0 else "огонь") + " " + kind] = log_.get(("бот" if a < 0 else "я" if a > 0 else "огонь") + " " + kind, 0) + 1
