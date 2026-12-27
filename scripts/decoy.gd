@@ -245,6 +245,13 @@ func _enter(ph: String) -> void:
 		"over": play.speak("w0" if pub.result.win == "crew" else "w1", "talk", 0.0 if pub.result.win == "crew" else 1.0); Snd.play("yes" if (pub.result.win == "decoy") == evil else "no", -2.0)
 		"wait": evil = false; tasks = []
 	if m: m.frozen = _still()
+func _tune() -> void:   # у каждой части спектакля своя музыка
+	var n := "m_stage"
+	match phase:
+		"play": n = "m_sabot" if pub.get("sab", "") in ["crit", "dark", "doors"] else "m_crew2" if pub.get("total", 0) > 0 and pub.get("done", 0) * 2 >= pub.total else "m_crew"
+		"meet", "verdict": n = "m_meet"
+		"over": n = "m_result" if pub.result.win == "crew" else "m_fall"
+	Snd.music(n, {"m_sabot": -13.0, "m_stage": -14.0, "m_meet": -17.0, "m_crew": -17.0, "m_crew2": -16.0}.get(n, -12.0), 0.5 if n == "m_sabot" else 1.4)
 func _still() -> bool: return phase in ["intro", "over"] or (phase in ["meet", "verdict"] and me_alive()) or game != null or ui.busy()
 func _ring(ids: Array) -> void:   # все вокруг круглого стола в фойе
 	var c := play.place.position + Vector3(0, 0, 20); var n := ids.size()
@@ -311,7 +318,7 @@ func _process(d: float) -> void:
 	bell_cool = maxf(0.0, bell_cool - d)
 	if multiplayer.is_server(): _serve(d)
 	if play.place == null or play.place.id != "theatre" or play.me() == null: return
-	var m := play.me(); m.frozen = _still() or m.grabbed; _look(); _light(); var sb: String = pub.get("sab", "")
+	var m := play.me(); _tune(); m.frozen = _still() or m.grabbed; _look(); _light(); var sb: String = pub.get("sab", "")
 	if sb == "crit":
 		_tick -= d; Gfx.dread(0.35 + 0.25 * sin(Time.get_ticks_msec() * 0.006))
 		if _tick <= 0.0: _tick = 1.0 if left > 12.0 else 0.5; Snd.play("clock", 0.0, 1.0 + (50.0 - left) * 0.012); if randf() < 0.3: play.place.flicker(0.25)

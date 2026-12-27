@@ -1,9 +1,11 @@
 extends Node
 # звук: эффекты, музыка с плавной сменой, речь призрака
 var lines: Dictionary
+const CALM := ["m_hall", "m_hall2", "m_quest", "m_qvillage", "m_qforest", "m_qswamp", "m_qgrave", "m_qpalace", "m_qrock", "m_qshroom", "m_qsnow", "m_qnight", "m_qstorm", "m_qcave", "m_qcastle", "m_qcrypt", "m_camp", "m_camp2", "m_hunter", "m_manor", "m_manor2", "m_crew", "m_crew2"]
 var _mus: AudioStreamPlayer
 var _name := ""
 var _c := {}
+var _left := {}               # где прервалась тема: вернётся с того же места
 func _ready() -> void:
 	Settings.start(); Settings.apply("fx"); Settings.apply("music"); Settings.apply("master")
 	AudioServer.add_bus(); var b := AudioServer.bus_count - 1; AudioServer.set_bus_name(b, "Hall"); AudioServer.set_bus_send(b, "Fx")   # эхо большого зала
@@ -32,10 +34,11 @@ func bed(n: String, db: float, under: Node) -> AudioStreamPlayer:   # ровны
 	var p := AudioStreamPlayer.new(); p.stream = get_s(n, true); p.bus = "Fx"; p.volume_db = -50.0; under.add_child(p); p.play(); p.create_tween().tween_property(p, "volume_db", db, 2.0); return p
 func music(n: String, db := -10.0, fade := 1.5) -> void:
 	if n == _name: return
+	if _mus and is_instance_valid(_mus): _left[_name] = _mus.get_playback_position()
 	_name = n
 	if _mus: var o := _mus; var t := create_tween(); t.tween_property(o, "volume_db", -50.0, fade); t.tween_callback(o.queue_free); _mus = null
 	if n == "": return
-	_mus = AudioStreamPlayer.new(); _mus.bus = "Music"; _mus.stream = get_s(n, n != "m_arrive"); _mus.volume_db = -40.0; add_child(_mus); _mus.play(); create_tween().tween_property(_mus, "volume_db", db, fade)
+	_mus = AudioStreamPlayer.new(); _mus.bus = "Music"; _mus.stream = get_s(n, n != "m_arrive"); _mus.volume_db = -40.0; add_child(_mus); _mus.play(_left.get(n, 0.0) if n in CALM and n in _left else 0.0); create_tween().tween_property(_mus, "volume_db", db, fade)
 func duck(v: bool) -> void:
 	if _mus: create_tween().tween_property(_mus, "volume_db", -22.0 if v else -10.0, 0.4)
 func babble(node: Node3D, kind: String, syl: int) -> void:   # лепет зверя

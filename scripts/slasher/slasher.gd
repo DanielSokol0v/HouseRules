@@ -334,14 +334,14 @@ func _enter(ph: String) -> void:
 			Snd.play("thunder", -4.0); c.flicker(1.4); _speak("s_go%d" % (1 + int(pub.round) % 2))
 		"play": Snd.play("ask", -6.0, 0.7); if play.me(): play.me().frozen = false
 		"over": if play.me(): play.me().frozen = true
-	_tune("m_camp" if ph != "over" else "m_result")
+	_tune("m_fire" if ph == "wait" else _night())
 func _clear() -> void:
 	for id: int in folk.keys(): if id < 0: if is_instance_valid(folk[id]): folk[id].queue_free()
 	folk = {}; for id: int in play.players: folk[id] = play.players[id]
 	for k: int in _things: if is_instance_valid(_things[k]): _things[k].queue_free()
 	_things.clear(); _spec_off(); if _car_on: _car_on.queue_free(); _car_on = null
 func _sole(p: Vector3) -> String: return "wood" if camp() and camp().inside(p) else "soft"
-func _tune(n: String) -> void: if _music != n: _music = n; Snd.music(n, {"m_camp": -15.0, "m_chase": -9.0}.get(n, -12.0), 1.2 if n != "m_chase" else 0.5)
+func _tune(n: String) -> void: if _music != n: _music = n; Snd.music(n, {"m_camp": -15.0, "m_camp2": -14.0, "m_fire": -16.0, "m_hunter": -14.0, "m_chase": -9.0}.get(n, -12.0), 1.2 if n != "m_chase" else 0.5)
 func _dress(old: Dictionary) -> void:   # привести мир в соответствие с тем, что сказал хозяин
 	var c := camp(); if not "items" in pub: return
 	var now: bool = old.get("round", 0) != pub.round
@@ -599,8 +599,13 @@ func _pace(m: Player, d: float) -> void:   # с какой скоростью я
 		m.sneak = mine() in [Life.OK, Life.HURT]; m.torch.visible = true; if mine() in [Life.DOWN, Life.CARRY, Life.CAGE]: m.lit = false; m.low_walk = false
 	m.rate = r
 func _mood(m: Player, d: float) -> void:   # сердце, музыка погони, дрожь экрана
-	if phase != "play" or bad() or watching() or not killer() in folk: Gfx.dread(0.0); _tune("m_chase" if phase == "play" and bad() and _chase > 4.0 else "m_result" if phase == "over" else "m_camp"); _near_k = 99.0; return
+	if phase != "play" or bad() or watching() or not killer() in folk: Gfx.dread(0.0); _tune("m_chase" if phase == "play" and bad() and _chase > 4.0 else "m_fire" if phase == "wait" else _night()); _near_k = 99.0; return
 	var kp := pos(killer()); _near_k = m.position.distance_to(kp); var h := clampf(1.0 - (_near_k - 5.0) / 23.0, 0.0, 1.0); _beat -= d * lerpf(0.9, 2.5, h)
 	if h > 0.02 and _beat <= 0.0: _beat = 1.0; Snd.play("s_heart", lerpf(-22.0, -1.0, sqrt(h)), lerpf(0.9, 1.1, h))
-	var f := Basis(Vector3.UP, folk[killer()].yaw) * Vector3.FORWARD; var hot: bool = _near_k < 13.0 and f.dot((m.position - kp).normalized()) > 0.4 and able(Net.me()) and not Net.me() in pub.hid and not wall(kp, m.position); _hunt = clampf(_hunt + (d if hot else -d * 0.4), 0.0, 5.0); Gfx.dread(maxf(0.0, h - 0.45) * 0.5); _tune("m_chase" if _hunt > 0.8 else "m_camp")
+	var f := Basis(Vector3.UP, folk[killer()].yaw) * Vector3.FORWARD; var hot: bool = _near_k < 13.0 and f.dot((m.position - kp).normalized()) > 0.4 and able(Net.me()) and not Net.me() in pub.hid and not wall(kp, m.position); _hunt = clampf(_hunt + (d if hot else -d * 0.4), 0.0, 5.0); Gfx.dread(maxf(0.0, h - 0.45) * 0.5); _tune("m_chase" if _hunt > 0.8 else _night())
 var _hunt := 0.0
+func _night() -> String:   # тема ночи: Мясник слышит свою, остальным всё тревожнее
+	if phase == "over": return "m_fall" if (pub.result.win == "killer") != bad() else "m_result"
+	if pub.get("gate", 0.0) >= 1.0: return "m_escape"
+	if bad(): return "m_hunter"
+	return "m_camp2" if pub.get("eng", 0.0) >= 1.0 or pub.get("got", {}).values().reduce(func(a: float, b: float) -> float: return a + b, 0.0) >= 3 else "m_camp"

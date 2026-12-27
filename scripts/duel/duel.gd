@@ -528,9 +528,9 @@ func _enter(ph: String) -> void:
 		"fight": Snd.play("d_gong", 0.0); a.roar(1.0, 2.0)
 		"end":
 			Snd.play("d_cheer", 0.0); a.roar(1.0, 5.0); for id: int in pub.fit: if not dead(id) and id in rigs and (int(pub.opt.mode) == 2 and team(id) == pub.res.win or int(pub.opt.mode) != 2 and id == pub.res.win): rigs[id].play("win")
-	_tune("m_duel" if ph in ["fight", "end"] else "m_result" if ph == "over" else "m_arena")
+	_tune(["m_duel", "m_duel2", "m_duel3"][(int(pub.get("bout", 1)) + int(pub.get("round", 0)) - 1) % 3] if ph in ["fight", "end"] else "m_result" if ph == "over" else "m_arena")
 func _sole(p: Vector3) -> String: return "step" if p.length() < 4.6 or p.y > 1.0 else "soft"
-func _tune(n: String) -> void: if _music != n: _music = n; Snd.music(n, {"m_duel": -11.0, "m_arena": -15.0}.get(n, -12.0), 0.6 if n == "m_duel" else 1.4)
+func _tune(n: String) -> void: if _music != n: _music = n; Snd.music(n, -15.0 if n == "m_arena" else -11.0, 0.6 if n.begins_with("m_duel") else 1.4)
 func _dress() -> void:   # оружие и доспехи тем, кто на песке
 	if phase == "over" or not "kit" in pub: return
 	for id: int in folk.keys():

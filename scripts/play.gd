@@ -15,6 +15,7 @@ var hall: Hall
 var players := {}
 var clown: Clown
 var vote := {}              # door, by, votes {id: bool}, left
+var _eve := 0                  # который вечер в холле
 var busy := false
 var skip_votes := {}
 var hud: CanvasLayer
@@ -334,7 +335,7 @@ func land(n: String) -> void:   # вся компания оказывается
 	var sp: Array[Vector3] = []
 	if up: sp = HALL_SPOTS.duplicate()
 	elif not n in ["camp", "manor", "arena", "quest"]: for v: Array in ([[-5.5, 0, -9.8], [5.5, 0, -9.8], [-5.6, 0, 1.6], [5.6, 0, 1.6]] if n == "cellar" else [[-18, 0, -14], [18, 0, -14], [-10, 0, -10.5], [10, 0, -10.5], [-10, 0, 15], [10, 0, 15], [0, 0.6, -11], [-7, 0, 14.8], [7, 0, 14.8], [-14, 0, 5], [14, 0, 14.5]]): sp.append(Vector3(v[0], v[1], v[2]) + AT[n])
-	seer.clear(sp, Vector2(45.0, 100.0) if up else Vector2(25.0, 60.0)); Snd.music("m_hall" if up else "m_garage" if n == "race" else "m_hall_dark", -13.0 if up or n == "race" else -17.0); busy = false
+	seer.clear(sp, Vector2(45.0, 100.0) if up else Vector2(25.0, 60.0)); _eve += int(up); Snd.music(("m_hall2" if _eve % 2 else "m_hall") if up else "m_garage" if n == "race" else "m_hall_dark", -13.0 if up or n == "race" else -17.0); busy = false
 	if n == "theatre":
 		if multiplayer.is_server(): decoy.opening()
 		decoy.arrived()

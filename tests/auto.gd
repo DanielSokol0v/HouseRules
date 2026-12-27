@@ -75,9 +75,11 @@ func _racing(p: PlayHall, d: float) -> void:   # гонка: выбрать, п�
 	if r.phase != log_in.get("ph", ""): log_in.ph = r.phase; print("RACE ", arg("name"), " ", snappedf(t, 0.1), " ", r.phase, " ", r.pub.get("map", ""), " карт ", r.karts.size(), " узлов ", get_tree().get_node_count(), " ", (r.pub.res.map(func(q: Array) -> String: return "%s %.1f +%d" % [q[1], q[3], q[4]]) if r.phase == "end" else ""))
 var _k := 0
 var _qb := false
+var _mus := ""
 func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
+	if Snd._name != _mus: _mus = Snd._name; print("МУЗЫКА %.0f %s" % [t, _mus])
 	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _duel(p, d)
 	if p and p.quest and p.quest.here() and not _qb: _qb = true; var qb := Node.new(); qb.set_script(load("res://tests/quest_bot.gd")); qb.p = p; qb.a = self; add_child(qb)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):

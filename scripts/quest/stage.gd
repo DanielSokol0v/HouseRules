@@ -47,7 +47,7 @@ func enter(ph: String) -> void:
 	_snap = true; _drop_minis()
 	match ph:
 		"wait":
-			_fight_off(); land().wipe(); _sit(); d.play.me().cam.current = true; Snd.music("m_tale", -15.0)
+			_fight_off(); land().wipe(); _sit(); d.play.me().cam.current = true; Snd.music("m_qmenu", -14.0)
 		"tale":
 			_fight_off(); d.play._flash.color.a = 1.0; land().wipe(); land().build(int(d.pub.seed), d.pub.story, true); _sit(); tt = 0.0; cam.current = true; Snd.music("m_tale", -15.0); create_tween().tween_property(d.play._flash, "color:a", 0.0, 1.2)
 		"play":
@@ -60,7 +60,7 @@ func enter(ph: String) -> void:
 			if is_instance_valid(land().bunt): land().bunt.visible = false
 			for i in ids.size():
 				if P(ids[i]): var a := (i - (ids.size() - 1) / 2.0) * minf(0.34, 2.6 / ids.size()); P(ids[i]).place(Vector3(sin(a + 0.65) * 3.1, 0.1, cos(a + 0.65) * 3.1), PI + a + 0.65); P(ids[i]).pose = "cheer" if Tale.ENDS[d.pub.result.end][2] > 0 else "cry"
-			cam.current = true; Snd.music("m_result" if Tale.ENDS[d.pub.result.end][2] > 0 else "m_hall_dark", -13.0)
+			cam.current = true; Snd.music("m_qgood" if Tale.ENDS[d.pub.result.end][2] > 0 else "m_qbad", -12.0)
 func _sit() -> void:   # все за столом
 	var ids: Array = d.play.players.keys(); ids.sort(); var n := ids.size()
 	for i in n:
@@ -155,7 +155,7 @@ func _where(who: int) -> Vector3:   # с учётом выпада
 	return p
 func body_of(who: int) -> Node3D: return (P(who) as Node3D) if who > 0 else (fight.foes[-1 - who] as Node3D) if fight and -1 - who < fight.foes.size() else null
 func _fight_on() -> void:
-	var f: Dictionary = d.pub.fray; var fresh := fight.is_empty(); if fresh: fight = {"foes": [], "spot": int(f.spot)}; _snap = true; Snd.play("whoosh", -4.0); var near: bool = d.in_fray(d.me()); if near: d.play._flash.color.a = 1.0; create_tween().tween_property(d.play._flash, "color:a", 0.0, 0.45); Snd.music("m_qboss" if f.boss else "m_qfight", -12.0, 0.4); d.ui.arm_({})
+	var f: Dictionary = d.pub.fray; var fresh := fight.is_empty(); if fresh: fight = {"foes": [], "spot": int(f.spot)}; _snap = true; Snd.play("whoosh", -4.0); var near: bool = d.in_fray(d.me()); if near: d.play._flash.color.a = 1.0; create_tween().tween_property(d.play._flash, "color:a", 0.0, 0.45); Snd.music(_battle(f), -12.0, 0.4); d.ui.arm_({})
 	if fresh and fight.spot >= 0: var s: Dictionary = land().spots[fight.spot]; for p: Puppet in s.get("pups", []) + ([s.pup] if s.has("pup") and (s.sc in ["boss"] or s.sc.begins_with("k_")) else []): p.visible = false
 	while fight.foes.size() < f.foes.size():
 		var i: int = fight.foes.size(); var k: String = f.foes[i].k; var o: Node3D
@@ -277,7 +277,25 @@ func _process(dt: float) -> void:
 	if ph == "tale": free = d.play.stopped()
 	if not me.bot and DisplayServer.window_is_focused(): var want := Input.MOUSE_MODE_VISIBLE if free or ph == "over" else Input.MOUSE_MODE_CAPTURED; if Input.mouse_mode != want: Input.mouse_mode = want
 	if ph == "play" and me.position.y > -60.0 and ready_() and not me.pin.is_valid() and me.position.y < land().high(me.position.x, me.position.z) - 4.0: me.place(land().on_land(me.position) + Vector3(0, 0.6, 0), me.yaw)
-	if ph == "play" and not d.in_fray(d.me()): Snd.music("m_quest" if land().where == "world" and land().mood == "day" else "m_manor" if land().where == "deep" else "m_hall_dark", -16.0, 2.0)
+	if ph == "play" and not d.in_fray(d.me()): _tune(dt, me)
+const AIR := {"village": "m_qvillage", "forest": "m_qforest", "swamp": "m_qswamp", "grave": "m_qgrave", "castle": "m_qpalace", "cave": "m_qrock", "shroom": "m_qshroom", "field": "m_quest", "snow": "m_qsnow"}
+var _air := ""
+var _airt := 0.0
+func _battle(f: Dictionary) -> String:   # у каждого хозяина своя тема, простые бои зависят от места и погоды
+	var k: String = f.foes[0].k; for e: Dictionary in f.foes: if Tale.FOES[e.k].get("boss", false): k = e.k
+	var own: String = {"queen": "m_qqueen", "tailor": "m_qtailor", "drag": "m_qboss", "clown": "m_qclown"}.get(k, "")
+	return own if own else "m_qboss" if f.boss else "m_qfight3" if land().where == "deep" else "m_qfight" if (land().mood == "day") == (absi(int(f.spot)) % 3 != 0) else "m_qfight2"
+func _tune(dt: float, me: Player) -> void:   # музыка места: край, погода, подземелье, загадка рядом
+	_airt -= dt; if _airt > 0.0 or land().plan.is_empty(): return
+	_airt = 0.5; var slow := 1.0; var p := me.position; var n := "m_quest"; var pl: Dictionary = land().plan
+	if land().where == "deep":
+		n = "m_qcave"
+		for D: Dictionary in pl.deeps: if absf(p.x - D.at.x) < 128.0: n = {"cave": "m_qcave", "castle": "m_qcastle", "crypt": "m_qcrypt"}.get(D.th, n)
+	elif land().where == "world": var t := Atlas.tile(p); var nt: bool = land().mood == "night"; n = "m_qstorm" if land().mood == "storm" else "m_qriddle" if t < 0 else "m_qnight" if nt and pl.tiles[t] in ["village", "field", "forest"] else AIR.get(pl.tiles[t], "m_quest"); slow = 0.94 if nt and n != "m_qnight" else 1.0
+	for s: Dictionary in land().spots:
+		if (s.sc.begins_with("k_") or s.sc in ["lever", "riddle"]) and not int(s.id) in d.pub.get("done", []) and p.distance_to(s.p) < (11.0 if _air == "m_qriddle" else 8.0): n = "m_qriddle"
+	if n != _air: _air = n; _airt = 2.5
+	Snd.music(n, -15.0 if slow == 1.0 else -17.0, 2.2); if Snd._mus: Snd._mus.pitch_scale = slow   # ночью край поёт ниже и тише
 func _people(_dt: float, me: Player) -> void:
 	if not ready_(): return
 	for s: Dictionary in land().spots:
@@ -345,7 +363,7 @@ func _film() -> void:
 		if T > B and not land().has_meta("go"): land().set_meta("go", 1); d.play.speak("q_go", "point_l", 0.0); Snd.play("whoosh", -2.0, 0.7)
 		if T > E - 0.35: d.play._flash.color = Color(0.93, 0.95, 1.0, clampf((T - E + 0.35) / 0.35, 0.0, 1.0))
 	else:
-		if land().has_meta("go"): land().remove_meta("go"); _drop_minis(); _sky(); Snd.music("m_quest", -13.0, 1.0); land().feet = []
+		if land().has_meta("go"): land().remove_meta("go"); _drop_minis(); _sky(); Snd.music("m_quest", -13.0, 1.0); _air = "m_quest"; _airt = 0.0; land().feet = []
 		var u := clampf((T - E) / maxf(6.0, 33.0 - E), 0.0, 1.0); d.play._flash.color = Color(0.93, 0.95, 1.0, clampf(1.0 - (T - E) / 1.1, 0.0, 1.0)) if T - E < 1.2 else Color(0, 0, 0, clampf((T - 33.2) / 0.5, 0.0, 1.0)); var h := smoothstep(0.0, 1.0, pow(u, 0.72)); var a := lerpf(2.5, 0.0, h); var r := lerpf(92.0, 15.0, pow(h, 0.8)); p = Vector3(sin(a) * r, lerpf(78.0, 4.2, pow(h, 0.62)), cos(a) * r); p.y = maxf(p.y, land().high(p.x, p.z) + 3.0); to = Vector3(0, lerpf(0.0, 2.2, h), 0) + Vector3(-sin(a), 0, -cos(a)) * lerpf(20.0, 0.0, h); fov = lerpf(72.0, 60.0, h); var g := smoothstep(3.6, 5.4, T - E) * (1.0 - smoothstep(9.6, 12.0, T - E)); to = to.lerp(_gdir * 150.0 + Vector3(0, 30, 0), g)   # взгляд на великана за горами
 		if T > E + 3.4 and _giant <= 0.0 and not land().has_meta("hi"): land().set_meta("hi", 1); _gdir = -Vector3(p.x, 0, p.z).normalized(); giant(6.0); d.play.speak("q_land", "talk", 0.0)
 		if _clouds: _clouds.visible = p.y > 30.0

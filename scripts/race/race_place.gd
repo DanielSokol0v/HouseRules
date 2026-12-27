@@ -47,9 +47,11 @@ static func tmat(m: String, part: String) -> ShaderMaterial:
 	for i in 4: o.set_shader_parameter(["scale", "rough", "bump", "glow"][i], q[5 + i])
 	o.set_shader_parameter("sky_c", Color(LOOK[m].sky[1])); if m == "swamp": o.set_shader_parameter("water", -1.1)
 	_mats[key] = o; return o
+var _bed: AudioStreamPlayer    # звук места: лягушки, кухня, толпа
 func load_map(m: String) -> void:
 	if m == map: return
-	map = m; track = Track.read(m); if _world: remove_child(_world); _world.queue_free()
+	if _bed: _bed.queue_free()
+	_bed = Snd.bed("b_" + m, -19.0, self); map = m; track = Track.read(m); if _world: remove_child(_world); _world.queue_free()
 	_world = Node3D.new(); add_child(_world); hz.clear(); boxes.clear(); wisps.clear(); _spin.clear(); _bm.clear(); clock = 0.0; var L: Dictionary = LOOK[m]; var s: Array = L.sky; var sm: ShaderMaterial = _sky.sky_material
 	for i in 4: sm.set_shader_parameter(["top", "low", "mid", "moon"][i], Color(s[i]))
 	Kit.surround(Color(s[1]).lightened(0.15), Color(s[2]), s[4]); sm.set_shader_parameter("moon_dir", s[4]); for i in 4: sm.set_shader_parameter(["size", "stars", "clouds", "milky"][i], s[5 + i])
@@ -144,6 +146,12 @@ func _move_hz(h: Dictionary) -> void:   # где помеха сейчас: s, x
 		"fall":
 			var c := floori(t / h.per); var x: float = h.amp * sin(c * 2.4 + h.s); var y := lerpf(42.0, 0.9, u / 0.45) if u < 0.45 else 0.9; m.position = Vector3(x, y, 0); m.rotation.y = t * 3.0; m.visible = u < 0.88; m.scale = Vector3.ONE * 1.3 * (1.0 - smoothstep(0.8, 0.88, u)) + Vector3.ONE * 0.01; h.now = [h.s, x, 0.9 if u > 0.40 and u < 0.85 else -9.0]; var mk := n.get_node("Mark"); mk.position = Vector3(x, 0.08, 0); mk.visible = u < 0.45
 		"run": var s: float = h.s - h.amp * (u - 0.5); var o := track.spot(0, s); n.position = o.p; n.basis = Basis(o.r, o.u, -o.t); m.position = Vector3(h.x, 0.0, 0); m.rotation.x = h.amp * u / 0.7; m.position = Vector3(h.x, 0.7, 0) - m.basis * Vector3(0, 1.9, 0); m.visible = u > 0.03 and u < 0.97; h.now = [s, h.x, 0.7 if m.visible else -9.0]
+const CRY := {"jack": "z_jack", "hand": "z_hand", "h_log": "z_log", "h_tent": "z_tent", "p_pin": "z_pin", "h_ball": "z_ball", "h_fork": "z_fork", "h_jack": "z_box", "h_pend": "z_pend", "p_star": "z_star", "h_chand": "z_chand", "h_eye": "z_eye", "h_arm": "z_arm"}
+func _cry(h: Dictionary, o: Array) -> void:   # помеха подаёт голос: выскочила, качнулась мимо, покатилась
+	var a: Array = h.now; var go: bool = signf(a[1]) != signf(o[1]) if h.type in ["cross", "swing"] else o[2] < -1.0 and a[2] > -1.0
+	if h.type == "fall": var u := fposmod(clock + h.ph, h.per) / float(h.per); go = u < h.get("u", 0.0); h.u = u
+	if not go or not h.k in CRY: return
+	var c := get_viewport().get_camera_3d(); if c and c.global_position.distance_to(h.node.global_position) < 42.0: var q := Snd.at(CRY[h.k], h.node, -3.0, randf_range(0.92, 1.08)); q.max_distance = 48.0; q.bus = "Fx"
 func hz_hit(o: Track.Spot, y: float) -> bool:   # задела ли помеха машину
 	if o.w: return false
 	for h in hz:
@@ -153,7 +161,7 @@ func hz_hit(o: Track.Spot, y: float) -> bool:   # задела ли помеха
 	return false
 func _process(d: float) -> void:
 	_t += d; if _world == null: return
-	clock += d; for h in hz: _move_hz(h)
+	clock += d; for h in hz: var o: Array = h.now; _move_hz(h); _cry(h, o)
 	for q: Array in _spin: q[0].rotate_object_local((q[1] as Vector3).normalized(), (q[1] as Vector3).length() * d)
 	for i in boxes.size(): boxes[i][1] = maxf(0.0, boxes[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, boxes[i][1]); _bm[0].set_instance_transform(i, Transform3D(Basis(Vector3(0.35, 1, 0.2).normalized(), _t * (1.2 if not boxes[i][4] else -2.6) + i).scaled(Vector3.ONE * maxf(k * (1.0 if not boxes[i][4] else 1.0 + 0.13 * sin(_t * 11.0)), 0.001)), boxes[i][0] + Vector3(0, 0.12 * sin(_t * 2.0 + i), 0)))
 	for i in wisps.size(): wisps[i][1] = maxf(0.0, wisps[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, wisps[i][1]); _wm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _t * 3.0 + i).scaled(Vector3.ONE * maxf(k * 1.7, 0.001)), wisps[i][0] + Vector3(0, 0.10 * sin(_t * 3.0 + i), 0)))

@@ -368,7 +368,7 @@ func _enter(ph: String) -> void:
 		"play":
 			if me: me.frozen = false; me.lit = true
 		"over": if me: me.frozen = true
-	_tune("m_manor" if ph != "over" else "m_result")
+	_tune("m_manor" if ph != "over" else {"lost": "m_fall", "secret": "m_dawn", "full": "m_dawn"}.get(pub.result.win, "m_result"))
 func _overture() -> void:   # дверь захлопнулась, свет погас
 	_speak("h_go%d" % (1 + int(pub.seed) % 2)); var r: int = pub.round; await get_tree().create_timer(5.2).timeout
 	if not here() or phase != "intro" or pub.get("round", 0) != r: return
@@ -388,7 +388,7 @@ func _sole(p: Vector3) -> String:
 	var r := manor().room_at(p); if r in ["Кухня", "Зимний сад", "Ванная"]: return "step"
 	if r in ["Холл", "Галерея"] and absf(p.x) < 1.3: return "soft"
 	return "wood"
-func _tune(n: String) -> void: if _music != n: _music = n; Snd.music(n, {"m_manor": -15.0, "m_hunt": -8.0, "m_ritual": -8.0}.get(n, -12.0), 1.4 if n != "m_hunt" else 0.35)
+func _tune(n: String) -> void: if _music != n: _music = n; Snd.music(n, {"m_manor": -15.0, "m_manor2": -15.0, "m_hunt": -8.0, "m_ritual": -8.0}.get(n, -12.0), 1.4 if n != "m_hunt" else 0.35)
 func _trod(run: bool, id: int) -> void:   # шаги слышно: бег далеко, крадущегося почти нет
 	if multiplayer.is_server() and phase == "play" and not id in pub.hid: loud(pos(id), 9.5 if run else 3.6, id)
 func thing(n: String) -> String: return "c_medkit" if n == "medkit" else "c_" + n
@@ -461,7 +461,7 @@ static func _flame_at(o: MeshInstance3D) -> int:
 		"stone": Snd.at("h_stone", m.leaves[L[k]].node, 5.0).max_distance = 60.0; ui.say("Открылся тайный ход" if L[k] in ["books", "pic", "secret"] else "Решётка склепа открыта")
 		"valve": Snd.at("s_chain", p, 2.0, 0.6); ui.say("Вентиль открыт. Второй нужно открыть, пока держится этот" if not "crypt" in pub.free else "Оба вентиля открыты")
 		"solved": Snd.play("yes", -4.0); if STN[k] == "clock": Snd.at("h_chime", p, 4.0).max_distance = 60.0
-		"put": Snd.at("h_light", p, 0.0); _tune("m_manor")
+		"put": Snd.at("h_light", p, 0.0); _tune("m_manor2")
 		"toy": Snd.at("h_giggle", p, 0.0, 0.9); ui.say("Погремушка тихо звякнула. Дом прислушался", Color("9ad0ff"), 5.0)
 		"lit": Snd.at("h_light", _candles[k][0], -4.0, 0.9 + 0.08 * pub.get("sym", 0)); Gfx.ring(_candles[k][0], 1.6, Color("ffb050"), 0.6, 0.0)
 		"wrong": Snd.play("h_scream", -6.0, 0.7); m.flicker(1.2); m.flash()
@@ -604,7 +604,7 @@ func _feel(m: Player, d: float) -> void:   # сердце, музыка, кра�
 	if phase == "play" and not s_gone(): k = clampf(1.0 - l / (16.0 if hunt else 9.0), 0.0, 1.0) * (1.0 if hunt else 0.6); k = maxf(k, 0.12 if mine() == Life.HURT else 0.45 if mine() == Life.DOWN else 0.0)
 	_fear = lerpf(_fear, k, 1.0 - exp(-2.5 * d)); Gfx.dread(_fear * 0.85); _beat -= d
 	if _fear > 0.12 and _beat <= 0.0: _beat = lerpf(1.25, 0.46, _fear); Snd.play("s_heart", lerpf(-20.0, -5.0, _fear), 1.0 + 0.15 * _fear)
-	if phase == "play": _tune("m_hunt" if hunt and (l < 20.0 or tgt == Net.me()) else "m_ritual" if stage() in ["ritual", "hold"] and m.position.y < -1.5 else "m_hunt" if stage() == "run" else "m_manor")
+	if phase == "play": _tune("m_hunt" if hunt and (l < 20.0 or tgt == Net.me()) else "m_ritual" if stage() in ["ritual", "hold"] and m.position.y < -1.5 else "m_hunt" if stage() == "run" else "m_dawn" if stage() == "free" else "m_manor" if stage() == "find" and pub.get("docs", []).size() * 2 < lore.docs.size() else "m_manor2")
 	if mob and l < 7.0 and mst in ["watch", "patrol", "search"]:
 		_sh -= d; if _sh <= 0.0: _sh = 3.2; Snd.at("h_breath", mob, -6.0).max_distance = 9.0
 func s_gone() -> bool: return mine() in [Life.DEAD, Life.OUT]
