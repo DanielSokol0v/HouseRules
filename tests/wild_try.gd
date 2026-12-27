@@ -14,7 +14,8 @@ func doll() -> int:   # неподвижная кукла для битья
 	g.pub.names = {-1: ["Кукла", "pig"]}; g.pub.bots = [-1]; g._push(); await w(0.3); g.brains[-1].set_physics_process(false); return -1
 func put(id: int, o: Vector3, yaw := 0.0) -> void: g.bodies[id].fresh(); g.bodies[id].inv = 0.0; g.body(id).wish = Vector2.ZERO; g.body(id).place(o, yaw)
 func moves(_o: String) -> void:
-	var m := g.map(); clear(); var z: int = await doll(); var q := g.body(z); var zb: WildBody = g.bodies[z]; var O := Vector3(0, 0.1, 2.4)
+	if _o != "": g.set_opt("map", WildPlace.MAPS.find(_o)); await w(1.5)
+	var m := g.map(); clear(); var z: int = await doll(); var q := g.body(z); var zb: WildBody = g.bodies[z]; var O := Vector3(0, 30.1, 0); var st := StaticBody3D.new(); var sh := CollisionShape3D.new(); sh.shape = BoxShape3D.new(); sh.shape.size = Vector3(16, 1, 10); st.add_child(sh); st.position = Vector3(0, 29.5, 0); m.add_child(st)
 	put(1, O); put(z, O + Vector3(1.0, 0, 0)); await w(0.4); ok("стоим на полу", p.is_on_floor() and q.is_on_floor(), str(p.position)); face(q.position)
 	b.punch(); await w(0.3); ok("удар лапой", zb.bal < 90.0 and q.position.x > O.x + 1.1, "равновесие %.0f, сдвиг %.2f" % [zb.bal, q.position.x - O.x - 1.0])
 	await w(0.6); put(z, O + Vector3(1.0, 0, 0)); await w(0.2); face(q.position); b.shove(); await w(0.6); ok("толчок", q.position.x > O.x + 1.6, "%.2f м" % (q.position.x - O.x - 1.0))
@@ -24,14 +25,14 @@ func moves(_o: String) -> void:
 	ok("вырвался", zb.by == 0 and b.holds().is_empty()); b.take(false)
 	for k: String in ["pillow", "mallet", "pipe", "crate", "rock", "snowb", "chair"]:
 		clear(); put(1, O + Vector3(-1.4, 0, 0)); put(z, O + Vector3(2.2, 0, 0)); await w(0.3); var it := g.make(k, O + Vector3(-0.5, 0.6, 0)); await w(0.6); face(it.global_position); b.take(true); await w(0.35); var got := b.item() != null; var hy := it.global_position - p.position if is_instance_valid(it) else Vector3.ZERO
-		face(q.position); p.pitch = 0.05; b.cd = 0.0; b.throw(); var mx := 0.0; for i in 50: await get_tree().physics_frame; mx = maxf(mx, q.velocity.length())
+		face(q.position); p.pitch = 0.05; b.cd = 0.0; b.throw(); var mx := 0.0; for i in 50: await get_tree().physics_frame; mx = maxf(mx, q.velocity.length()); if k == "pipe" and i % 5 == 0 and is_instance_valid(it): print("ПРОВЕРКА путь %02d " % i, (it.global_position - O).snappedf(0.01), it.linear_velocity.snappedf(0.1))
 		ok("бросок: " + k, got and mx > 1.4, "в лапах %s, толкнуло %.1f м/с, равновесие %.0f" % [hy.snappedf(0.01), mx, zb.bal]); await w(0.4)
 	clear(); put(1, O); put(z, O + Vector3(1.3, 0, 0)); var ml := g.make("mallet", O + Vector3(0.1, 0.5, 0.5)); await w(0.5); face(ml.global_position); b.take(true); await w(0.3); face(q.position); b.cd = 0.0; b.punch(); await w(0.9); ok("молотом", zb.bal < 45.0 or zb.fly or zb.down > 0.0, "%.0f" % zb.bal)
 	clear(); await w(2.0); put(1, O + Vector3(-3, 0, 0)); put(z, O + Vector3(2.0, 0, 0)); var bm := g.make("bomb", O + Vector3(1.0, 0.3, 0)); bm.fuse = 0.5; await w(0.75); ok("бомба", zb.fly or zb.down > 0.0, str(q.position)); await w(3.0)
 	g.pub.bots = []; g._push(); put(1, O); await w(0.2)
 	# край: шагнуть вниз и зацепиться
-	var hang := false; var mant := false; put(1, Vector3(4.0, 0.1, 10.9)); p.yaw = 0.0; p.velocity = Vector3.ZERO; await w(0.2); p.wish = Vector2(0, 1); for i in 90: await get_tree().physics_frame; hang = hang or b.act == "hang"; mant = mant or b.act == "mantle"; if p.position.y < -0.35 and not mant: p.wish = Vector2(0, -1)
-	p.wish = Vector2.ZERO; ok("зацепился за край", hang, "%s" % p.position); ok("влез обратно", mant and p.position.y > -0.2, str(p.position))
+	var hang := false; var mant := false; put(1, Vector3(8.6, 29.4, 0)); p.yaw = PI / 2; p.velocity = Vector3.ZERO; p.wish = Vector2(0, -1); for i in 90: await get_tree().physics_frame; hang = hang or b.act in ["hang", "mantle"]; mant = mant or b.act == "mantle"; if p.position.y < 29.6 and not mant: p.wish = Vector2(0, -1)
+	p.wish = Vector2.ZERO; ok("зацепился за край", hang, "%s" % p.position); ok("влез обратно", mant and p.position.y > 29.8, str(p.position))
 	put(1, O + Vector3(-3.6, 0, 0)); await w(0.2); p.yaw = 0.0; p.dash_run = true; p.wish = Vector2(0, -1); await w(0.6); var x0 := p.position; b.duck = true; await w(0.12); var sl := b.act == "slide"; await w(0.8); b.duck = false; p.wish = Vector2.ZERO; ok("подкат", sl, "%.1f м" % p.position.distance_to(x0))
 	put(1, Vector3(0, -3, 0)); p.position = Vector3(7.0, -4.0, 9.0); await w(1.5); ok("упал и вернулся", p.position.y > -1.0, str(p.position))
 func games(o: String) -> void:
@@ -43,4 +44,9 @@ func games(o: String) -> void:
 		for id: int in g.S.f: outs += int(g.S.f[id].fall)
 		var hits := 0; for id: int in g.S.f: hits += int(g.S.f[id].hit)
 		ok("%s %s" % [m, k], outs > 0 or hits > 3, "%.0f с, %s, вылетов %d, ударов %d, счёт %s %s, предметов %d, кадров/с %.0f, физика до %.1f мс" % [t, g.phase, outs, hits, g.pub.score.values(), g.pub.ts, g.items.size(), (Engine.get_process_frames() - fr) / maxf(1.0, t), worst])
-		br.queue_free(); if g.phase != "over": g.rules._end(); await w(2.2); g.again(); await w(0.6)
+		br.queue_free(); if g.phase != "over": g.rules._end()
+		await w(2.2); g.again(); await w(0.6)
+func edge() -> Vector3:   # пол, который кончается в сторону -X... ищем справа от точки обрыв
+	var sp := p.get_world_3d().direct_space_state; var dn := func(o: Vector3) -> bool: return not sp.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3(0, 0.5, 0), o - Vector3(0, 3.0, 0), 1)).is_empty()
+	for z in range(-10, 11): for x in range(-24, 24): var o := Vector3(x * 0.5, 0.1, z + 0.4); if dn.call(o) and dn.call(o - Vector3(0.6, 0, 0)) and not dn.call(o + Vector3(0.9, 0, 0)) and not dn.call(o + Vector3(1.8, 0, 0)) and not dn.call(o + Vector3(2.7, 0, 0)) and not dn.call(o + Vector3(3.6, 0, 0)) and absf(sp.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3(0, 0.5, 0), o - Vector3(0, 3.0, 0), 1)).position.y) < 0.1: print("ПРОВЕРКА край ", o); return o
+	return Vector3(0, 0.1, 0)

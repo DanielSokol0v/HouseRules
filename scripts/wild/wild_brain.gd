@@ -20,6 +20,7 @@ func _think() -> void:
 	match g.mode():
 		"king": if g.phase == "go" and g.map().hills: var h := g.map().hills[int(g.pub.get("hill", 0))]; if h.distance_to(p.position) > 1.6: goal = h; foe = foe if foe and g.body(foe).position.distance_to(p.position) < 2.0 else 0
 		"team": if g.phase == "go" and b.id % 2 == 0: goal = g.map().hills[g.pub.zones[(-b.id / 2) % 2]] if not foe or g.body(foe).position.distance_to(p.position) > 3.0 else goal
+		"storm": if g.phase == "go" and (b.id + int(g.clock / 5.0)) % 4 != 0: foe = 0; var l: Array = g.map().info.spawn.filter(func(q: Array) -> bool: return _solid(WildPlace.v(q))); goal = WildPlace.v(l[(absi(b.id) * 7 + int(g.clock / 6.0)) % l.size()]) if l else p.position   # тут важнее уцелеть
 		"ball":
 			var o: WildItem = g.items.get(g.pub.get("ball", 0)); if is_instance_valid(o) and b.id % 3 != 0:
 				var q := WildPlace.v(g.map().info.goal[1 - g.side(b.id)]); var v := (q - o.global_position) * Vector3(1, 0, 1); goal = o.global_position - v.normalized() * 1.2; foe = 0; if p.position.distance_to(o.global_position) < 1.9 and (o.global_position - p.position).normalized().dot(v.normalized()) > 0.4: goal = o.global_position + v.normalized()

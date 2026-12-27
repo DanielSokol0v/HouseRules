@@ -62,6 +62,10 @@ func _integrate_forces(s: PhysicsDirectBodyState3D) -> void: _was = s.linear_vel
 func speed() -> Vector3: return linear_velocity if g.multiplayer.is_server() else _vel
 func held() -> int: return g.item_holder(iid)
 func snap(x: Transform3D) -> void: _vel = (x.origin - _to.origin) / 0.07; _to = x; _nap = 0.0
+func round_() -> bool: return a().s[0] == "s"
+func nearest(c: Vector3) -> Vector3:   # ближайшая точка предмета: длинной трубой попадают любым концом
+	if round_(): return global_position
+	var s: Array = a().s; var h := Vector3(s[1], s[2], s[3]) * 0.5 * size if s[0] == "b" else Vector3(s[1], float(s[2]) * 0.5, s[1]) * size; var x := global_transform.orthonormalized(); return x * (x.affine_inverse() * c).clamp(-h, h)
 func radius() -> float: var s: Array = a().s; return size * (float(s[1]) if s[0] != "b" else maxf(float(s[1]), maxf(float(s[2]), float(s[3]))) * 0.42)
 func _physics_process(d: float) -> void:
 	age += d; var h := held()

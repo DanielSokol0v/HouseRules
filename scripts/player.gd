@@ -138,7 +138,7 @@ func wear(b: Animal, h: float, e: float) -> void:   # другое тело: м�
 	was.queue_free(); lit = lit
 func _stepped() -> void:
 	if low_walk or velocity.length() < quiet: return
-	_sh += 1; var g := velocity.length() > WALK + 0.4; Snd.at("%s%d" % [_floor(), _sh % 2 + 1], self, (-9.0 if mine else -5.0) + (3.0 if tall > 1.3 else 0.0) + (1.5 if g else -3.0) + tread, randf_range(0.9, 1.1) * (deep if deep > 0.0 else 0.72 if tall > 1.3 else 1.0)); trod.emit(g)
+	_sh += 1; var g := velocity.length() > WALK + 0.4; var fk := _floor(); Snd.at(fk if "_" in fk else "%s%d" % [fk, _sh % 2 + 1], self, (-9.0 if mine else -5.0) + (3.0 if tall > 1.3 else 0.0) + (1.5 if g else -3.0) + tread, randf_range(0.9, 1.1) * (deep if deep > 0.0 else 0.72 if tall > 1.3 else 1.0)); trod.emit(g)
 signal trod(run: bool)
 func _set_lit(v: bool) -> void:
 	lit = v

@@ -261,11 +261,12 @@ func _tend(o: WildItem, d: float) -> void:
 	var v := o.linear_velocity; var sp := v.length(); if sp > 28.0: o.linear_velocity = v * 28.0 / sp
 	var f := map().flow(o.global_position - Vector3(0, o.radius(), 0)); if f != Vector3.ZERO: o.sleeping = false; o.linear_velocity.x = move_toward(v.x, f.x, 14.0 * d)
 	if map().roll != Vector2.ZERO and o.age > 1.0: o.apply_central_force(Vector3(-map().roll.y, 0, map().roll.x) * o.mass * 14.0); if absf(map().roll.x) > 0.02: o.sleeping = false
-	if sp < 3.0: return
+	if sp < 3.0 and o._was.length() < 3.0: return
+	if o._was.length() > sp: v = o._was
 	var th: bool = o.get_meta("thrown", false)
 	for z: int in folk:
 		var q := body(z); if q == null or (phase == "go" and not z in pub.alive) or (z == o.by and clock - o.byt < 0.45) or S.ih.get([z, o.iid], -9.0) > clock - 0.7: continue
-		var c := q.position + Vector3(0, clampf(o.global_position.y - q.position.y, 0.2, 0.95), 0); var e := c - o.global_position; if e.length() > o.radius() + 0.40 or v.dot(e) < 0.0: continue
+		var c := q.position + Vector3(0, clampf(o.global_position.y - q.position.y, 0.2, 0.95), 0); var e := c - o.nearest(c); if e.length() > (o.radius() if o.round_() else 0.12) + 0.42 or v.dot(e) < 0.0: continue
 		var rel := (v - q.velocity).dot(e.normalized()); if rel < 2.6: continue
 		S.ih[[z, o.iid]] = clock; if o.a().has("boom") and th: _burst(o); return
 		var hit: float = o.a().hit; var by := o.by if clock - o.byt < 4.0 else 0; var mate := by != 0 and not foe(by, z); var b := (12.0 + o.mass * rel * 0.17) * hit

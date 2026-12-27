@@ -32,6 +32,7 @@ func sunk(o: WildItem) -> void:
 	if o.k == "chaos": g.event("ballout", 0, o.global_position); g.kill(o); _w = 1.6; return
 	var v := o.a().has("v"); g.event("splash_i", 0, o.global_position); g.kill(o); if v: _w = 2.0
 func out(id: int, by: int) -> void:   # кого-то выкинули
+	if g.phase != "go": _back(id); return
 	match g.mode():
 		"last", "storm": g.pub.alive.erase(id); _place(id); _check()
 		"team":
@@ -44,6 +45,7 @@ func out(id: int, by: int) -> void:   # кого-то выкинули
 func _back(id: int) -> void: g.S.back[id] = 2.6
 func _place(id: int) -> void: g.S.f[id].place = g.pub.alive.size() + 1; g.S.f[id].live = t
 func _check() -> void:
+	if g.phase != "go": return
 	var a: Array = g.pub.alive; var solo: bool = g.pub.score.size() == 1
 	if a.size() > 1 or (solo and a.size() == 1): return
 	for id: int in a: _place(id)
