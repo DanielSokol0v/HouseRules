@@ -138,7 +138,7 @@ func _fall(p: Vector3, y: float) -> void:   # ваза падает и бьёт�
 func _dark() -> void:   # свечи гаснут по всему дому
 	var m := d.manor(); Snd.play("whoosh", -6.0, 0.6); m.out = 7.0
 func _words(p: Vector3, y: float, i: int) -> void:   # буквы проступают на стене и тают
-	var l := Label3D.new(); l.text = WORDS[i]; l.font = UI.bold(900); l.font_size = 96; l.pixel_size = 0.0026; l.outline_size = 0; l.modulate = Color(0.55, 0.02, 0.03, 0.0); l.shaded = false; l.double_sided = false; l.width = 760; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.position = p; l.rotation = Vector3(0, y, randf_range(-0.05, 0.05)); d.manor().add_child(l); Snd.at("s_chain", l, -14.0, 1.8); var t := l.create_tween(); t.tween_property(l, "modulate:a", 0.92, 1.6); t.tween_interval(9.0); t.tween_property(l, "modulate:a", 0.0, 3.0); t.tween_callback(l.queue_free)
+	var b := Basis(Vector3.UP, y) * Basis(Vector3.BACK, randf_range(-0.05, 0.05)); var l := Blood.put(d.manor(), WORDS[i], Transform3D(b, p), Vector2(2.1, 1.0), 0.06, 0.7); l.show = 0.0; Snd.at("s_chain", l, -14.0, 1.8); var t := l.create_tween(); t.tween_property(l, "show", 1.0, 2.6); t.tween_interval(11.0); t.tween_property(l, "show", 0.0, 3.0); t.tween_callback(l.queue_free)
 func _piano(p: Vector3, s: int) -> void:   # рояль сам играет три ноты: иногда это подсказка
 	var n := _spot(p, 9.0); var l: Array = d.lore.notes.slice(0, 3) if s % 3 == 0 else [s % 8, (s / 8) % 8, (s / 64) % 8]
 	for q: int in l:

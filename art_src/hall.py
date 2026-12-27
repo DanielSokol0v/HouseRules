@@ -8,9 +8,11 @@ def ring(c, r, t, n=20, ax='z', a0=0, a1=2 * pi): return [(c[0] + r * np.cos(a),
 def carpet(a, b, w, up=.012):   # дорожка от a к b (точки центра), ширина w
     a, b = np.array(a, float), np.array(b, float); d = b - a; L = np.linalg.norm(d); s = np.array([w / 2, 0, 0]); u = np.array([0, up, 0]); K.quad(R, 'carpet', a - s + u, a + s + u, b + s + u, b - s + u, [(0, 0), (1, 0), (1, L / w), (0, L / w)])
 # пол, потолок, стены
-K.quad(R, 'marble', (-W, 0, BK), (W, 0, BK), (W, 0, FR), (-W, 0, FR)); K.solid((0, -.5, 0), (24, 1, 32)); K.quad(R, 'ceil', (-W, H, BK), (W, H, BK), (W, H, FR), (-W, H, FR)); K.solid((0, H + .5, 0), (24, 1, 32))
+K.quad(R, 'marble', (-W, 0, BK), (W, 0, BK), (W, 0, FR), (-W, 0, FR)); K.solid((0, -.5, 1), (24, 1, 30)); K.quad(R, 'ceil', (-W, H, BK), (W, H, BK), (W, H, FR), (-W, H, FR)); K.solid((0, H + .5, 0), (24, 1, 32))
 for x in (-W, W): K.quad(R, 'wallpaper', (x, 0, BK), (x, 0, FR), (x, G, FR), (x, G, BK)); K.quad(R, 'wallpaper2', (x, G, BK), (x, G, FR), (x, H, FR), (x, H, BK)); K.solid((x * 1.05, H / 2, 0), (1, H, 30))
-K.quad(R, 'wallpaper', (-W, 0, BK), (W, 0, BK), (W, G, BK), (-W, G, BK)); K.quad(R, 'wallpaper2', (-W, G, BK), (W, G, BK), (W, H, BK), (-W, H, BK)); K.solid((0, H / 2, BK - .5), (22, H, 1))
+AX, AW, AH = -6.5, 1.05, 2.72   # лестница в подвал: ось проёма, полуширина, высота
+[K.quad(R, 'wallpaper', (a, c, BK), (b, c, BK), (b, G, BK), (a, G, BK)) for a, b, c in ((-W, AX - AW, 0), (AX - AW, AX + AW, AH), (AX + AW, W, 0))]; K.quad(R, 'wallpaper2', (-W, G, BK), (W, G, BK), (W, H, BK), (-W, H, BK))
+[K.solid(((a + b) / 2, (c + H) / 2, BK - .5), (b - a, H - c, 1)) for a, b, c in ((-11, AX - AW, 0), (AX - AW, AX + AW, AH), (AX + AW, 11, 0))]
 DW, DH = 1.75, 4.1   # проём входа
 for s in (-1, 1): K.quad(R, 'wallpaper', (s * DW, 0, FR), (s * W, 0, FR), (s * W, G, FR), (s * DW, G, FR)); K.solid((s * (W + DW) / 2, H / 2, FR + .5), (W - DW, H, 1))
 K.quad(R, 'wallpaper2', (-W, G, FR), (W, G, FR), (W, H, FR), (-W, H, FR)); K.solid((0, H / 2 + DH / 2, FR + .5), (DW * 2, H - DH, 1)); K.quad(R, 'wallpaper', (-DW, DH, FR), (DW, DH, FR), (DW, G, FR), (-DW, G, FR))
@@ -25,7 +27,7 @@ DZ = (-7.5, -2., 3.5)
 for s in (-1, 1):
     e = [BK] + [v for z in DZ for v in (z - 1.15, z + 1.15)] + [FR]
     for a, b in zip(e[::2], e[1::2]): wainscot(a, b, (-s, s * W), 'z')
-    for a, b in ((-W, -7.65), (-5.35, -.0)) : wainscot(*((a, b) if s < 0 else (-b, -a)), (1, BK), 'x')
+    for a, b in ((-W, -7.65 - .42 * (s < 0)), (-5.35 + .42 * (s < 0), -.0)) : wainscot(*((a, b) if s < 0 else (-b, -a)), (1, BK), 'x')
     wainscot(*((-W, -DW - .35) if s < 0 else (DW + .35, W)), (-1, FR), 'x')
     K.box(R, 'wood', (s * (W - .10), G - .06, 10.), (.2, .30, 8.), .04).box(R, 'wood', (s * (W - .16), H - .2, 0), (.32, .4, 28), .08).box(R, 'gold', (s * (W - .05), H - .48, 0), (.10, .08, 28), .02)
 for z, s in ((BK, 1), (FR, -1)): K.box(R, 'wood', (0, H - .2, z + s * .16), (20, .4, .32), .08).box(R, 'gold', (0, H - .48, z + s * .05), (20, .08, .10), .02)
@@ -86,7 +88,21 @@ def door(k, pos, yaw, big=1., glow='ffffff'):
     f = K.M @ np.array([0, 0, 1.]); INFO['doors'].append(dict(id=k, pos=list(map(float, pos)), yaw=float(yaw), big=big, color=glow)); LIGHTS.append(('door', np.array(pos) + f * 1.0 * big + [0, 3.0 * big, 0], glow, 1.)); K.at()
 for s, L in ((-1, (('hide', '8a6bff'), ('king', 'ffd23a'), ('shoot', 'ff4a3a'))), (1, (('race', '3ab4ff'), ('logic', '4fe08a'), ('last', 'ff9a3a')))):
     for (k, g), z in zip(L, DZ[::-1]): door(k, (s * W, 0, z), -s * pi / 2, 1., g)
-door('horror', (-6.5, 0, BK), 0, 1., 'ff2030'); door('secret', (6.5, 0, BK), 0, 1., 'ff6ad0'); door('wild', (0, G, BK), 0, 1.25, '8ae03a')
+def flame(p, k=1.): K.lathe(P, 'flame', p, [(.0, 0), (.030 * k, .035 * k), (.036 * k, .07 * k), (.018 * k, .13 * k), (0, .19 * k)], 8); INFO['flames'].append([float(v) for v in np.array(K.M @ (np.array(p) * K.S) + K.T)] + [k])
+# спуск в подвал: арка из грубого камня, распахнутая решётка, череп на замковом камне
+o, i = arch(AW * 2 + .56, AH + .30, 14), arch(AW * 2 - .10, AH - .06, 14)
+for j, (a, b, c, d) in enumerate(zip(o[:-1], o[1:], i[:-1], i[1:])): K.at((AX, 0, BK)).put(P, 'stone' if j % 2 else 'bstone', [(*a, -.35), (*b, -.35), (*d, -.35), (*c, -.35), (*a, .30), (*b, .30), (*d, .30), (*c, .30)], [[4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7]])
+K.box(P, 'stone', (0, AH + .20, .28), (.52, .62, .22), .05).at((AX, AH + .16, BK + .40), 0, scale=.95); emblem('horror'); K.at()
+for s in (-1, 1):
+    K.at((AX + s * (AW + .02), 0, BK + .34), -s * .28); w = s * .98
+    for x in np.linspace(.04, .96, 6): K.tube(P, 'iron', [(s * x, .06, 0), (s * x, 2.45, 0)], .021, 7).lathe(P, 'iron', (s * x, 2.45, 0), [(.022, 0), (.045, .05), (0, .20)], 7)
+    for y in (.16, 1.25, 2.30): K.box(P, 'iron', (w / 2, y, 0), (.98, .07, .045), .012)
+    for x in np.linspace(.13, .87, 5): K.tube(P, 'iron', [(s * x + .055 * np.cos(t), 1.42 + .055 * np.sin(t), 0) for t in np.linspace(0, 2 * pi, 11)], .010, 5)
+    K.solid((w / 2, 1.2, 0), (1.0, 2.4, .10)).at()
+    K.at((AX + s * 1.68, 0, BK), 0); K.tube(P, 'iron', [(0, 2.35, .06), (0, 2.22, .30)], .028, 6).lathe(P, 'iron', (0, 2.12, .30), [(.03, 0), (.10, .06), (.13, .20), (.11, .21), (0, .17)], 10); flame((0, 2.30, .30), 2.2); LIGHTS.append(('sconce', K.T + [0, 2.6, .55], 0, 1.)); K.at()
+for y in (-.19, 0, .19): K.at((AX, 3.72 + y, BK + 1.0), 0, 0, .008 * np.sin(y * 40)).box(P, 'cream', (0, 0, 0), (2.7 - abs(y) * .3, .178, .05), .014).at()   # доска на цепях, буквы рисует игра
+for q in (-1, 1): K.box(P, 'iron', (AX + q * 1.06, 3.72, BK + 1.032), (.07, .60, .02), .006).tube(P, 'iron', [(AX + q * 1.06, 3.98, BK + 1.0), (AX + q * 1.06, G, BK + 1.0)], .018, 6)
+LIGHTS.append(('sconce', np.array([AX, 3.5, BK + 2.0]), 0, 1.)); INFO['down'] = [AX, 0., BK]; LIGHTS.append(('door', np.array([AX, 2.2, BK - .8]), 'ff2030', 2.5)); door('secret', (6.5, 0, BK), 0, 1., 'ff6ad0'); door('wild', (0, G, BK), 0, 1.25, '8ae03a')
 # входной портал (створки отдельно)
 for s in (-1, 1): K.box(P, 'wood', (s * (DW + .17), 2.05, FR - .06), (.36, 4.1, .40), .05).box(P, 'gold', (s * (DW + .17), .35, FR - .26), (.40, .12, .06), .02).box(P, 'gold', (s * (DW + .17), 3.4, FR - .26), (.40, .12, .06), .02)
 K.box(P, 'wood', (0, DH + .16, FR - .06), (4.4, .40, .46), .06).slab(P, 'gold', [(-.5, 4.42), (.5, 4.42), (.34, 4.85), (0, 5.15), (-.34, 4.85)], FR - .1, FR - .30, .04).ball(P, 'red', (0, 4.70, FR - .30), (.13, .13, .07))
@@ -108,7 +124,6 @@ for s in (-1, 1):
     window((s * W, 5.2, 10), -s * pi / 2, 1.9, 3.6); window((s * 5.6, 1.75, FR), pi, 1.5, 2.1)
 window((0, 5.7, FR), pi, 3.2, 3.4)
 # бра и люстра
-def flame(p, k=1.): K.lathe(P, 'flame', p, [(.0, 0), (.030 * k, .035 * k), (.036 * k, .07 * k), (.018 * k, .13 * k), (0, .19 * k)], 8); INFO['flames'].append([float(v) for v in np.array(K.M @ (np.array(p) * K.S) + K.T)] + [k])
 def sconce(pos, yaw):
     K.at(pos, yaw).slab(P, 'gold', circ(.15, 16, sy=1.35), 0, .05, .02)
     for s in (-1, 1): K.tube(P, 'gold', [(0, -.05, .04), (s * .07, -.14, .16), (s * .18, -.08, .22), (s * .20, .03, .22)], .020, 6).lathe(P, 'gold', (s * .20, .03, .22), [(.02, 0), (.07, .03), (.06, .05), (0, .05)], 9).lathe(P, 'wax', (s * .20, .08, .22), [(.032, 0), (.032, .17), (0, .175)], 8); flame((s * .20, .26, .22), 1.1)
@@ -181,7 +196,7 @@ if SZ:
             if k == 'sconce': lamp(p, (1, .56, .24) if wm else (.18, 1., .72), 75 if wm else 30)
             if k == 'fire': area(p, a, (1.5, .9), (1, .40, .12) if wm else (.3, 1., .35), 260 if wm else 150, .1)
             if k == 'window': area(p, a, b, (.30, .45, 1.) if wm else (.28, .34, 1.), 60 if wm else 150)
-            if k == 'door': lamp(p, rgb(a), 6 if wm else 90, .2)
+            if k == 'door': lamp(p, rgb(a), (6 if wm else 90) * b, .2)
         bpy.ops.object.select_all(action='DESELECT'); room.select_set(True); bpy.context.view_layer.objects.active = room; C.samples = SPP; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=6, target='IMAGE_TEXTURES')
         img.filepath_raw = f'{OUT}/lm_{mood}_raw.exr'; img.file_format = 'OPEN_EXR'; img.save(); room.select_set(False); [(q.select_set(True), setattr(q.data.color_attributes, 'active_color', q.data.color_attributes[mood])) for q in [props] + dls]; bpy.context.view_layer.objects.active = props; C.samples = SPP * 2; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='VERTEX_COLORS'); print('СВЕТ', mood, round(time.time() - T0, 1), 'с')
     # шумоподавление готовой карты

@@ -1,0 +1,6 @@
+extends Node
+# холл и подвал: --  папка : снимки пути вниз
+func run() -> void:
+	var root := get_tree().root; var dir: String = OS.get_cmdline_user_args()[1]; Gfx.start(); root.size = Vector2i(1280, 720); var h := Hall.new(); root.add_child(h); h.mood(0.6); var c := Camera3D.new(); c.fov = 75; root.add_child(c); c.current = true; await get_tree().create_timer(1.5).timeout
+	var o := Hall.CELLAR; var L := [[Vector3(3.0, 1.3, 3.9), Vector3(5, 0.95, 4.2)], [Vector3(3.9, 1.1, 10.2), Vector3(5.5, 0.8, 10.9)], [Vector3(-4.6, 1.0, 9.8), Vector3(-3.6, 0.75, 10)], [o + Vector3(-3.7, 1.3, .3), o + Vector3(-5.3, 1.0, .55)], [o + Vector3(3.7, 1.3, .3), o + Vector3(5.3, 1.0, .55)], [o + Vector3(4.0, 1.0, -9.0), o + Vector3(4.9, 0.6, -10.2)], [Vector3(-7.4, 0.9, 0.6), Vector3(-8.6, .7, .8)], [Vector3(-6.4, -1.6, -18), Vector3(-6.5, -3.0, -21)], [Vector3(-6.7, 1.2, 12), Vector3(-7.7,.8,12.9)]]; var lb := Lobby.new(); h.add_child(lb); Time.get_ticks_msec(); await get_tree().process_frame; lb.folk.maid.position = Vector3(-8.6, 0, .8); lb.folk.maid.rotation.y = -2.0; lb.folk.maid.act = "dust"; lb.folk.porter.watch = Vector3(2, 1.3, 3.4)
+	for i in L.size(): c.look_at_from_position(L[i][0], L[i][1]); await get_tree().create_timer(0.7).timeout; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_png("%s/s_%02d.png" % [dir, i])

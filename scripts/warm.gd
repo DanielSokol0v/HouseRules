@@ -9,6 +9,7 @@ static func home(n: String) -> String:   # чьё это: в памяти дер
 	for q: Array in [["race", ["it_", "ka_", "kb_", "kg_", "kw_", "p_"]], ["theatre", ["g_", "theatre_", "lm_theatre"]], ["manor", ["manor_", "lm_manor", "stalker"]], ["quest", ["c_q", "i_"]], ["arena", ["c_d", "c_a"]], ["camp", ["butcher"]]]: for p: String in q[1]: if n.begins_with(p) and not n in ["c_dock", "c_door", "c_doorbits", "c_deadlog"]: return q[0]
 	if n.trim_suffix("_fur") in ["beaver", "bog", "drag", "dummy", "hedge", "mole", "moth", "owl", "pin", "queen", "sheet", "shroom", "slime", "sock", "spool", "tailor", "toad", "wolf"]: return "quest"
 	if n.begins_with("c_h") and n != "c_hood": return "manor"
+	if n.begins_with("c_l") and not n in ["c_lamppost", "c_lever", "c_leverarm", "c_locker", "c_lodge"]: return "hall"
 	return "camp" if n.begins_with("c_") else ""
 static func load_all() -> void:
 	if DisplayServer.get_name() == "headless": return
@@ -85,13 +86,13 @@ static func first(main: Node) -> void:   # первый запуск: видео
 	var tr := main.get_tree(); var l := CanvasLayer.new(); l.layer = 90; main.add_child(l); var bg := ColorRect.new(); bg.color = Color("08060f"); bg.set_anchors_preset(Control.PRESET_FULL_RECT); l.add_child(bg)
 	var big := UI.label("Дом просыпается", 44, UI.GOLD, 900); UI.pin(big, "c"); l.add_child(big); var t := UI.label("Это только при первом запуске. Дальше сразу в игру", 18, Color(1, 1, 1, 0.7), 500); UI.pin(t, "c"); t.offset_top += 56; t.offset_bottom += 56; l.add_child(t)
 	var n := UI.label("0%", 26, Color("8dffb0"), 800); UI.pin(n, "c"); n.offset_top += 100; n.offset_bottom += 100; l.add_child(n)
-	AudioServer.set_bus_mute(0, true); var steps := ["hall", "cellar", "theatre", "camp", "manor", "arena", "quest", "grave", "swamp", "kitchen", "carnival", "moon", "mad", "out"]
+	AudioServer.set_bus_mute(0, true); var steps := ["hall", "theatre", "camp", "manor", "arena", "quest", "grave", "swamp", "kitchen", "carnival", "moon", "mad", "out"]
 	for i in steps.size():
 		n.text = "%d%%" % (i * 100 / steps.size()); for q in 2: await tr.process_frame
 		var s: String = steps[i]; var box := Node3D.new(); main.add_child(box); var cam := Camera3D.new(); cam.far = 700.0; cam.fov = 75.0; var we := WorldEnvironment.new(); cam.position = Vector3(0, 1.7, 6)
 		if s == "hall": var h := Hall.new(); box.add_child(h); cam.position = Vector3(0, 2.2, 9)
 		elif s == "out": var o := Outside.new(); box.add_child(o); cam.position = Vector3(0, 2.0, 24)
-		elif s in ["cellar", "theatre", "camp", "manor", "arena", "quest"]: var p: Place = QuestPlace.create() if s == "quest" else ArenaPlace.create() if s == "arena" else CampPlace.new() if s == "camp" else ManorPlace.create() if s == "manor" else Place.make(s); box.add_child(p); we.environment = p.env; cam.position = Vector3(0, 1.6, 5) if s != "quest" else Vector3(0, 9, 7); _grow(p)
+		elif s in ["theatre", "camp", "manor", "arena", "quest"]: var p: Place = QuestPlace.create() if s == "quest" else ArenaPlace.create() if s == "arena" else CampPlace.new() if s == "camp" else ManorPlace.create() if s == "manor" else Place.make(s); box.add_child(p); we.environment = p.env; cam.position = Vector3(0, 1.6, 5) if s != "quest" else Vector3(0, 9, 7); _grow(p)
 		else: var r := RacePlace.create(); box.add_child(r); r.load_map(s); we.environment = r.env; var a := r.track.spot(0, 2.0); cam.position = a.p + Vector3(0, 3, 0); cam.rotation.y = atan2(-a.t.x, -a.t.z)
 		if we.environment: box.add_child(we)
 		box.add_child(cam); cam.current = true; await tr.process_frame

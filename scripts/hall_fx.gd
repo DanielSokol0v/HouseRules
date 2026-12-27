@@ -56,5 +56,6 @@ func _process(d: float) -> void:
 	if storm and has_node("/root/Snd") and is_visible_in_tree():   # дом живёт: скрипы, шёпот, стук, капли
 		_spook -= d
 		if _spook < 0.0: _spook = randf_range(7.0, 18.0); var h := Node3D.new(); h.position = Vector3([-9.0, 9.0][randi() % 2], randf_range(1.0, 7.0), randf_range(-13.0, 12.0)); add_child(h); get_node("/root/Snd").at(["groan0", "groan1", "groan2", "whisper", "knock", "drip"][randi() % 6], h, randf_range(-7.0, -2.0), randf_range(0.85, 1.12)); get_tree().create_timer(8.0).timeout.connect(h.queue_free)
-	_flash = maxf(0.0, _flash - d * 1.7); var f := _flash * _flash * (1.0 if fmod(_flash * 7.0, 1.0) > 0.35 else 0.15); RenderingServer.global_shader_parameter_set("flash", f)
+	_flash = maxf(0.0, _flash - d * 1.7); var f := _flash * _flash * (1.0 if fmod(_flash * 7.0, 1.0) > 0.35 else 0.15); f *= 1.0 - hall.deep; RenderingServer.global_shader_parameter_set("flash", f)
+	for i in _beds.size(): if is_instance_valid(_beds[i]) and _t > 2.5: _beds[i].volume_db = lerpf([-24.0, -23.0][i], [-44.0, -19.0][i], hall.deep)
 	hall.spark(f)

@@ -91,7 +91,7 @@ func _process(d: float) -> void:
 	if _live: pass
 	elif p.slash.here() or p.haunt.here() or p.duel.here() or p.quest.here(): pass
 	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
-	elif _hold_: pass
+	elif _hold_ or has("walk"): pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
 	m.first = has("first") or p.place != null; m.lit = m.lit if _live else has("torch")
@@ -102,8 +102,14 @@ func _process(d: float) -> void:
 		Voice.feed(x, 48000.0)
 	if has("host") and arg("door") != "" and not asked and Net.all_here() and th > float(arg("ask", "4")):
 		asked = true; if arg("door") in ["camp", "manor", "arena", "quest"]: p.move_all(arg("door"))
-		else: p.ask(arg("door"))
+		else: p.ask(arg("below", "decoy") if arg("door") == "horror" else arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
+	if has("walk"): _walk(p, d)
+	if arg("back") != "" and p.place and not _home:
+		_bback += d
+		if p.place.id == "manor" and _bback > 6.0 and _bback - d <= 6.0:
+			for k in 7: var a := k * TAU / 7.0; var o := p.place.global_position + Vector3(0, 1.5, 5.0); var h := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + Vector3(sin(a), 0, cos(a)) * 12.0, 1)); if h: p.haunt.omens._words(h.position - p.place.global_position + h.normal * 0.02, atan2(h.normal.x, h.normal.z), k)
+		if _bback > float(arg("back")): _home = true; p.move_all("hall")
 	if arg("hop") != "": _hop(p, d)
 	elif p.place: _mode(p, d)
 	_ns -= d
@@ -121,7 +127,6 @@ func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подм
 	if has("film") and has("host"):
 		if not _live and not p.busy: _live = true; var f := Node.new(); f.set_script(load("res://tests/film.gd")); f.p = p; f.dir = arg("film"); add_child(f); f.run()
 		return
-	if p.place.id == "cellar": _cel += d; me.lit = true; if has("host") and _cel > 5.0 and p.vote.is_empty() and not p.busy: _cel = -30.0; p.ask(arg("below", "decoy"))
 	if p.place.id != "theatre": return
 	if has("gpu"): _gpu(p)
 	if c.phase != _last_ph: _last_ph = c.phase; print("DEC ", arg("tag"), arg("name"), " t=", snappedf(t, 0.1), " ", c.phase, " живых ", c.pub.get("alive", []).size(), " сделано ", c.pub.get("done"), "/", c.pub.get("total"), " я подменыш ", c.evil, " ", c.pub.get("result", {}).get("why", ""), c.pub.get("verdict", {}) if c.phase == "verdict" else ""); _dt = 0.0
@@ -405,3 +410,17 @@ func _bout(p: PlayHall, d: float) -> void:   # бой целиком и наст
 	_st.ov = _st.get("ov", 0.0) + d; if _st.ov < 5.0: return
 	Engine.time_scale = 1.0; _st.ov = -99.0; _bt = 0.0; _hpt = float(arg("stay", "8")); print("ХОП бой кончился, жму кнопку")
 	for b: Button in c.ui.find_children("*", "Button", true, false): if b.text == "В холл" and b.is_visible_in_tree(): for q in 2: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = q == 0; e.position = b.get_global_transform_with_canvas() * (b.size / 2.0); e.global_position = e.position; get_viewport().push_input(e, true)
+var _wp := 0
+var _bback := 0.0
+var _home := false
+var _wt := 0.0
+func _walk(p: PlayHall, d: float) -> void:   # --walk: ногами по дому, у вещей нажать «Действие», в конце --below=дверь
+	var m := p.me(); if p.place or p.busy or not p.vote.is_empty(): m.wish = Vector2.ZERO; return
+	var c := Hall.CELLAR; var W: Array = [[Vector3(3.6, 0, 4.0), true], [Vector3(-3.0, 0, 11.0), true], [Vector3(-5.5, 0, -1.0), false], [Vector3(-6.5, 0, -11.5), false], [Vector3(-6.5, -5, -22.0), false], [c + Vector3(0, 0, 3.0), false], [c + Vector3(3.6, 0, -8.6), true], [c + Vector3(-1.0, 0, -4.0), false]]
+	if has("up"): W.append_array([[c + Vector3(0, 0, 3.0), false], [Vector3(-6.5, 0, -12.5), false], [Vector3(0, 0, 0), false]])
+	var door := arg("below"); if door != "": for q: Dictionary in p.doors(): if q.id == door: W.append([Vector3(q.pos[0], q.pos[1], q.pos[2]) + Basis(Vector3.UP, q.yaw) * Vector3(0, 0, 1.6), true])
+	if _wp >= W.size(): m.wish = Vector2.ZERO; return
+	var g: Vector3 = W[_wp][0] - m.position; _wt += d; m.yaw = lerp_angle(m.yaw, atan2(-g.x, -g.z), 1.0 - exp(-6.0 * d)); m.wish = Vector2(0, -1)
+	if Vector2(g.x, g.z).length() < 0.5 or _wt > 14.0:
+		print("ШАГ %d за %.1f с, стою %s, цель %s%s" % [_wp, _wt, m.position.snapped(Vector3.ONE * 0.1), W[_wp][0], "  НЕ ДОШЁЛ" if _wt > 14.0 else ""]); _wp += 1; _wt = 0.0
+		if W[_wp - 1][1]: var e := InputEventAction.new(); m.wish = Vector2.ZERO; await get_tree().create_timer(0.3).timeout; print("  подсказка: ", p._hint.text); p.lobby.use(); if door != "" and _wp == W.size(): p.ask(door)

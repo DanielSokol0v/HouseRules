@@ -1,6 +1,6 @@
 class_name Hall extends Node3D
 # холл: модель, свет для персонажей, туман, таблички дверей
-const NAMES := {"hide": "ПРЯТКИ", "king": "ЦАРЬ ГОРЫ", "shoot": "ПЕРЕСТРЕЛКА", "race": "ЗАГРОБНЫЙ ЗАЕЗД", "logic": "ЗАГАДКИ", "last": "ПОСЛЕДНИЙ ВЫЖИВШИЙ", "wild": "ВЫЖИВАНИЕ", "horror": "ПОДВАЛ УЖАСОВ", "secret": "ПРИКЛЮЧЕНИЕ"}
+const NAMES := {"hide": "ПРЯТКИ", "king": "ДУЭЛЬ ЧЕМПИОНОВ", "shoot": "ТАКТИКА", "race": "ЗАГРОБНЫЙ ЗАЕЗД", "logic": "ЗАГАДКИ", "last": "ПОСЛЕДНИЙ ВЫЖИВШИЙ", "wild": "ВЫЖИВАНИЕ", "secret": "ПРИКЛЮЧЕНИЕ"}
 var info: Dictionary
 var env: Environment
 var we := WorldEnvironment.new()
@@ -14,6 +14,13 @@ var _haze: Array[OmniLight3D] = []
 var _amb := 1.0
 var _probe: ReflectionProbe
 var game_doors := {}   # id -> петля створки
+const CELLAR := Vector3(-6.5, -7.0, -30.9)   # подвал настоящий, под домом: туда ведёт лестница за аркой
+var cellar: Place
+var deep := 0.0        # 0 зритель в холле, 1 в подвале
+var _mix: Environment
+var _md := 0.0
+var _pw := 1.0
+var _bk := 0.0
 func _ready() -> void:
 	info = JSON.parse_string(FileAccess.get_file_as_string("res://art/hall.json")); add_child(Kit.model("hall_room", true)); add_child(Kit.model("hall_props"))
 	var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); cs.shape = load("res://art/hall_col.res"); b.add_child(cs); add_child(b)
@@ -96,15 +103,28 @@ func _ready() -> void:
 	for f: Array in info.flames: if absf(f[0]) > 8.0: _haze.append(Gfx.haze(Vector3(f[0] - signf(f[0]) * 0.3, f[1], f[2]), Color("ffa050"), 1.3, 2.4))
 	for f: Array in info.fires: _haze.append(Gfx.haze(Vector3(f[0] + 1.0, 0.8, f[2]), Color("ff8030"), 4.0, 3.5))
 	for h in _haze: add_child(h)
+	Blood.put(self, "ПОДВАЛ УЖАСОВ", Transform3D(Basis(), Vector3(info.down[0], 3.71, -12.965)), Vector2(2.45, 0.56), 0.2, 0.1)
+	cellar = Place.make("cellar"); cellar.sub = true; cellar.position = CELLAR; add_child(cellar); _mix = env.duplicate(); (cellar.game_doors as Dictionary).merge(game_doors); game_doors = cellar.game_doors
+	for q: Array in [["НАЗАД", Vector3(-1.13, 5.55, 11.5), PI / 2, Vector2(1.5, 0.6)], ["ОН УЖЕ ВНИЗУ", Vector3(1.13, 4.9, 10.0), -PI / 2, Vector2(1.7, 0.9)]]: Blood.put(cellar, q[0], Transform3D(Basis(Vector3.UP, q[2]), q[1]), q[3], 0.16, 0.5)
 	mood(0.0)
 	fx = HallFx.new(); fx.hall = self; add_child(fx)
+func all_doors() -> Array: return info.doors + cellar.info.doors
+func _process(_d: float) -> void:   # на лестнице воздух и свет плавно меняются с верхних на нижние
+	var c := get_viewport().get_camera_3d(); var v := clampf((-1.2 - c.global_position.y) / 3.2, 0.0, 1.0) if c and absf(c.global_position.x) < 40.0 else 0.0
+	if v == 0.0 and deep == 0.0: return
+	deep = v; cellar.seen = v; chand.visible = v < 0.99; back.light_energy = _bk * (1.0 - v); RenderingServer.global_shader_parameter_set("mood", lerpf(_md, cellar._mood, v)); RenderingServer.global_shader_parameter_set("power", lerpf(_pw, cellar.pw, v))
+	if v == 0.0: we.environment = env; return
+	var b := cellar.env; we.environment = _mix
+	for k: String in ["tonemap_exposure", "glow_intensity", "glow_bloom", "ssao_intensity", "fog_density", "adjustment_saturation", "adjustment_contrast", "volumetric_fog_density"]: _mix.set(k, lerpf(env.get(k), b.get(k), v))
+	for k: String in ["background_color", "ambient_light_color", "fog_light_color", "volumetric_fog_albedo"]: _mix.set(k, (env.get(k) as Color).lerp(b.get(k), v))
 func spark(f: float) -> void:   # вспышка молнии на персонажах
-	key.light_energy = _amb + f * 2.2
+	key.light_energy = (_amb + f * 2.2) * (1.0 - deep)
 func mood(v: float, pw := 1.0) -> void:
-	RenderingServer.global_shader_parameter_set("mood", v)
+	_md = v; _pw = pw; RenderingServer.global_shader_parameter_set("mood", v)
 	RenderingServer.global_shader_parameter_set("power", pw)
 	chand.light_color = Color("ffc58a").lerp(Color("b8d4f0"), v)
 	key.light_color = Color("ffd9ac").lerp(Color("cfe0ff"), v); _amb = lerpf(0.75 * pw, 0.85, v); key.light_energy = _amb; back.light_color = Color("ff9a5a").lerp(Color("5affb0"), v); back.light_energy = lerpf(0.7 * pw, 0.9, v)
+	_bk = back.light_energy
 	for h in _haze: h.light_color = Color("ffa850").lerp(Color("40ffb0"), v); h.light_energy = lerpf(pw, 0.55, v)
 	chand.light_energy = lerpf(2.6 * pw, 1.7, v)
 	env.fog_light_color = Color("4a3a50").lerp(Color("2a3a80"), v)

@@ -144,7 +144,7 @@ func _choose() -> void:
 			var i: int = (a[2] as Array).find(int(d.pub.opt[a[0]])); var n: int = a[2].size(); var t: String = Quest.DIFF[i] if a[0] == "diff" else ("Любой" if i == 0 else String(Tale.STORIES[Tale.STORIES.keys()[i - 1]].n)); e.add_child(seal("%s: %s" % [a[1], t], func() -> void: d.set_opt(a[0], a[2][(i + 1) % n]), Color("5a4028"), 16))
 		var ok := d.ready_all(); var s := seal("Начать сказку" if ok else "Ждём остальных", d.start, Color("a83a18"), 22); s.disabled = not ok; s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; e.add_child(s)
 	else: var l := line(e, "Сказку начнёт хозяин комнаты.", 17, INK, 500, true); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	e.add_child(seal("Осмотреть кабинет", func() -> void: panel = false; refresh(true), Color("5a4028"), 16)); if Net.is_host(): e.add_child(seal("В подвал", func() -> void: d.play.move_all("cellar"), Color("4a3a40"), 16))
+	e.add_child(seal("Осмотреть кабинет", func() -> void: panel = false; refresh(true), Color("5a4028"), 16)); if Net.is_host(): e.add_child(seal("В холл", func() -> void: d.play.move_all("hall"), Color("4a3a40"), 16))
 # ---------- разговор и проверка ----------
 func _talk() -> void:
 	var T: Dictionary = d.talk; var v := _sheet(860, "b", Vector2(0, 26), 28); line(v, T.w, 24, RED, 800); _type = line(v, T.t, 19); _type.visible_ratio = 0.0; var key := "%s%s%s" % [T.i, T.n, T.t]; if key == _seen: _type.visible_ratio = 1.0
