@@ -52,7 +52,11 @@ func mine() -> int: return st(Net.me())
 func able(id: int) -> bool: return st(id) in [Life.OK, Life.HURT]
 func runners() -> Array: return pub.get("st", {}).keys()
 func who(id: int) -> Array: return pub.get("names", {}).get(id, ["Кто-то", "rat"])
-func K() -> Dictionary: return Killers.ALL.butcher
+var _k := {}
+var _kn := -1
+func K() -> Dictionary:   # против толпы маньяк быстрее приходит в себя
+	var n: int = pub.get("cast", []).size() - 1; if n == _kn: return _k
+	_kn = n; _k = Killers.ALL.butcher.duplicate(); var q := clampf((n - 4) / 7.0, 0.0, 1.0); _k.wipe *= 1.0 - 0.45 * q; _k.cool *= 1.0 - 0.30 * q; _k.dash_cool *= 1.0 - 0.45 * q; _k.run += 0.14 * q; return _k
 func pos(id: int) -> Vector3: return folk[id].position if id in folk and is_instance_valid(folk[id]) else Vector3(0, -999, 0)
 func _by() -> int: var s := multiplayer.get_remote_sender_id(); return s if s else 1
 func _all(m: StringName, a := []) -> void:
@@ -90,10 +94,10 @@ func start() -> void:
 	for id: int in ids: _turns[id] = maxi(0, _turns.get(id, 0) - 1)
 	_turns[k] = 3 if ids.size() > 1 else 1
 	var run: Array = ids + bl; run.erase(k); run.shuffle(); var n := run.size(); var c := camp(); c.reset()
-	S = {"life": {}, "jobs": Jobs.new(), "noise": Din.new(), "hits": Hits.new(), "kcool": 0.0, "stun": 0.0, "t0": Time.get_ticks_msec(), "ping": {}, "pt": 0.0, "lag": {}, "score": {}, "aid": false, "alone": false, "go": {"car": -1.0, "boat": -1.0}, "tm": 0.0, "crack": []}
+	S = {"life": {}, "jobs": Jobs.new(), "noise": Din.new(), "hits": Hits.new(), "kcool": 0.0, "stun": 0.0, "t0": Time.get_ticks_msec(), "ping": {}, "pt": 0.0, "lag": {}, "score": {}, "aid": false, "alone": 2 if n == 1 else 1, "go": {"car": -1.0, "boat": -1.0}, "tm": 0.0, "crack": []}
 	for id: int in run: S.life[id] = Life.new(); S.score[id] = {"fix": 0, "save": 0, "heal": 0, "hits": 0}
 	S.score[k] = {"hits": 0, "cage": 0, "down": 0}
-	var need := {"keys": 1, "wheel": 1, "battery": 1, "canister": 1 if n <= 2 else 2 if n <= 4 else 3 if n <= 7 else 4}; var fl: Array = c.spots.floor.duplicate(); fl.shuffle(); var tp: Array = c.spots.top.duplicate(); tp.shuffle(); var it := {}; var i := 0
+	var need := {"keys": 1, "wheel": 1, "battery": 1, "canister": 2 if n <= 4 else 3 if n <= 6 else 4 if n <= 8 else 5}; var fl: Array = c.spots.floor.duplicate(); fl.shuffle(); var tp: Array = c.spots.top.duplicate(); tp.shuffle(); var it := {}; var i := 0
 	for q: String in ["wheel", "battery", "canister"]: for j in int(need[q]) + 1: it[i] = [q, fl.pop_back(), randf() * TAU]; i += 1
 	for j in 2: it[i] = ["keys", tp.pop_back(), randf() * TAU]; i += 1
 	for q: Array in [["medkit", 2 + n / 3], ["cracker", 2 + n / 3], ["toolbox", 1 + n / 5]]: for j in int(q[1]): var pl: Array = tp if tp.size() > 0 and (j % 2 == 0 or fl.is_empty()) else fl; if pl: it[i] = [q[0], pl.pop_back(), randf() * TAU]; i += 1
@@ -133,8 +137,8 @@ func _serve(d: float) -> void:
 				Life.CAGE: _out(id, Life.DEAD); _say("s_dead", 9.0)
 			dirty = true
 		elif was > 0.0 and fast != 1.0 and int(was) != int(l.t): dirty = true
-	if not hope and not S.alone:   # один в клетке и помочь некому: Хохотун открывает, но только раз
-		for id: int in S.life: if S.life[id].st == Life.CAGE and S.life[id].cages < 3 and S.life[id].t < _cage_t(S.life[id].cages) - 14.0: S.alone = true; _release(id); _say("s_alone"); dirty = true; break
+	if not hope and S.alone > 0:   # один в клетке и помочь некому: Хохотун открывает, но не бесконечно
+		for id: int in S.life: if S.life[id].st == Life.CAGE and S.life[id].cages < 3 and S.life[id].t < _cage_t(S.life[id].cages) - 14.0: S.alone -= 1; _release(id); _say("s_alone"); dirty = true; break
 	for q: Array in S.jobs.tick(d): _finish(q[0], q[1]); dirty = true
 	for c: Array in S.crack.duplicate(): c[1] -= d; if c[1] <= 0.0: S.crack.erase(c); _bang(c[0], c[2])
 	for v: String in ["car", "boat"]:
