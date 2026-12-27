@@ -389,7 +389,7 @@ func _shoulder(k: int) -> Transform3D:
 	if not k in folk or not is_instance_valid(folk[k]): return Transform3D(Basis(), Vector3(0, 0, 0))
 	var b: Player = folk[k]; var y := b.body.global_rotation.y if not b.mine else b.yaw; return Transform3D(Basis(Vector3.UP, y + PI / 2 + 0.3), b.global_position + Basis(Vector3.UP, y) * Vector3(-0.42, 1.18, 0.10))
 @rpc("authority", "call_local", "reliable") func _busy(id: int, key: String, sec: float, got := 0.0) -> void:
-	var p: Player = folk.get(id); if p == null or not is_instance_valid(p): return
+	var p: Player = folk[id] if id in folk and is_instance_valid(folk[id]) else null; if p == null or not is_instance_valid(p): return
 	var do := key.get_slice(":", 0)
 	if key == "":
 		jobs.erase(id)
@@ -402,7 +402,7 @@ func _racket(id: int, do: String) -> void:   # пока чинят, слышно
 	while here() and jobs.get(id, "") == do and id in folk and is_instance_valid(folk[id]):
 		Snd.at({"crank": "s_crank", "fit": "s_wrench", "lever": "s_chain"}[do], folk[id], 2.0 if do == "crank" else -3.0, randf_range(0.92, 1.08)).max_distance = 60.0 if do == "crank" else 26.0; await get_tree().create_timer({"crank": 1.6, "fit": 0.9, "lever": 0.8}[do]).timeout
 @rpc("authority", "call_local", "reliable") func _leap(id: int, to: Vector3, sec: float) -> void:   # перемахнуть через окно или заслон
-	var p: Player = folk.get(id); if p == null: return
+	var p: Player = folk[id] if id in folk and is_instance_valid(folk[id]) else null; if p == null: return
 	Snd.at("jump", p, -4.0, 0.8 if id == killer() else 1.1); if not p.sim: return
 	var a := p.position; var t0 := Time.get_ticks_msec(); var y := atan2(-(to - a).x, -(to - a).z); to.y = maxf(camp().high(to.x, to.z), 0.05 if camp().inside(to) else -9.0) + 0.06
 	p.pin = func() -> Transform3D: var u := clampf((Time.get_ticks_msec() - t0) / 1000.0 / sec, 0.0, 1.0); return Transform3D(Basis(Vector3.UP, y), a.lerp(to, smoothstep(0.0, 1.0, u)) + Vector3(0, sin(u * PI) * (0.95 if id != killer() else 0.55), 0))
@@ -418,7 +418,7 @@ func _racket(id: int, do: String) -> void:   # пока чинят, слышно
 	var v: Player = folk[h]; Snd.at("s_chop", v, 2.0); Snd.at("scream", v, -9.0, 1.7); var g := Gfx.bits(34, 1.0, Vector3(0.15, 0.2, 0.15), Vector3.UP, 3.6, Vector2(0.11, 0.11), Color(1.0, 0.96, 0.88), "dot", Vector3(0, -5, 0), 80.0); g.position.y = 0.7; v.add_child(g); Gfx.burst(g); if v.puppet and v.sim: brain.hurt(h)
 @rpc("authority", "call_local", "reliable") func _fx(n: String, id: int, k: int) -> void:
 	if not here(): return
-	var p: Player = folk.get(id); var c := camp(); if p == null or not is_instance_valid(p): return
+	var p: Player = folk[id] if id in folk and is_instance_valid(folk[id]) else null; var c := camp(); if p == null or not is_instance_valid(p): return
 	match n:
 		"creak": Snd.at("creak", p, 0.0, 1.6)
 		"take": Snd.at("grab", p, -4.0, 1.3)

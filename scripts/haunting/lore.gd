@@ -53,7 +53,7 @@ static func glyph(i: int) -> Array[PackedVector2Array]:
 		0:
 			var p: PackedVector2Array = arc.call(Vector2(-0.15, 0), 0.9, -1.15, 1.15 - TAU, 26); var q: PackedVector2Array = arc.call(Vector2(0.25, 0), 0.82, 1.55 - TAU + PI * 2, 1.55, 1); q = arc.call(Vector2(0.27, 0), 0.82, 1.72, TAU - 1.72, 22); p.append_array(q); l.append(p)
 		1:
-			l.append(arc.call(Vector2.ZERO, 0.45, 0, TAU, 24))
+			l.append(arc.call(Vector2.ZERO, 0.45, 0, TAU * 23 / 24, 23))
 			for k in 8: var a := k * TAU / 8; l.append(PackedVector2Array([Vector2.from_angle(a - 0.16) * 0.58, Vector2.from_angle(a) * 0.98, Vector2.from_angle(a + 0.16) * 0.58]))
 		2:
 			var p := PackedVector2Array()
@@ -61,7 +61,7 @@ static func glyph(i: int) -> Array[PackedVector2Array]:
 			l.append(p)
 		3:
 			var a: PackedVector2Array = arc.call(Vector2(0, 0.55), 1.12, -2.62, -0.52, 16); var b: PackedVector2Array = arc.call(Vector2(0, -0.55), 1.12, 0.52, 2.62, 16); var c: PackedVector2Array = arc.call(Vector2(0, 0.62), 1.02, -2.52, -0.62, 16); var e: PackedVector2Array = arc.call(Vector2(0, -0.62), 1.02, 0.62, 2.52, 16)
-			c.reverse(); a.append_array(c); l.append(a); e.reverse(); b.append_array(e); l.append(b); l.append(arc.call(Vector2.ZERO, 0.24, 0, TAU, 18))
+			c.reverse(); a.append_array(c); l.append(a); e.reverse(); b.append_array(e); l.append(b); l.append(arc.call(Vector2.ZERO, 0.24, 0, TAU * 17 / 18, 17))
 		4:
 			for q: Array in [[Vector2(0, -0.95), Vector2(0.95, 0.75)], [Vector2(0.95, 0.75), Vector2(-0.95, 0.75)], [Vector2(-0.95, 0.75), Vector2(0, -0.95)], [Vector2(-0.45, 0.02), Vector2(0.45, 0.02)]]:
 				var t: Vector2 = (q[1] - q[0]).normalized(); var n := t.orthogonal() * 0.08; l.append(PackedVector2Array([q[0] - t * 0.05 + n, q[1] + t * 0.05 + n, q[1] + t * 0.05 - n, q[0] - t * 0.05 - n]))

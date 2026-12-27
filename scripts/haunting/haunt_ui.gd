@@ -40,7 +40,9 @@ class Plan extends Control:   # план этажа, на котором сто�
 		var p := o + Vector2(me.position.x, me.position.z) * k; var v := Vector2(-sin(me.yaw), -cos(me.yaw)); draw_colored_polygon(PackedVector2Array([p + v * 9, p + v.rotated(2.4) * 7, p + v.rotated(-2.4) * 7]), Color("c02020"))
 class Signs extends Control:   # порядок знаков картинками
 	var l: Array
-	func _draw() -> void: for i in l.size(): for p in Lore.glyph(l[i]): var q := PackedVector2Array(); for v in p: q.append(Vector2(28 + i * 56, 26) + v * 19.0); draw_colored_polygon(q, HauntUI.INK)
+	func _draw() -> void:
+		for i in l.size():
+			for p in Lore.glyph(l[i]): draw_colored_polygon(Transform2D(0.0, Vector2(19, 19), 0.0, Vector2(28 + i * 56, 26)) * PackedVector2Array(p), HauntUI.INK)
 var been := {}
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; _pin = _layer(); _pin.draw.connect(_pins); _hud = _layer(); _big = _layer(); _bk = _layer(); _red = ColorRect.new(); _red.color = Color(0.6, 0, 0, 0); _red.set_anchors_preset(Control.PRESET_FULL_RECT); _red.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_red)

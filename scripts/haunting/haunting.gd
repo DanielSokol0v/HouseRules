@@ -436,7 +436,7 @@ static func _flame_at(o: MeshInstance3D) -> int:
 	for q in o.mesh.get_surface_count(): if o.mesh.surface_get_name(q).get_slice("|", 1) == "flame": return q
 	return 0
 @rpc("authority", "call_local", "reliable") func _busy(id: int, key: String, sec: float) -> void:
-	var p: Player = folk.get(id); if p == null or not is_instance_valid(p): return
+	var p: Player = folk[id] if id in folk and is_instance_valid(folk[id]) else null; if p == null or not is_instance_valid(p): return
 	var do := key.get_slice(":", 0)
 	if key == "":
 		jobs.erase(id); if p.pose == "work": p.pose = "hurt" if st(id) == Life.HURT else ""
@@ -446,7 +446,7 @@ static func _flame_at(o: MeshInstance3D) -> int:
 	if do == "valve": Snd.at("s_chain", p, 0.0, 0.8)
 @rpc("authority", "call_local", "reliable") func _fx(n: String, id: int, k: int) -> void:
 	if not here(): return
-	var p: Player = folk.get(id); var m := manor(); var L: Array = m.leaves.keys()
+	var p: Player = folk[id] if id in folk and is_instance_valid(folk[id]) else null; var m := manor(); var L: Array = m.leaves.keys()
 	match n:
 		"puff": Snd.at("whoosh", _candles[k][0], -4.0, 1.5); var g := Gfx.bits(12, 1.2, Vector3(0.02, 0.02, 0.02), Vector3.UP, 0.5, Vector2(0.14, 0.14), Color(0.5, 0.5, 0.6, 0.5), "dot", Vector3(0, 0.3, 0), 20.0); g.position.y = 0.25; _candles[k][0].add_child(g); Gfx.burst(g); return
 	if p == null or not is_instance_valid(p): return
@@ -570,7 +570,9 @@ func _process(d: float) -> void:
 	m.rate = 1.0 if phase != "play" else (0.88 if s == Life.HURT else 0.30 if s == Life.DOWN else 1.0) * (1.25 if _fast > 0.0 else 1.0); if s == Life.DOWN: m.lit = false; m.low_walk = false; m.sneak = false
 	else: m.sneak = phase == "play"
 	if phase == "play" and m.lit: charge = maxf(0.0, charge - d / D().batt)
-	if m.torch and m.torch._l: var u := 1.0 if charge > 0.12 else 0.35 + 0.65 * charge / 0.12 * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.021)) if charge > 0.0 else 0.13; if mst == "hunt" and mob.position.distance_to(m.position) < 9.0: u *= 0.55 + 0.45 * absf(sin(Time.get_ticks_msec() * 0.017) * sin(Time.get_ticks_msec() * 0.0053)); _torch(m, d, u)
+	if m.torch and m.torch._l:
+		var u := 1.0 if charge > 0.12 else 0.35 + 0.65 * charge / 0.12 * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.021)) if charge > 0.0 else 0.13; if mst == "hunt" and mob.position.distance_to(m.position) < 9.0: u *= 0.55 + 0.45 * absf(sin(Time.get_ticks_msec() * 0.017) * sin(Time.get_ticks_msec() * 0.0053))
+		_torch(m, d, u)
 	if phase == "play" and m.bot: brain.play_me(d)
 	if Voice.on and Voice.level > 0.08 and phase == "play": _yell -= d; if _yell <= 0.0: _yell = 1.0; _noise.rpc_id(1, [2.0, 8.0, 22.0][clampi(Voice.manner, 0, 2)])
 	_body(d); _feel(m, d)
@@ -584,7 +586,10 @@ func _process(d: float) -> void:
 var _near := 1.0
 func _torch(m: Player, d: float, u: float) -> void:   # вблизи луч мягче, чтобы не слепил
 	var a := m.cam.global_position; var q := PhysicsRayQueryParameters3D.create(a, a - m.cam.global_basis.z * 5.0, 3, [m.get_rid()]); var h := play.get_world_3d().direct_space_state.intersect_ray(q); var l := a.distance_to(h.position) if h else 5.0
-	_near = lerpf(_near, clampf(l / 4.5, 0.16, 1.0), 1.0 - exp(-9.0 * d)); m.torch._l.light_energy = 30.0 * u * _near
+	for id: int in folk:
+		if folk[id] == m or not folk[id].visible: continue
+		var g: Vector3 = folk[id].position + Vector3(0, 0.75, 0) - a; if g.length() < l + 0.4 and g.normalized().dot(-m.cam.global_basis.z) > 0.82: l = maxf(0.3, g.length() * 0.6 - 0.2)
+	_near = lerpf(_near, clampf(l / 4.5, 0.09, 1.0), 1.0 - exp(-9.0 * d)); m.torch._l.light_energy = 30.0 * u * _near
 func _physics_process(d: float) -> void: if on() and multiplayer.is_server(): _serve(d)
 func _body(d: float) -> void:   # тело Наблюдателя плавно идёт за тем, что решил хозяин
 	if mob == null: return
@@ -593,7 +598,7 @@ func _body(d: float) -> void:   # тело Наблюдателя плавно �
 	else: mob.look = mob.look.lerp(Vector2.ZERO, d)
 func _feel(m: Player, d: float) -> void:   # сердце, музыка, края экрана
 	var hunt := mst in ["hunt", "grab"] and mob != null and mob.fade > 0.2; var l := mob.position.distance_to(m.position) if mob and mob.fade > 0.2 else 99.0; var k := 0.0
-	if phase == "play" and not s_gone(): k = clampf(1.0 - l / (16.0 if hunt else 9.0), 0.0, 1.0) * (1.0 if hunt else 0.6); if mine() == Life.HURT: k = maxf(k, 0.12); if mine() == Life.DOWN: k = maxf(k, 0.45)
+	if phase == "play" and not s_gone(): k = clampf(1.0 - l / (16.0 if hunt else 9.0), 0.0, 1.0) * (1.0 if hunt else 0.6); k = maxf(k, 0.12 if mine() == Life.HURT else 0.45 if mine() == Life.DOWN else 0.0)
 	_fear = lerpf(_fear, k, 1.0 - exp(-2.5 * d)); Gfx.dread(_fear * 0.85); _beat -= d
 	if _fear > 0.12 and _beat <= 0.0: _beat = lerpf(1.25, 0.46, _fear); Snd.play("s_heart", lerpf(-20.0, -5.0, _fear), 1.0 + 0.15 * _fear)
 	if phase == "play": _tune("m_hunt" if hunt and (l < 20.0 or tgt == Net.me()) else "m_ritual" if stage() in ["ritual", "hold"] and m.position.y < -1.5 else "m_hunt" if stage() == "run" else "m_manor")

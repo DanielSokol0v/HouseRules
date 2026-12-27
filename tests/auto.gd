@@ -240,6 +240,11 @@ func _haunt(p: PlayHall, d: float) -> void:   # «Поместье»: --door=man
 	if not has("host") and c.phase == "intro" and Engine.time_scale == 1.0 and arg("speed") != "": t = float(arg("sec", "60")) - float(arg("len", "960")); Engine.time_scale = float(arg("speed"))
 	if c.phase != "play": return
 	if _sw > 2.0: _worst = maxi(_worst, int(d * 1000.0 / Engine.time_scale))
+	if d > 0.05 and has("gms"): print("HA рывок ", int(d * 1000), " мс на ", snappedf(c.S.get("tm", 0.0), 0.1), " он ", c.mst, " дело ", c.job)
+	if has("gms"):
+		var v := get_viewport().get_viewport_rid(); if not _hk.has("gm"): _hk.gm = {}; RenderingServer.viewport_set_measure_render_time(v, true)
+		var r := c.manor().room_at(p.me().position); var q: Array = _hk.gm.get_or_add(r, [0.0, 0.0, 0.0, 0, 0]); var gp := RenderingServer.viewport_get_measured_render_time_gpu(v); q[0] += gp; q[1] = maxf(q[1], gp); q[2] += RenderingServer.viewport_get_measured_render_time_cpu(v) + RenderingServer.get_frame_setup_time_cpu(); q[3] += 1; q[4] = maxi(q[4], RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		if t > float(arg("sec", "60")) - 1.0 and not _hk.has("gd"): _hk.gd = true; for k: String in _hk.gm: print("HA кадр %s: видеокарта %.1f мс, худший %.1f, процессор %.1f, вызовов до %d" % [k, _hk.gm[k][0] / _hk.gm[k][3], _hk.gm[k][1], _hk.gm[k][2] / _hk.gm[k][3], _hk.gm[k][4]])
 	if arg("eye") != "":
 		var tg: Node3D = c.mob if arg("eye") == "mob" else c.folk.get(int(arg("eye")))
 		if tg and is_instance_valid(tg) and tg.position.y > -10.0:
@@ -258,7 +263,7 @@ var _dm := -1
 func _hdemo(p: PlayHall, c: Haunting) -> void:   # --hdemo: каждые 6 с одна сцена
 	var k := int(c.S.tm / 6.0) + int(arg("from", "0")); if k == _dm: return
 	_dm = k; c.brain.rest = true; var me := p.me(); var m := c.manor(); me.lit = true; var put := func(x: float, y: float, z: float, yw: float, pi_ := 0.0) -> void: me.place(Vector3(x, y, z), yw); me.yaw = yw; me.pitch = pi_
-	if k < 14: c.mind.on = false; c._all(&"_mon", [Vector3(0, -30, 0), 0.0, "gone", "stand", 0.0, 0.0, 0.0, 0])
+	if k < 14 or k > 15: c.mind.on = false; c._all(&"_mon", [Vector3(0, -30, 0), 0.0, "gone", "stand", 0.0, 0.0, 0.0, 0])
 	var j := 0
 	for id: int in c.pub.bots: j += 1; if k == 0 or k >= 10: c.folk[id].place(Vector3(-9 + j * 1.0, -3.4, -2.4) if k >= 10 else Vector3(-1.5 + j, 0.05, 1.0 + j * 0.3), 0.0)
 	match k:
@@ -269,13 +274,18 @@ func _hdemo(p: PlayHall, c: Haunting) -> void:   # --hdemo: каждые 6 с о
 		4: var f: Vector3 = ManorPlace.v3(m.info.falls[0]); put.call(f.x * 0.75, floorf(f.y / 3.8 + 0.01) * 3.8 + 0.05, f.z * 0.7, atan2(-f.x * 0.25, -f.z * 0.3)); c.omens.show("fall", f, 1.0, 0)
 		5: put.call(-9.6, 3.85, -6.6, 0.0); c.omens.show("ball", Vector3(-9.6, 3.85, -8.0), PI, 0)
 		6: put.call(0, 0.05, 6.0, 0.6); c.ui.boo()
-		7: c.pub.docs = range(c.lore.docs.size() - 1); c.pub.keys = ["master", "attic"]; c._push(); c.ui._pg = c._docs_at("sym") if c.has_method("_docs_at") else 5; c.ui.open_book()
+		7: c.pub.docs = range(c.lore.docs.size() - 1); c.pub.keys = ["master", "attic"]; c._push(); c.ui._pg = c.brain._docs().find("sym"); c.ui.open_book()
 		8: c.ui.shut(); put.call(9.5, 0.05, 6.4, 0.0); c.open_riddle("dinner")
 		9: c.close_riddle(); put.call(-9.0, -3.35, -0.6, 0.0); c.pub.free.append("crypt"); c.pub.put = c.lore.relics.duplicate(); c.pub.stage = "ritual"; c._push()
 		10: c.pub.fl = [true, true, false, true, true, true]; c.pub.sym = 5; c.pub.stage = "hold"; c.pub.hold = 0.4; c._push()
 		11: put.call(-6.5, -3.35, -2.0, 0.75); c._all(&"_fx", ["puff", 0, 1])
 		12: c.pub.toy = true; c.pub.stage = "free"; c._push(); put.call(-9.0, -3.35, -1.0, 0.0, 0.1); c._all(&"_mon", [Vector3(-9, -3.4, -2.6), PI, "peace", "wave", 1.0, 0.0, 0.0, 1])
 		13: c.omens.show("free", Vector3(-9, -3.4, -2.6), 0.0, 0)
+		16: put.call(-9.0, -3.35, -4.5 + 2.2, 2.6); c.pub.free.append("crypt"); c.pub.stage = "ritual"; c._push()
+		17: c.wish(1, "hide", 0); var hh: Dictionary = m.hides[0]; me.place(hh.p + Vector3(0, 0.1, 0) + Basis(Vector3.UP, hh.yaw) * Vector3(0, 0, 1.2), 0.0)
+		18: c.wish(1, "hide", 0)
+		19: put.call(-8.6, 0.05, -2.2, 0.35); c._all(&"_mon", [Vector3(-10.1, 0, -6.0), 2.75, "hunt", "hunt", 1.0, 0.7, 0.0, 1])
+		20: put.call(-6.6, -3.35, -1.6, 0.7, 0.05); c.pub.free.append("crypt"); c.pub.put = c.lore.relics.duplicate(); c.pub.fl = [true, true, true, true, true, true]; c.pub.stage = "hold"; c.pub.hold = 0.6; c._push(); c._all(&"_mon", [Vector3(-13.0, -3.4, -6.2), -1.2, "watch", "stand", 1.0, 0.0, 0.0, 1])
 		14: put.call(0.0, 0.05, 5.0, PI)
 		15:
 			for q: int in c.S.life: c._out(q, Life.OUT if q >= 0 else Life.DEAD)
