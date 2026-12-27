@@ -31,9 +31,9 @@ var _look := ""              # кого смотрю в списке класс�
 var _t := 0.0
 var _hail := ""
 static func face(w := 500) -> Font:
-	if serif == null: var s := SystemFont.new(); s.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Cambria", "Times New Roman", "serif"]); s.fallbacks = [UI.font]; serif = s
+	if serif == null: var s := SystemFont.new(); s.font_names = PackedStringArray(["Cambria", "Palatino Linotype", "Georgia", "Times New Roman", "serif"]); s.fallbacks = [UI.font]; serif = s
 	if w < 700: return serif
-	if _bold == null: var s := SystemFont.new(); s.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Cambria", "Times New Roman", "serif"]); s.font_weight = 700; s.fallbacks = [UI.font]; _bold = s
+	if _bold == null: var s := SystemFont.new(); s.font_names = PackedStringArray(["Cambria", "Palatino Linotype", "Georgia", "Times New Roman", "serif"]); s.font_weight = 700; s.fallbacks = [UI.font]; _bold = s
 	return _bold
 static var _bold: Font
 # ---------- картинка модели: рисуется один раз и дальше просто картинка ----------
@@ -123,7 +123,8 @@ func refresh(force := false) -> void:
 			if d.pub.get("vote", {}): _vote()
 # ---------- выбор героя ----------
 func _choose() -> void:
-	var my: String = d.pub.pick.get(d.me(), ""); var kd: String = Net.players[d.me()].kind; var L: Array = Tale.CLASSES.keys(); if _look == "": _look = my if my != "" else L[0]
+	var my: String = d.pub.pick.get(d.me(), ""); var kd: String = Net.players[d.me()].kind; var L: Array = Tale.CLASSES.keys(); if my != "": _look = my
+	if _look == "": _look = L[0]
 	var v := _sheet(1190, "c", Vector2.ZERO, 34); line(v, "Кем вы будете сегодня?", 32, RED, 800, true); var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 22); v.add_child(row)
 	var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); row.add_child(g)
 	for c: String in L:
@@ -337,7 +338,7 @@ func _paint() -> void:
 	var y2 := Z.y - 60.0; var shown := 0; for q in range(_logs.size() - 1, -1, -1):
 		if shown >= 6 or _logs[q][2] <= 0.0 or busy(): break
 		var f := face(500); var t: String = _logs[q][0]; var w := minf(520.0, Z.x * 0.3); var P := f.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, 14); y2 -= P.y + 3; var a := clampf(_logs[q][2], 0.0, 1.0); _hud.draw_multiline_string_outline(f, Vector2(20, y2 + 14), t, HORIZONTAL_ALIGNMENT_LEFT, w, 14, -1, 5, Color(0.06, 0.03, 0.02, 0.8 * a)); _hud.draw_multiline_string(f, Vector2(20, y2 + 14), t, HORIZONTAL_ALIGNMENT_LEFT, w, 14, -1, Color(_logs[q][1], a)); shown += 1
-	i = 0; for q: Array in _notes: var a := clampf(q[1], 0.0, 1.0); _txt(Vector2(Z.x / 2, 112 + i * 30), q[0], 20, Color(1.0, 0.92, 0.7, a), 1); i += 1
+	i = 0; for q: Array in _notes: var a := clampf(q[1], 0.0, 1.0); _txt(Vector2(Z.x / 2, 178 + i * 30), q[0], 20, Color(1.0, 0.92, 0.7, a), 1); i += 1
 	if d.fighting(): _foes(Z, c)
 	var k := _scale(); for q: Array in _pops:
 		if c.is_position_behind(q[0]): continue

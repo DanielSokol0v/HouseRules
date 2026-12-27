@@ -255,6 +255,7 @@ func _chirp(o: Puppet, sec: float) -> void:
 	var k := clampf(1.05 / maxf(0.7, o.tall()), 0.55, 1.35) * (0.9 + 0.05 * (o.kind.hash() % 5)); var t := 0.0
 	while t < sec and is_instance_valid(o) and o.is_inside_tree() and o.chat > 0.0: Snd.at("talk%d" % (randi() % 8), o, -3.0, k * randf_range(0.92, 1.1)); var w := randf_range(0.11, 0.24); t += w; await get_tree().create_timer(w).timeout
 # ---------- каждый кадр ----------
+var greet := false
 func giant(sec: float) -> void:   # ведущий выглядывает из-за гор
 	if not ready_() or land().where != "world" or cam == null: return
 	var c := get_viewport().get_camera_3d(); if c and _giant <= 0.0: _gdir = -c.global_basis.z; _gdir.y = 0; _gdir = _gdir.normalized()
@@ -304,7 +305,8 @@ func _clear(a: Vector3, b: Vector3) -> Vector3:   # камера не залез
 func _view(dt: float, me: Player) -> void:
 	var use := false; var p := Vector3.ZERO; var to := Vector3.ZERO; var k := 4.0; var fov := 62.0
 	if d.phase == "tale" and tt >= 0.0: tt += dt; _film(); return
-	if d.phase == "over" and ready_(): use = true; var a := PI + sin(_spin * 0.15) * 0.5 + PI; p = Vector3(sin(a) * 8.4, 2.7, cos(a) * 8.4); to = Vector3(0, 1.5, 0); k = 2.0
+	if d.phase == "wait" and greet and ready_(): use = true; var a := 0.25 * sin(_spin * 0.25); p = QuestPlace.STUDY + Vector3(sin(a) * 4.0, 1.9, cos(a) * 3.8); to = QuestPlace.STUDY + Vector3(0, 1.75, -2.2); fov = 48.0
+	elif d.phase == "over" and ready_(): use = true; var a := PI + sin(_spin * 0.15) * 0.5 + PI; p = Vector3(sin(a) * 8.4, 2.7, cos(a) * 8.4); to = Vector3(0, 1.5, 0); k = 2.0
 	elif d.in_fray(d.me()) and fight:
 		use = true; var T: Transform3D = d.pub.fray.at; var S := _slot(d.me()); var deep := T.origin.y < -50.0; var f := T * Vector3(0, 0.9, -2.3); var big: bool = d.pub.fray.boss
 		if d.pub.fray.turn == "intro":
@@ -316,7 +318,7 @@ func _view(dt: float, me: Player) -> void:
 		f = f
 	elif d.phase == "play" and d.talk and spot():
 		var s := spot(); use = true; var v: Vector3 = (s.p - me.position).normalized(); v.y = 0; var hh := 0.85; if s.has("pup") and is_instance_valid(s.pup) and s.pup.is_visible_in_tree(): hh = clampf(s.pup.tall() * 0.72, 0.6, 2.4)
-		var r := Vector3(-v.z, 0, v.x); to = s.p + Vector3(0, hh, 0) + r * 0.25; p = _clear(to, me.position - v * 1.25 + r * 0.95 + Vector3(0, 1.35 + hh * 0.18, 0)); fov = 50.0; k = 5.0
+		var r := Vector3(-v.z, 0, v.x); to = s.p + Vector3(0, hh, 0) + r * 0.25; p = _clear(to, me.position - v * 1.25 + r * 0.95 + Vector3(0, 1.35 + hh * 0.18, 0) - v * 0.35); to.y -= to.distance_to(p) * 0.27; fov = 56.0; k = 5.0
 	if not use:
 		if cam.current and d.phase in ["play", "wait"]: me.cam.current = true
 		_snap = true; return
@@ -332,7 +334,7 @@ func _film() -> void:
 	var ln: Array = Snd.lines[st.voice].env; var act2 := A + tale_ * 0.62
 	if T < E:
 		if T < A + tale_ * 0.30: var u := T / (A + tale_ * 0.30); var a := lerpf(0.55, -0.35, smoothstep(0.0, 1.0, u)); p = s + Vector3(sin(a) * 4.2, 2.35, cos(a) * 3.7); to = s + Vector3(0, 1.35, -1.6)
-		elif T < B: var u := (T - A - tale_ * 0.30) / (tale_ * 0.7 + 0.4); var a := lerpf(-0.9, 0.5, u); p = s + Vector3(sin(a) * 1.15, lerpf(1.75, 1.28, u), cos(a) * 1.15); to = s + Vector3(0, 0.86, 0); fov = lerpf(50.0, 40.0, u)
+		elif T < B: var u := (T - A - tale_ * 0.30) / (tale_ * 0.7 + 0.4); var a := lerpf(-0.9, 0.5, u); p = s + Vector3(sin(a) * 1.15, lerpf(1.75, 1.28, u), cos(a) * 1.15); to = s + Vector3(0, 0.86 if T < act2 - 0.6 else lerpf(0.86, 1.02, smoothstep(0.0, 0.8, T - act2 + 0.6)), 0); fov = lerpf(50.0, 42.0 if T < act2 else 46.0, u)
 		else: var u := clampf((T - B) / (E - B), 0.0, 1.0); var q := u * u * u; p = s + Vector3(0.0, lerpf(2.5, 0.84, q), lerpf(1.1, 0.02, q)); to = s + Vector3(0, 0.80, -0.05); fov = lerpf(58.0, 80.0, q)
 		if T > A + tale_ * 0.30 and _mini.is_empty(): _figures()
 		for i in _mini.size():
@@ -348,6 +350,8 @@ func _film() -> void:
 	ln = ln
 func _figures() -> void:   # фигурки на карте, пятый: злодей
 	var s := QuestPlace.STUDY; var L := ["owl", "bear", "hedge", "cat"]
-	for i in 5: var o := Puppet.make(L[i] if i < 4 else Tale.STORIES[d.pub.story].boss, 0.17 if i < 4 else 0.20); land().add_child(o); var a := i * 1.4 + 0.4; o.position = s + (Vector3(sin(a) * 0.30, 0.815, cos(a) * 0.24) if i < 4 else Vector3(0, 0.815, -0.08)); o.set_meta("y", 0.815); o.visible = false; o.rotation.y = PI + randf_range(-0.6, 0.6); _mini.append(o)
+	for i in 5: var o := Puppet.make(L[i] if i < 4 else Tale.STORIES[d.pub.story].boss, 0.17 if i < 4 else 0.13); land().add_child(o); var a := i * 1.4 + 0.4; o.position = s + (Vector3(sin(a) * 0.30, 0.815, cos(a) * 0.24) if i < 4 else Vector3(0, 0.815, -0.08)); o.set_meta("y", 0.815); o.visible = false; o.rotation.y = PI + randf_range(-0.6, 0.6); _mini.append(o)
 func _sky() -> void:   # облака, сквозь которые падает камера
-	land().remove_meta("hi") if land().has_meta("hi") else null; _clouds = Node3D.new(); land().add_child(_clouds); var g := Gfx.bits(46, 30.0, Vector3(70, 7, 70), Vector3(1, 0, 0.3), 1.2, Vector2(46, 26), Color(1.0, 1.0, 1.06, 0.20), "smoke"); g.preprocess = 14.0; g.position.y = 56.0; g.custom_aabb = AABB(Vector3(-120, -40, -120), Vector3(240, 80, 240)); _clouds.add_child(g)
+	land().remove_meta("hi") if land().has_meta("hi") else null; _clouds = Node3D.new(); land().add_child(_clouds); var g := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var q := QuadMesh.new(); mm.mesh = q; mm.instance_count = 90
+	for i in 90: var a := i * 2.4; var r := sqrt(i / 90.0) * 105.0; mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(randf_range(38, 66), randf_range(20, 32), 1)), Vector3(sin(a) * r, randf_range(44, 64), cos(a) * r))); mm.set_instance_custom_data(i, Color(randf(), 0, 0))
+	var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/quest_cloud.gdshader"); g.multimesh = mm; g.material_override = mt; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _clouds.add_child(g)

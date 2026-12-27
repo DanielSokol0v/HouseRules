@@ -59,7 +59,7 @@ func _fight(d: Quest, me: int) -> void:
 	d.fray.ask("hit", "", foe)
 func _walk(d: Quest, me: int, m: Player) -> void:
 	var l := d.land(); if d.ui.book != "": return
-	if a.arg("only") == "walk": return
+	if a.arg("aim") == "walk": return
 	var H := d.hero(me); if H.hp * 2 < d.most(me): for i in H.bag.size(): if Tale.ITEMS[H.bag[i]].has("heal"): d.bag("use", i); return
 	if not a.has("host") and a.arg("solo_") == "":   # остальные держатся хозяина
 		var q := d.pos(1) + Vector3(randf_range(-2, 2), 0.2, randf_range(-2, 2)); if d.pos(me).distance_to(d.pos(1)) > 5.0: m.place(q, randf() * TAU)
@@ -68,6 +68,8 @@ func _walk(d: Quest, me: int, m: Player) -> void:
 	var order := func(s: Dictionary) -> int:
 		if s.id in d.pub.done: return 99
 		var v: int = seen.get(s.id, 0); if v > int(a.arg("visits", "3")): return 98
+		if a.arg("aim") == "fight": return v if s.sc == "foe" else 50
+		if a.arg("aim") == "boss": return v if s.sc == "boss" else 50
 		if s.sc == "foe": return 40 + v
 		if s.sc.begins_with("k_"): return 1 + v if H.lvl >= int(a.arg("lv", "2")) or v > 0 else 30 + v
 		if s.sc == "boss": return 60

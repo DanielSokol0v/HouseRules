@@ -365,7 +365,14 @@ func _over(e: String) -> void:
 	stage.dress(old); ui.refresh()
 func arrived() -> void:
 	stage.setup(); _came.rpc_id(1); if on(): _was = phase; stage.enter(phase); stage.dress({})
-	ui.refresh()
+	ui.refresh(); _hello()
+func _hello() -> void:   # ведущий здоровается и объясняет правила, пока выбирают героев
+	if phase != "wait": return
+	stage.greet = true; ui.panel = false; ui.refresh(true); await get_tree().create_timer(1.0).timeout
+	for n: String in ["q_hi", "q_rules"]:
+		if n == "q_rules": stage.greet = false; ui.panel = true; ui.refresh(true)
+		if phase != "wait" or not here() or pub.pick.has(me()): stage.greet = false; return
+		play.speak(n, "talk", 0.0); await get_tree().create_timer(float(Snd.lines[n].len) + 0.7).timeout
 func leave() -> void: talk = {}; roll = {}; stage.leave(); _was = "off"; _old = {}
 @rpc("authority", "call_local", "reliable") func _scene(t: Dictionary) -> void:
 	talk = t; if t: Snd.play("talk0", -10.0, 1.1); roll = {} if roll.get("by", 0) == me() else roll
@@ -376,7 +383,7 @@ func leave() -> void: talk = {}; roll = {}; stage.leave(); _was = "off"; _old = 
 	if r.has("n"): stage.rolled(r); ui.log_("%s: %s %d%+d против %d. %s" % [who(r.by)[0], Tale.STAT[r.s].to_lower(), r.n, r.b, r.dc, {"crit": "Критический успех!", "ok": "Успех", "part": "Почти", "no": "Провал", "fumble": "Критический провал!"}[r.g]], {"crit": Color("ffe07a"), "ok": Color("a8ffc4"), "part": Color("ffe0a0")}.get(r.g, Color("ffa090")), 1.7)
 	ui.refresh(true)
 @rpc("authority", "call_local", "reliable") func _note(t: String) -> void: ui.note(t)
-@rpc("authority", "call_local", "reliable") func _speak(n: String) -> void: play.speak(n, "laugh" if n.begins_with("q_fum") or n.begins_with("q_no") else "talk", 1.0 if n.begins_with("q_bad") or n in ["q_e0", "q_fin"] else 0.0); ui.log_("Хохотун: " + String(Snd.lines[n].text), Color("d8c8ff"))
+@rpc("authority", "call_local", "reliable") func _speak(n: String) -> void: play.speak(n, "laugh" if n.begins_with("q_fum") or n.begins_with("q_no") else "talk", 1.0 if n.begins_with("q_bad") or n in ["q_e0", "q_fin", "q_deep", "q_boss", "q_half", "q_key3", "q_mark2", "q_mark3"] else 0.0); stage.giant(float(Snd.lines[n].len)); ui.log_("Хохотун: " + String(Snd.lines[n].text), Color("d8c8ff"))
 @rpc("authority", "call_local", "reliable") func _port(w: Dictionary, dark: bool) -> void: stage.port(w, dark)
 @rpc("authority", "call_local", "reliable") func _floated(id: int, t: String, c: Color) -> void: ui.pop(pos(id) + Vector3(0, 1.5, 0), t, c)
 @rpc("authority", "call_local", "reliable") func _ouch(id: int) -> void: stage.ouch(id)
