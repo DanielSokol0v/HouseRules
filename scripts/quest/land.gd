@@ -18,6 +18,9 @@ var where := "study"         # где сейчас мои глаза
 var _sails: Array[Node3D] = []
 var _flames: Array[OmniLight3D] = []
 var _bob: Array[Node3D] = []
+var benches: Array[Transform3D] = []   # лавки деревни: где сидят прохожие
+var solid_: Array = []       # что обходят прохожие: [x, z, радиус]
+var life: Locals
 var fire: OmniLight3D
 static var _cols: Dictionary
 static func create() -> QuestPlace: var p := QuestPlace.new(); p.id = "quest"; return p
@@ -75,7 +78,7 @@ func build(sd: int, story: String, slow := false) -> void:
 	else: rush()
 func wipe() -> void:
 	_jobs.clear(); if W: W.queue_free(); W = null
-	plan = {}; spots = []; doors_ = {}; _sails.clear(); _bob.clear(); _flames = _flames.filter(func(l: OmniLight3D) -> bool: return is_instance_valid(l) and not l.is_queued_for_deletion() and l.get_parent().get_parent() == self); _rain = null; realm = null
+	plan = {}; spots = []; doors_ = {}; _sails.clear(); _bob.clear(); benches.clear(); solid_.clear(); life = null; _flames = _flames.filter(func(l: OmniLight3D) -> bool: return is_instance_valid(l) and not l.is_queued_for_deletion() and l.get_parent().get_parent() == self); _rain = null; realm = null
 # ---------- растительность: участками ----------
 const GROW := {   # что растёт: [модель, штук, от тропы, размер от, до, ствол]
 	"village": [["pine3", 5, 3.0, 0.7, 1.0, 0.25], ["bush", 9, 2.6, 0.5, 0.8, 0.0], ["p_tuft", 170, 1.6, 0.5, 1.1, 0.0], ["fern", 14, 2.2, 0.6, 1.0, 0.0]],
@@ -120,12 +123,12 @@ func _swarm(n: String, l: Array, at: Vector3, small := false, wind := true) -> v
 	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.position = at; W.add_child(o); if small: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.visibility_range_end = 52.0; o.visibility_range_end_margin = 4.0
 # ---------- деревня ----------
 func _village() -> void:
-	for q: Array in [["qhouse0", 0, 0.0, 13.8], ["qtavern", 1, 0.0, 14.6], ["qforge", 2, 0.0, 13.6], ["qstall", 3, 0.0, 12.0], ["qhouse1", 4, 0.0, 14.0], ["qhouse2", 5, 0.0, 14.6]]: var a: float = Atlas.face(q[1]) + q[2]; var p := Vector3(sin(a), 0, cos(a)) * float(q[3]); put(q[0], p, a); if not q[0] in ["qstall", "qforge"]: _lamp(p - Vector3(sin(a), 0, cos(a)) * 3.6 + Vector3(0, 2.0, 0), Color("ffb468"), 1.7, 7.0)
-	for q: Array in [["wagon", 0.42, 16.6, 0.9, 0.7], ["qhay", 1.0, 15.0, 0.4, 1.0], ["woodpile", 2.55, 16.6, 0.8, 0.8], ["qhay", 3.05, 9.0, 1.4, 0.9], ["picnic", 1.98, 8.6, 0.7, 0.8], ["signpost", 5.98, 6.4, 0.2, 0.8], ["stump", 4.2, 8.2, 0.2, 0.6]]: var p := Vector3(sin(q[1]), 0, cos(q[1])) * float(q[2]); p.y = high(p.x, p.z); put(q[0], p, q[3], q[4])
-	for i in 6: var a := i * TAU / 6 + 0.13; var p := Vector3(sin(a), 0, cos(a)) * 7.6; put("lamppost", p, a + PI, 0.75); _lamp(p + Basis(Vector3.UP, a + PI) * Vector3(0, 2.0, 0.4), Color("ffb060"), 1.6, 7.5)
+	for q: Array in [["qhouse0", 0, 0.0, 13.8], ["qtavern", 1, 0.0, 14.6], ["qforge", 2, 0.0, 13.6], ["qstall", 3, 0.0, 12.0], ["qhouse1", 4, 0.0, 14.0], ["qhouse2", 5, 0.0, 14.6]]: var a: float = Atlas.face(q[1]) + q[2]; var p := Vector3(sin(a), 0, cos(a)) * float(q[3]); put(q[0], p, a); solid_.append([p.x, p.z, 3.3 if not q[0] in ["qstall", "qforge"] else 2.5]); if not q[0] in ["qstall", "qforge"]: _lamp(p - Vector3(sin(a), 0, cos(a)) * 3.6 + Vector3(0, 2.0, 0), Color("ffb468"), 1.7, 7.0)
+	for q: Array in [["wagon", 0.42, 16.6, 0.9, 0.7], ["qhay", 1.0, 15.0, 0.4, 1.0], ["woodpile", 2.55, 16.6, 0.8, 0.8], ["qhay", 3.05, 9.0, 1.4, 0.9], ["picnic", 1.98, 8.6, 0.7, 0.8], ["signpost", 5.98, 6.4, 0.2, 0.8], ["stump", 4.2, 8.2, 0.2, 0.6]]: var p := Vector3(sin(q[1]), 0, cos(q[1])) * float(q[2]); p.y = high(p.x, p.z); put(q[0], p, q[3], q[4]); solid_.append([p.x, p.z, 1.3 if q[0] in ["wagon", "picnic"] else 0.9])
+	for i in 6: var a := i * TAU / 6 + 0.13; var p := Vector3(sin(a), 0, cos(a)) * 7.6; put("lamppost", p, a + PI, 0.75); solid_.append([p.x, p.z, 0.45]); _lamp(p + Basis(Vector3.UP, a + PI) * Vector3(0, 2.0, 0.4), Color("ffb060"), 1.6, 7.5)
 	for i in 6:   # гирлянды от фонаря к фонарю, клумбы и лавки между ними
 		var a := (i + 0.5) * TAU / 6 + 0.13; var u := Vector3(sin(a), 0, cos(a)); var o := put("qbunt", u * 7.6 * cos(PI / 6) + Vector3(0, 2.25, 0), a, 1.0, false); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; bunt = o if i == 0 else bunt
-		var v := u.rotated(Vector3.UP, 0.36) * 9.3; if realm.road(v.x, v.z) > 1.5 and not _busy(v.x, v.z, -1.5): v.y = high(v.x, v.z); put("qbench" if i % 2 else "qbed", v, a + 0.36, 0.85)
+		var v := u.rotated(Vector3.UP, 0.36) * 9.3; if realm.road(v.x, v.z) > 1.5 and not _busy(v.x, v.z, -1.5): v.y = high(v.x, v.z); put("qbench" if i % 2 else "qbed", v, a + 0.36, 0.85); solid_.append([v.x, v.z, 0.8]); if i % 2: benches.append(Transform3D(Basis(Vector3.UP, a + 0.36), v))
 		v = u.rotated(Vector3.UP, -0.40) * 11.5; if realm.road(v.x, v.z) > 1.8 and not _busy(v.x, v.z, -1.5): v.y = high(v.x, v.z); put("qfence", v, a - 0.40, 0.95)
 	for i in 5: var a := i * TAU / 5 + 0.5; put("qbed", Vector3(sin(a), 0, cos(a)) * 17.2 + Vector3(0, high(sin(a) * 17.2, cos(a) * 17.2), 0), a, 0.8) if realm.road(sin(a) * 17.2, cos(a) * 17.2) > 2.0 else null
 	_lamp(Vector3(sin(Atlas.face(2)), 0, cos(Atlas.face(2))) * 13.6 + Vector3(0, 1.0, 0), Color("ff7a30"), 2.6, 6.0, true)

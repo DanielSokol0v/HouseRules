@@ -308,7 +308,7 @@ func _process(dt: float) -> void:
 		var p := P(id); ft.append(p.position); var h := d.hero(id); var dn: bool = h.get("down", false) and d.fighting(); var b: Dictionary = h.get("buff", {}); var k := 1.32 if b.has("big") else 0.66 if b.has("small") else 1.0; p.body.scale = p.body.scale.lerp(Vector3.ONE * k, 1.0 - exp(-4.0 * dt)); p.tall = p.body.scale.x; p.eye = 0.86 * p.body.scale.x
 		if d.phase == "play": p.pose = "dead" if dn else ""; p.body.rotation.x = lerpf(p.body.rotation.x, 1.45 if dn else 0.0, 1.0 - exp(-8.0 * dt)); if dn: p.body.position.y = 0.12
 		wield(gear.get(id, {}).get("n", []), d.in_fray(id), not p.body.first_person)
-	if ready_(): land().feet = ft
+	if ready_(): land().feet = ft; if land()._jobs.is_empty() and land().life == null: land().life = Locals.make(land(), d); land().W.add_child(land().life)
 	_people(dt, me); _fighters(dt); _host(dt); _view(dt, me)
 	var ph := d.phase; var free := false; var fr: bool = ph == "play" and d.in_fray(d.me()); free = d.ui.busy() or d.play.stopped(); me.frozen = ph in ["tale", "over"] or d.ui.busy() or (fr and (d.hero(d.me()).down or d.fray.st(d.me()).has("stun") or (d.pub.fray.turn == "intro" and d.pub.fray.boss)))
 	me.mute_keys = fr; me.strafe = fr and not d.hero(d.me()).down; me.side = move_toward(me.side, 0.78 if fr else 0.0, dt * 1.8); me.rate = (0.55 if d.fray.st(d.me()).has("guard") else 1.0) if fr else 1.0
@@ -341,9 +341,20 @@ func _people(_dt: float, me: Player) -> void:
 	for s: Dictionary in land().spots:
 		if not s.has("pup") or not is_instance_valid(s.pup) or not s.pup.is_visible_in_tree(): continue
 		if not s.pup.has_meta("yaw"): s.pup.set_meta("yaw", s.pup.rotation.y)
-		var tv: Vector3 = me.position - s.pup.global_position; var near: bool = _duo_on and int(s.id) == _duo_i; s.pup.rotation.y = lerp_angle(s.pup.rotation.y, atan2(-tv.x, -tv.z) - (s.pup.get_parent() as Node3D).global_rotation.y if near else float(s.pup.get_meta("yaw")), 1.0 - exp(-5.0 * _dt))
+		var tv: Vector3 = me.position - s.pup.global_position; var near: bool = _duo_on and int(s.id) == _duo_i; s.pup.rotation.y = lerp_angle(s.pup.rotation.y, atan2(-tv.x, -tv.z) - (s.pup.get_parent() as Node3D).global_rotation.y if near else float(s.pup.get_meta("yaw")) + (PI if s.get("job", 0.0) > 0.0 and s.folk in ["bear", "beaver"] else 0.0), 1.0 - exp(-5.0 * _dt)); if s.get("folk", "") != "": _craft(s, _dt, near or me.position.distance_to(s.p) < 4.5)
 		var g: float = me.position.distance_to(s.p); if g > 9.0: s.pup.look_to(s.pup.global_position - s.pup.global_basis.z * 3.0 + Vector3(0, 0.8, 0)); continue
 		s.pup.look_to(me.position + Vector3(0, 0.8, 0)); if g < 5.0 and s.get("folk", "") != "" and not s.get("hi", false): s.hi = true; s.pup.play("cheer"); get_tree().create_timer(1.2).timeout.connect(func() -> void: if is_instance_valid(s.pup) and s.pup.act == "cheer": s.pup.play(""))
+func _craft(s: Dictionary, dt: float, seen: bool) -> void:   # у каждого жителя своё занятие, пока никто не подошёл
+	var p: Puppet = s.pup; s.job = -1.0 if seen else float(s.get("job", -3.0)) + dt; if seen or s.job < 0.0: p.pose = "idle"; return
+	var u := fmod(float(s.job), 14.0); match String(s.folk):
+		"bear", "beaver":   # кузнец и плотник стучат молотом
+			if u > 9.0: p.pose = "think" if u > 11.5 else "idle"
+			elif float(s.job) >= float(s.get("beat", 0.0)): s.beat = float(s.job) + 1.15; p.play("hit"); get_tree().create_timer(0.2).timeout.connect(func() -> void: if is_instance_valid(p) and p.is_visible_in_tree(): Snd.at("d_block" if s.folk == "bear" else "s_chop", p, -13.0, randf_range(0.95, 1.1)); if s.folk == "bear": boom(p.global_position - p.global_basis.z * 0.75 + Vector3(0, 0.75, 0), Color("ffb050"), "dot", 7))
+		"owl": p.pose = "think" if u < 9.0 else "idle"
+		"cat": p.pose = "wave" if u < 2.0 else "clap" if u > 8.0 and u < 10.0 else "idle"
+		"mole": p.pose = "laugh" if u < 1.6 else "point" if u > 7.0 and u < 9.5 else "idle"
+		"hedge": p.pose = "sweep" if u < 8.0 else "idle"
+		_: p.pose = "idle"
 func _fighters(dt: float) -> void:
 	if fight.is_empty() or not d.fighting(): return
 	if is_instance_valid(fight.get("edge")): var c0: Vector3 = d.pub.fray.at.origin; var me := d.pos(d.me()); var ea := 0.12 + 0.88 * smoothstep(float(d.pub.fray.R) - 4.5, float(d.pub.fray.R) - 0.5, Vector2(me.x - c0.x, me.z - c0.z).length()); _tint(fight.edge, ea)

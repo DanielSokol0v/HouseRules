@@ -6,9 +6,11 @@ const KINDS := {
 # куклы на общем скелете: походка, во сколько раз больше героя, рост до макушки
 const DOLLS := {"owl": ["walk", 1.0, 1.1], "mole": ["walk", 1.0, 1.1], "toad": ["walk", 1.05, 1.35], "bear": ["walk", 1.18, 1.05], "cat": ["walk", 1.0, 1.2], "hedge": ["walk", 0.95, 1.05], "beaver": ["walk", 1.02, 1.05],
 	"moth": ["fly", 1.0, 1.7], "shroom": ["walk", 1.0, 1.2], "spool": ["crawl", 1.0, 0.8], "wolf": ["walk", 1.12, 1.1], "dummy": ["walk", 1.12, 1.15], "slime": ["hop", 1.05, 0.75], "pin": ["hop", 1.0, 0.95], "sheet": ["float", 1.0, 1.3], "bog": ["walk", 1.15, 1.2], "sock": ["snake", 1.05, 1.0],
+	"rat": ["walk", 1.0, 1.1], "ox": ["walk", 1.0, 1.1], "tiger": ["walk", 1.0, 1.1], "rabbit": ["walk", 1.0, 1.1], "dragon": ["walk", 1.0, 1.1], "snake": ["walk", 1.0, 1.1], "horse": ["walk", 1.0, 1.1], "goat": ["walk", 1.0, 1.1], "monkey": ["walk", 1.0, 1.1], "rooster": ["walk", 1.0, 1.1], "dog": ["walk", 1.0, 1.1], "pig": ["walk", 1.0, 1.1],   # прохожие
 	"queen": ["fly", 2.1, 1.6], "tailor": ["walk", 1.28, 2.05], "drag": ["walk", 2.2, 1.2]}
 var kind := "moth"
 var size := 1.0
+var pose := "idle"           # поза прохожего, как эмоция у героев
 var act := ""                # hit hurt die cast talk cheer
 var at := 0.0
 var speed := 0.0             # едет ли
@@ -55,6 +57,7 @@ func _pose(p: Array[Vector3]) -> Vector3:
 		"hop": var h := absf(sin(t * 5.0)) * go; off.y = 0.16 * h; body._squash = 1.0 + 0.045 * sin(t * 2.7) + 0.13 * (h - 0.35) * go; p[H] = Vector3(0, 0, 0.04 * sin(t * 1.9)); p[LL] = Vector3(0.5 * h, 0, 0); p[LR] = Vector3(0.5 * h, 0, 0); p[AL] = Vector3(0, 0, 0.15 * sin(t * 2.2) + 0.5 * h); p[AR] = -p[AL]
 		"snake": p[H] = Vector3(0, 0.05 * sin(t * 0.9), 0); p[S] = Vector3(0.10 * sin(t * 1.5), 0.22 * sin(t * 1.1), 0.14 * sin(t * 1.9)); p[D] += Vector3(0.10 * sin(t * 1.7), 0.12 * sin(t * 1.3), 0.08 * sin(t * 1.3)); for b: int in [LL, LR, AL, AR, KL, KR]: p[b] = Vector3.ZERO
 	var legs := way in ["walk", "hop"]
+	if pose == "sweep": var s := sin(t * 3.4); p[H].y += 0.22 * s; p[S] = Vector3(-0.22, 0.30 * s, 0); p[D].x += 0.10; p[AR] = Vector3(0.55, -0.75 + 0.5 * s, 0.15); p[AL] = Vector3(0.45, 0.95 + 0.4 * s, -0.2); p[FL].y = 0.6
 	match act:
 		"hit":
 			var a := _swing(at, 0.18, 0.24, 0.55); var w := 1.0 - smoothstep(0.0, 0.2, at) if at < 0.2 else 0.0; off.z += 0.12 * w - 0.34 * a; p[H].x += 0.25 * w - 0.35 * a; p[S].x += 0.20 * w - 0.30 * a; p[D].x += 0.35 * a; if way != "crawl": p[AR] = Vector3(2.2 * w + 0.9 * a, -0.9 * a, 0.3); p[AL] = Vector3(1.6 * w + 0.7 * a, 0.7 * a, -0.3)
@@ -73,7 +76,7 @@ func _doll(d: float) -> void:
 	else: body.manner = 1
 	if chat > 0.0 and act == "": act = "talk"
 	elif chat <= 0.0 and act == "talk" and talk <= 0.0: act = ""
-	body.mood = "dead" if dead else "idle"; var fl: bool = DOLLS[kind][0] == "fly"; var f := sin(_t * (6.5 if DOLLS[kind][1] > 1.5 else 15.0)); if kind == "drag": f = 0.35 * sin(_t * 1.6)
+	body.mood = "dead" if dead else pose if pose != "sweep" else "idle"; var fl: bool = DOLLS[kind][0] == "fly"; var f := sin(_t * (6.5 if DOLLS[kind][1] > 1.5 else 15.0)); if kind == "drag": f = 0.35 * sin(_t * 1.6)
 	for i in _wing.size(): var s := 1.0 if i else -1.0; _wing[i].rotation = Vector3(0.15, -s * ((0.25 + 0.75 * f) if fl or act != "" else 0.3 + f * 0.3), 0.0) if not dead else Vector3(0, -s * 1.2, 0)
 	if dead: var a := smoothstep(0.0, 0.5, at); body.rotation.x = 1.45 * a - (absf(sin(clampf((at - 0.5) * 8.0, 0.0, PI))) * 0.05 if at > 0.5 else 0.0); body.position.y = 0.12 * a * float(DOLLS[kind][1])
 	else: body.rotation.x = 0.0; body.position.y = 0.0

@@ -283,3 +283,25 @@ def qmail_lids(K):   # латы из крышек от банок
 @mdl
 def qmail_curtain(K):   # занавеска с бахромой и кольцами от карниза
     cape(K, 'w_curt', 'w_moon', .43, .125, .215, .545, .172, None, 'gold', 7, 0., .16); K.sway(.16, (0, .545, .172), .3); [K.tube('p', 'gold', [(x, .112 + .0 * x, .205 - .9 * x * x), (x, .088, .207 - .9 * x * x)], [.006, .003], 5) for x in np.linspace(-.205, .205, 28)]; K.sway(0); [K.at((x, .560, .150 - 1.6 * x * x), 0, 0) and K.tube('p', 'gold', ring((0, 0, 0), .016, 'z', 17), .0036, 6) for x in np.linspace(-.10, .10, 5)]; K.at()
+# ---------- жители деревни ----------
+@mdl
+def qhat_straw(K):   # соломенная шляпа: плетёные кольца, лента, выбившиеся соломинки
+    for i in range(17): u = i / 16; r = .205 + .125 * u; line(K, 'qhay', [(r * cos(t), .012 - .030 * u ** 2 + .010 * sin(t * 2 + .6) * u, r * sin(t)) for t in np.linspace(0, 2 * pi, 41)], .0066, 5)
+    for i in range(15): u = i / 14; r = .206 * np.sqrt(max(0, 1 - (u * .985) ** 2.6)) + .004; line(K, 'qhay', [(r * cos(t), .014 + .135 * u, r * sin(t)) for t in np.linspace(0, 2 * pi, 33)], .0072, 5)
+    K.lathe('p', 'cred', (0, 0, 0), [(.208, .016), (.216, .020), (.214, .048), (.206, .052)], 34); K.box('p', 'cred', (.10, .034, .195), (.075, .040, .014), .006); g = np.random.default_rng(4)
+    [line(K, 'qhay', [(r * cos(t), -.018, r * sin(t)), ((r + .035) * cos(t + d), -.026 + e, (r + .035) * sin(t + d))], .0035, 4) for t, r, d, e in ((g.uniform(0, 6.28), .322, g.uniform(-.05, .05), g.uniform(-.012, .02)) for _ in range(16))]
+@mdl
+def qhat_kerch(K):   # косынка с узлом на затылке
+    f = lambda u, v: (lambda t, r: (r * cos(t), .128 * cos(v * 1.62) + .012 - .055 * v * v * max(0, sin(t)), r * sin(t)))(u * 2 * pi, .216 * sin(min(1.57, v * 1.62)) + .002)
+    sheet(K, 'cred', 'cred', f, 40, 9, (0, 0, 0), .006); line(K, 'ivory', [f(u, 1) for u in np.linspace(0, 1, 41)], .007, 6); K.ball('p', 'cred', (0, -.040, .235), .032, 10)
+    [sheet(K, 'cred', 'cred', lambda u, v: (s * (.012 + .055 * v) + (u - .5) * (.024 + .035 * v), -.045 - .085 * v, .240 + .030 * v), 4, 5, (0, -.08, 0), .005) for s in (-1, 1)]
+    [K.ball('p', 'ivory', tuple(np.array(f(u, v)) * (1.012, 1.02, 1.012)), (.011, .009, .011), 8) for v, n in ((.35, 6), (.62, 10), (.86, 13)) for u in (np.arange(n) + v) / n]
+@mdl
+def qbask(K):   # корзина с яблоками
+    for i in range(9): line(K, 'qhay', [((.095 + .006 * i) * cos(t), .010 + .016 * i + .004 * sin(t * 10 + i * pi), (.075 + .005 * i) * sin(t)) for t in np.linspace(0, 2 * pi, 41)], .010, 6)
+    K.lathe('p', 'qhay', (0, 0, 0), [(0, .012), (.09, .012), (.09, 0), (0, 0)], 20, squash=.8); line(K, 'woodlight', [(.140 * cos(t), .14 + .17 * sin(t), 0) for t in np.linspace(0, pi, 17)], .010, 8)
+    [K.ball('p', m, p, .042, 12) for m, p in (('cred', (.05, .14, .03)), ('w_lemon', (-.05, .14, .03)), ('cred', (-.01, .15, -.04)), ('cgreen', (.075, .13, -.035)), ('cred', (-.085, .13, -.03)))]; [K.tube('p', 'bark', [(x, .18, z), (x + .008, .205, z)], .004, 5) for x, z in ((.05, .03), (-.05, .03), (-.01, -.04))]
+@mdl
+def qbroom(K):   # метла: ось хвата посередине черенка
+    line(K, 'woodlight', [(0, .42, 0), (0, -.34, 0)], .014, 10); K.lathe('p', 'coir', (0, -.36, 0), [(.018, .06), (.030, .045), (.032, 0), (.024, -.01)], 14); g = np.random.default_rng(2)
+    [line(K, 'qhay', [(.016 * cos(t), -.35, .012 * sin(t)), (r * .6 * cos(t), -.45, r * .4 * sin(t)), (r * cos(t), -.56 + g.uniform(-.02, .02), r * .5 * sin(t))], .0055, 4) for t, r in ((g.uniform(0, 6.28), .085 * np.sqrt(g.uniform(0, 1))) for _ in range(46))]
