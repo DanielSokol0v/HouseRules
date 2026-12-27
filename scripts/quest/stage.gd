@@ -77,17 +77,28 @@ func _strip(id: int) -> void:
 	gear.erase(id)
 func _on(a: Animal, bone: int, model: String, p: Vector3, r := Vector3.ZERO, k := 1.0) -> Node3D:
 	var ba := BoneAttachment3D.new(); a.skel.add_child(ba); ba.bone_name = a.skel.get_bone_name(bone); var o := Kit.kart("c_" + model); o.position = p; o.rotation = r; o.scale = Vector3.ONE * k; o.layers = 2; ba.add_child(o); return ba
-func crown(a: Animal) -> Vector3:   # где макушка у этого зверя, от кости головы
+func crown(a: Animal) -> Vector3:   # где макушка, от кости головы. Уши, рога и чёлка не в счёт: шапка сидит на голове, а уши проходят сквозь неё
 	if a.kind in _crown: return _crown[a.kind]
-	var h := a.skel.get_bone_global_rest(Animal.HEAD).origin; var y := h.y + 0.3
-	for s in a.mesh.mesh.get_surface_count(): for v: Vector3 in a.mesh.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]: if absf(v.x) > 0.05 and absf(v.x) < 0.09 and absf(v.z - h.z) < 0.05: y = maxf(y, v.y)
+	var h := a.skel.get_bone_global_rest(Animal.HEAD).origin; var l: Array[float] = []
+	for s in a.mesh.mesh.get_surface_count():
+		var q: Array = a.mesh.mesh.surface_get_arrays(s); var V: PackedVector3Array = q[Mesh.ARRAY_VERTEX]; var B: PackedInt32Array = q[Mesh.ARRAY_BONES]; var W: PackedFloat32Array = q[Mesh.ARRAY_WEIGHTS]; var c := B.size() / maxi(1, V.size())
+		for i in V.size():
+			var v := V[i]; if v.y < h.y + 0.15 or absf(v.x) > 0.10 or absf(v.z - h.z) > 0.10: continue
+			for k in c: if W[i * c + k] > 0.6 and a.mesh.skin.get_bind_name(B[i * c + k]) == &"head" or W[i * c + k] > 0.6 and a.mesh.skin.get_bind_bone(B[i * c + k]) == Animal.HEAD: l.append(v.y)
+	l.sort(); var y: float = l[int(l.size() * 0.5)] + 0.03 if l else h.y + 0.40
 	_crown[a.kind] = Vector3(0, y - h.y, 0); return _crown[a.kind]
-static func outfit(st: Stage, a: Animal, c: String, armor := "") -> Array:   # шапка, броня, оружие
-	var L: Array = []; L.append(st._on(a, Animal.HEAD, "qhat_" + c, st.crown(a) + Vector3(0, -0.035, 0), Vector3.ZERO, 1.16)); var h: Array = HELD[c]; var fr := a.skel.get_bone_global_rest(Animal.FORER).origin
-	L.append(st._on(a, Animal.FORER, h[0], Vector3(-0.31, 0.385, 0) - fr, Vector3(-1.57, 0, 0), 0.85 * h[1])); var ml: int = maxi(Tale.CLASSES[c].mail, MAILS.get(armor, -1))
-	if c == "warrior": L.append(st._on(a, Animal.FOREL, "dshield", Vector3(0.33, 0.39, -0.05) - a.skel.get_bone_global_rest(Animal.FOREL).origin, Vector3(0, 0.5, 0), 0.82))
-	if ml >= 0: for q: Array in [["dchest", Animal.SPINE], ["dskirt", Animal.HIPS], ["dpaull", Animal.ARML], ["dpaulr", Animal.ARMR]]: L.append(st._on(a, q[1], "%s%d" % [q[0], ml], -a.skel.get_bone_global_rest(q[1]).origin))
+# вне боя: [модель, кость, место, поворот, размер]
+const CARRY := {"warrior": [["dsword", Animal.HIPS, Vector3(0.170, 0.345, 0.02), Vector3(2.35, 0, 0), 0.72], ["dshield", Animal.SPINE, Vector3(0, 0.525, 0.170), Vector3(0, PI, 0), 0.68]], "mage": [["qstaff", Animal.SPINE, Vector3(0.02, 0.47, 0.215), Vector3(0, 0, 0.62), 0.72]], "archer": [["qbow", Animal.SPINE, Vector3(-0.05, 0.44, 0.215), Vector3(0, 0, -0.62), 0.80]], "rogue": [["ddagger", Animal.HIPS, Vector3(-0.168, 0.345, 0.03), Vector3(2.5, 0, 0), 0.92]], "paladin": [["qhammer", Animal.SPINE, Vector3(0.05, 0.38, 0.20), Vector3(0, 0, 0.60), 0.72]], "cleric": [["qbell", Animal.HIPS, Vector3(-0.190, 0.235, -0.02), Vector3(0, 0, -0.10), 0.62]], "bard": [["qlute", Animal.SPINE, Vector3(-0.02, 0.52, 0.200), Vector3(0, PI, -0.60), 0.80]], "alchemist": [["qflask", Animal.HIPS, Vector3(-0.185, 0.275, -0.03), Vector3(0, 0, -0.10), 0.62]]}
+static func outfit(st: Stage, a: Animal, c: String, armor := "") -> Array:   # шапка, костюм или купленная броня, оружие в лапах (бой) и на спине (дорога)
+	var L: Array = []; var fr := a.skel.get_bone_global_rest(Animal.FORER).origin; L.append(st._on(a, Animal.HEAD, "qhat_" + c, st.crown(a) + Vector3(0, -0.035, 0), Vector3.ZERO, 1.16)); var h: Array = HELD[c]; var held: Array = [st._on(a, Animal.FORER, h[0], Vector3(-0.31, 0.385, 0) - fr, Vector3(-1.57, 0, 0), 0.85 * h[1])]
+	if c == "warrior": held.append(st._on(a, Animal.FOREL, "dshield", Vector3(0.33, 0.39, -0.05) - a.skel.get_bone_global_rest(Animal.FOREL).origin, Vector3(0, 0.5, 0), 0.82))
+	for n: Node3D in held: n.set_meta("way", "hand"); n.visible = false
+	for q: Array in CARRY[c]: var n := st._on(a, q[1], q[0], q[2] - a.skel.get_bone_global_rest(q[1]).origin, q[3], q[4]); n.set_meta("way", "back"); L.append(n)
+	L.append_array(held); var ml: int = MAILS.get(armor, -1); var own: bool = ml < 0 or ml <= int(Tale.CLASSES[c].mail); var bones := [Animal.SPINE, Animal.HIPS, Animal.ARML, Animal.ARMR, Animal.FOREL, Animal.FORER]
+	var names: Array = ["qtop_", "qhem_", "qslvl_", "qslvr_", "qcufl_", "qcufr_"].map(func(n: String) -> String: return n + c) if own and c != "warrior" else ["dchest", "dskirt", "dpaull", "dpaulr", "dbracl", "dbracr"].map(func(n: String) -> String: return n + str(maxi(ml, int(Tale.CLASSES[c].mail))))
+	for i in 6: L.append(st._on(a, bones[i], names[i], -a.skel.get_bone_global_rest(bones[i]).origin))
 	return L
+static func wield(L: Array, fight_: bool, seen := true) -> void: for n: Node3D in L: if is_instance_valid(n): var w: String = n.get_meta("way", ""); n.visible = seen and (w == "" or (w == "hand") == fight_)
 func dress(_old_pub: Dictionary) -> void:
 	if not d.here(): return
 	for id: int in d.play.players:
@@ -270,10 +281,10 @@ func _process(dt: float) -> void:
 	for id: int in d.play.players:
 		var p := P(id); ft.append(p.position); var h := d.hero(id); var dn: bool = h.get("down", false) and d.fighting(); var b: Dictionary = h.get("buff", {}); var k := 1.32 if b.has("big") else 0.66 if b.has("small") else 1.0; p.body.scale = p.body.scale.lerp(Vector3.ONE * k, 1.0 - exp(-4.0 * dt)); p.tall = p.body.scale.x; p.eye = 0.86 * p.body.scale.x
 		if d.phase == "play": p.pose = "dead" if dn else ""; p.body.rotation.x = lerpf(p.body.rotation.x, 1.45 if dn else 0.0, 1.0 - exp(-8.0 * dt)); if dn: p.body.position.y = 0.12
-		for n: Node3D in gear.get(id, {}).get("n", []): if is_instance_valid(n): n.visible = not p.body.first_person
+		wield(gear.get(id, {}).get("n", []), d.in_fray(id), not p.body.first_person)
 	if ready_(): land().feet = ft
 	_people(dt, me); _fighters(dt); _host(dt); _view(dt, me)
-	var ph := d.phase; var free: bool = d.ui.busy() or d.in_fray(d.me()) or d.play.stopped(); me.frozen = ph in ["tale", "over"] or d.in_fray(d.me()) or d.ui.busy(); me.lock_third = d.in_fray(d.me()) or ph in ["tale", "over"]; me.pace = Vector2(Player.WALK, Player.RUN) * (1.28 if d.hero(d.me()).get("buff", {}).has("wind") else 1.12)
+	var ph := d.phase; var free: bool = d.ui.busy() or d.in_fray(d.me()) or d.play.stopped(); me.frozen = ph in ["tale", "over"] or d.in_fray(d.me()) or d.ui.busy(); me.lock_third = d.in_fray(d.me()) or ph in ["tale", "over"] or _duo_on; me.pace = Vector2(Player.WALK, Player.RUN) * (1.28 if d.hero(d.me()).get("buff", {}).has("wind") else 1.12)
 	if ph == "tale": free = d.play.stopped()
 	if not me.bot and DisplayServer.window_is_focused(): var want := Input.MOUSE_MODE_VISIBLE if free or ph == "over" else Input.MOUSE_MODE_CAPTURED; if Input.mouse_mode != want: Input.mouse_mode = want
 	if ph == "play" and me.position.y > -60.0 and ready_() and not me.pin.is_valid() and me.position.y < land().high(me.position.x, me.position.z) - 4.0: me.place(land().on_land(me.position) + Vector3(0, 0.6, 0), me.yaw)
@@ -300,6 +311,8 @@ func _people(_dt: float, me: Player) -> void:
 	if not ready_(): return
 	for s: Dictionary in land().spots:
 		if not s.has("pup") or not is_instance_valid(s.pup) or not s.pup.is_visible_in_tree(): continue
+		if not s.pup.has_meta("yaw"): s.pup.set_meta("yaw", s.pup.rotation.y)
+		var tv: Vector3 = me.position - s.pup.global_position; var near: bool = _duo_on and int(s.id) == _duo_i; s.pup.rotation.y = lerp_angle(s.pup.rotation.y, atan2(-tv.x, -tv.z) - (s.pup.get_parent() as Node3D).global_rotation.y if near else float(s.pup.get_meta("yaw")), 1.0 - exp(-5.0 * _dt))
 		var g: float = me.position.distance_to(s.p); if g > 9.0: s.pup.look_to(s.pup.global_position - s.pup.global_basis.z * 3.0 + Vector3(0, 0.8, 0)); continue
 		s.pup.look_to(me.position + Vector3(0, 0.8, 0)); if g < 5.0 and s.get("folk", "") != "" and not s.get("hi", false): s.hi = true; s.pup.play("cheer"); get_tree().create_timer(1.2).timeout.connect(func() -> void: if is_instance_valid(s.pup) and s.pup.act == "cheer": s.pup.play(""))
 func _fighters(dt: float) -> void:
@@ -322,6 +335,35 @@ func _clear(a: Vector3, b: Vector3) -> Vector3:   # камера не залез
 	var sp := land().get_world_3d().direct_space_state; var q := PhysicsRayQueryParameters3D.create(a, b, 1); var r := sp.intersect_ray(q); if r: b = a.lerp(r.position, 0.88)
 	if b.y > -50.0: b.y = maxf(b.y, land().high(b.x, b.z) + 0.45)
 	return b
+# ---------- разговор: оба в кадре, на уровне глаз ----------
+var _duo_on := false
+var _duo_t := 0.0
+var _duo_f := 60.0
+var _duo_first := false      # смотрел из глаз: вернуть после разговора
+var _duo_side := 1.0
+var _duo_a := Vector2(0.52, 0.0)   # угол вокруг пары и лишняя высота
+var _duo_i := -1             # с каким местом говорим: помним и пока катится кубик
+func _chat() -> bool:
+	if d.talk and spot(): return true
+	return _duo_on and d.roll.size() > 0 and d.roll.by == d.me() and not d.fighting() and _duo_i < land().spots.size()
+func _duo(me: Player) -> Array:   # [откуда, куда, угол]
+	if d.talk: var i := int(d.talk.i); if i != _duo_i or not _duo_on: _duo_i = i; _side(me)
+	if not _duo_on: _duo_on = true; _duo_first = me.first; _snap = true
+	_duo_t = 0.0; var s: Dictionary = land().spots[_duo_i]; var pup: Puppet = s.pup if s.has("pup") and is_instance_valid(s.pup) and s.pup.is_visible_in_tree() else null; var N: Vector3 = pup.global_position if pup else s.p; var tl := pup.tall() if pup else 1.1; var v := N - me.position; v.y = 0.0; var l := maxf(v.length(), 0.6); v = v.normalized() if v.length() > 0.05 else -me.body.global_basis.z; var r := Vector3(-v.z, 0, v.x) * _duo_side
+	var mid := me.position.lerp(Vector3(N.x, me.position.y, N.z), 0.54); var from := _seat(mid, v, r, l, tl); from = _clear(mid + Vector3(0, 0.9, 0), from)
+	var hd := mid + Vector3(0, 0.80 + maxf(0.0, tl - 1.3) * 0.35 + (N.y - me.position.y) * 0.5, 0); var g := Vector2(hd.x - from.x, hd.z - from.z).length(); return [from, hd - Vector3(0, tan(deg_to_rad(8.0)) * g, 0), 43.0]   # головы выше листа с ответами
+func _seat(mid: Vector3, v: Vector3, r: Vector3, l: float, tl: float) -> Vector3: var a := _duo_a.x + sin(_spin * 0.3) * 0.03; return mid + (r * cos(a) - v * sin(a)) * (1.65 + l * 0.64 + maxf(0.0, tl - 1.3) * 1.5) + Vector3(0, 0.98 + _duo_a.y + maxf(0.0, tl - 1.3) * 0.25, 0)   # сбоку и чуть со стороны героя: лицо жителя видно лучше
+func _side(me: Player) -> void:   # с какой стороны ничего не заслоняет
+	var s: Dictionary = land().spots[_duo_i]; var v: Vector3 = s.p - me.position; v.y = 0.0; v = v.normalized(); var best := -1.0; var sp := land().get_world_3d().direct_space_state
+	var l: float = maxf(0.6, Vector2(s.p.x - me.position.x, s.p.z - me.position.z).length()); var mid := me.position.lerp(Vector3(s.p.x, me.position.y, s.p.z), 0.54); var tl: float = s.pup.tall() if s.has("pup") and is_instance_valid(s.pup) else 1.1
+	var pick := _duo_a; var ps := 1.0
+	for w: Vector3 in [Vector3(0.52, 0, 0), Vector3(0.20, 0, 0.1), Vector3(0.85, 0.15, 0.15), Vector3(0.52, 0.55, 0.25), Vector3(1.05, 0.65, 0.35), Vector3(-0.35, 0.3, 0.45)]:   # углы от любимого к запасным
+		for q: float in [1.0, -1.0]:
+			_duo_a = Vector2(w.x, w.y); var c := _seat(mid, v, Vector3(-v.z, 0, v.x) * q, l, tl); var open := -w.z
+			for a: Vector3 in [mid + Vector3(0, 0.9, 0), me.position + Vector3(0, 0.75, 0), s.p + Vector3(0, 0.80, 0)]: var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(c, a, 1)); open += 1.0 if h.is_empty() or a.distance_to(h.position) < 0.35 else 0.3 * c.distance_to(h.position) / c.distance_to(a)
+			if open > best + 0.01: best = open; ps = q; pick = _duo_a
+	_duo_a = pick; _duo_side = ps
+func _duo_off(me: Player) -> void: if _duo_on: _duo_on = false; _duo_i = -1; me.body.visible = true; me.lock_third = false; me.first = _duo_first
 func _view(dt: float, me: Player) -> void:
 	var use := false; var p := Vector3.ZERO; var to := Vector3.ZERO; var k := 4.0; var fov := 62.0
 	if d.phase == "tale" and tt >= 0.0: tt += dt; _film(); return
@@ -337,16 +379,18 @@ func _view(dt: float, me: Player) -> void:
 		if p.y > -50.0: p.y = maxf(p.y, land().high(p.x, p.z) + 1.3)
 		p = _clear(T * Vector3(0, 1.7, 0.4), p)
 		f = f
-	elif d.phase == "play" and d.talk and spot():
-		var s := spot(); use = true; var v: Vector3 = (s.p - me.position).normalized(); v.y = 0; var hh := 0.85; if s.has("pup") and is_instance_valid(s.pup) and s.pup.is_visible_in_tree(): hh = clampf(s.pup.tall() * 0.72, 0.6, 2.4)
-		var r := Vector3(-v.z, 0, v.x) * (-1.0 if s.sc == "hedge" else 1.0); to = s.p + Vector3(0, hh, 0) + r * 0.25; p = _clear(to, me.position - v * 1.25 + r * 0.95 + Vector3(0, 1.35 + hh * 0.18, 0) - v * 0.35); to.y -= to.distance_to(p) * 0.27; fov = 56.0; k = 5.0
+	elif d.phase == "play" and _chat(): use = true; var q := _duo(me); p = q[0]; to = q[1]; fov = q[2]; k = 5.5
 	if not use:
-		if cam.current and d.phase in ["play", "wait"]: me.cam.current = true
+		if _duo_on and cam.current and d.phase == "play" and not d.fighting():   # возвращаемся в глаза или за спину плавно
+			_duo_t += dt; var w := smoothstep(0.0, 0.45, _duo_t); cam.global_transform = _eye.interpolate_with(me.cam.global_transform, w); cam.fov = lerpf(_duo_f, me.cam.fov, w); me.body.visible = cam.global_position.distance_to(me.position + Vector3(0, 0.8, 0)) > 0.75; if w < 1.0: return
+		_duo_off(me); if cam.current and d.phase in ["play", "wait"]: me.cam.current = true
 		_snap = true; return
-	var T2 := Transform3D(Basis.looking_at(to - p, Vector3.UP), p); if _snap or not cam.current: _eye = T2; _snap = false
+	if _duo_on and not _chat(): _duo_off(me)
+	var T2 := Transform3D(Basis.looking_at(to - p, Vector3.UP), p); if _snap or not cam.current: _eye = me.cam.global_transform if _duo_on else T2; cam.fov = me.cam.fov if _duo_on else fov; _snap = false
 	_eye = _eye.interpolate_with(T2, 1.0 - exp(-k * dt)); cam.global_transform = _eye; cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-4.0 * dt)); if _shake > 0.0: cam.h_offset = sin(_spin * 91.0) * 0.05 * _shake; cam.v_offset = cos(_spin * 77.0) * 0.05 * _shake
 	else: cam.h_offset = 0.0; cam.v_offset = 0.0
-	if not cam.current: cam.current = true
+	if _duo_on: me.body.visible = cam.global_position.distance_to(me.position + Vector3(0, 0.8, 0)) > 0.75   # выезжаем из своих глаз, не сквозь затылок
+	_duo_f = cam.fov; if not cam.current: cam.current = true
 # ---------- вступление: стол, карта, облака, долина ----------
 func _film() -> void:
 	var s := QuestPlace.STUDY; var T := tt; var st: Dictionary = Tale.STORIES[d.pub.story]; var p: Vector3; var to: Vector3; var fov := 58.0; var tale_: float = Snd.lines[st.voice].len; var A := 1.2; var B := A + tale_ + 0.4; var E := B + 2.9
@@ -355,7 +399,8 @@ func _film() -> void:
 	var ln: Array = Snd.lines[st.voice].env; var act2 := A + tale_ * 0.62
 	if T < E:
 		if T < A + tale_ * 0.30: var u := T / (A + tale_ * 0.30); var a := lerpf(0.55, -0.35, smoothstep(0.0, 1.0, u)); p = s + Vector3(sin(a) * 4.2, 2.35, cos(a) * 3.7); to = s + Vector3(0, 1.35, -1.6)
-		elif T < B: var u := (T - A - tale_ * 0.30) / (tale_ * 0.7 + 0.4); var a := lerpf(-0.9, 0.5, u); p = s + Vector3(sin(a) * 1.15, lerpf(1.75, 1.28, u), cos(a) * 1.15); to = s + Vector3(0, 0.86 if T < act2 - 0.6 else lerpf(0.86, 1.02, smoothstep(0.0, 0.8, T - act2 + 0.6)), 0); fov = lerpf(50.0, 42.0 if T < act2 else 46.0, u)
+		elif T < B:
+			var u := (T - A - tale_ * 0.30) / (tale_ * 0.7 + 0.4); var a := lerpf(-0.9, 0.5, u); p = s + Vector3(sin(a) * 1.15, lerpf(1.75, 1.28, u), cos(a) * 1.15); to = s + Vector3(0, 0.86 if T < act2 - 0.6 else lerpf(0.86, 1.02, smoothstep(0.0, 0.8, T - act2 + 0.6)), 0); fov = lerpf(50.0, 42.0 if T < act2 else 46.0, u)
 		else: var u := clampf((T - B) / (E - B), 0.0, 1.0); var q := u * u * u; p = s + Vector3(0.0, lerpf(2.5, 0.84, q), lerpf(1.1, 0.02, q)); to = s + Vector3(0, 0.80, -0.05); fov = lerpf(58.0, 80.0, q)
 		if T > A + tale_ * 0.30 and _mini.is_empty(): _figures()
 		for i in _mini.size():

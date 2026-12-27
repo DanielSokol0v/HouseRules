@@ -18,6 +18,7 @@ var shown := true            # не показывать себе, когда к
 var stop := 0.0              # миг удара
 var fp := false              # свой вид из глаз: лапы с оружием рисует FightHands, от тела только тень
 var eyes: FightHands
+var crouch := false          # умеет держать оружие и в приседе
 var lost: Array = []         # чего уже нет: r l лапы, p q ноги, h голова, t хвост, e f уши
 const LIMB := {"r": [Animal.ARML, Animal.SPINE, Vector3(1, -.55, 0), .050], "l": [Animal.ARMR, Animal.SPINE, Vector3(-1, -.55, 0), .050], "p": [Animal.LEGL, Animal.HIPS, Vector3(.1, -1, 0), .064], "q": [Animal.LEGR, Animal.HIPS, Vector3(-.1, -1, 0), .064], "h": [Animal.HEAD, Animal.SPINE, Vector3(0, 1, 0), .088], "t": [Animal.TAIL1, Animal.HIPS, Vector3(0, .1, 1), .034], "e": [Animal.EARL, Animal.HEAD, Vector3(.35, 1, 0), .050], "f": [Animal.EARR, Animal.HEAD, Vector3(-.35, 1, 0), .050]}
 const KIDS := {"r": [Animal.ARML, Animal.FOREL], "l": [Animal.ARMR, Animal.FORER], "p": [Animal.LEGL, Animal.FOOTL], "q": [Animal.LEGR, Animal.FOOTR], "h": [Animal.HEAD, Animal.JAW, Animal.EARL, Animal.EARR], "t": [Animal.TAIL1, Animal.TAIL2], "e": [Animal.EARL], "f": [Animal.EARR]}

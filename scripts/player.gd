@@ -63,6 +63,9 @@ var stun := 0.0
 var strafe := false         # тело смотрит туда же, куда камера
 var side := 0.0             # камера за плечом
 var lock_third := false
+var quiet := 0.0            # медленнее этого шагов не слышно
+var leap := 6.0             # сила прыжка
+var punch := Vector2.ZERO    # отдача: на сколько увело взгляд, градусы [вправо, вверх]
 var lens := 0.0             # свой угол обзора, 0: обычный
 static func make(i: int, k: String, n: String) -> Player:
 	var p := Player.new()
@@ -126,7 +129,7 @@ func wear(b: Animal, h: float, e: float) -> void:   # другое тело: м�
 	if not mine: _hand_torch()
 	was.queue_free(); lit = lit
 func _stepped() -> void:
-	if low_walk: return
+	if low_walk or velocity.length() < quiet: return
 	_sh += 1; var g := velocity.length() > WALK + 0.4; Snd.at("%s%d" % [_floor(), _sh % 2 + 1], self, (-9.0 if mine else -5.0) + (3.0 if tall > 1.3 else 0.0) + (1.5 if g else -3.0), randf_range(0.9, 1.1) * (0.72 if tall > 1.3 else 1.0)); trod.emit(g)
 signal trod(run: bool)
 func _set_lit(v: bool) -> void:
@@ -150,7 +153,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and wheel: wheel.move(e.relative)
 	elif e is InputEventMouseButton and wheel:
 		if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: wheel.flip(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
-	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: var sn: float = Settings.v.sens; yaw = wrapf(yaw - e.relative.x * 0.0026 * sn, -PI, PI); pitch = clampf(pitch - e.relative.y * 0.0024 * sn * (-1.0 if Settings.v.invert else 1.0), -1.25, 1.0)
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: var sn: float = Settings.v.sens * (clampf(cam.fov / 76.0, 0.15, 1.0) if lens > 0.0 else 1.0); yaw = wrapf(yaw - e.relative.x * 0.0026 * sn, -PI, PI); pitch = clampf(pitch - e.relative.y * 0.0024 * sn * (-1.0 if Settings.v.invert else 1.0), -1.25, 1.0)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: _zoom = maxf(1.8, _zoom - 0.4)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: _zoom = minf(6.0, _zoom + 0.4)
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -177,7 +180,7 @@ func _physics_process(d: float) -> void:
 		velocity.x = hv.x
 		velocity.z = hv.z
 		if not is_on_floor(): velocity.y -= (15.0 if velocity.y > 0 else 21.0) * d
-		elif hop and not frozen and not bot and not puppet and Input.is_action_pressed("jump"): velocity.y = 6.0; Snd.at("jump", self, -10.0, randf_range(0.9, 1.15)); _emote = ""
+		elif hop and not frozen and not bot and not puppet and Input.is_action_pressed("jump"): velocity.y = leap; Snd.at("jump", self, -10.0, randf_range(0.9, 1.15)); _emote = ""
 		if dir.length() > 0.1: _emote = ""
 		var was := is_on_floor()
 		var vy := velocity.y
@@ -224,7 +227,7 @@ func _process(d: float) -> void:
 	var near := _dist < 0.45
 	body.first_person = (near and first) or (not first and _arm.get_hit_length() < 1.25)
 	_eye = lerpf(_eye, 0.34 if pose == "crawl" else eye * 0.62 if low_walk else eye, 1.0 - exp(-9.0 * d)); _arm.position = Vector3(0, lerpf(1.12 * tall, _eye, clampf(1.0 - _dist / 1.5, 0, 1)), 0) + Basis(Vector3.UP, yaw) * Vector3(side, 0, 0)
-	_arm.rotation = Vector3(pitch, yaw, 0); var fp := clampf(1.0 - _dist, 0.0, 1.0) * clampf(body.speed / 4.0, 0.0, 1.0) * float(is_on_floor()); var st := body._step   # походка: взгляд покачивается, на шаге чуть проседает
+	_arm.rotation = Vector3(pitch + deg_to_rad(punch.y), yaw - deg_to_rad(punch.x), 0); var fp := clampf(1.0 - _dist, 0.0, 1.0) * clampf(body.speed / 4.0, 0.0, 1.0) * float(is_on_floor()); var st := body._step   # походка: взгляд покачивается, на шаге чуть проседает
 	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, minf(_arm.get_hit_length(), _dist)); cam.rotation.z = sin(st) * 0.006 * fp
 	torch.sway(d, Vector2(yaw, pitch), st, body.speed)
 	if _dist > 0.45: torch.position = Vector3(0.0, 0.0, -_dist + 0.25)   # со стороны луч идёт от зверя

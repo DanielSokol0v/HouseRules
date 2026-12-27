@@ -223,7 +223,7 @@ func _process(d: float) -> void:
 		"torn": var j := sin(_t * 43.0) * 0.04 * (0.3 + pull); k = 20.0; p[ARML] = Vector3(0, 0, 0.12 + j); p[ARMR] = Vector3(0, 0, -0.12 + j); p[LEGL] = Vector3(0.15, 0, 0.55 + j); p[LEGR] = Vector3(0.15, 0, -0.55 + j); p[HEAD] = Vector3(0.10 + j, sin(_t * 3.0) * 0.25 * (1.0 - pull), sin(_t * 21.0) * 0.05); p[TAIL1].x = 0.6; p[EARL].z = 0.4; p[EARR].z = -0.4
 		"startle": off.y = 0.02; p[ARML] = Vector3(0, 0, 0.75 + sin(_t * 50.0) * 0.05); p[ARMR] = -p[ARML]; p[HIPS].x = 0.12; p[HEAD].x += 0.12; p[EARL].z = 0.35; p[EARR].z = -0.35; k = 26.0
 	if torch and mood in ["idle", "fear"]: p[ARMR] = Vector3(0.05 + look.y * 0.5, -1.30, 0.30 + absf(sin(_step)) * 0.05); p[FORER] = Vector3(0, -0.1, 0)
-	if rig and mood == "idle" and rig.on: rig.pose(self, d, p); off = rig.off; k = rig.k
+	if rig and (mood == "idle" or (mood == "duck" and rig.crouch)) and rig.on: rig.pose(self, d, p); off = rig.off; k = rig.k
 	if extra.is_valid(): off += extra.call(p) as Vector3; k = maxf(k, 16.0)
 	_tk = lerpf(_tk, talk, 1.0 - exp(-(30.0 if talk > _tk else 14.0) * d))
 	_shout = lerpf(_shout, 1.0 if talk > 0.05 and manner == 2 else 0.0, 1.0 - exp(-(16.0 if manner == 2 else 5.0) * d))
