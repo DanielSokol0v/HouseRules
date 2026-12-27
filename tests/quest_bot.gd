@@ -57,10 +57,19 @@ func _go(d: Quest, me: int, m: Player) -> void:
 		if float(d.roll.get("t", 0.0)) > float(a.arg("think", "1.0")):
 			if d.roll.get("luck", 0) > 0 and d.roll.get("g", "") in ["no", "fumble"]: d.again()
 		else: d.accept()
+	elif a.has("camdbg") and d.fighting():
+		var A: Transform3D = d.pub.fray.at; for k in 12:
+			var y := k * TAU / 12; m.place(A.origin + Vector3(sin(y), 0.1, cos(y)) * 7.6, y + PI); for i in 25: await get_tree().physics_frame
+			var c0 := m.global_position + Vector3(0, 1.1, 0); var r := m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c0, m.cam.global_position, 1)); print("КАМ ", k, " герой ", (m.position - A.origin).snapped(Vector3.ONE * 0.01), " рука ", snappedf(m._arm.get_hit_length(), 0.01), " камера ", (m.cam.global_position - A.origin).snapped(Vector3.ONE * 0.01), " луч ", r.get("position", Vector3.ZERO) - A.origin if r else "свободно", " плечо ", m._sd)
+		get_tree().quit()
 	elif d.fighting() and d.in_fray(me): _fight(d, me)
 	elif d.fighting(): d.fray.join()
 	elif d.ui.shop: _buy(d, me)
 	elif d.talk: _talk(d)
+	elif a.has("bossnow") and a.has("host") and not seen.has("boss"):   # сразу к хозяину подземелья или к Хохотуну
+		seen.boss = 1; for id: int in d.crew(): d.hero(id).lvl = int(a.arg("lv", "3")); d.hero(id).hp = d.most(id)
+		if a.arg("bossnow") == "clown": d.fray.clown()
+		else: for s: Dictionary in d.land().spots: if s.sc == "boss" and d.land().plan.deeps[s.deep_n].main: d._all(&"_port", [{me: [s.p + Vector3(0, 0.3, 4), 0.0]}, false]); d.fray.boss(me, s.id); return
 	else: _walk(d, me, m)
 func _buy(d: Quest, me: int) -> void:
 	var L: Array = d.pub.get("shop", []); for i in L.size(): if d.pub.gold >= d.price(L[i]) and d.hero(me).bag.size() < Quest.BAG and L[i] in ["potion", "elixir", "bomb"]: d.buy(i); print("КУПИЛ ", L[i]); return
@@ -71,20 +80,24 @@ func _talk(d: Quest) -> void:
 	if L.is_empty() or log_[k] > 5: d.shut(); return
 	var o: Dictionary = L[0] if a.has("first_") else L.pick_random(); d.pick(o.q)
 func _fight(d: Quest, me: int) -> void:
-	if d.pub.fray.turn == "end" or not d.fray.my_turn(): return
-	var h := d.hero(me); var S := d.fray.skills(me).filter(func(k: String) -> bool: return d.fray.cool(me, k) == 0); var W := d.fray.ours(); var F := d.fray.alive(); if F.is_empty(): return
-	F.sort_custom(func(x: int, y: int) -> bool: return d.pub.fray.foes[x].hp < d.pub.fray.foes[y].hp); var foe: int = -1 - F[0]; W.sort_custom(func(x: int, y: int) -> bool: return float(d.hero(x).hp) / d.most(x) < float(d.hero(y).hp) / d.most(y)); var down: Array = d.pub.fray.who.filter(func(i: int) -> bool: return d.hero(i).get("down", false))
-	for i in h.bag.size():
-		var T: Dictionary = Tale.ITEMS[h.bag[i]]
-		if T.has("heal") and h.hp * 5 < d.most(me) * 2: d.fray.ask("item", str(i), me); return
-		if T.has("raise") and down: d.fray.ask("item", str(i), down[0]); return
-		if T.has("blast") and F.size() > 1: d.fray.ask("item", str(i), 0); return
-	for k: String in S:
-		var to: String = Tale.SKILLS[k].to; if to == "down" and down: d.fray.ask("sk", k, down[0]); return
-		if to == "ally" and float(d.hero(W[0]).hp) / d.most(W[0]) < 0.6: d.fray.ask("sk", k, W[0]); return
-		if to in ["foe", "foes"] or (to in ["allies", "self"] and randf() < 0.4): d.fray.ask("sk", k, foe); return
-	if d.pub.fray.env > 0 and F.size() > 1 and randf() < 0.5: d.fray.ask("env", "", 0); return
-	d.fray.ask("hit", "", foe)
+	th = 0.12; var m := d.play.me(); var hd := d.hand; m.wish = Vector2.ZERO; if not hd.on(): return
+	var F := d.fray.alive(); if F.is_empty(): return
+	F.sort_custom(func(x: int, y: int) -> bool: return d.fray.gap(me, -1 - x) < d.fray.gap(me, -1 - y)); hd.lock = -1 - F[0]; hd.foe = hd.lock; var v := d.stage.at(hd.foe) - m.position; m.yaw = atan2(-v.x, -v.z); m.pitch = -0.12
+	var far: bool = d.hero(me).cls in Fray.FAR; var g := d.fray.gap(me, hd.foe); var sd := sin(t * 0.7 + me % 5) * 0.5; m.wish = Vector2(sd, -1.0) if g > (8.0 if far else 1.6) else Vector2(sd, 0.8 if far and g < 4.0 else 0.0); m.dash_run = g > 6.0; var h := d.hero(me); var low := float(h.hp) / d.most(me)
+	if a.arg("skill", "0.5").to_float() > randf():   # видит зону на земле и уходит
+		for z: Decal in d.stage._tele: if is_instance_valid(z) and z.position.distance_to(m.position) < z.size.x * 0.5: m.wish = Vector2(1.0 if sd > 0.0 else -1.0, 0.6); hd.dodge(); return
+	if low < 0.4 and hd.bag_of(0)[0] >= 0 and d.fray.cool(me, "item") <= 0.0: hd.item(0); return
+	var fl := hd.fallen(); if fl != 0: var w := d.pos(fl) - m.position; m.yaw = atan2(-w.x, -w.z); m.wish = Vector2(0, -1) if w.length() > 1.6 else Vector2.ZERO; hd.help(); if w.length() > 1.6: return
+	if hd.bag_of(1)[0] >= 0 and F.size() > 1 and d.fray.cool(me, "item") <= 0.0 and randf() < 0.05: hd.item(1); return
+	var S := d.fray.skills(me); for i in S.size():
+		if d.fray.cool(me, S[i]) > 0.0 or d.fray.cool(me, "_") > 0.0: continue
+		var to: String = Tale.SKILLS[S[i]].to; if to == "down" and fl == 0: continue
+		if to == "ally" and not d.fray.ours().any(func(x: int) -> bool: return float(d.hero(x).hp) / d.most(x) < 0.6): continue
+		if to in ["foe", "foes"] and hd.far(S[i]) or (S[i] == "whirl" and g > 2.5): continue
+		hd.skill(i); return
+	if d.pub.fray.env > 0 and F.size() > 1 and randf() < 0.05: d.fray.ask("env"); return
+	if randf() < 0.02: d.fray.ask("def"); return
+	if not hd.far(): hd.hit()
 func _walk(d: Quest, me: int, m: Player) -> void:
 	var l := d.land(); if d.ui.book != "": return
 	if a.arg("aim") == "walk": return

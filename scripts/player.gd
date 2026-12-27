@@ -60,6 +60,7 @@ var push := Vector3.ZERO    # рывок
 var puppet := false         # бот: ходит у хозяина, остальные видят по сети
 var sim := false            # двигаем здесь
 var stun := 0.0
+var mute_keys := false      # цифры заняты приёмами, а не эмоциями
 var strafe := false         # тело смотрит туда же, куда камера
 var side := 0.0             # камера за плечом
 var lock_third := false
@@ -159,7 +160,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo:
 		if e.is_action("view"): first = not first
 		elif e.is_action("torch") and not fallen: lit = not lit; Snd.play("click", -10.0, 1.6 if lit else 1.2)
-		elif e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_8: emote(EMOTES[e.physical_keycode - KEY_1])
+		elif not mute_keys and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_8: emote(EMOTES[e.physical_keycode - KEY_1])
+var _sd := 0.0
+func _reach() -> float:   # пружина молчит, если начало упёрлось в стену: проверяем ещё и лучом от груди до глаз камеры
+	var l := _arm.get_hit_length(); if _dist < 0.5: return l
+	var a := global_position + Vector3(0, minf(0.9 * tall, _arm.position.y), 0); var b := _arm.global_position; var w := get_world_3d().direct_space_state; var h := w.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)); if h: return 0.05
+	var e := _arm.global_transform * Vector3(0, 0, l); h = w.intersect_ray(PhysicsRayQueryParameters3D.create(a, e, 1)); return l if h.is_empty() else maxf(0.05, l * a.distance_to(h.position) / a.distance_to(e) - 0.22)
+func _free_side() -> float:   # плечо не заходит в стену: иначе камера оказывается снаружи комнаты
+	if absf(side) < 0.02: _sd = 0.0; return 0.0
+	var a := global_position + Vector3(0, 0.9 * tall, 0); var v := Basis(Vector3.UP, yaw) * Vector3(signf(side), 0, 0); var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + v * (absf(side) + 0.3), 1)); var k := absf(side) if h.is_empty() else clampf(a.distance_to(h.position) - 0.3, 0.0, absf(side))
+	_sd = minf(k, move_toward(absf(_sd), k, 0.03)) * signf(side); return _sd
 func _physics_process(d: float) -> void:
 	stun = maxf(0.0, stun - d)
 	if pin.is_valid():
@@ -225,10 +235,10 @@ func _process(d: float) -> void:
 	elif lock_third: first = false
 	_dist = lerpf(_dist, 0.0 if first else _zoom, 1.0 - exp(-10.0 * d))
 	var near := _dist < 0.45
-	body.first_person = (near and first) or (not first and _arm.get_hit_length() < 1.25)
-	_eye = lerpf(_eye, 0.34 if pose == "crawl" else eye * 0.62 if low_walk else eye, 1.0 - exp(-9.0 * d)); _arm.position = Vector3(0, lerpf(1.12 * tall, _eye, clampf(1.0 - _dist / 1.5, 0, 1)), 0) + Basis(Vector3.UP, yaw) * Vector3(side, 0, 0)
+	var rl := _reach(); body.first_person = (near and first) or (not first and rl < 1.45)
+	_eye = lerpf(_eye, 0.34 if pose == "crawl" else eye * 0.62 if low_walk else eye, 1.0 - exp(-9.0 * d)); _arm.position = Vector3(0, lerpf(1.12 * tall, _eye, clampf(1.0 - _dist / 1.5, 0, 1)), 0) + Basis(Vector3.UP, yaw) * Vector3(_free_side(), 0, 0)
 	_arm.rotation = Vector3(pitch + deg_to_rad(punch.y), yaw - deg_to_rad(punch.x), 0); var fp := clampf(1.0 - _dist, 0.0, 1.0) * clampf(body.speed / 4.0, 0.0, 1.0) * float(is_on_floor()); var st := body._step   # походка: взгляд покачивается, на шаге чуть проседает
-	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, minf(_arm.get_hit_length(), _dist)); cam.rotation.z = sin(st) * 0.006 * fp
+	_dip = move_toward(_dip, 0.0, d * 0.45); cam.position = Vector3(sin(st) * 0.016 * fp, -absf(cos(st)) * 0.030 * fp + sin(Time.get_ticks_msec() * 0.0016) * 0.004 - _dip, minf(rl, _dist)); cam.rotation.z = sin(st) * 0.006 * fp
 	torch.sway(d, Vector2(yaw, pitch), st, body.speed)
 	if _dist > 0.45: torch.position = Vector3(0.0, 0.0, -_dist + 0.25)   # со стороны луч идёт от зверя
 	torch._b.visible = lit and near; body.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if body.first_person and not lit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if lit and not body.first_person else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

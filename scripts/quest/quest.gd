@@ -7,6 +7,7 @@ const SIDE_OF := {"honey": "honey", "ore": "ore", "post": "post", "kite": "kite"
 var play: PlayHall
 var ui: QuestUI
 var fray: Fray
+var hand: FrayHand
 var stage: Stage
 var phase := "off"           # off wait tale play over
 var pub := {}
@@ -21,7 +22,7 @@ var roll := {}               # последний бросок рядом
 var _was := "off"
 var _old := {}
 func _ready() -> void:
-	name = "Quest"; ui = QuestUI.new(); ui.d = self; play.hud.add_child(ui); fray = Fray.new(); fray.d = self; fray.name = "Fray"; add_child(fray); stage = Stage.new(); stage.d = self; stage.name = "Stage"; add_child(stage)
+	name = "Quest"; ui = QuestUI.new(); ui.d = self; play.hud.add_child(ui); fray = Fray.new(); fray.d = self; fray.name = "Fray"; add_child(fray); hand = FrayHand.new(); hand.d = self; hand.name = "Hand"; add_child(hand); stage = Stage.new(); stage.d = self; stage.name = "Stage"; add_child(stage)
 func on() -> bool: return phase != "off"
 func here() -> bool: return on() and play.place != null and play.place.id == "quest"
 func land() -> QuestPlace: return play.place as QuestPlace
@@ -405,6 +406,7 @@ func _process(d: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not here() or not (e is InputEventKey) or not e.pressed or e.is_echo(): return
 	if phase == "tale" and (e.is_action("jump") or e.is_action("use")): skip(); return
+	if in_fray(me()): return
 	if e.is_action("map"): ui.toggle(); get_viewport().set_input_as_handled(); return
 	if phase != "play": return
 	if pub.get("vote", {}):

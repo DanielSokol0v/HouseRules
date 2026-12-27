@@ -20,7 +20,9 @@ var _pops: Array = []
 var _logs: Array = []        # [текст, цвет, сколько видно]
 var _notes: Array = []
 var _hp := {}
-var arm := {}                # что нажато и ждёт цели
+var _die: DieBox               # мой кубик у полосы приёмов
+var _mine := []              # что на нём выпало
+var _slots: Array[Slot] = []
 var _type: Label
 var _card_t := 0.0
 var _cards: Control
@@ -53,7 +55,7 @@ class Pict extends TextureRect:
 	static func _new(k: String, z: float) -> Pict:
 		var f := Pict.new(); f.custom_minimum_size = Vector2(z, z); f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; f.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; f.mouse_filter = Control.MOUSE_FILTER_IGNORE; if k in _c: f.texture = _c[k]; return f
 		f._key = k; f._v = SubViewport.new(); f._v.own_world_3d = true; f._v.transparent_bg = true; f._v.msaa_3d = Viewport.MSAA_4X; f._v.size = Vector2i(256, 256); f._v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; f.add_child(f._v); f.texture = f._v.get_texture()
-		for q: Array in [[Vector3(-0.7, 0.6, 0), Color("ffe8c8"), 1.7], [Vector3(-0.2, -2.4, 0), Color("a0a8ff"), 0.9]]: var l := DirectionalLight3D.new(); l.rotation = q[0]; l.light_color = q[1]; l.light_energy = q[2]; f._v.add_child(l)
+		for q: Array in [[Vector3(-0.7, 0.6, 0), Color("ffe8c8"), 2.6], [Vector3(-0.2, -2.4, 0), Color("a0a8ff"), 1.6]]: var l := DirectionalLight3D.new(); l.rotation = q[0]; l.light_color = q[1]; l.light_energy = q[2]; f._v.add_child(l)
 		var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(0, 0, 0, 0); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color("a098b0"); e.environment.ambient_light_energy = 0.9; f._v.add_child(e); return f
 	func _cam(z: float, y: float) -> void: var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; c.size = z; c.position = Vector3(0, y, 4); _v.add_child(c)
 	func _process(_d: float) -> void:
@@ -72,6 +74,35 @@ class DieBox extends SubViewportContainer:
 		var f := DieBox.new(); f.custom_minimum_size = Vector2(z, z); f.stretch = true; f.mouse_filter = Control.MOUSE_FILTER_IGNORE; var v := SubViewport.new(); v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_4X; v.size = Vector2i(int(z), int(z)); f.add_child(v); f.die = Die.make(1.0); f.die.up = Vector3(0, 0.0, 1).normalized(); f.die.top = Vector3.UP; v.add_child(f.die)
 		var c := Camera3D.new(); c.fov = 32; c.position = Vector3(0, 0.28, 4.9); v.add_child(c); for q: Array in [[Vector3(-0.7, 0.5, 0), Color("ffe8c8"), 1.6], [Vector3(-0.1, -2.2, 0), Color("ff9a60"), 1.2]]: var l := DirectionalLight3D.new(); l.rotation = q[0]; l.light_color = q[1]; l.light_energy = q[2]; v.add_child(l)
 		var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(0, 0, 0, 0); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color("a090a8"); v.add_child(e); return f
+class Slot extends Control:   # гнездо приёма: картинка, клавиша, перерыв
+	var ui: QuestUI
+	var what := ""
+	var arg := ""
+	var key := ""
+	var cap := ""
+	var col := Color.WHITE
+	var n := -1              # сколько осталось
+	var _o := Control.new()
+	var _was := 0.0
+	var _pop := 0.0
+	static func make(u: QuestUI, w: String, a: String, k: String, c: String, pic: String, co: Color, z := 62.0) -> Slot:
+		var s := Slot.new(); s.ui = u; s.what = w; s.arg = a; s.key = k; s.cap = c; s.col = co; s.custom_minimum_size = Vector2(z, z + 18); s.mouse_filter = Control.MOUSE_FILTER_IGNORE; var p := Pict.item(pic, z - 12); p.position = Vector2(6, 6); p.size = Vector2(z - 12, z - 12); s.add_child(p); s._o.mouse_filter = Control.MOUSE_FILTER_IGNORE; s._o.set_anchors_preset(Control.PRESET_FULL_RECT); s._o.draw.connect(s._over); s.add_child(s._o); return s
+	func left() -> float: var f := ui.d.fray; var me := ui.d.me(); var k := arg if what == "sk" else "_" if what == "hit" else what; return ui.d.hand.roll_t if what == "dodge" else maxf(f.cool(me, k), f.cool(me, "_") if what in ["sk", "item", "env"] else 0.0)
+	func off() -> bool: return n == 0 or (what == "sk" and arg == "")
+	func _process(dt: float) -> void: var l := left(); if _was > 0.02 and l <= 0.02 and what != "hit": _pop = 1.0
+	func _draw() -> void:
+		var z := size.x; draw_style_box(UI.box(Color(0.08, 0.05, 0.06, 0.88), 13, 0, Color.WHITE, 0), Rect2(-3, -3, z + 6, z + 6)); draw_style_box(UI.box(col.darkened(0.62), 11, 2, col.lerp(Color.WHITE, 0.15) if not off() else Color(0.35, 0.32, 0.3), 0), Rect2(0, 0, z, z))
+	func _over() -> void:
+		var z := size.x; var l := left(); _was = l; _pop = maxf(0.0, _pop - 0.05); var full := 0.75; var k := arg if what == "sk" else what; if l > 0.75 or what in ["hit", "def", "aid", "dodge", "lift"]: full = ui.d.fray.rest(ui.d.me(), k if what != "hit" else "_")
+		if off(): _o.draw_style_box(UI.box(Color(0.05, 0.03, 0.05, 0.62), 11, 0, Color.WHITE, 0), Rect2(0, 0, z, z))
+		elif l > 0.02:
+			var u := clampf(l / full, 0.0, 1.0); var P := PackedVector2Array([Vector2(z, z) / 2]); for i in 33: var a := -PI / 2 + TAU * (1.0 - u) + TAU * u * i / 32.0; var v := Vector2(cos(a), sin(a)); P.append(Vector2(z, z) / 2 + v / maxf(absf(v.x), absf(v.y)) * (z / 2 - 2))
+			if u > 0.01: _o.draw_colored_polygon(P, Color(0.04, 0.02, 0.05, 0.72))
+			if l > 0.9: ui._txt(Vector2(z / 2, z / 2 + 9), "%d" % ceili(l), 26, Color.WHITE, 1, 700, _o)
+		if _pop > 0.0: _o.draw_style_box(UI.box(Color(1, 0.95, 0.7, 0.45 * _pop), 11, 3, Color(1, 0.9, 0.5, _pop), 0), Rect2(0, 0, z, z))
+		var w := maxf(20.0, QuestUI.face(700).get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10); _o.draw_style_box(UI.box(Color("f0dcb0"), 6, 0, Color.WHITE, 0), Rect2(-5, -7, w, 18)); _o.draw_string(QuestUI.face(700), Vector2(-5 + w / 2 - (w - 10) / 2.0 if w > 20.0 else 1.5, 6), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, INK)
+		if n > 0: ui._txt(Vector2(z - 4, z - 5), str(n), 17, Color("ffe07a"), 2, 700, _o)
+		ui._txt(Vector2(z / 2, z + 15), cap, 11, Color(1, 0.95, 0.85, 0.5 if off() else 0.95), 1, 500, _o)
 # ---------- основа ----------
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; _hud = _layer(); _hud.draw.connect(_paint); _team = _layer(); _bar = _layer(); _red = ColorRect.new(); _red.color = Color(0.7, 0.02, 0, 0); _red.set_anchors_preset(Control.PRESET_FULL_RECT); _red.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_red); _big = _layer(); _cards = _layer(); _items = VBoxContainer.new(); _items.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.pin(_items, "tr", Vector2(20, 120)); add_child(_items); visible = false
@@ -89,9 +120,10 @@ func note(t: String) -> void: _notes.append([t, 5.0]); log_(t, Color("ffe9b0"));
 func log_(t: String, c := Color.WHITE, delay := 0.0) -> void:
 	if delay > 0.0: await get_tree().create_timer(delay).timeout
 	_logs.append([t, c, 9.0]); if _logs.size() > 80: _logs.pop_front()
-func pop(p: Vector3, t: String, c: Color, k := 1.0) -> void: if t != "": _pops.append([p + Vector3(randf_range(-0.15, 0.15), 0, 0), t, 0.0, c, k])
-func toss(p: Vector3, n: int, b: int) -> void: _pops.append([p, "%d" % n, 0.0, Color("ffe07a") if n == 20 else Color("ff6a5a") if n == 1 else Color.WHITE, 1.0, b])
-func arm_(a: Dictionary) -> void: arm = a; _bsig = ""
+func pop(p: Vector3, t: String, c: Color, k := 1.0, dice := []) -> void: if t != "": _pops.append({"p": p + Vector3(randf_range(-0.15, 0.15), 0, 0), "t": t, "u": 0.0, "c": c, "k": k, "dice": dice})
+func toss(who: Node3D, n: int, b: int, ac: int, foe: bool) -> void:   # d20 катится над тем, кто действует
+	_pops = _pops.filter(func(q: Dictionary) -> bool: return q.get("who") != who); _pops.append({"who": who, "h": (who as Puppet).tall() + 0.55 if who is Puppet else 3.0 if foe else 1.85, "p": who.global_position, "n": n, "b": b, "ac": ac, "u": 0.0, "foe": foe, "spin": randf() * 6.0})
+	if who == d.play.me() and is_instance_valid(_die): _die.die.roll(n, 0.5); _mine = [n, b, ac, 0.0]
 func line(v: Node, t: String, z := 18, c := INK, w := 500, mid := false) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", face(w)); l.add_theme_font_size_override("font_size", z); l.add_theme_color_override("font_color", c); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; if mid: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l); return l
@@ -104,7 +136,7 @@ func choice(t: String, f: Callable, on := true, z := 18) -> Button:   # стро
 	b.add_theme_color_override("font_disabled_color", Color(INK, 0.45)); b.pressed.connect(func() -> void: Snd.play("click", -8.0); f.call()); b.mouse_entered.connect(func() -> void: if not b.disabled: Snd.play("hover", -14.0)); return b
 func seal(t: String, f: Callable, c := Color("8a2c1a"), z := 19) -> Button: return UI.button(t, f, c, z)
 func refresh(force := false) -> void:
-	visible = d.here(); if not visible: panel = true; book = ""; shop = false; _clean(_big); _clean(_bar); _clean(_team); _sig = ""; _bsig = ""; _tsig = ""; _pops.clear(); _logs.clear(); _notes.clear(); _hp.clear(); return
+	visible = d.here(); if not visible: panel = true; book = ""; shop = false; _clean(_big); _clean(_bar); _clean(_team); _sig = ""; _bsig = ""; _tsig = ""; _pops.clear(); _logs.clear(); _notes.clear(); _hp.clear(); _die = null; _slots = []; _mine = []; return
 	if d.phase != "play": book = ""; shop = false
 	var sig := d.phase + str(panel) + book + str(shop); match d.phase:
 		"wait": sig += str(d.pub.opt) + str(d.pub.came) + str(d.pub.pick) + str(Net.players.size()) + _look
@@ -241,71 +273,45 @@ func card(c: int, id: int) -> void:
 	log_("Карта: %s. %s" % [C[0], C[1]], Color("ffe9b0") if good else Color("ffb0a0"))
 func item(k: String, id: int, key: bool) -> void:
 	var T: Dictionary = Tale.ITEMS[k]; Snd.play("q_page" if not key else "q_win", -6.0); var s := Sheet.make(330, 18); _items.add_child(s); var h := HBoxContainer.new(); s.v().add_child(h); h.add_child(Pict.item(T.m, 84)); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(v); line(v, T.n, 18, Tale.RAR[T.r].darkened(0.45), 800); line(v, "сюжетная вещь" if key else Tale.RNAME[T.r], 12, Color(INK, 0.6)); line(v, T.t, 14); line(v, d.who(id)[0], 12, Color(INK, 0.6)); s.modulate.a = 0.0; var t := s.create_tween(); t.tween_property(s, "modulate:a", 1.0, 0.25); t.tween_interval(5.5 if key else 3.2); t.tween_property(s, "modulate:a", 0.0, 0.4); t.tween_callback(s.queue_free); if _items.get_child_count() > 4: _items.get_child(0).queue_free()
-# ---------- бой: кнопки ----------
-func _need(what: String, a := "") -> String:   # кого выбирать
-	if what == "hit": return "foe"
-	if what == "aid": return "pal"
-	if what == "sk": return {"foe": "foe", "ally": "ally", "down": "down"}.get(Tale.SKILLS[a].to, "")
-	if what == "item": var t: Dictionary = Tale.ITEMS[d.hero(d.me()).bag[a.to_int()]]; return "ally" if t.has("heal") else "down" if t.has("raise") else ""
-	return ""
-func _targets(n: String) -> Array:
-	var f: Dictionary = d.pub.fray; match n:
-		"foe": return d.fray.alive().map(func(i: int) -> int: return -1 - i)
-		"ally": return d.fray.ours()
-		"pal": return d.fray.ours().filter(func(i: int) -> bool: return i != d.me())
-		"down": return f.who.filter(func(i: int) -> bool: return d.hero(i).get("down", false))
-	return []
-func press(what: String, a := "") -> void:
-	if not d.fray.my_turn(): return
-	var n := _need(what, a); if n == "": arm = {}; d.fray.ask(what, a, 0); return
-	var L := _targets(n); if L.size() == 1: arm = {}; d.fray.ask(what, a, L[0]); return
-	if L.is_empty(): note("Некого"); return
-	arm = {} if arm.get("what", "") == what and arm.get("a", "") == a else {"what": what, "a": a, "n": n}; _bsig = ""
+# ---------- бой: полоса приёмов ----------
+const PIC := {"smash": "dgreat", "taunt": "it_laugh", "whirl": "daxe", "spark": "i_thread", "frost": "qicec", "storm": "p_cloud", "aim": "qarrow", "rain": "darrow", "snare": "i_laces", "back": "ddagger", "smoke": "p_cauldron", "steal": "i_bag", "smite": "qhammer", "ward": "dshield", "oath": "i_kingbtn", "mend": "i_kit", "bless": "p_star", "raise": "i_k_needle", "mock": "it_laugh", "march": "drum", "lull": "it_moon", "fire": "i_bomb", "brew": "i_elixir", "acid": "qflask"}
+const WEAPON := {"warrior": "dsword", "mage": "qstaff", "archer": "qbow", "rogue": "ddagger", "paladin": "qhammer", "cleric": "qbell", "bard": "qlute", "alchemist": "qflask"}
+func _pic(m: String) -> String: return m if ResourceLoader.exists("res://art/%s.res" % Pict.mesh_name(m)) else "p_star"
 func _fight_bar() -> void:
-	var on := d.fighting() and d.in_fray(d.me()) and d.phase == "play"; var my := on and d.fray.my_turn(); var H := d.hero(d.me()); var sig: String = "-" if not on else str(my) + str(arm) + str(H.bag) + str(d.pub.fray.cd.get(d.me())) + str(d.pub.fray.env) + str(H.down) + d.pub.fray.turn + str(H.lvl) + str(_bagged) + str(d.fray.ours().size()); if sig == _bsig: return
-	_bsig = sig; _clean(_bar); if not on: return
-	var s := Sheet.make(0, 20); UI.pin(s, "b", Vector2(0, 14)); _bar.add_child(s); var v := s.v()
-	if not my: line(v, "Вы без чувств. Друзья ещё могут вас поднять" if H.down else "Бой начинается" if d.pub.fray.turn == "intro" else "Враги ходят" if d.pub.fray.turn != "us" else "Ждём остальных" if d.fray.ours().size() > 1 else "Ход сделан", 18, INK, 700, true).custom_minimum_size.x = 460; return
-	line(v, {"foe": "Кого? Нажмите на врага", "ally": "Кому из наших? Нажмите на героя", "pal": "Кому помочь? Нажмите на героя", "down": "Кого поднять?"}.get(arm.get("n", ""), "Ваш ход"), 17, RED, 700, true); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h); var k := 1; var add := func(t: String, sub: String, what: String, a: String, ok: bool) -> void:
-		var b := seal("%d  %s" % [h.get_child_count() + 1, t], func() -> void: press(what, a), Color("c05a1a") if arm.get("what", "") == what and arm.get("a", "") == a else Color("6a3a22"), 16); b.disabled = not ok; b.tooltip_text = sub; h.add_child(b)
-	add.call("Удар", "Обычный удар: %dк%d%+d" % [Tale.CLASSES[H.cls].d[0], Tale.CLASSES[H.cls].d[1], d.power(d.me())], "hit", "", true); for q: String in d.fray.skills(d.me()): var cd := d.fray.cool(d.me(), q); add.call(Tale.SKILLS[q].n + (" (%d)" % cd if cd > 0 else ""), Tale.SKILLS[q].t, "sk", q, cd <= 0)
-	add.call("Защита", "Урон по вам вдвое меньше до следующего хода", "def", "", true); if d.fray.ours().size() > 1: add.call("Помочь", "Другу +4 к удару, и его труднее ранить", "aid", "", true)
-	add.call("Обстановка (%d)" % d.pub.fray.env, "%s: бросок силы или ума, урон всем врагам" % Fray.ENV.get(d.fray.place(), Fray.ENV.forest), "env", "", d.pub.fray.env > 0); var B: Array = range(H.bag.size()).filter(func(i: int) -> bool: var t: Dictionary = Tale.ITEMS[H.bag[i]]; return t.k == "u" and not t.has("aid"))
-	var bb := seal("%d  Сумка" % (h.get_child_count() + 1), func() -> void: _bagged = not _bagged; _bsig = "", Color("5a4a6a"), 16); bb.disabled = B.is_empty(); h.add_child(bb); add.call("Бежать", "Бросок ловкости: удалось, и вы вне боя", "run", "", true)
-	if _bagged and B: var h2 := HBoxContainer.new(); h2.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h2); for i: int in B: var t: Dictionary = Tale.ITEMS[H.bag[i]]; var b := seal(t.n, func() -> void: _bagged = false; press("item", str(i)), Color("5a4a6a"), 15); b.tooltip_text = t.t; h2.add_child(b)
-	k = k
-var _bagged := false
-func _pickable() -> int:   # на кого наведена мышь
-	if arm.is_empty() and not (d.fighting() and d.fray.my_turn()): return 0
-	var c := get_viewport().get_camera_3d(); var m := get_local_mouse_position(); var b := 0; var bd := 95.0
-	for w: int in _targets(arm.get("n", "foe")):
-		var o := d.stage.body_of(w); if o == null: continue
-		var p := o.global_position + Vector3(0, 0.6, 0); if c.is_position_behind(p): continue
-		var g := (c.unproject_position(p) / _scale()).distance_to(m); if g < bd: bd = g; b = w
-	return b
+	var on: bool = d.fighting() and d.in_fray(d.me()) and d.phase == "play" and not d.hero(d.me()).down; var H := d.hero(d.me()); var sig: String = "-" if not on else str(H.lvl) + H.cls + str(d.pub.fray.who.size() > 1); if sig != _bsig:
+		_bsig = sig; _clean(_bar); _slots = []; _die = null; if not on: return
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.pin(h, "b", Vector2(0, 16)); _bar.add_child(h); _die = DieBox.make(92); h.add_child(_die); _die.die.still(20); var sk: Array = Tale.CLASSES[H.cls].sk; var add := func(w: String, a: String, k: String, cap: String, pic: String, c: Color) -> void: var q := Slot.make(self, w, a, k, cap, _pic(pic), c); h.add_child(q); _slots.append(q)
+		add.call("hit", "", "ЛКМ", "Удар", WEAPON[H.cls], Color("e0a050")); add.call("def", "", "ПКМ", "Защита", "dshield", Color("8aa0c0"))
+		for i in 3: var k: String = sk[i]; var ok: bool = i < int(H.lvl); add.call("sk", k if ok else "", str(i + 1), Tale.SKILLS[k].n if ok else "уровень %d" % (i + 1), PIC[k], Color(Stage.LOOK[k][0]) if k in Stage.LOOK else Color("d06a40"))
+		add.call("item", "0", "4", "Лечение", "i_potion", Color("e06080")); add.call("item", "1", "5", "Из сумки", "i_bag", Color("c09050"))
+		if d.pub.fray.who.size() > 1: add.call("aid", "", Settings.key("use"), "Помочь", "p_star", Color("ffe08a"))
+		add.call("env", "", Settings.key("report"), "Обрушить", "p_chand", Color("b09070")); add.call("dodge", "", Settings.key("duck"), "Кувырок", "i_laces", Color("80c8d8"))
+	if not on: return
+	for q in _slots:
+		if q.what == "item":
+			var b := d.hand.bag_of(int(q.arg)); q.n = b[1]; if q.arg == "1" and b[0] >= 0: q.cap = Tale.ITEMS[H.bag[b[0]]].n
+		elif q.what == "env": q.n = d.pub.fray.env
+		q.queue_redraw(); q._o.queue_redraw()
+	if _mine: _mine[3] += get_process_delta_time()
 func _scale() -> Vector2: return get_viewport().get_visible_rect().size / size if size.x > 0 else Vector2.ONE
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible or not d.here(): return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		if _type and _type.visible_ratio < 1.0: _type.visible_ratio = 1.0
-		if d.fighting() and d.in_fray(d.me()) and d.fray.my_turn(): var w := _pickable(); if w != 0: var a := arm if arm else {"what": "hit", "a": ""}; arm = {}; _bsig = ""; Snd.play("click", -8.0); d.fray.ask(a.what, a.a, w)
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and arm: arm_({})
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9:
 		var n: int = e.physical_keycode - KEY_1
 		if d.phase == "play" and d.talk:
 			if n < d.talk.o.size() and d.talk.o[n].no == "": d.pick(d.talk.o[n].q)
-		elif d.fighting() and d.in_fray(d.me()) and _bar.get_child_count() > 0:
-			for b in _bar.find_children("*", "Button", true, false): if b.text.begins_with("%d  " % (n + 1)) and not b.disabled: b.pressed.emit(); return
 	elif e is InputEventKey and e.pressed and not e.echo and d.phase == "play" and d.roll.get("by", 0) == d.me() and (e.is_action("use") or e.is_action("jump")) and float(d.roll.get("t", 9.0)) > (1.5 if d.roll.has("n") else 0.4): get_viewport().set_input_as_handled(); d.accept()
 # ---------- каждый кадр ----------
 func _process(dt: float) -> void:
 	if not visible or not d.here(): return
-	_t += dt; for q: Array in _pops: q[2] += dt
-	_pops = _pops.filter(func(q: Array) -> bool: return q[2] < 1.25); for q: Array in _logs: q[2] -= dt
+	_t += dt; for q: Dictionary in _pops: q.u += dt
+	_pops = _pops.filter(func(q: Dictionary) -> bool: return q.u < (1.7 if q.has("n") else 1.35)); for q: Array in _logs: q[2] -= dt
 	for q: Array in _notes: q[1] -= dt
 	_notes = _notes.filter(func(q: Array) -> bool: return q[1] > 0.0); if _type and _type.visible_ratio < 1.0: _type.visible_ratio += dt * 42.0 / maxf(10.0, _type.text.length())
 	if d.phase == "play": _fight_bar(); _party()
-	elif _bar.get_child_count() + _team.get_child_count() > 0: _clean(_bar); _clean(_team); _bsig = ""; _tsig = ""
+	elif _bar.get_child_count() + _team.get_child_count() > 0: _clean(_bar); _slots = []; _clean(_team); _bsig = ""; _tsig = ""
 	for id: int in d.crew(): var v: float = float(d.hero(id).hp) / maxf(1.0, d.most(id)); var o: Array = _hp.get(id, [v, v]); o[0] = lerpf(o[0], v, 1.0 - exp(-12.0 * dt)); o[1] = maxf(o[0], move_toward(o[1], o[0], dt * 0.35)); _hp[id] = o
 	if d.fighting():
 		for i in d.pub.fray.foes.size(): var q: Dictionary = d.pub.fray.foes[i]; var v: float = float(q.hp) / maxf(1.0, q.max); var o: Array = _hp.get(-1 - i, [v, v]); o[0] = lerpf(o[0], v, 1.0 - exp(-10.0 * dt)); o[1] = maxf(o[0], move_toward(o[1], o[0], dt * 0.4)); _hp[-1 - i] = o
@@ -314,8 +320,9 @@ func _process(dt: float) -> void:
 func _party() -> void:
 	var sig := str(d.crew()); if sig == _tsig: return
 	_tsig = sig; _clean(_team); var i := 0; for id: int in d.crew(): var f := DecoyUI.Face.make(d.who(id)[1], 46); f.position = Vector2(18, 76 + i * 54); f.size = Vector2(46, 46); _team.add_child(f); i += 1
-func _txt(p: Vector2, t: String, z: int, c := Color.WHITE, al := 0, w := 700) -> void:
-	var f := face(w); var l := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; p.x -= l * [0.0, 0.5, 1.0][al]; _hud.draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, maxi(5, z / 4), Color(0.06, 0.03, 0.02, 0.85 * c.a)); _hud.draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c)
+func _txt(p: Vector2, t: String, z: int, c := Color.WHITE, al := 0, w := 700, on: Control = null) -> void:
+	if on == null: on = _hud
+	var f := face(w); var l := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; p.x -= l * [0.0, 0.5, 1.0][al]; on.draw_string_outline(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, maxi(5, z / 4), Color(0.06, 0.03, 0.02, 0.85 * c.a)); on.draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c)
 func _life(r: Rect2, id: int, c: Color) -> void:
 	var o: Array = _hp.get(id, [1.0, 1.0]); _hud.draw_rect(r.grow(2), Color(0.10, 0.05, 0.03, 0.85)); _hud.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(o[1], 0, 1), r.size.y)), Color(1, 0.9, 0.7, 0.8)); _hud.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(o[0], 0, 1), r.size.y)), c); _hud.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(o[0], 0, 1), r.size.y * 0.4)), Color(1, 1, 1, 0.18))
 func _paint() -> void:
@@ -328,24 +335,52 @@ func _paint() -> void:
 	var i := 0
 	for id: int in d.crew():
 		var h := d.hero(id); var y := 76.0 + i * 54; _hud.draw_style_box(UI.box(Color(0.10, 0.06, 0.05, 0.62), 10, 0, Color.WHITE, 0), Rect2(14, y - 3, 246, 51)); _txt(Vector2(70, y + 15), String(d.who(id)[0]).left(16), 15, Color("ffe9c0")); _txt(Vector2(252, y + 15), "%s %d" % [Tale.CLASSES[h.cls].n, h.lvl], 12, Color(1, 1, 1, 0.75), 2, 500); _life(Rect2(70, y + 22, 182, 11), id, Color("d04030") if _hp.get(id, [1.0])[0] < 0.35 else Color("58a848")); _txt(Vector2(161, y + 32), "%d / %d" % [h.hp, d.most(id)], 12, Color.WHITE, 1)
-		var s := ""; if d.in_fray(id): var st: Dictionary = d.fray.st(id); s = ", ".join(st.keys().map(func(k: String) -> String: return {"guard": "защита", "taunt": "вызов", "smoke": "дым", "ward": "щит", "bless": "благословение", "march": "марш", "oath": "клятва", "stun": "обездвижен", "blind": "ослеплён", "aid": "помощь", "cover": ""}.get(k, "")).filter(func(k: String) -> bool: return k != "")); if s == "" and d.pub.fray.turn == "us" and not h.down: s = "сходил" if d.fray.did(id) else "думает"
+		var s := ""; if d.in_fray(id): var st: Dictionary = d.fray.st(id); s = ", ".join(st.keys().map(func(k: String) -> String: return {"guard": "защита", "taunt": "вызов", "smoke": "дым", "ward": "щит", "bless": "благословение", "march": "марш", "oath": "клятва", "stun": "обездвижен", "blind": "ослеплён", "aid": "помощь", "cover": ""}.get(k, "")).filter(func(k: String) -> bool: return k != ""))
 		if h.down and d.fighting(): s = "без чувств"
 		_txt(Vector2(70, y + 46), s, 11, Color("ffd8a0"), 0, 500); i += 1
-	_txt(Vector2(Z.x - 24, 40), "%d монет     вещи %d из 3     нитки %d" % [d.pub.gold, d.pub.keys.size(), d.pub.lives], 18, Color("ffe07a"), 2); _txt(Vector2(Z.x - 24, 62), Settings.key("map") + ": книга героя", 13, Color(1, 1, 1, 0.65), 2, 500)
+	_txt(Vector2(Z.x - 24, 40), "%d монет     вещи %d из 3     нитки %d" % [d.pub.gold, d.pub.keys.size(), d.pub.lives], 18, Color("ffe07a"), 2); if not d.in_fray(d.me()): _txt(Vector2(Z.x - 24, 62), Settings.key("map") + ": книга героя", 13, Color(1, 1, 1, 0.65), 2, 500)
 	if d.land(): _txt(Vector2(Z.x / 2, 34), d.land().room_at(d.pos(d.me())), 22, Color("fff0d0"), 1)
 	if d.land() and d.land().where == "world" and not d.in_fray(d.me()) and d.land().plan: _compass(Z, c)
-	var y2 := Z.y - 60.0; var shown := 0; for q in range(_logs.size() - 1, -1, -1):
+	var y2 := Z.y - (128.0 if d.in_fray(d.me()) else 60.0); var shown := 0; for q in range(_logs.size() - 1, -1, -1):
 		if shown >= 6 or _logs[q][2] <= 0.0 or busy(): break
 		var f := face(500); var t: String = _logs[q][0]; var w := minf(520.0, Z.x * 0.3); var P := f.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, w, 14); y2 -= P.y + 3; var a := clampf(_logs[q][2], 0.0, 1.0); _hud.draw_multiline_string_outline(f, Vector2(20, y2 + 14), t, HORIZONTAL_ALIGNMENT_LEFT, w, 14, -1, 5, Color(0.06, 0.03, 0.02, 0.8 * a)); _hud.draw_multiline_string(f, Vector2(20, y2 + 14), t, HORIZONTAL_ALIGNMENT_LEFT, w, 14, -1, Color(_logs[q][1], a)); shown += 1
 	i = 0; for q: Array in _notes: var a := clampf(q[1], 0.0, 1.0); _txt(Vector2(Z.x / 2, (104 if d.talk else 178) + i * 30), q[0], 20, Color(1.0, 0.92, 0.7, a), 1); i += 1
 	if d.fighting(): _foes(Z, c)
-	var k := _scale(); for q: Array in _pops:
-		if c.is_position_behind(q[0]): continue
-		var u: float = q[2] / 1.25; var p := c.unproject_position(q[0]) / k - Vector2(0, 54.0 * u); var a := 1.0 - smoothstep(0.7, 1.0, u); var s := 1.0 + 0.6 * exp(-q[2] * 12.0)
-		if q.size() > 5:
-			var r := 21.0 * s; var P := PackedVector2Array(); for x in 6: P.append(p + Vector2(0, -r).rotated(x * TAU / 6 + (1.0 - minf(1.0, q[2] * 4.0)) * 5.0))
-			_hud.draw_colored_polygon(P, Color(0.62, 0.08, 0.10, a)); P.append(P[0]); _hud.draw_polyline(P, Color(1.0, 0.85, 0.5, a), 2.0, true); _txt(p + Vector2(0, 8), str(1 + randi() % 20) if q[2] < 0.22 else q[1], 21, Color(q[3], a), 1); _txt(p + Vector2(26, 6), "%+d" % q[5], 15, Color(1, 1, 1, 0.8 * a))
-		else: _txt(p, q[1], int(24 * q[4] * s), Color(q[3], a), 1, 700)
+	var k := _scale(); for q: Dictionary in _pops:
+		if q.has("n"): _cube(q, c, k); continue
+		if c.is_position_behind(q.p): continue
+		var u: float = q.u / 1.35; var p := c.unproject_position(q.p) / k - Vector2(0, 54.0 * u); var a := 1.0 - smoothstep(0.7, 1.0, u); var s := 1.0 + 0.6 * exp(-q.u * 12.0); _txt(p, q.t, int(24 * q.k * s), Color(q.c, a), 1, 700)
+		var D: Array = q.dice; if D: for x in mini(6, D.size()): _pip(p + Vector2((x - (mini(6, D.size()) - 1) / 2.0) * 25.0, 19), int(D[x][0]), int(D[x][1]), 11.0, a)   # какие кубики урона выпали
+	if d.fighting() and d.in_fray(d.me()): _duel(Z)
+const SIDES_C := {4: "3a9a6a", 6: "b8742a", 8: "3a6ac0", 10: "8a4ac0"}
+func _pip(p: Vector2, sides: int, n: int, r: float, a: float) -> void:   # маленький кубик: треугольник, квадрат, ромб
+	var P := PackedVector2Array(); var m: int = {4: 3, 6: 4, 8: 4, 10: 5}.get(sides, 6); for x in m: P.append(p + Vector2(0, -r * (1.25 if m == 3 else 1.1)).rotated(x * TAU / m + (PI / 4 if sides == 6 else 0.0)))
+	_hud.draw_colored_polygon(P, Color(Color(SIDES_C.get(sides, "a03030")), a)); P.append(P[0]); _hud.draw_polyline(P, Color(1, 0.95, 0.8, a), 1.5, true); _txt(p + Vector2(0, 5), str(n), 13, Color(1, 1, 1, a), 1)
+func _cube(q: Dictionary, c: Camera3D, k: Vector2) -> void:   # d20: катится и показывает, хватило ли
+	if is_instance_valid(q.who): q.p = q.who.global_position
+	var w: Vector3 = q.p + Vector3(0, q.h, 0); if c.is_position_behind(w): return
+	var far := clampf(1.15 - c.global_position.distance_to(w) * 0.035, 0.55, 1.0); var p := c.unproject_position(w) / k; var a := 1.0 - smoothstep(1.3, 1.7, float(q.u)); var go := clampf(float(q.u) / 0.38, 0.0, 1.0); var r := 25.0 * far * (1.0 + 0.35 * exp(-maxf(0.0, q.u - 0.38) * 9.0) if go >= 1.0 else 1.0); p.y -= absf(sin(go * PI * 2.5)) * (1.0 - go) * 38.0; var t := (1.0 - go) * (1.0 - go) * 14.0 + float(q.spin) * (1.0 - go); var P := PackedVector2Array(); var I := PackedVector2Array()
+	for x in 6: P.append(p + Vector2(0, -r).rotated(x * TAU / 6 + t))
+	for x in 3: I.append(p + Vector2(0, -r * 0.62).rotated(x * TAU / 3 + t))
+	var good: bool = q.n == 20 or (q.n > 1 and (q.ac == 0 or q.n + q.b >= q.ac)); var bc := Color("5a1420") if q.foe else Color("7a1a2a"); if q.n == 20 and go >= 1.0: bc = Color("c08a10")
+	_hud.draw_colored_polygon(P, Color(bc, a)); for x in 3:
+		var A := PackedVector2Array([I[x], P[x * 2], P[x * 2 + 1]]); _hud.draw_colored_polygon(A, Color(1, 1, 1, 0.10 * a * (x + 1))); for y: Vector2 in [P[x * 2], P[(x * 2 + 1) % 6], P[(x * 2 + 5) % 6]]: _hud.draw_line(I[x], y, Color(1.0, 0.85, 0.5, 0.55 * a), 1.2, true)
+	I.append(I[0]); P.append(P[0]); _hud.draw_polyline(I, Color(1.0, 0.85, 0.5, 0.8 * a), 1.4, true); _hud.draw_polyline(P, Color(1.0, 0.85, 0.5, a), 2.0, true)
+	_txt(p + Vector2(0, 7 * far), str(1 + randi() % 20) if go < 1.0 else str(q.n), int(20 * far), Color(1, 1, 1, a), 1); if go < 1.0: return
+	var t2 := ("%+d" % q.b if q.b != 0 else "") + (" = %d" % (q.n + q.b) if q.b != 0 else "") + ("  против %d" % q.ac if q.ac > 0 else ""); if q.n == 20: t2 = "двадцать!"
+	elif q.n == 1: t2 = "единица..."
+	_txt(p + Vector2(r + 6, 5), t2, int(15 * far), Color(Color("ffe07a") if q.n == 20 else Color("a8ffb0") if good else Color("ff9a88"), a), 0)
+func _duel(Z: Vector2) -> void:   # прицел, подсказки, мой кубик словами
+	var F: Dictionary = d.pub.fray; var H := d.hero(d.me()); var m := Z / 2
+	if H.down: _txt(Vector2(m.x, Z.y - 90), "Вы без чувств. Друг может поставить вас на ноги: подойти и нажать " + Settings.key("use") if d.fray.ours() else "Все упали...", 20, Color("ffd0c0"), 1); return
+	if F.turn == "intro": var a := 1.0; _txt(Vector2(m.x, Z.y * 0.30), Tale.FOES[F.foes[0].k].n if F.boss else "К бою!", 52, Color(1.0, 0.86, 0.5, a), 1); if F.boss: _txt(Vector2(m.x, Z.y * 0.30 + 34), Tale.FOES[F.foes[0].k].t, 20, Color(1, 0.95, 0.85, a), 1, 500)
+	if F.turn == "end": _txt(Vector2(m.x, Z.y * 0.30), "Победа!" if d.fray.alive().is_empty() else "", 56, Color("ffe07a"), 1); return
+	_hud.draw_circle(m, 3.0, Color(0.1, 0.05, 0.03, 0.6)); _hud.draw_circle(m, 2.0, Color(1, 0.95, 0.8, 0.95)); var hd := d.hand; if hd.tip_t > 0.0: _txt(m + Vector2(0, 46), hd.tip, 18, Color(1.0, 0.8, 0.7, clampf(hd.tip_t * 3.0, 0, 1)), 1)
+	var fl := hd.fallen(); if fl != 0 and d.pos(fl).distance_to(d.pos(d.me())) < 2.5: _txt(m + Vector2(0, 74), "%s  поставить на ноги: %s" % [Settings.key("use"), d.who(fl)[0]], 19, Color("a8ffc4"), 1)
+	var s := d.fray.st(d.me()); if s.has("stun"): _txt(m + Vector2(0, 100), "Вы не можете пошевелиться", 20, Color("ffb0a0"), 1)
+	if s.has("blind"): for i in 5: _hud.draw_circle(Vector2(Z.x * (0.12 + 0.19 * i), Z.y * (0.22 + 0.5 * absf(sin(i * 2.3)))), 110.0 + 30.0 * sin(_t * 2.0 + i), Color(0.75, 0.6, 0.35, 0.30 * clampf(s.blind, 0.0, 1.0)))
+	if _mine and _mine[3] > 0.45 and _mine[3] < 4.0 and is_instance_valid(_die): var r := _die.get_global_rect(); var g: bool = _mine[0] == 20 or (_mine[0] > 1 and (_mine[2] == 0 or _mine[0] + _mine[1] >= _mine[2])); _txt(Vector2(r.get_center().x, r.position.y - 6), "%d%+d" % [_mine[0], _mine[1]] + (" из %d" % _mine[2] if _mine[2] > 0 else ""), 16, Color("ffe07a") if _mine[0] == 20 else Color("a8ffb0") if g else Color("ff9a88"), 1)
+	_txt(Vector2(Z.x - 24, 62), "%s закрепить цель" % Settings.key("map") if hd.lock == 0 else "%s другая цель" % Settings.key("map"), 13, Color(1, 1, 1, 0.65), 2, 500)
 func _compass(Z: Vector2, c: Camera3D) -> void:
 	var yaw := c.global_rotation.y; var w := 250.0; var o := Vector2(Z.x / 2, 60); _hud.draw_style_box(UI.box(Color(0.10, 0.06, 0.05, 0.55), 8, 0, Color.WHITE, 0), Rect2(o.x - w - 14, o.y - 14, w * 2 + 28, 26)); var put := func(b: float, t: String, col: Color, z: int) -> void:
 		var x := wrapf(yaw - b, -PI, PI); if absf(x) < 1.35: _txt(o + Vector2(x / 1.35 * w, 6), t, z, Color(col, 1.0 - absf(x) / 1.35 * 0.7), 1)
@@ -359,7 +394,7 @@ func _compass(Z: Vector2, c: Camera3D) -> void:
 	_hud.draw_line(o + Vector2(0, -14), o + Vector2(0, -8), Color("ffe9b0"), 2.0)
 func _foes(Z: Vector2, c: Camera3D) -> void:
 	var F: Dictionary = d.pub.fray; var near: bool = d.in_fray(d.me()) or d.pos(d.me()).distance_to(F.at.origin) < 26.0; if not near: _txt(Vector2(Z.x / 2, 92), "Идёт бой: %s. %s, чтобы вступить" % [d.land().room_at(F.at.origin), Settings.key("report")], 17, Color("ffb0a0"), 1); return
-	var hot := _pickable() if d.in_fray(d.me()) else 0; var k := _scale()
+	var hot := d.hand.foe if d.in_fray(d.me()) else 0; var k := _scale()
 	for i in F.foes.size():
 		var q: Dictionary = F.foes[i]; var o := d.stage.body_of(-1 - i); if q.hp <= 0 or o == null: continue
 		var big: bool = Tale.FOES[q.k].get("boss", false); var w := 150.0 if not big else 520.0; var p: Vector2
@@ -369,8 +404,9 @@ func _foes(Z: Vector2, c: Camera3D) -> void:
 			p = c.unproject_position(s) / k
 		var st := ", ".join(q.st.keys().map(func(x: String) -> String: return {"burn": "горит", "stun": "стоит", "sleep": "спит", "soft": "размяк", "weak": "ослаблен", "mad": "злится", "guard": "закрыт"}.get(x, "")))
 		_life(Rect2(p.x - w / 2, p.y, w, 9 if not big else 16), -1 - i, Color("c03a2a")); _txt(p + Vector2(0, -7), Tale.FOES[q.k].n + ("   %d / %d" % [q.hp, q.max]), 14 if not big else 21, Color("ffe07a") if hot == -1 - i else Color("ffe0d0"), 1); if st: _txt(p + Vector2(0, 24 if not big else 34), st, 12, Color("ffd8a0"), 1, 500)
-	if hot != 0: var o := d.stage.body_of(hot); var p := c.unproject_position(o.global_position + Vector3(0, 0.6, 0)) / k; _hud.draw_arc(p, 52.0 + 4.0 * sin(_t * 6.0), 0, TAU, 40, Color(1.0, 0.85, 0.4, 0.9), 3.0, true)
-	if F.turn == "us" and d.in_fray(d.me()): _txt(Vector2(Z.x - 24, 96), "Ход %d, осталось %d с" % [F.n, maxi(0, ceili(d.fray.clock))], 17, Color("ffe9b0"), 2)
+	var tb := d.stage.body_of(hot) if hot != 0 else null; if tb and not c.is_position_behind(tb.global_position):   # скобки вокруг цели
+		var h := (tb as Puppet).tall() if tb is Puppet else 2.0; var p := c.unproject_position(tb.global_position + Vector3(0, h * 0.5, 0)) / k; var r := absf(c.unproject_position(tb.global_position + Vector3(0, h, 0)).y / k.y - p.y) + 10.0 + 2.0 * sin(_t * 6.0); r = clampf(r, 18.0, 260.0); var cc := Color("ff9a50") if d.hand.lock else Color("ffd870"); if d.hand.far(): cc = Color(0.8, 0.8, 0.85, 0.6)
+		for x: float in [-1.0, 1.0]: for y: float in [-1.0, 1.0]: var q := p + Vector2(x * r * 0.8, y * r); _hud.draw_line(q, q - Vector2(x * 14, 0), cc, 3.0, true); _hud.draw_line(q, q - Vector2(0, y * 14), cc, 3.0, true)
 # ---------- конец ----------
 func _over() -> void:
 	var R: Dictionary = d.pub.result; var E: Array = Tale.ENDS[R.end]; var v := _sheet(980, "b", Vector2(0, 22), 34); line(v, E[0], 36, RED, 800, true); line(v, E[1], 19, INK, 500, true); _ruler(v); line(v, "Путь занял %d мин.   Вещей найдено: %d из 3   Поручений: %d   Меченых кубиков: %d из 3" % [maxi(1, int(R.time) / 60), R.keys, R.sides, R.marks], 16, INK, 500, true); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); v.add_child(g)

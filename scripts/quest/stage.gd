@@ -21,8 +21,6 @@ var _clouds: Node3D
 var _eye := Transform3D()
 var _snap := true
 var _shake := 0.0
-var _focus := Vector3.ZERO
-var _foc := 0.0
 var _spin := 0.0
 var _who := 0                # с кем говорю: место
 var _crown := {}
@@ -137,7 +135,7 @@ func _act(p: Array[Vector3], id: int) -> Vector3:
 	var o := Vector3.ZERO; var L := Animal.ARML; var R := Animal.ARMR; var S := Animal.SPINE; var H := Animal.HIPS; var D := Animal.HEAD; var fl: bool = d.in_fray(id) and not d.hero(id).get("down", false); var c: String = d.hero(id).get("cls", "warrior"); var q: Array = acts.get(id, ["", 9.0, Vector3.ZERO]); var t: float = q[1]
 	if d.hero(id).get("down", false) and d.fighting(): return o
 	if fl or q[0] != "":   # стойка: колени мягкие, оружие впереди
-		var br := sin(Time.get_ticks_msec() * 0.003 + id % 7); p[S].x -= 0.10; p[R] = Vector3(0.85 + 0.05 * br, -0.35, 0.18); p[Animal.FORER].x += 0.35; p[L] = Vector3(0.6, 0.35, -0.15); p[Animal.LEGL].x += 0.12; p[Animal.LEGR].x -= 0.10; o.y -= 0.02 + 0.008 * br
+		var br := sin(Time.get_ticks_msec() * 0.003 + id % 7); p[S].x -= 0.10; p[R] = Vector3(0.85 + 0.05 * br, -0.35, 0.18); p[Animal.FORER].x += 0.35; p[L] = Vector3(0.6, 0.35, -0.15); o.y -= 0.02 + 0.008 * br
 	match q[0]:
 		"hit":
 			var w := _bump(t, 0.16, 0.20, 0.30); var a := _bump(t, 0.34, 0.42, 0.75) if t > 0.2 else 0.0
@@ -148,47 +146,58 @@ func _act(p: Array[Vector3], id: int) -> Vector3:
 		"throw": var w := _bump(t, 0.2, 0.26, 0.36); var a := _bump(t, 0.4, 0.46, 0.8) if t > 0.26 else 0.0; p[R] = Vector3(2.9 * w + 1.5 * a, 0, 0.3 * w); p[S].x += 0.25 * w - 0.25 * a
 		"song": var a := _bump(t, 0.2, 1.1, 1.4); p[L] = Vector3(0.95 * a, 0.5 * a, -0.1); p[R] = Vector3(0.75 * a + 0.35 * a * sin(t * 22.0), -0.55 * a, 0.2); p[H].z += 0.12 * a * sin(t * 9.0); o.y += 0.03 * a * absf(sin(t * 9.0)); p[D].z += 0.12 * a * sin(t * 4.5)
 		"guard": var a := _bump(t, 0.15, 0.9, 1.3); p[L] = Vector3(1.4 * a, 0.7 * a, 0); p[R] = Vector3(1.2 * a, -0.6 * a, 0); o.y -= 0.10 * a; p[S].x -= 0.15 * a
+		"dodge": var u := clampf(t / 0.36, 0.0, 1.0); var a := sin(u * PI); o.y += 0.10 * a - 0.10 * (1.0 - absf(u * 2.0 - 1.0)); p[H].x -= u * TAU if t < 0.36 else 0.0; p[S].x -= 0.9 * a; p[D].x -= 0.5 * a; p[Animal.LEGL].x += 1.5 * a; p[Animal.LEGR].x += 1.5 * a; p[Animal.FOOTL].x -= 1.6 * a; p[Animal.FOOTR].x -= 1.6 * a
 		"hurt": var a := exp(-t * 6.0); o.z += 0.16 * a; p[H].x += 0.32 * a; p[D].x += 0.4 * a; p[S].z += 0.2 * a * sin(t * 30.0)
 	return o
 # ---------- бой: выход на поле ----------
-func _slot(who: int) -> Vector3:   # где стоит, в осях поля
-	var f: Dictionary = d.pub.fray
-	if who > 0:
-		var L: Array = f.who; var i := L.find(who); var m := mini(6, L.size() - i / 6 * 6); return Vector3((i % 6 - (m - 1) / 2.0) * 1.35, 0, 2.5 + (i / 6) * 1.15 + 0.22 * absf(i % 6 - (m - 1) / 2.0))
-	var j := -1 - who; var n: int = f.foes.size()
-	if f.boss: return Vector3(0, 0, -2.5) if j == 0 else Vector3([-2.6, 2.6, -4.0, 4.0][(j - 1) % 4], 0, -1.7 - 0.5 * ((j - 1) / 2))
-	var row := mini(n, 4) if j < 4 else n - 4; return Vector3((j % 4 - (row - 1) / 2.0) * 1.65, 0, -2.3 - 1.4 * (j / 4) + 0.2 * absf(j % 4 - (row - 1) / 2.0))
-func at(who: int) -> Vector3:
-	var q: Vector3 = (d.pub.fray.at as Transform3D) * _slot(who); if q.y > -50.0: q.y = land().high(q.x, q.z)
-	return q
-func _where(who: int) -> Vector3:   # с учётом выпада
-	var p := at(who); var q: Array = acts.get(who, ["", 9.0, Vector3.ZERO]); if q[0] in ["hit", "spin"] and q[2] != Vector3.ZERO: var v: Vector3 = q[2] - p; v.y = 0; var l := v.length(); p += v / maxf(l, 0.01) * maxf(0.0, l - 1.05) * _bump(q[1], 0.30, 0.44, 0.85); if p.y > -50.0: p.y = land().high(p.x, p.z)
-	return p
+func at(who: int) -> Vector3:   # где сейчас стоит
+	if who > 0: return d.pos(who)
+	var o := body_of(who); return o.get_meta("at") if o else d.fray.spot_of(who)
 func body_of(who: int) -> Node3D: return (P(who) as Node3D) if who > 0 else (fight.foes[-1 - who] as Node3D) if fight and -1 - who < fight.foes.size() else null
 func _fight_on() -> void:
-	var f: Dictionary = d.pub.fray; var fresh := fight.is_empty(); if fresh: fight = {"foes": [], "spot": int(f.spot)}; _snap = true; Snd.play("whoosh", -4.0); var near: bool = d.in_fray(d.me()); if near: d.play._flash.color.a = 1.0; create_tween().tween_property(d.play._flash, "color:a", 0.0, 0.45); Snd.music(_battle(f), -12.0, 0.4); d.ui.arm_({})
+	if not d.fighting() or not ready_(): return
+	var f: Dictionary = d.pub.fray; var fresh := fight.is_empty(); if fresh: fight = {"foes": [], "spot": int(f.spot), "mine": false}
 	if fresh and fight.spot >= 0: var s: Dictionary = land().spots[fight.spot]; for p: Puppet in s.get("pups", []) + ([s.pup] if s.has("pup") and (s.sc in ["boss"] or s.sc.begins_with("k_")) else []): p.visible = false
+	if d.in_fray(d.me()) and not fight.mine:   # я в бою
+		fight.mine = true; Snd.play("whoosh", -4.0); Snd.music(_battle(f), -12.0, 0.4); if f.boss: d.play._flash.color.a = 1.0; create_tween().tween_property(d.play._flash, "color:a", 0.0, 0.45)
+		if is_instance_valid(fight.get("edge")): fight.edge.queue_free()
+		fight.edge = _decal("edge", (f.at as Transform3D).origin, 0.0, float(f.R) + 0.5, Color("ffd890"), 0.7)
 	while fight.foes.size() < f.foes.size():
 		var i: int = fight.foes.size(); var k: String = f.foes[i].k; var o: Node3D
 		if k == "clown": var c := Clown.new(); c.scale = Vector3.ONE * 2.2; c.target_evil = 1.0; o = c
 		else: o = Puppet.make(k, float(Tale.FOES[k].s) * (1.25 if not Tale.FOES[k].get("boss", false) else 1.0))
-		land().add_child(o); fight.foes.append(o); var q := at(-1 - i); o.global_position = q; o.rotation.y = (f.at as Transform3D).basis.get_euler().y + PI; if not fresh: boom(q + Vector3(0, 0.5, 0), Color("ffb060"), "smoke", 14)
+		var q: Vector3 = d.fray.net[i][0] if i < d.fray.net.size() else f.foes[i].p; land().add_child(o); fight.foes.append(o); o.global_position = q; o.set_meta("at", q); o.rotation.y = (f.at as Transform3D).basis.get_euler().y + PI; boom(q + Vector3(0, 0.5, 0), Color("ffb060"), "smoke", 14)
 		if f.foes[i].hp <= 0: o.visible = false
-	for id: int in f.who:
-		var p := P(id); if p == null: continue
-		var g: Dictionary = {"id": id}; if not p.pin.is_valid(): p.pin = _pin.bind(g.id); p.body.extra = _act.bind(id)
-	for id: int in d.play.players: if not id in f.who and P(id).pin.is_valid(): P(id).pin = Callable(); P(id).pose = ""
-func _pin(id: int) -> Transform3D:
-	if not d.fighting() or not d.in_fray(id): var p := P(id); return Transform3D(Basis(Vector3.UP, p.body.rotation.y), p.position)
-	var p := _where(id); var to: Vector3 = d.pub.fray.at * Vector3(0, 0, -2.5); var q: Array = acts.get(id, ["", 9.0, Vector3.ZERO]); if q[0] in ["hit", "cast", "throw"] and q[2] != Vector3.ZERO: to = q[2]
-	return Transform3D(Basis(Vector3.UP, atan2(p.x - to.x, p.z - to.z)), p)
 func _fight_off() -> void:
 	if fight.is_empty(): return
 	for o: Node3D in fight.foes: if is_instance_valid(o): o.queue_free()
+	for q: Node in _tele: if is_instance_valid(q): q.queue_free()
+	if is_instance_valid(fight.get("edge")): fight.edge.queue_free()
 	if ready_() and fight.spot >= 0 and fight.spot < land().spots.size() and not fight.spot in d.pub.get("done", []): var s: Dictionary = land().spots[fight.spot]; for p: Puppet in s.get("pups", []) + ([s.pup] if s.has("pup") else []): p.visible = true
-	fight = {}; acts = {}; _snap = true
-	for id: int in d.play.players: var p := P(id); if p.pin.is_valid(): p.pin = Callable(); p.pose = ""; p.body.rotation.x = 0.0; p.place(p.position, p.body.rotation.y)
-	d.ui.arm_({})
+	fight = {}; acts = {}; _tele = []; _dead_t = {}; var m := d.play.me(); if m: m.push = Vector3.ZERO; m.strafe = false; m.side = 0.0; m.mute_keys = false; m.rate = 1.0; m.body.rotation.x = 0.0
+# ---------- бой: зоны замаха на земле ----------
+var _tele: Array = []
+static var _tex := {}
+static func _zone_tex(kind: String, ang := 0.0) -> Array:   # ring круг, cone веер вперёд, edge тонкая граница
+	var key := "%s%.2f" % [kind, ang]; if key in _tex: return _tex[key]
+	var n := 512 if kind == "edge" else 192; var im := Image.create(n, n, false, Image.FORMAT_RGBA8); var lt := Image.create(n, n, false, Image.FORMAT_RGB8)
+	for y in n:
+		for x in n:
+			var v := Vector2(x + 0.5, y + 0.5) / n * 2.0 - Vector2.ONE; var r := v.length(); var a := 0.0; var w := 0.0
+			if kind == "edge": a = 0.8 * smoothstep(0.012, 0.0, absf(r - 0.96)) * (0.35 + 0.65 * float(int((atan2(v.y, v.x) + PI) / TAU * 96.0) % 2))
+			else:
+				var g := 1.0; if kind == "cone": var q := absf(angle_difference(atan2(v.x, -v.y), 0.0)); g = smoothstep(ang + 0.02, ang - 0.02, q); w = smoothstep(0.07 / maxf(r, 0.1), 0.0, ang - q) * g
+				a = smoothstep(1.0, 0.98, r) * g; w = maxf(w * a, smoothstep(0.90, 0.95, r) * a); a = a * (0.22 + 0.25 * r) + 0.55 * w
+			im.set_pixel(x, y, Color(1, 1, 1, a)); lt.set_pixel(x, y, Color(a, a, a))
+	im.generate_mipmaps(); lt.generate_mipmaps(); _tex[key] = [ImageTexture.create_from_image(im), ImageTexture.create_from_image(lt)]; return _tex[key]
+func _decal(kind: String, p: Vector3, yaw: float, r: float, c: Color, a := 1.0, ang := 0.0) -> Decal:
+	var q := Decal.new(); var x := _zone_tex(kind, ang); q.texture_albedo = x[0]; q.texture_emission = x[1]; q.emission_energy = 1.1; q.set_meta("c", c); _tint(q, a); q.size = Vector3(r * 2, 2.4 if kind != "edge" else 6.0, r * 2); q.cull_mask = 1; q.normal_fade = 0.45; q.upper_fade = 0.6; q.lower_fade = 0.6; land().add_child(q); q.global_position = p; q.rotation.y = yaw; return q
+func _tint(q: Decal, a: float) -> void: var c: Color = q.get_meta("c"); q.modulate = Color(c.r * a, c.g * a, c.b * a, a)
+func _warn(z: Array, sec: float, c: Color) -> void:   # заливка доходит до края в миг удара
+	var a := _decal(z[0], z[1], z[2], z[3], c, 0.75, z[4]); var b := _decal(z[0], z[1], z[2], z[3], c.lightened(0.25), 0.9, z[4]); b.size = Vector3(0.05, 2.4, 0.05); var tw := b.create_tween(); tw.tween_property(b, "size", Vector3(float(z[3]) * 2, 2.4, float(z[3]) * 2), sec)
+	_tele.append(a); _tele.append(b); await get_tree().create_timer(sec + 0.06).timeout
+	for q: Decal in [a, b]:
+		_tele.erase(q); if is_instance_valid(q): var t := q.create_tween(); t.tween_method(func(a_: float) -> void: _tint(q, a_), 0.8, 0.0, 0.18); t.tween_callback(q.queue_free)
 # ---------- бой: удары ----------
 func boom(p: Vector3, c: Color, kind: String, n := 18, k := 1.0) -> void:
 	var g := Gfx.burst(Gfx.bits(n, 0.7 if kind != "smoke" else 1.3, Vector3.ONE * 0.18 * k, Vector3.UP, 2.6 * k, (Vector2(0.03, 0.5) if kind == "streak" else Vector2(0.5, 0.6) if kind in ["flame", "smoke"] else Vector2(0.22, 0.22)) * k, Color(c.r * 1.7, c.g * 1.7, c.b * 1.7, 0.55 if kind == "smoke" else 1.0), kind, Vector3(0, -2.0 if kind in ["star", "dot"] else 0.4, 0), 80.0)); land().add_child(g); g.global_position = p; get_tree().create_timer(2.4).timeout.connect(func() -> void: if is_instance_valid(g): g.queue_free())
@@ -204,32 +213,45 @@ func _foe_act(who: int, a: String) -> void:
 func blow(e: Dictionary) -> void:
 	if fight.is_empty() or not ready_(): return
 	var by: int = e.by; var who := body_of(by); if who == null: return
+	if e.act == "wind":
+		_foe_act(by, "wind" if (e.zone as Array).is_empty() or e.zone[0][0] == "cone" else "cast"); var wc := Color(LOOK["storm_" if e.sk == "storm" else e.sk][0]) if e.sk in LOOK else Color("ff6a4a"); for z: Array in e.zone: _warn(z, float(e.sec), wc.lerp(Color("ff4a2a"), 0.55))
+		if e.sk != "": Snd.at("wind", who, -8.0, 1.5)
+		return
+	if e.act == "stop": _foe_act(by, "hurt"); return
+	if e.act == "dodge": if by != d.me(): act(by, "dodge", P(by).velocity); Snd.at("d_roll", who, -6.0)
+	if e.act == "dodge": return
 	var hits: Array = e.hits; var c: String = d.hero(by).get("cls", "") if by > 0 else ""; var sk: String = e.get("sk", ""); if sk == "storm" and by < 0: sk = "storm_"
 	var far := c in FAR or sk in LOOK; var tgt := Vector3.ZERO; var aimed: Array = hits.filter(func(q: Array) -> bool: return q[0] != by and body_of(q[0]) != null)
 	if aimed: tgt = at(aimed[0][0])
+	elif int(e.get("to", 0)) != 0 and body_of(e.to): tgt = at(e.to)
 	var a: String = e.act; var hold := 0.36; var chest := who.global_position + Vector3(0, 0.8, 0)
 	if a in ["hit", "cast", "throw", "song", "spin", "guard"]:
 		if by > 0:
-			act(by, a, tgt if a != "spin" else Vector3.ZERO); if far and a == "hit": acts[by][2] = Vector3.ZERO
-		elif a != "guard": _foe_act(by, a); acts[by] = [a, 0.0, tgt if a == "hit" else Vector3.ZERO]
+			act(by, a, tgt); if tgt != Vector3.ZERO and a != "spin": var v := tgt - who.global_position; if Vector2(v.x, v.z).length() > 0.3 and not (by == d.me() and P(by).first): P(by).body.rotation.y = atan2(-v.x, -v.z)
+		elif a == "hit": _foe_act(by, "hit"); if who is Puppet: (who as Puppet).at = 0.16
 	elif a in ["item", "env"]:
 		act(by, "throw" if a == "env" or Tale.ITEMS.get(e.get("item", ""), {}).has("blast") else "cast")
 	elif a == "call": _foe_act(by, "cast"); Snd.at("groan2", who, 2.0)
-	if by > 0 and e.has("n"): d.ui.toss(who.global_position + Vector3(0, 1.75, 0), int(e.n), int(e.b)); Snd.at("click", who, -4.0, 1.5)
-	if tgt != Vector3.ZERO: _focus = (tgt + who.global_position) / 2.0; _foc = 1.6
+	if e.has("n"): d.ui.toss(who, int(e.n), int(e.b), int(e.get("ac", 0)), by < 0); Snd.at("click", who, -4.0 if by > 0 else -10.0, 1.5)
 	if a == "hit": Snd.at("q_arrow" if c == "archer" else "d_swing" if c != "paladin" and not Tale.FOES.get(d.fray.foe(by).k if by < 0 else "", {}).get("boss", false) else "d_big", who, -2.0)
 	if a == "guard": Snd.at("d_block", who, -8.0, 0.8)
 	if sk in LOOK or (far and a == "hit"):
 		var q: Array = LOOK.get(sk, [{"mage": "8ab0ff", "archer": "ffe0a0", "cleric": "ffe9a0", "bard": "ff8ad8", "alchemist": "a0ff70"}.get(c, "ffffff"), "star", "", 1]); hold = 0.62 if q[3] else 0.5; var col := Color(q[0]); if q[2] != "": Snd.at(q[2], who, 0.0, randf_range(0.93, 1.07))
-		if q[3]:
+		if q[3] and (by > 0 or e.get("zone", []).is_empty()):
 			for h: Array in aimed: _fly(chest, at(h[0]) + Vector3(0, 0.7, 0), col, 0.42, "arrow" if c == "archer" else "")
 		else: boom(chest, col, q[1], 22); Gfx.ring(who, 1.6, col, 0.6)
-	if e.get("item", "") != "" and Tale.ITEMS[e.item].has("blast"): hold = 0.55; _fly(chest, d.pub.fray.at * Vector3(0, 0.4, -2.4), Color("ffb040"), 0.5)
+	if by < 0:   # враг уже отмахнул своё: удар ложится сразу
+		hold = 0.05 if e.get("zone", []) or not Tale.FOES[d.fray.foe(by).k].sp in ["pins"] else 0.0
+		for z: Array in e.get("zone", []):
+			var zc := Color(LOOK[sk][0]) if sk in LOOK else Color("ff8a50"); _shake = maxf(_shake, 0.35 if d.pos(d.me()).distance_to(z[1]) < float(z[3]) + 3.0 else 0.0); for x in (3 if z[0] == "ring" else 5): var u := (x + 0.5) / (3 if z[0] == "ring" else 5); boom((z[1] as Vector3) + (Vector3(sin(x * 2.1), 0, cos(x * 2.1)) * float(z[3]) * 0.5 if z[0] == "ring" else Basis(Vector3.UP, z[2]) * Vector3(sin(x * 9.0) * u * float(z[3]) * tan(minf(1.0, z[4])) * 0.6, 0, -u * float(z[3]))) + Vector3(0, 0.4, 0), zc, LOOK[sk][1] if sk in LOOK else "smoke", 14, 1.5)
+		if c == "" and d.fray.foe(by).k == "pin" and sk == "" and tgt != Vector3.ZERO: _fly(chest, tgt + Vector3(0, 0.6, 0), Color("d0d8e0"), 0.14, "arrow"); hold = 0.12
+	var bang: Vector3 = who.global_position + (P(by).body.global_basis * Vector3(0, 0.4, -3.0) if by > 0 else Vector3.ZERO)
+	if e.get("item", "") != "" and Tale.ITEMS[e.item].has("blast"): hold = 0.55; _fly(chest, bang, Color("ffb040"), 0.5)
 	await get_tree().create_timer(hold).timeout
-	if fight.is_empty() or not d.here() or not d.fighting(): return
+	if fight.is_empty() or not d.here() or not d.fighting() or not is_instance_valid(who): return
 	var col := Color(LOOK[sk][0]) if sk in LOOK else Color("fff0c8")
-	if a == "env" and hits.size() > 0 and hits[0][0] < 0: var mid: Vector3 = d.pub.fray.at * Vector3(0, 0, -2.5); _shake = 0.9; Snd.at("d_slam", who, 4.0); for i in 6: boom(mid + Vector3(randf_range(-2, 2), 0.3, randf_range(-1, 1)), Color("c8b090"), "smoke", 8, 1.6)
-	if e.get("item", "") != "" and Tale.ITEMS[e.item].has("blast"): var mid: Vector3 = d.pub.fray.at * Vector3(0, 0.5, -2.4); boom(mid, Color("ff9a30"), "flame", 40, 2.0); Snd.at("r_blast", who, 2.0); _shake = 0.9
+	if a == "env" and hits.size() > 0 and hits[0][0] < 0: var mid := at(hits[0][0]); _shake = 0.9; Snd.at("d_slam", who, 4.0); for i in 6: boom(mid + Vector3(randf_range(-2, 2), 0.3, randf_range(-1, 1)), Color("c8b090"), "smoke", 8, 1.6)
+	if e.get("item", "") != "" and Tale.ITEMS[e.item].has("blast"): boom(bang, Color("ff9a30"), "flame", 40, 2.0); Snd.at("r_blast", who, 2.0); _shake = 0.9
 	if sk == "storm": for h: Array in aimed: _bolt(at(h[0]))
 	for h: Array in hits: _land(h, by, col, sk)
 	for w: int in e.get("dead", []):
@@ -246,13 +268,15 @@ func _land(h: Array, by: int, col: Color, sk: String) -> void:
 	var p := o.global_position + Vector3(0, 0.7 if h[0] > 0 else minf(1.6, (o as Puppet).tall() * 0.55) if o is Puppet else 1.4, 0); var up := p + Vector3(0, 0.8 if h[0] > 0 else 1.05, 0)
 	match h[2]:
 		"miss": d.ui.pop(up, "мимо", Color(1, 1, 1, 0.8)); Snd.at("d_roll", o, -8.0, 1.3)
+		"dodge": d.ui.pop(up, "уворот!", Color("a8f0ff")); Snd.at("d_roll", o, -6.0, 1.5)
+		"block": d.ui.pop(up, "блок", Color("c8d8ff")); Snd.at("d_block", o, -2.0); boom(p, Color("ffe0a0"), "star", 10)
 		"hit", "crit", "burn":
-			var big: bool = h[2] == "crit"; d.ui.pop(up, "-%d" % h[1], Color("ffcf40") if big else Color("ff8a70") if h[0] > 0 else Color.WHITE, 1.6 if big else 1.0); boom(p, col, LOOK[sk][1] if sk in LOOK else "star", 26 if big else 12, 1.3 if big else 0.9); Snd.at("d_hit2" if big else "d_hit", o, 0.0, randf_range(0.92, 1.1)); _shake = maxf(_shake, 0.7 if big else 0.28)
+			var big: bool = h[2] == "crit"; d.ui.pop(up, "-%d" % h[1], Color("ffcf40") if big else Color("ff8a70") if h[0] > 0 else Color.WHITE, 1.6 if big else 1.0, h[3] if h.size() > 3 else []); boom(p, col, LOOK[sk][1] if sk in LOOK else "star", 26 if big else 12, 1.3 if big else 0.9); Snd.at("d_hit2" if big else "d_hit", o, 0.0, randf_range(0.92, 1.1)); _shake = maxf(_shake, 0.7 if big else 0.28)
 			if big: Gfx.flash(o, Color("ffd890"), 4.0, 5.0)
 			if h[0] > 0:
 				act(h[0], "hurt"); if h[0] == d.me(): d.ui.sting()
 			elif d.fray.foe(h[0]).hp > 0: _foe_act(h[0], "hurt")
-		"heal": d.ui.pop(up, "+%d" % h[1], Color("8dffb0")); boom(p, Color("8dffb0"), "star", 14)
+		"heal": d.ui.pop(up, "+%d" % h[1], Color("8dffb0"), 1.0, h[3] if h.size() > 3 else []); boom(p, Color("8dffb0"), "star", 14)
 		"rise": d.ui.pop(up, "Снова в строю!", Color("b0ffd0")); boom(p, Color("b0ffd0"), "star", 26); Snd.at("q_heal", o)
 		"ward": boom(p, Color("8ac8ff"), "star", 14); d.ui.pop(up, "щит", Color("a8d8ff"))
 		"stun": d.ui.pop(up, "обездвижен", Color("ffe0a0"))
@@ -277,14 +301,17 @@ func _process(dt: float) -> void:
 	if not d.here() or cam == null or not is_instance_valid(cam): return
 	var me := d.play.me(); if me == null: return
 	for k: int in acts: acts[k][1] += dt; if acts[k][1] > 1.5: acts[k][0] = ""
-	_shake = move_toward(_shake, 0.0, dt * 1.6); _foc -= dt; _spin += dt; var ft: Array = []
+	_shake = move_toward(_shake, 0.0, dt * 1.6); _spin += dt; var ft: Array = []
 	for id: int in d.play.players:
 		var p := P(id); ft.append(p.position); var h := d.hero(id); var dn: bool = h.get("down", false) and d.fighting(); var b: Dictionary = h.get("buff", {}); var k := 1.32 if b.has("big") else 0.66 if b.has("small") else 1.0; p.body.scale = p.body.scale.lerp(Vector3.ONE * k, 1.0 - exp(-4.0 * dt)); p.tall = p.body.scale.x; p.eye = 0.86 * p.body.scale.x
 		if d.phase == "play": p.pose = "dead" if dn else ""; p.body.rotation.x = lerpf(p.body.rotation.x, 1.45 if dn else 0.0, 1.0 - exp(-8.0 * dt)); if dn: p.body.position.y = 0.12
 		wield(gear.get(id, {}).get("n", []), d.in_fray(id), not p.body.first_person)
 	if ready_(): land().feet = ft
 	_people(dt, me); _fighters(dt); _host(dt); _view(dt, me)
-	var ph := d.phase; var free: bool = d.ui.busy() or d.in_fray(d.me()) or d.play.stopped(); me.frozen = ph in ["tale", "over"] or d.in_fray(d.me()) or d.ui.busy(); me.lock_third = d.in_fray(d.me()) or ph in ["tale", "over"] or _duo_on; me.pace = Vector2(Player.WALK, Player.RUN) * (1.28 if d.hero(d.me()).get("buff", {}).has("wind") else 1.12)
+	var ph := d.phase; var free := false; var fr: bool = ph == "play" and d.in_fray(d.me()); free = d.ui.busy() or d.play.stopped(); me.frozen = ph in ["tale", "over"] or d.ui.busy() or (fr and (d.hero(d.me()).down or d.fray.st(d.me()).has("stun") or (d.pub.fray.turn == "intro" and d.pub.fray.boss)))
+	me.mute_keys = fr; me.strafe = fr and not d.hero(d.me()).down; me.side = move_toward(me.side, 0.78 if fr else 0.0, dt * 1.8); me.rate = (0.55 if d.fray.st(d.me()).has("guard") else 1.0) if fr else 1.0
+	if fr and d.pub.fray.boss and d.pub.fray.turn != "end" and not d.hero(d.me()).down: var c0: Vector3 = d.pub.fray.at.origin; var g := Vector2(me.position.x - c0.x, me.position.z - c0.z); if g.length() > float(d.pub.fray.R) + 0.4: g = g.normalized() * (float(d.pub.fray.R) + 0.4); me.position.x = c0.x + g.x; me.position.z = c0.z + g.y   # от хозяина подземелья не уйти
+	me.lock_third = d.in_fray(d.me()) or ph in ["tale", "over"] or _duo_on; me.pace = Vector2(Player.WALK, Player.RUN) * (1.28 if d.hero(d.me()).get("buff", {}).has("wind") else 1.12)
 	if ph == "tale": free = d.play.stopped()
 	if not me.bot and DisplayServer.window_is_focused(): var want := Input.MOUSE_MODE_VISIBLE if free or ph == "over" else Input.MOUSE_MODE_CAPTURED; if Input.mouse_mode != want: Input.mouse_mode = want
 	if ph == "play" and me.position.y > -60.0 and ready_() and not me.pin.is_valid() and me.position.y < land().high(me.position.x, me.position.z) - 4.0: me.place(land().on_land(me.position) + Vector3(0, 0.6, 0), me.yaw)
@@ -317,11 +344,15 @@ func _people(_dt: float, me: Player) -> void:
 		s.pup.look_to(me.position + Vector3(0, 0.8, 0)); if g < 5.0 and s.get("folk", "") != "" and not s.get("hi", false): s.hi = true; s.pup.play("cheer"); get_tree().create_timer(1.2).timeout.connect(func() -> void: if is_instance_valid(s.pup) and s.pup.act == "cheer": s.pup.play(""))
 func _fighters(dt: float) -> void:
 	if fight.is_empty() or not d.fighting(): return
+	if is_instance_valid(fight.get("edge")): var c0: Vector3 = d.pub.fray.at.origin; var me := d.pos(d.me()); var ea := 0.12 + 0.88 * smoothstep(float(d.pub.fray.R) - 4.5, float(d.pub.fray.R) - 0.5, Vector2(me.x - c0.x, me.z - c0.z).length()); _tint(fight.edge, ea)
 	for i in fight.foes.size():
 		var o: Node3D = fight.foes[i]; var w: int = -1 - i; if not is_instance_valid(o) or i >= d.pub.fray.foes.size(): continue
-		var q := _where(w) if d.pub.fray.foes[i].hp > 0 else at(w); if o is Clown: q.y += 1.6; (o as Clown).look_at_pos = d.pub.fray.at * Vector3(0, 1, 2.5)
-		if o is Puppet: (o as Puppet).speed = lerpf((o as Puppet).speed, clampf(o.global_position.distance_to(q) / maxf(dt, 0.001) / 4.0, 0.0, 1.0), 0.3); (o as Puppet).look_to(d.pub.fray.at * Vector3(0, 0.8, 2.5))
-		o.global_position = o.global_position.lerp(q, 1.0 - exp(-22.0 * dt)); if w in _dead_t: _dead_t[w] += dt; if _dead_t[w] > 1.3: o.visible = false; boom(o.global_position + Vector3(0, 0.3, 0), Color("fff4e0"), "smoke", 10); _dead_t.erase(w)
+		var live_: bool = d.pub.fray.foes[i].hp > 0; var was: Vector3 = o.get_meta("at"); var q := was; var k := 1.0 - exp(-14.0 * dt)
+		if i < d.fray.net.size() and live_: q = was.lerp(d.fray.net[i][0], k); o.rotation.y = lerp_angle(o.rotation.y, d.fray.net[i][1], k)
+		o.set_meta("at", q); o.global_position = q + (Vector3(0, 1.6, 0) if o is Clown else Vector3.ZERO); var me := d.fray.F().foes[i] as Dictionary; var see := d.pos(d.me()) + Vector3(0, 0.8, 0)
+		if o is Clown: (o as Clown).look_at_pos = see
+		if o is Puppet: var v := Vector2(q.x - was.x, q.z - was.z).length() / maxf(dt, 0.001); (o as Puppet).speed = lerpf((o as Puppet).speed, clampf(v / 2.2, 0.0, 1.0) if live_ and not me.st.has("sleep") else 0.0, 1.0 - exp(-9.0 * dt)); (o as Puppet).look_to(see)
+		if w in _dead_t: _dead_t[w] += dt; if _dead_t[w] > 1.3: o.visible = false; boom(o.global_position + Vector3(0, 0.3, 0), Color("fff4e0"), "smoke", 10); _dead_t.erase(w)
 func _host(dt: float) -> void:   # Хохотун: речь одна на всех телах
 	var L: Array = d.play._line; var on := L.size() > 0; if on: cl.voice(L[0], L[1])
 	else: cl.talk = 0.0
@@ -369,21 +400,17 @@ func _view(dt: float, me: Player) -> void:
 	if d.phase == "tale" and tt >= 0.0: tt += dt; _film(); return
 	if d.phase == "wait" and greet: use = true; var a := 0.25 * sin(_spin * 0.25); p = QuestPlace.STUDY + Vector3(sin(a) * 2.0, 1.75, cos(a) * 1.75); to = QuestPlace.STUDY + Vector3(0, 1.75, -2.2); fov = 48.0
 	elif d.phase == "over" and ready_(): use = true; var a := 0.65 + sin(_spin * 0.2) * 0.16; var far := 6.7 + d.crew().size() * 0.22; p = Vector3(sin(a) * far, 1.75, cos(a) * far); to = Vector3(sin(0.65) * 3.1, 1.75 - (far - 3.1) * 0.54, cos(0.65) * 3.1); k = 2.0
-	elif d.in_fray(d.me()) and fight:
-		use = true; var T: Transform3D = d.pub.fray.at; var S := _slot(d.me()); var deep := T.origin.y < -50.0; var f := T * Vector3(0, 0.9, -2.3); var big: bool = d.pub.fray.boss
-		if d.pub.fray.turn == "intro":
-			var a := _spin * 0.35; p = T * Vector3(sin(a) * 2.0, 0.9 if big else 1.5, 1.6); to = T * Vector3(0, 1.7 if big else 0.9, -2.6); k = 3.0
-		elif d.fray.my_turn():
-			p = T * Vector3(S.x * 0.55 + 1.7, 2.35, S.z + (2.7 if not deep else 2.3)); to = T * Vector3(S.x * 0.2, 1.1 if big else 0.75, -1.6); fov = 64.0
-		else: var sd := 1.0 if sin(_spin * 0.12) > 0.0 else -1.0; p = T * Vector3(sd * (4.7 + 0.3 * sin(_spin * 0.4)), 2.3, 2.7); to = _focus.lerp(T * Vector3(0, 0.8, -0.4), 0.45) + Vector3(0, 0.6, 0) if _foc > 0.0 else T * Vector3(0, 0.8, -0.5); k = 3.0; fov = 58.0
-		if p.y > -50.0: p.y = maxf(p.y, land().high(p.x, p.z) + 1.3)
-		p = _clear(T * Vector3(0, 1.7, 0.4), p)
-		f = f
+	elif d.in_fray(d.me()) and fight and d.pub.fray.turn == "intro" and d.pub.fray.boss:   # хозяин подземелья показывается сам
+		use = true; var T: Transform3D = d.pub.fray.at; var a := sin(_spin * 0.35); var big := 2.4 if body_of(-1) is Clown else 0.0; p = _clear(T * Vector3(0, 1.7, 0.4), T * Vector3(a * 1.6, 0.9 + big * 0.3, 1.7 + big)); to = at(-1) + Vector3(0, 1.5 + big * 0.8, 0); k = 3.0
+	elif d.in_fray(d.me()) and fight and d.hero(d.me()).get("down", false):   # лежу и смотрю, как друзья стараются
+		use = true; var a := _spin * 0.25; var o := me.position; p = _clear(o + Vector3(0, 1.0, 0), o + Vector3(sin(a) * 3.4, 2.5, cos(a) * 3.4)); to = o.lerp(d.pub.fray.at.origin, 0.25) + Vector3(0, 0.5, 0); k = 2.5
 	elif d.phase == "play" and _chat(): use = true; var q := _duo(me); p = q[0]; to = q[1]; fov = q[2]; k = 5.5
 	if not use:
 		if _duo_on and cam.current and d.phase == "play" and not d.fighting():   # возвращаемся в глаза или за спину плавно
 			_duo_t += dt; var w := smoothstep(0.0, 0.45, _duo_t); cam.global_transform = _eye.interpolate_with(me.cam.global_transform, w); cam.fov = lerpf(_duo_f, me.cam.fov, w); me.body.visible = cam.global_position.distance_to(me.position + Vector3(0, 0.8, 0)) > 0.75; if w < 1.0: return
 		_duo_off(me); if cam.current and d.phase in ["play", "wait"]: me.cam.current = true
+		if _shake > 0.0: me.cam.h_offset = sin(_spin * 91.0) * 0.04 * _shake; me.cam.v_offset = cos(_spin * 77.0) * 0.04 * _shake
+		else: me.cam.h_offset = 0.0; me.cam.v_offset = 0.0
 		_snap = true; return
 	if _duo_on and not _chat(): _duo_off(me)
 	var T2 := Transform3D(Basis.looking_at(to - p, Vector3.UP), p); if _snap or not cam.current: _eye = me.cam.global_transform if _duo_on else T2; cam.fov = me.cam.fov if _duo_on else fov; _snap = false

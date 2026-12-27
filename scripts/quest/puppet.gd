@@ -60,6 +60,7 @@ func _pose(p: Array[Vector3]) -> Vector3:
 			var a := _swing(at, 0.18, 0.24, 0.55); var w := 1.0 - smoothstep(0.0, 0.2, at) if at < 0.2 else 0.0; off.z += 0.12 * w - 0.34 * a; p[H].x += 0.25 * w - 0.35 * a; p[S].x += 0.20 * w - 0.30 * a; p[D].x += 0.35 * a; if way != "crawl": p[AR] = Vector3(2.2 * w + 0.9 * a, -0.9 * a, 0.3); p[AL] = Vector3(1.6 * w + 0.7 * a, 0.7 * a, -0.3)
 			if legs: p[LL].x = 0.6 * a; p[LR].x = -0.4 * a
 			if at > 0.6: act = ""
+		"wind": var a := smoothstep(0.0, 0.35, at); off.z += 0.14 * a; p[H].x += 0.22 * a; p[S].x += 0.16 * a; p[S].y += 0.35 * a; p[D].x += 0.10 * a + 0.03 * sin(at * 34.0); if way != "crawl": p[AR] = Vector3(2.5 * a, -0.2 * a, 0.35 * a + 0.05 * sin(at * 30.0)); p[AL] = Vector3(0.8 * a, 0.5 * a, 0.2 * a)
 		"cast":
 			var a := _swing(at, 0.35, 0.75, 1.1); off.y += 0.10 * a; p[S].x += 0.22 * a; p[D].x += 0.25 * a; if way != "crawl": p[AL] = Vector3(0.3 * a, 0, 1.25 * a); p[AR] = Vector3(0.3 * a, 0, -1.25 * a)
 			if at > 1.1: act = ""
@@ -104,6 +105,7 @@ func _process(d: float) -> void:
 			if way in ["beast", "snake", "crawl", "drag"]: P.h.z -= 0.16 * a; R.h.x = (R.h.x if "h" in R else 0.0) - 0.25 * a + 0.4 * w
 			if "j" in R: R.j.x = -0.65 * _swing(at, 0.14, 0.22, 0.34); P.j.z -= 0.16 * a
 			if at > 0.6: act = ""
+		"wind": var a := smoothstep(0.0, 0.35, at); Z = 0.12 * a; tip += 0.22 * a + 0.02 * sin(at * 34.0); if way == "snip": R.l.z = -0.75 * a; R.r.z = 0.75 * a
 		"cast":
 			var a := _swing(at, 0.35, 0.75, 1.1); Y += 0.12 * a; tip += 0.14 * a
 			if "l" in R and not way in ["fly", "drag", "snip"]: R.l = Vector3(2.1 * a, 0, -0.5 * a); R.r = Vector3(2.1 * a, 0, 0.5 * a)
