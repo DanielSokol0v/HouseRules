@@ -2,11 +2,13 @@ class_name SlasherBrain extends Node
 # боты «Маньяка»: думают только у хозяина, ходят по сетке. Умеют играть за обе стороны
 var d: Slasher
 var stucks := 0
+var seen := {}               # вещи, которые боты уже видели, и осмотренные места
+var been := {}
 var nav: Nav
 var B := {}                  # id -> что в голове
 var auto := false            # для проверок: за людей у этой машины тоже играет бот
 func fresh() -> void:
-	B = {}; _pal = {}; _pc = {}; stucks = 0; var c := d.camp(); nav = Nav.make(Rect2(-47, -34, 94, 82), c.boxes, c.trunks)
+	B = {}; _pal = {}; _pc = {}; stucks = 0; seen = {}; been = {}; var c := d.camp(); nav = Nav.make(Rect2(-47, -34, 94, 82), c.boxes, c.trunks)
 var _pal := {}               # заслон: лежит или сломан
 var _pc := {}                # какие клетки он занял
 func _wallpal(i: int, v: bool) -> void:
@@ -148,15 +150,27 @@ func _runner(id: int, b: Dictionary, p: Player, dt: float) -> void:
 	var done: bool = d.pub.need.keys().all(func(q: String) -> bool: return d.pub.got[q] >= d.pub.need[q])
 	if inv[0] != "" and d.pub.got[inv[0]] < d.pub.need[inv[0]]: _reach(id, b, p, c.car.position, "fit", dt); return
 	if done: _reach(id, b, p, c.car.position, "crank", dt); return
+	var sp: Array = c.spots.floor + c.spots.top   # что вокруг видно, то и знает
+	for i in sp.size(): if not i in been and Slasher.flat(p.position, sp[i]) < 3.2: been[i] = true
+	for i: int in d.pub.items: if not i in seen: var v: Vector3 = d.pub.items[i][1]; if Slasher.flat(p.position, v) < 5.0 and not d.wall(p.position, v): seen[i] = true
 	var bi := -1; best = 1e9
 	for i: int in d.pub.items:
-		var it: Array = d.pub.items[i]; if not it[0] in Slasher.PARTS or _taken(id, "item", i) or i in b.bad: continue
+		var it: Array = d.pub.items[i]; if not it[0] in Slasher.PARTS or not i in seen or _taken(id, "item", i) or i in b.bad: continue
 		var have: int = d.pub.got[it[0]]; for r: int in d.pub.inv: if r != id and d.pub.inv[r][0] == it[0]: have += 1
 		if have >= d.pub.need[it[0]]: continue
 		var l := Slasher.flat(p.position, it[1]); if l < best: best = l; bi = i
 	if bi >= 0:
 		b.plan = "item"; b.on = bi; b.tt = b.get("tt", 0.0) + dt; if b.tt > 40.0: b.bad[bi] = true; b.tt = 0.0
 		if _go(id, b, p, d.pub.items[bi][1], dt, kl > 22.0 or true, 1.1): b.act = 0.7; b.tt = 0.0; _want(id, "take", bi)
+		_door(id, p); return
+	if b.get("spot", -1) < 0 or b.spot in been:   # искать: ближнее неосмотренное место, не то же, что у других
+		b.spot = -1; best = 1e9
+		for i in sp.size():
+			if i in been or _taken(id, "seek", i): continue
+			var l := Slasher.flat(p.position, sp[i]) * randf_range(0.7, 1.5); if l < best: best = l; b.spot = i
+		b.st = 0.0
+	if b.spot >= 0:
+		b.plan = "seek"; b.on = b.spot; b.st += dt; if _go(id, b, p, sp[b.spot], dt, true, 1.4) or b.st > 25.0: been[b.spot] = true; b.act = randf_range(0.5, 1.6)
 		_door(id, p); return
 	_go(id, b, p, Vector3(sin(id * 2.3 + d.left * 0.05) * 14.0, 0, 6 + cos(id * 1.7 + d.left * 0.05) * 14.0), dt, false, 1.5); _door(id, p)
 func _cage_front(r: int) -> Vector3:

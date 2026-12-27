@@ -160,7 +160,7 @@ func _physics_process(d: float) -> void:
 	elif grabbed: velocity = Vector3.ZERO
 	elif sim:
 		var w := wish
-		if not bot and not frozen and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: w = Vector2(Input.get_axis("left", "right"), Input.get_axis("fwd", "back"))
+		if not bot and not puppet and not frozen and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: w = Vector2(Input.get_axis("left", "right"), Input.get_axis("fwd", "back"))
 		if frozen or stun > 0.0: w = Vector2.ZERO
 		if sneak and not bot and not puppet: low_walk = Input.is_action_pressed("duck") and not frozen
 		var dir := Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y)
@@ -182,7 +182,7 @@ func _physics_process(d: float) -> void:
 		if is_on_floor() and not was and vy < -3.0: Snd.at("land", self, -8.0); _dip = 0.09
 		if position.y < low: position = home; velocity = Vector3.ZERO
 		_air = not is_on_floor(); var flat := Vector3(velocity.x, 0, velocity.z)
-		if first or bot: body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-14.0 * d))
+		if first or bot or puppet: body.rotation.y = lerp_angle(body.rotation.y, yaw, 1.0 - exp(-14.0 * d))
 		elif flat.length() > 0.4: body.rotation.y = lerp_angle(body.rotation.y, atan2(-flat.x, -flat.z), 1.0 - exp(-12.0 * d))
 		_send -= d
 		if puppet:

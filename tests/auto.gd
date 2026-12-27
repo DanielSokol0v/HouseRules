@@ -222,17 +222,29 @@ func _uniq() -> int:
 	return s.size()
 
 var _st := {}
+var _ec: Camera3D
 var _sw := 0.0
 var _sm := 0
 func _slash(p: PlayHall, d: float) -> void:   # «Маньяк»: матч сам собой. --door=camp --sopt=кто,добить,минут --killer --speed=4
 	var c := p.slash; if not c.here() or p.busy: return
 	if c.phase != _st.get("ph", ""): _st.ph = c.phase; print("SL ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " маньяк ", c.killer(), " ", c.pub.get("result", {})); _sw = 0.0
 	_sw += d
-	if has("host") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")): _sm += 1; var o := arg("sopt", "0,6,12").split(","); c.opt = {"pick": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.force = int(has("killer")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
+	if has("host") and c.phase == "wait" and c.ready_all() and _sw > 1.0 and _sm < int(arg("matches", "1")): _sm += 1; t = float(arg("sec", "60")) - float(arg("len", "960")); var o := arg("sopt", "0,6,12").split(","); c.opt = {"pick": int(o[0]), "fill": int(o[1]), "time": int(o[2])}; c.force = int(has("killer")); c.start(); Engine.time_scale = float(arg("speed", "1")); Engine.physics_ticks_per_second = int(60 * maxf(1.0, Engine.time_scale / 2.0)); Engine.max_physics_steps_per_frame = 16
 	if has("host") and c.phase == "over" and _sw > 6.0:
 		if _sm < int(arg("matches", "1")): c.opening()
 		else: _bye(); return
+	if has("kdbg") and c.phase == "play": _dbgk(c, d)
 	if not "st" in c.pub: return
+	if arg("eye") != "" and c.phase == "play":   # камера со стороны: --eye=номер (0 маньяк)
+		var id_ := c.killer() if arg("eye") == "0" else int(arg("eye")); var o: Player = c.folk.get(id_)
+		if o and is_instance_valid(o):
+			if _ec == null: _ec = Camera3D.new(); _ec.fov = 60; p.add_child(_ec)
+			_ec.current = true; var w := o.position + Basis(Vector3.UP, o.body.rotation.y + float(arg("side", "2.6"))) * Vector3(0, 1.7, -3.6); _ec.position = _ec.position.lerp(w, 1.0 - exp(-6.0 * d)); if _ec.position.distance_to(o.position) > 0.5: _ec.look_at(o.position + Vector3(0, 0.95, 0))
 	for id: int in c.pub.st: if c.pub.st[id][0] != _st.get(id, -1): _st[id] = c.pub.st[id][0]; if has("host") and c.phase == "play": print("SL   %d:%02d %s %s" % [int(c.left) / 60, int(c.left) % 60, c.who(id)[0], Life.NAMES[_st[id]]])
 	for k: String in ["got", "eng", "gate", "oars", "car", "boat"]: if str(c.pub[k]) != _st.get(k, ""): _st[k] = str(c.pub[k]); if has("host"): print("SL   %d:%02d " % [int(c.left) / 60, int(c.left) % 60], k, " ", _st[k])
 	if has("host") and c.phase == "over" and _sw < d * 1.5: print("SL застреваний ", c.brain.stucks)
+var _dbg := 0.0
+func _dbgk(c: Slasher, d: float) -> void:   # --kdbg: где маньяк и куда идёт
+	_dbg -= d; if _dbg > 0.0 or c.brain.nav == null: return
+	_dbg = 4.0; var k := c.killer(); if not k in c.folk: return
+	var o: Player = c.folk[k]; var b: Dictionary = c.brain.B.get(k, {}); print("SL K %.1f,%.1f v %.1f открыто %s цель %s путь %d/%d stun %.1f ждёт %.1f застр %d" % [o.position.x, o.position.z, o.velocity.length(), c.brain.nav.open(o.position), b.get("goal"), b.get("i", 0), b.get("path", []).size(), o.stun, b.get("wait", 0.0), c.brain.stucks])

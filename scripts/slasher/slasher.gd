@@ -93,7 +93,7 @@ func start() -> void:
 	S = {"life": {}, "jobs": Jobs.new(), "noise": Din.new(), "hits": Hits.new(), "kcool": 0.0, "stun": 0.0, "t0": Time.get_ticks_msec(), "ping": {}, "pt": 0.0, "lag": {}, "score": {}, "aid": false, "alone": false, "go": {"car": -1.0, "boat": -1.0}, "tm": 0.0, "crack": []}
 	for id: int in run: S.life[id] = Life.new(); S.score[id] = {"fix": 0, "save": 0, "heal": 0, "hits": 0}
 	S.score[k] = {"hits": 0, "cage": 0, "down": 0}
-	var need := {"keys": 1, "wheel": 1, "battery": 1, "canister": 1 if n <= 3 else 2 if n <= 7 else 3}; var fl: Array = c.spots.floor.duplicate(); fl.shuffle(); var tp: Array = c.spots.top.duplicate(); tp.shuffle(); var it := {}; var i := 0
+	var need := {"keys": 1, "wheel": 1, "battery": 1, "canister": 1 if n <= 2 else 2 if n <= 4 else 3 if n <= 7 else 4}; var fl: Array = c.spots.floor.duplicate(); fl.shuffle(); var tp: Array = c.spots.top.duplicate(); tp.shuffle(); var it := {}; var i := 0
 	for q: String in ["wheel", "battery", "canister"]: for j in int(need[q]) + 1: it[i] = [q, fl.pop_back(), randf() * TAU]; i += 1
 	for j in 2: it[i] = ["keys", tp.pop_back(), randf() * TAU]; i += 1
 	for q: Array in [["medkit", 2 + n / 3], ["cracker", 2 + n / 3], ["toolbox", 1 + n / 5]]: for j in int(q[1]): var pl: Array = tp if tp.size() > 0 and (j % 2 == 0 or fl.is_empty()) else fl; if pl: it[i] = [q[0], pl.pop_back(), randf() * TAU]; i += 1
@@ -210,7 +210,7 @@ func wish(by: int, do: String, k: int) -> void:
 	match do:
 		"take": if k in pub.items and p.distance_to(pub.items[k][1]) < 3.2: _begin(by, key, 0.45)
 		"fit": if v[0] != "" and pub.got[v[0]] < pub.need[v[0]] and flat(p, c.car.position) < 5.0: _begin(by, "fit:%d" % PARTS.keys().find(v[0]), PARTS[v[0]][1], fast)
-		"crank": if _fitted() and pub.eng < 1.0 and flat(p, c.car.position) < 5.0: _begin(by, "crank:0", 20.0, fast, true); loud(c.car.position, 90.0, by)
+		"crank": if _fitted() and pub.eng < 1.0 and flat(p, c.car.position) < 5.0: _begin(by, "crank:0", 18.0 + 1.5 * S.life.size(), fast, true); loud(c.car.position, 90.0, by)
 		"lever": if pub.eng >= 1.0 and pub.gate < 1.0 and flat(p, c.lever.position) < 3.2: _begin(by, "lever:0", 9.0, 1.0, true); loud(c.lever.position, 70.0, by)
 		"ride": if pub.gate >= 1.0 and not pub.get("gone_car", false) and flat(p, c.car.position) < 5.0: _begin(by, "ride:%d" % by, 0.9)
 		"oars": if v[1] == "oars" and not pub.oars and flat(p, c.boat.position) < 5.0: _begin(by, "oars:0", 6.0, 1.0, true)
@@ -327,7 +327,7 @@ func _enter(ph: String) -> void:
 				if id == killer(): p.pace = Vector2(K().walk, K().run)
 				else: p.pace = Vector2(Killers.RUNNER.walk, Killers.RUNNER.run)
 			if play.me(): play.me().cam.current = true; play.me().frozen = true
-			Snd.play("thunder", -4.0); c.flicker(1.4); play.speak("s_go%d" % (1 + int(pub.round) % 2), "scare", 1.0) if "s_go1" in Snd.lines else null
+			Snd.play("thunder", -4.0); c.flicker(1.4); _speak("s_go%d" % (1 + int(pub.round) % 2))
 		"play": Snd.play("ask", -6.0, 0.7); if play.me(): play.me().frozen = false
 		"over": if play.me(): play.me().frozen = true
 	_tune("m_camp" if ph != "over" else "m_result")
