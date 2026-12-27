@@ -11,7 +11,7 @@ func _init() -> void:
 		var im := Image.load_from_file("res://art_src/skins/" + jobs[i]); var n := jobs[i].get_basename(); var nor := n.ends_with("_n"); im.generate_mipmaps(nor)
 		im.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL if nor else Image.COMPRESS_SOURCE_GENERIC if n.ends_with("_m") else Image.COMPRESS_SOURCE_SRGB); done[i] = im, jobs.size()))
 	for i in jobs.size(): ResourceSaver.save(ImageTexture.create_from_image(done[i]), "res://art/skins/%s.res" % jobs[i].get_basename(), ResourceSaver.FLAG_COMPRESS)
-	for n: String in ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig", "clown", "butcher", "stalker", "hand_open", "hand_grab", "horror"]:
+	for n: String in ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig", "clown", "butcher", "stalker", "hand_open", "hand_grab", "horror", "owl", "mole", "toad", "bear", "cat", "hedge", "beaver", "moth", "shroom", "spool", "wolf", "dummy", "slime", "pin", "sheet", "bog", "sock", "queen", "tailor", "drag"]:
 		if only.size() and n not in only: continue
 		var f := FileAccess.open("res://art_src/%s.bin" % n, FileAccess.READ)
 		if f == null: continue
@@ -32,6 +32,10 @@ func _init() -> void:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, forms); m.surface_set_name(m.get_surface_count() - 1, part)
 			if part == "body" and v2 and shapes.is_empty(): _fur(n, a)
 		ResourceSaver.save(m, "res://art/%s.res" % n, ResourceSaver.FLAG_COMPRESS)
+	var D := {}   # лица и суставы кукол одним файлом
+	for f in DirAccess.get_files_at("res://art_src"):
+		if f.ends_with(".json") and FileAccess.file_exists("res://art_src/%s.bin" % f.get_basename()): var j: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://art_src/" + f)); if j is Dictionary and j.get("face") is Dictionary and "lid" in j.face: D[f.get_basename()] = j.face
+	var o := FileAccess.open("res://art/dolls.json", FileAccess.WRITE); o.store_string(JSON.stringify(D)); o.close()
 	print("готово: звери"); quit()
 
 const SHELLS := 7

@@ -1,9 +1,14 @@
 # coat.py: из чего сшиты звери: шерсть, чешуя, перья, одежда с узором, швами и карманами, кроссовки
 import numpy as np
 from skin import *
+import dolls
 FUR = dict(rat=.45, ox=.40, tiger=.60, rabbit=.85, horse=.35, goat=.0, monkey=.65, dog=.70)   # длина меха: доля от полной
 HORN = ('f3ead2', 'b59b78', 'f0b93a'); SKIN = ('f3b9b9', 'f7b7c5', 'f2c9b0', 'f28a9b', 'f0a5a5', 'e2402f', 'e2603f', '8a5a44', 'a84a5e', '6b3a33')
 def kind(n, col, bone, b):
+    m = getattr(b, 'mat', None)
+    if m and not callable(col) and col in m: return m[col]
+    if m and callable(col) and getattr(b, 'kn', None): return b.kn
+    if m and not callable(col) and col == 'fbf3e2': return 'ivory'
     if bone == 'spine' or bone[:3] == 'arm':
         if col == b.cloth[0]: return 'shirt'
     if bone[:4] == 'hips' or bone[:3] == 'leg': return 'shorts'
@@ -50,13 +55,14 @@ def shirt(n, p, c, sleeve):   # u вокруг, v вверх (на рукаве:
         for yy in (-.065, -.030): c = ov(c, 'f2b233', front * (np.hypot(fx, fy - yy) < .009))
     elif n == 'dog': c = ov(c, 'fff3e0', bonep(fx, fy + .01, .036) * front); c = ov(c, 'fff3e0', sleeve * (np.abs(t - .55) < .06) + sleeve * (np.abs(t - .80) < .06))
     elif n == 'pig': k = ss(.42, .50, np.abs((v / .036) % 1 - .5) * 2); c = ov(c, 'ffffff', k); st = (np.abs(ax - .062) < .017) & ~sleeve; c = ov(c, 'e8a23a', st); c = ov(c, 'fff0c8', st * front * (np.hypot(ax - .062, y - .40) < .008)); 
-    trim = np.where(sleeve, t > .80, (y < .372) | (y > .560)); tc = dict(rat='c23a30', rabbit='e87aa6', goat='8a3b2a', tiger='2f4fa8', dragon='f0b93a', monkey='e8a51c', dog='3f6a2c', snake='f2c33c', pig='2f3f8a').get(n)
+    if n in dolls.TRIM: c, w = dolls.pattern(n, c, u, v, x, y, z, front, sleeve, t, grid, star)
+    trim = np.where(sleeve, t > .80, (y < .372) | (y > .560)); tc = dict(rat='c23a30', rabbit='e87aa6', goat='8a3b2a', tiger='2f4fa8', dragon='f0b93a', monkey='e8a51c', dog='3f6a2c', snake='f2c33c', pig='2f3f8a', **dolls.TRIM).get(n)
     if tc: c = ov(c, tc, trim)
     c, h, ro = (m_knit(u, v, p, c) if w == 'knit' else m_cloth(u, v, p, c)); rib = np.sin((np.where(sleeve, u, u)) / .0085 * T2) * .5 + .5; h = np.where(trim, .0022 * rib + .0015, h); c = np.where(trim[:, None], c * (.80 + .22 * rib)[:, None], c)
     e = np.where(sleeve, (t - .78) * .096, np.minimum(np.abs(y - .378), np.abs(y - .555))); h = h - .0018 * ss(.004, .0, np.abs(e)); c = c * (1 - .28 * ss(.004, .0, np.abs(e)))[:, None]; sd = np.where(sleeve, 9, np.abs(np.abs(x) - .0) * 0 + np.abs(np.abs(np.arctan2(x, -z)) - 1.571) * .135); h = h - .0022 * ss(.004, 0, sd); c = c * (1 - .25 * ss(.004, 0, sd))[:, None]
     return c, h, ro
 def shorts(n, p, c, bone):
-    x, y, z = p.T; ax = np.abs(x); th = np.where(y > .27, np.arctan2(x, -z), np.arctan2(ax - .077, -z)); u = th * .11; den = n in ('rat', 'tiger', 'horse', 'monkey', 'dog', 'ox', 'goat'); c, h, r = m_denim(u, y, p, c) if den else m_cloth(u, y, p, c); dark = lambda c, m, k=.35: c * (1 - k * np.clip(m, 0, 1))[:, None]
+    x, y, z = p.T; ax = np.abs(x); th = np.where(y > .27, np.arctan2(x, -z), np.arctan2(ax - .077, -z)); u = th * .11; den = n in ('rat', 'tiger', 'horse', 'monkey', 'dog', 'ox', 'goat', 'mole', 'hedge', 'beaver', 'bear'); c, h, r = m_denim(u, y, p, c) if den else m_cloth(u, y, p, c); dark = lambda c, m, k=.35: c * (1 - k * np.clip(m, 0, 1))[:, None]
     th0 = c.mean(0); tr = hexc('e8b04a') if den else np.clip(th0 * 1.35 + .10, 0, 1); T_ = lambda c, h, d, al: (ov(c, tr, stitch(d, al)), h + .0012 * stitch(d, al)); b = ss(.352, .356, y); h = h + .0020 * b; c = dark(c, ss(.004, 0, np.abs(y - .353)), .4); c, h = T_(c, h, y - .359, u * 1.); 
     s = np.abs(np.abs(th) - 1.571) * .11; h = h + .0016 * ss(.006, .001, s); c = dark(c, ss(.003, 0, s), .35); c, h = T_(c, h, np.where(y < .35, s - .0075, 9), y); q = np.hypot((ax - .125) / .062, (y - .352) / .058); fr = (z < 0) & (y < .352) & (y > .25); c = dark(c, fr * ss(.05, 0, np.abs(q - 1)), .45); h = h - .002 * fr * ss(.06, 0, np.abs(q - 1)); c, h = T_(c, h, np.where(fr, (q - 1.14) * .058, 9), np.arctan2(y - .352, ax - .125) * .06)
     bk = (z > .03) & (y > .262) & (y < .335) & (np.abs(ax - .062) < .034); ed = np.minimum(np.minimum(y - .262, .335 - y), .034 - np.abs(ax - .062)); h = h + .0018 * bk * ss(0, .002, ed); c, h = T_(c, h, np.where(bk, ed - .005, 9), y + ax); c = dark(c, (z > .03) * ss(.002, 0, np.abs(ed)), .35)
@@ -92,9 +98,10 @@ def make_look(n, F):
                 elif k == 'shorts': o = shorts(n, P_, C_, g)
                 elif k == 'shoe': o = shoe(n, P_, C_)
                 elif k == 'sole': o = sole(P_, C_)
+                elif k in dolls.EXTRA: o = dolls.EXTRA[k](P_, N_, C_)
                 c[q], h[q], r[q] = o
         x, y, z = p.T; front = z < -.02; ax = np.abs(x); e = np.hypot((ax - ex) / er[0], (y - ey) / er[1]); c = np.where((hd & front)[:, None], c * (1 - .42 * ss(1.28, 1.02, e))[:, None], c)
-        ck = np.exp(-(((ax - ex - .066) / .036) ** 2 + ((y - ey + .092) / .025) ** 2) * 1.4) * (hd & front); c = ov(c, 'ff7d86', ck * .55); g = np.array([k in ('gloss', 'horn', 'skin') for k in kinds]); near = D0[:, g].min(-1) if g.any() else np.full(len(p), 9.); mm = np.hypot(x / (mr[0] * 1.15), (y - mo[1]) / (mr[1] * 1.5)); keep = ss(.0, .016, near) * np.where(hd & front, ss(1.10, 1.65, e) * ss(1., 1.7, mm), 1); cl = np.array([k in ('shirt', 'shorts', 'shoe', 'sole', 'strap') for k in kinds]); fur = fur * keep * ss(.0, .012, D0[:, cl].min(-1)); return np.clip(c, 0, 1), h, np.clip(r, .08, 1), fur
+        ck = np.exp(-(((ax - ex - .066) / .036) ** 2 + ((y - ey + .092) / .025) ** 2) * 1.4) * (hd & front); c = ov(c, 'ff7d86', ck * F.get('blush', .55)); g = np.array([k in ('gloss', 'horn', 'skin', 'metal', 'felt', 'ivory', 'leath', 'wood', 'bark') for k in kinds]); near = D0[:, g].min(-1) if g.any() else np.full(len(p), 9.); mm = np.hypot(x / (mr[0] * 1.15), (y - mo[1]) / (mr[1] * 1.5)); keep = ss(.0, .016, near) * np.where(hd & front, ss(1.10, 1.65, e) * ss(1., 1.7, mm), 1); cl = np.array([k in ('shirt', 'shorts', 'shoe', 'sole', 'strap') for k in kinds]); fur = fur * keep * (ss(.0, .012, D0[:, cl].min(-1)) if cl.any() else 1.); return np.clip(c, 0, 1), h, np.clip(r, .08, 1), fur
     return look
 def tangent(b):   # направление роста шерсти: по нему же наклоняется ворс
     def f(p):

@@ -1,27 +1,21 @@
 class_name Puppet extends Node3D
-# кукла «Приключения»: части c_q*_ на осях, движение считается на ходу. Враги, боссы, жители
-# вид: части {буква: ось}, как ходит, размер, рост до макушки
+# кукла «Приключения»: жители, враги, боссы. Мягкие стоят на скелете героев (Animal), поэтому рот, глаза и голос у них те же; ножницы и сундук собраны из частей {буква: ось}
 const KINDS := {
-	"moth": {"at": {"b": Vector3(0, 0.80, 0), "h": Vector3(0, 0.88, -0.10), "l": Vector3(-0.09, 0.88, 0.04), "r": Vector3(0.09, 0.88, 0.04)}, "way": "fly", "tall": 1.25},
-	"shroom": {"at": {"b": Vector3.ZERO, "h": Vector3(0, 0.50, 0), "l": Vector3(-0.15, 0.42, 0), "r": Vector3(0.15, 0.42, 0)}, "way": "walk", "tall": 0.95},
-	"spool": {"at": {"b": Vector3(0, 0.06, 0), "h": Vector3(0, 0.36, -0.24), "l": Vector3(-0.08, 0.30, -0.04), "r": Vector3(0.08, 0.30, -0.04)}, "way": "crawl", "tall": 0.7},
 	"scis": {"at": {"b": Vector3(0, 0.56, 0), "l": Vector3(0, 0.56, 0.012), "r": Vector3(0, 0.56, -0.012)}, "way": "snip", "tall": 1.05},
-	"wolf": {"at": {"b": Vector3(0, 0.42, 0), "h": Vector3(0, 0.56, -0.26)}, "way": "beast", "tall": 0.95},
-	"dummy": {"at": {"b": Vector3.ZERO, "h": Vector3(0, 0.93, 0), "l": Vector3(-0.17, 0.80, 0), "r": Vector3(0.17, 0.80, 0)}, "way": "roll", "tall": 1.3},
-	"slime": {"at": {"b": Vector3.ZERO, "h": Vector3(0, 0.27, 0)}, "way": "hop", "tall": 0.6},
-	"pin": {"at": {"b": Vector3.ZERO, "h": Vector3(0, 0.30, 0)}, "way": "hop", "tall": 0.75},
-	"sheet": {"at": {"b": Vector3(0, 0.72, 0), "h": Vector3(0, 0.72, 0), "l": Vector3(-0.15, 0.74, -0.03), "r": Vector3(0.15, 0.74, -0.03)}, "way": "float", "tall": 1.1},
-	"bog": {"at": {"b": Vector3.ZERO, "h": Vector3(0, 0.44, 0), "l": Vector3(-0.24, 0.46, 0), "r": Vector3(0.24, 0.46, 0)}, "way": "walk", "tall": 1.0},
-	"sock": {"at": {"b": Vector3.ZERO, "h": Vector3(0, 0.66, -0.02)}, "way": "snake", "tall": 0.95},
-	"queen": {"at": {"b": Vector3(0, 1.75, 0), "h": Vector3(0, 2.02, -0.22), "l": Vector3(-0.24, 1.95, 0.12), "r": Vector3(0.24, 1.95, 0.12)}, "way": "fly", "tall": 3.2, "big": true},
-	"tailor": {"at": {"b": Vector3.ZERO, "h": Vector3(0, 1.64, 0), "l": Vector3(-0.23, 1.46, 0), "r": Vector3(0.23, 1.46, 0)}, "way": "walk", "tall": 2.5, "big": true},
-	"drag": {"at": {"b": Vector3.ZERO, "h": Vector3(0, 1.42, -0.66), "j": Vector3(0, 1.46, -0.90), "l": Vector3(-0.36, 1.25, 0.05), "r": Vector3(0.36, 1.25, 0.05)}, "way": "drag", "tall": 2.2, "big": true},
-}
+	"mimic": {"at": {"b": Vector3.ZERO, "h": Vector3(0, 0.38, 0.20)}, "way": "hop", "tall": 0.8}}
+# куклы на общем скелете: походка, во сколько раз больше героя, рост до макушки
+const DOLLS := {"owl": ["walk", 1.0, 1.1], "mole": ["walk", 1.0, 1.1], "toad": ["walk", 1.05, 1.35], "bear": ["walk", 1.18, 1.05], "cat": ["walk", 1.0, 1.2], "hedge": ["walk", 0.95, 1.05], "beaver": ["walk", 1.02, 1.05],
+	"moth": ["fly", 1.0, 1.7], "shroom": ["walk", 1.0, 1.2], "spool": ["crawl", 1.0, 0.8], "wolf": ["walk", 1.12, 1.1], "dummy": ["walk", 1.12, 1.15], "slime": ["hop", 1.05, 0.75], "pin": ["hop", 1.0, 0.95], "sheet": ["float", 1.0, 1.3], "bog": ["walk", 1.15, 1.2], "sock": ["snake", 1.05, 1.0],
+	"queen": ["fly", 2.1, 1.6], "tailor": ["walk", 1.28, 2.05], "drag": ["walk", 2.2, 1.2]}
 var kind := "moth"
 var size := 1.0
 var act := ""                # hit hurt die cast talk cheer
 var at := 0.0
 var speed := 0.0             # едет ли
+var body: Animal             # кукла на общем скелете, у ножниц и сундука её нет
+var talk := 0.0              # громкость голоса: рот открывается так же, как у героев
+var chat := 0.0              # сколько ещё болтать
+var _wing: Array[Node3D] = []
 var part := {}
 var home := {}
 var dead := false
@@ -31,18 +25,60 @@ var _lk := 0.0
 var _hurt := 0.0
 var _mats: Array = []
 static func make(k: String, s := 1.0) -> Puppet: var p := Puppet.new(); p.kind = k; p.size = s; return p
-static func parts_of(k: String) -> Dictionary: return KINDS[k] if k in KINDS else Folk.KINDS[k]
+static func parts_of(k: String) -> Dictionary: return KINDS[k] if k in KINDS else {"at": {}, "way": DOLLS[k][0], "tall": DOLLS[k][2] * DOLLS[k][1], "big": DOLLS[k][1] > 1.25}
 func info() -> Dictionary: return parts_of(kind)
 func tall() -> float: return info().tall * size
 func _ready() -> void:
 	scale = Vector3.ONE * size
+	if kind in DOLLS: _sew(); return
 	for k: String in info().at:
 		var h := Node3D.new(); h.position = info().at[k]; home[k] = h.position; add_child(h); part[k] = h
 		var o := Kit.kart("c_q%s_%s" % [info().get("mesh", kind), k]); o.layers = 2; h.add_child(o)
 func play(a: String) -> void: act = a; at = 0.0; dead = a == "die" or (dead and a != "rise")
 func _swing(x: float, a: float, b: float, c: float) -> float: return smoothstep(0.0, a, x) if x < a else 1.0 if x < b else 1.0 - smoothstep(b, c, x)   # вверх, держит, вниз
+func _sew() -> void:
+	body = Animal.make(kind); body.scale = Vector3.ONE * float(DOLLS[kind][1]); body.extra = _pose; add_child(body); var q := body.doll
+	if q.has("wings"):
+		for s in 2: var at_ := BoneAttachment3D.new(); at_.bone_name = "spine"; body.skel.add_child(at_); var h := Node3D.new(); h.position = Vector3(0.05 * (s * 2 - 1), float(q.at[1]) - 0.40, float(q.at[2])); at_.add_child(h); var o := Kit.kart("c_%s_%s" % [q.wings, "lr"[s]]); o.scale = Vector3.ONE * (1.35 if kind == "moth" else 0.62 if kind == "queen" else 0.52); o.layers = 2; h.add_child(o); _wing.append(h)
+	for s: Array in [["right", "foreR", Vector3(-0.31, 0.385, 0)], ["left", "foreL", Vector3(0.33, 0.39, -0.05)]]:
+		if not q.has(s[0]): continue
+		var at_ := BoneAttachment3D.new(); at_.bone_name = s[1]; body.skel.add_child(at_); var o := Kit.kart("c_" + String(q[s[0]])); o.layers = 2; at_.add_child(o); var b := body.skel.get_bone_global_rest(body.skel.find_bone(s[1])).origin; o.position = s[2] - b; o.rotation = Vector3(-1.57, 0, 0) if s[0] == "right" else Vector3(0, 0.5, 0); o.scale = Vector3.ONE * 0.85
+func look_to(p: Vector3) -> void: if body: var v := body.global_transform.affine_inverse() * p; body.look = Vector2(clampf(atan2(-v.x, -v.z), -0.9, 0.9), clampf(atan2(v.y - 0.8, Vector2(v.x, v.z).length()), -0.4, 0.4))
+func say(sec: float) -> void: chat = sec   # болтает: рот, голова и лапы
+func _pose(p: Array[Vector3]) -> Vector3:
+	var t := _t; var go := clampf(speed, 0.0, 1.0); var off := Vector3.ZERO; var way: String = DOLLS[kind][0]; var H := Animal.HIPS; var S := Animal.SPINE; var D := Animal.HEAD; var AL := Animal.ARML; var AR := Animal.ARMR; var FL := Animal.FOREL; var FR := Animal.FORER; var LL := Animal.LEGL; var LR := Animal.LEGR; var KL := Animal.FOOTL; var KR := Animal.FOOTR
+	match way:
+		"fly": off.y = 0.42 + 0.06 * sin(t * 2.3); p[H] = Vector3(-0.30 - 0.25 * go, 0, 0.06 * sin(t * 1.4)); p[S].x = 0.16; p[D].x += 0.18; p[LL] = Vector3(-0.35 + 0.15 * sin(t * 2.0), 0, 0.12); p[LR] = Vector3(-0.35 + 0.15 * sin(t * 2.0 + 1.3), 0, -0.12); p[KL].x = -0.7; p[KR].x = -0.7; p[AL] = Vector3(0.5 + 0.1 * sin(t * 3.0), 0.5, -0.5); p[AR] = Vector3(0.5 + 0.1 * sin(t * 3.0 + 1.0), -0.5, 0.5); p[Animal.TAIL1] = Vector3(-0.25 + 0.12 * sin(t * 2.3), 0, 0); p[Animal.TAIL2] = Vector3(-0.20 + 0.15 * sin(t * 2.3 - 0.8), 0.1 * sin(t * 1.7), 0)
+		"float": off.y = 0.16 + 0.05 * sin(t * 1.8); p[H] = Vector3(-0.10 - 0.25 * go, 0, 0.06 * sin(t * 1.1)); p[S] = Vector3(0.05 * sin(t * 1.5), 0, 0.05 * sin(t * 1.3)); p[AL] = Vector3(0.2 * sin(t * 1.6), 0.2, 0.10 + 0.2 * sin(t * 1.4)); p[AR] = Vector3(0.2 * sin(t * 1.6 + 1.0), -0.2, -0.10 - 0.2 * sin(t * 1.4 + 0.7))
+		"crawl":
+			var st := t * (3.0 + 8.0 * go); var a := 0.05 + 0.22 * go; off.y = 0.015 * sin(t * 2.6); p[H] = Vector3(0, 0, 0.03 * sin(st)); p[S] = Vector3.ZERO; p[AL] = Vector3(0, a * sin(st), 0.10 * maxf(0.0, cos(st)) * (0.3 + go)); p[LR] = Vector3(0, -a * sin(st), -0.10 * maxf(0.0, cos(st)) * (0.3 + go)); p[AR] = Vector3(0, a * sin(st), -0.10 * maxf(0.0, -cos(st)) * (0.3 + go)); p[LL] = Vector3(0, -a * sin(st), 0.10 * maxf(0.0, -cos(st)) * (0.3 + go)); for b: int in [FL, FR, KL, KR]: p[b] = Vector3.ZERO
+		"hop": var h := absf(sin(t * 5.0)) * go; off.y = 0.16 * h; body._squash = 1.0 + 0.045 * sin(t * 2.7) + 0.13 * (h - 0.35) * go; p[H] = Vector3(0, 0, 0.04 * sin(t * 1.9)); p[LL] = Vector3(0.5 * h, 0, 0); p[LR] = Vector3(0.5 * h, 0, 0); p[AL] = Vector3(0, 0, 0.15 * sin(t * 2.2) + 0.5 * h); p[AR] = -p[AL]
+		"snake": p[H] = Vector3(0, 0.05 * sin(t * 0.9), 0); p[S] = Vector3(0.10 * sin(t * 1.5), 0.22 * sin(t * 1.1), 0.14 * sin(t * 1.9)); p[D] += Vector3(0.10 * sin(t * 1.7), 0.12 * sin(t * 1.3), 0.08 * sin(t * 1.3)); for b: int in [LL, LR, AL, AR, KL, KR]: p[b] = Vector3.ZERO
+	var legs := way in ["walk", "hop"]
+	match act:
+		"hit":
+			var a := _swing(at, 0.18, 0.24, 0.55); var w := 1.0 - smoothstep(0.0, 0.2, at) if at < 0.2 else 0.0; off.z += 0.12 * w - 0.34 * a; p[H].x += 0.25 * w - 0.35 * a; p[S].x += 0.20 * w - 0.30 * a; p[D].x += 0.35 * a; if way != "crawl": p[AR] = Vector3(2.2 * w + 0.9 * a, -0.9 * a, 0.3); p[AL] = Vector3(1.6 * w + 0.7 * a, 0.7 * a, -0.3)
+			if legs: p[LL].x = 0.6 * a; p[LR].x = -0.4 * a
+			if at > 0.6: act = ""
+		"cast":
+			var a := _swing(at, 0.35, 0.75, 1.1); off.y += 0.10 * a; p[S].x += 0.22 * a; p[D].x += 0.25 * a; if way != "crawl": p[AL] = Vector3(0.3 * a, 0, 1.25 * a); p[AR] = Vector3(0.3 * a, 0, -1.25 * a)
+			if at > 1.1: act = ""
+		"hurt": var a := exp(-at * 6.0); off.z += 0.18 * a; p[H].x += 0.35 * a; p[H].z += 0.2 * a * sin(at * 30.0); p[D].x += 0.4 * a; if at > 0.6: act = ""
+		"talk": p[AR] += Vector3(0.5 + 0.35 * sin(t * 4.1), -0.5, 0.2 * sin(t * 2.7)); p[D].z += 0.08 * sin(t * 3.3); p[S].y += 0.10 * sin(t * 1.9)
+		"cheer": off.y += 0.10 * absf(sin(t * 7.0)); p[AL] = Vector3(0, 0, 1.1); p[AR] = Vector3(0, 0, -1.1)
+	return off
+func _doll(d: float) -> void:
+	chat = maxf(0.0, chat - d); body.speed = speed * 2.2 if DOLLS[kind][0] == "walk" and not dead else 0.0; body.talk = maxf(talk, (0.35 + 0.6 * absf(sin(_t * 8.3) * sin(_t * 3.1 + 1.0))) if chat > 0.0 else 0.0); if act == "hit" and at < 0.45 or act == "cast": body.talk = 0.9; body.manner = 2
+	else: body.manner = 1
+	if chat > 0.0 and act == "": act = "talk"
+	elif chat <= 0.0 and act == "talk" and talk <= 0.0: act = ""
+	body.mood = "dead" if dead else "idle"; var fl: bool = DOLLS[kind][0] == "fly"; var f := sin(_t * (6.5 if DOLLS[kind][1] > 1.5 else 15.0)); if kind == "drag": f = 0.35 * sin(_t * 1.6)
+	for i in _wing.size(): var s := 1.0 if i else -1.0; _wing[i].rotation = Vector3(0.15, -s * ((0.25 + 0.75 * f) if fl or act != "" else 0.3 + f * 0.3), 0.0) if not dead else Vector3(0, -s * 1.2, 0)
+	if dead: var a := smoothstep(0.0, 0.5, at); body.rotation.x = 1.45 * a - (absf(sin(clampf((at - 0.5) * 8.0, 0.0, PI))) * 0.05 if at > 0.5 else 0.0); body.position.y = 0.12 * a * float(DOLLS[kind][1])
+	else: body.rotation.x = 0.0; body.position.y = 0.0
 func _process(d: float) -> void:
 	if not is_visible_in_tree(): return
+	if body: _t += d; at += d; _doll(d); return
 	_t += d; at += d; var way: String = info().way; var t := _t; var go := clampf(speed, 0.0, 1.0); var P := {}; var R := {}; var S := Vector3.ONE; var Y := 0.0; var Z := 0.0; var tip := 0.0; var lean := 0.0
 	for k: String in home: P[k] = home[k]; R[k] = Vector3.ZERO
 	_look = lerpf(_look, _lk, 1.0 - exp(-4.0 * d)); if fmod(t, 3.1) < d: _lk = randf_range(-0.35, 0.35)

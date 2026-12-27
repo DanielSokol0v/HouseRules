@@ -8,6 +8,9 @@ const FUR := {"rat": "9aa3b5", "ox": "8a5a3c", "tiger": "f59a3c", "rabbit": "fbf
 const IRIS := {"rat": "3a2418", "ox": "3a2418", "tiger": "4f8a2f", "rabbit": "a8324a", "dragon": "c8791a", "snake": "d8a015", "horse": "3a2418", "goat": "b8862c", "monkey": "3a2418", "rooster": "6b3a18", "dog": "3a2418", "pig": "2f4f8a"}
 enum {HIPS, SPINE, HEAD, EARL, EARR, JAW, ARML, FOREL, ARMR, FORER, LEGL, FOOTL, LEGR, FOOTR, TAIL1, TAIL2}
 static var _bones: Array
+static var _dolls := {}
+var doll := {}               # кукла «Приключения»: свои суставы и лицо
+var mean := 0.0              # злой прищур, 0..1
 
 var kind := "rat"
 var speed := 0.0            # м/с по земле
@@ -28,6 +31,7 @@ var pull := 0.0             # растягивают за лапы и голов
 var force := ""             # поза, которую нельзя перебить снаружи
 var rig: FightRig           # боец: позы с оружием считает он
 var fluff := true           # у призраков ворса нет
+var extra := Callable()       # чужая добавка к позе: (кости) -> сдвиг тела
 var solo := false           # для картинок: без тени и ворса
 var _fx: Node3D             # слёзы, храп, пар
 var _fxm := ""
@@ -59,9 +63,12 @@ static func make(k: String) -> Animal:
 
 func _ready() -> void:
 	if _bones.is_empty(): _bones = JSON.parse_string(FileAccess.get_file_as_string("res://art/bones.json"))
+	if not kind in KINDS and kind != "":
+		if _dolls.is_empty(): _dolls = JSON.parse_string(FileAccess.get_file_as_string("res://art/dolls.json"))
+		doll = _dolls.get(kind, {}); mean = float(doll.get("mean", 0.0))
 	skel = Skeleton3D.new(); add_child(skel); var at: Array[Vector3] = []
 	for i in _bones.size():
-		var b: Dictionary = _bones[i]; skel.add_bone(b.name); at.append(Vector3(b.at[0], b.at[1], b.at[2])); var par := -1
+		var b: Dictionary = _bones[i]; skel.add_bone(b.name); var q: Array = doll.get("bones", {}).get(b.name, b.at); at.append(Vector3(q[0], q[1], q[2])); var par := -1
 		if b.parent != null: par = skel.find_bone(b.parent); skel.set_bone_parent(i, par)
 		skel.set_bone_rest(i, Transform3D(Basis(), at[i] - (at[par] if par >= 0 else Vector3.ZERO))); _pose.append(Vector3.ZERO)
 	skel.reset_bone_poses(); mesh = MeshInstance3D.new(); mesh.mesh = load("res://art/%s.res" % kind); skel.add_child(mesh); mesh.skeleton = NodePath(".."); var sk := Skin.new()
@@ -72,10 +79,10 @@ func _ready() -> void:
 		if part == "body": _coat(m, "plush")
 		elif part.begins_with("eye"):
 			m.shader = load("res://shaders/eye.gdshader")
-			m.set_shader_parameter("iris", Color(IRIS[kind]))
-			m.set_shader_parameter("lid", Color(FUR[kind]))
-			m.set_shader_parameter("slit", 1.0 if kind == "snake" else 0.0)
-			m.set_shader_parameter("bar", 1.0 if kind == "goat" else 0.0)
+			m.set_shader_parameter("iris", Color(doll.get("iris", IRIS.get(kind, "3a2418"))))
+			m.set_shader_parameter("lid", Color(doll.get("lid", FUR.get(kind, "888888"))))
+			m.set_shader_parameter("slit", 1.0 if kind == "snake" or doll.has("slit") else 0.0)
+			m.set_shader_parameter("bar", 1.0 if kind == "goat" or doll.has("bar") else 0.0)
 			m.set_shader_parameter("side", 1.0 if part == "eyeL" else -1.0)
 			_eyes.append(m)
 		elif part == "mouth": m.shader = load("res://shaders/mouth.gdshader"); _mouth = m
@@ -217,6 +224,7 @@ func _process(d: float) -> void:
 		"startle": off.y = 0.02; p[ARML] = Vector3(0, 0, 0.75 + sin(_t * 50.0) * 0.05); p[ARMR] = -p[ARML]; p[HIPS].x = 0.12; p[HEAD].x += 0.12; p[EARL].z = 0.35; p[EARR].z = -0.35; k = 26.0
 	if torch and mood in ["idle", "fear"]: p[ARMR] = Vector3(0.05 + look.y * 0.5, -1.30, 0.30 + absf(sin(_step)) * 0.05); p[FORER] = Vector3(0, -0.1, 0)
 	if rig and mood == "idle" and rig.on: rig.pose(self, d, p); off = rig.off; k = rig.k
+	if extra.is_valid(): off += extra.call(p) as Vector3; k = maxf(k, 16.0)
 	_tk = lerpf(_tk, talk, 1.0 - exp(-(30.0 if talk > _tk else 14.0) * d))
 	_shout = lerpf(_shout, 1.0 if talk > 0.05 and manner == 2 else 0.0, 1.0 - exp(-(16.0 if manner == 2 else 5.0) * d))
 	_hush = lerpf(_hush, 1.0 if talk > 0.02 and manner == 0 else 0.0, 1.0 - exp(-7.0 * d))
@@ -256,11 +264,12 @@ func _process(d: float) -> void:
 	for m in _eyes:
 		m.set_shader_parameter("blink", 1.0 if mood in ["sleep", "dead"] or (_blink < 0.0 and not scared) else 0.0)
 		m.set_shader_parameter("fear", maxf(_fear, _shout * 0.55))
-		m.set_shader_parameter("angry", maxf(_shout, 1.0 if mood == "angry" else 0.0))
+		m.set_shader_parameter("angry", maxf(maxf(_shout, mean), 1.0 if mood == "angry" else 0.0))
 		m.set_shader_parameter("happy", _happy * 0.8)
-		m.set_shader_parameter("squint", _hush)
+		m.set_shader_parameter("squint", maxf(_hush, float(doll.get("sly", 0.0))))
 		m.set_shader_parameter("look", Vector2(-look.x, -look.y) * 0.8)
-	if _mouth:
+	if _mouth == null: skel.set_bone_pose_rotation(JAW, Quaternion(Vector3.RIGHT, -0.50 * _open))   # клюв, шлем, картонная челюсть
+	else:
 		_mouth.set_shader_parameter("open", _open)
 		_mouth.set_shader_parameter("smile", 1.0 - 1.8 * maxf(maxf(_fear, _shout * 0.6), 1.0 if mood in ["cry", "angry", "dead"] else 0.0))
 		_mouth.set_shader_parameter("big", _shout)
