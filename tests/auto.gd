@@ -115,7 +115,7 @@ func _mode(p: PlayHall, d: float) -> void:   # бот играет в «Подм
 	if has("film") and has("host"):
 		if not _live and not p.busy: _live = true; var f := Node.new(); f.set_script(load("res://tests/film.gd")); f.p = p; f.dir = arg("film"); add_child(f); f.run()
 		return
-	if p.place.id == "cellar": _cel += d; me.lit = true; if has("host") and _cel > 5.0 and p.vote.is_empty() and not p.busy: _cel = -30.0; p.ask("decoy")
+	if p.place.id == "cellar": _cel += d; me.lit = true; if has("host") and _cel > 5.0 and p.vote.is_empty() and not p.busy: _cel = -30.0; p.ask(arg("below", "decoy"))
 	if p.place.id != "theatre": return
 	if has("gpu"): _gpu(p)
 	if c.phase != _last_ph: _last_ph = c.phase; print("DEC ", arg("tag"), arg("name"), " t=", snappedf(t, 0.1), " ", c.phase, " живых ", c.pub.get("alive", []).size(), " сделано ", c.pub.get("done"), "/", c.pub.get("total"), " я подменыш ", c.evil, " ", c.pub.get("result", {}).get("why", ""), c.pub.get("verdict", {}) if c.phase == "verdict" else ""); _dt = 0.0
