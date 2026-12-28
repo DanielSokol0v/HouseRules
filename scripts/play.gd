@@ -157,7 +157,7 @@ func blink() -> void:   # свет моргнул
 	if place: place.flicker(0.5)
 	elif hall.deep > 0.5: hall.cellar.flicker(0.7)
 	else: hall.fx.strike(0.9)
-func title(d: String) -> String: return hall.NAMES[d] if d in hall.NAMES else BELOW.get(d, "? ? ?")
+func title(d: String) -> String: return "ВЕРНУТЬСЯ В ХОЛЛ?" if d == "hall" else hall.NAMES[d] if d in hall.NAMES else BELOW.get(d, "? ? ?")
 func doors() -> Array: return place.info.doors if place else hall.all_doors()
 func hinge(d: String) -> Node3D: return place.game_doors[d] if place else hall.game_doors[d]
 func stopped() -> bool: var m := get_parent(); return m._pause != null or (m._opts != null and is_instance_valid(m._opts))
@@ -179,6 +179,19 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action("yes"): cast(true)
 	elif e.is_action("no"): cast(false)
 	elif e.is_action("mic"): Voice.on = not Voice.on
+func _input(e: InputEvent) -> void:   # голос за возврат в холл важнее клавиш самого режима
+	if vote.get("door", "") != "hall" or not (e is InputEventKey) or not e.pressed or e.is_echo() or not (e.is_action("yes") or e.is_action("no")): return
+	cast(e.is_action("yes")); get_viewport().set_input_as_handled()
+func quit_mode() -> void: _ask_out.rpc_id(1)
+func to_center() -> void:   # застряли в холле: вернуться на начальное место
+	var m := me(); if m == null or place or busy or m.grabbed: return
+	var ids := players.keys(); ids.sort(); m.frozen = false; m.pin = Callable(); m.place(Intro.spot(ids.find(m.id), ids.size()) + Vector3(0, 0.05, 0), 0.0); m.cam.current = true
+@rpc("any_peer", "call_local", "reliable") func _ask_out() -> void:   # кто угодно предлагает закончить режим раньше срока
+	if not multiplayer.is_server() or vote or busy or place == null: return
+	var by := multiplayer.get_remote_sender_id()
+	if by == 0: by = 1
+	if not by in Net.players: return
+	_state.rpc({"door": "hall", "by": by, "votes": {by: true}, "left": 30.0}); _check()
 func ask(door: String) -> void:
 	_ask.rpc_id(1, door)
 func cast(v: bool) -> void:
@@ -202,7 +215,7 @@ func _check() -> void:   # только сервер: решает больши�
 		if v: y += 1
 		else: n += 1
 	if y * 2 > all: _end.rpc(true)
-	elif n * 2 >= all or y + n >= all or vote.left <= 0.0: _end.rpc(y > n)
+	elif n * 2 >= all or y + n >= all or vote.left <= 0.0: _end.rpc(y > n and vote.door != "hall")
 @rpc("authority", "call_local", "reliable") func _state(s: Dictionary) -> void:
 	var fresh := vote.is_empty()
 	var old: int = 0 if fresh else vote.votes.size()
@@ -214,7 +227,7 @@ func _show_vote() -> void:
 	var d: String = vote.door
 	var v := _panel.get_node("V")
 	v.get_node("T").text = title(d)
-	v.get_node("D").text = "%s зовёт. %s" % [Net.players.get(vote.by, {"name": "Кто-то"}).name, DESC[d]]
+	v.get_node("D").text = ("%s предлагает закончить режим сейчас." if d == "hall" else "%s зовёт. " + String(DESC.get(d, ""))) % Net.players.get(vote.by, {"name": "Кто-то"}).name
 	_panel.visible = true
 	for id: int in vote.votes:
 		var row := _rows[0 if vote.votes[id] else 1]; var had := false
@@ -228,7 +241,10 @@ func _show_vote() -> void:
 	var d: String = vote.get("door", ""); vote = {}; await get_tree().create_timer(0.9).timeout; _panel.visible = false
 	for r in _rows:
 		for c in r.get_children(): c.queue_free()
-	if yes and d != "": _take(d)
+	if d == "hall":
+		if yes: _from = ""   # по голосованию все встают в середине холла, а не у двери
+		if yes and multiplayer.is_server() and place and not busy: move_all("hall")
+	elif yes and d != "": _take(d)
 	else: speak("nogo", "laugh", 0.0)
 func speak(n: String, pose: String, evil: float) -> void:
 	var l: Dictionary = Snd.lines[n]
@@ -357,6 +373,7 @@ func land(n: String) -> void:   # вся компания оказывается
 	if place and place.id == "tact": tact.leave()
 	if place and place.id == "mess": mess.leave()
 	if place and place.id == "wild": wild.leave()
+	if vote.get("door", "") == "hall": vote = {}; _panel.visible = false
 	if place: remove_child(place); place.queue_free(); place = null; await get_tree().process_frame; await get_tree().process_frame
 	Warm.leave(n)
 	var up := n == "hall"; hall.visible = up; hall.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED; clown.visible = up
@@ -398,6 +415,7 @@ func land(n: String) -> void:   # вся компания оказывается
 	_down.rpc_id(1, n); if _due != "" and _due != n: var x := _due; _due = ""; land(x); return
 	_due = ""
 	if me(): me().frozen = n == "race"; if n != "race": me().cam.current = true
+	if up and not stopped(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # после итогов режима курсор оставался свободным, и ходить было нельзя
 	if multiplayer.is_server(): for id: int in Net.here: if id != 1 and id in Net.players: _where.rpc_id(id, n)
 	if n in ["theatre", "camp", "manor", "arena", "quest", "tact", "mess", "wild"]: await Warm.show(self, n)
 	await get_tree().create_timer(0.35).timeout; create_tween().tween_property(_flash, "color:a", 0.0, 0.6)

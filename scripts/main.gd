@@ -196,9 +196,19 @@ func _menu_in() -> void:
 	_pause.add_child(v)
 	var pt := UI.label("Пауза", 40, UI.GOLD, 850); pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(pt)
 	v.add_child(UI.button("Продолжить", _menu_in, Color("2c9a58")))
+	if play and play.place and not play.busy and play.vote.is_empty():
+		var out := func() -> void:
+			_menu_in(); play.quit_mode()
+		v.add_child(UI.button("Закончить режим", out, Color("8a5a20")))
+	elif play and play.place == null and not play.busy:
+		var mid := func() -> void:
+			_menu_in(); play.to_center()
+		v.add_child(UI.button("В центр холла", mid, Color("8a5a20")))
 	if Net.lobby: v.add_child(UI.button("Позвать друзей", Net.invite))
 	v.add_child(UI.button("Настройки", _settings, Color("3a4a80")))
 	v.add_child(UI.button("Покинуть дом", menu, Color("6a3050")))
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F11: Settings.put("full", not Settings.v.full); get_viewport().set_input_as_handled()
 func _unhandled_input(e: InputEvent) -> void:
 	if intro and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE: _skip.rpc()
 @rpc("any_peer", "call_local", "reliable") func _skip() -> void:   # пропуск, только если согласны все

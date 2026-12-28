@@ -82,6 +82,7 @@ func _process(d: float) -> void:
 	if t > float(arg("sec", "60")): _bye(); return
 	if Snd._name != _mus: _mus = Snd._name; print("МУЗЫКА %.0f %s" % [t, _mus])
 	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _wild(p, d); _duel(p, d)
+	if p and has("qtry"): _quit(p, d)
 	if p and p.quest and p.quest.here() and not _qb: _qb = true; var qb := Node.new(); qb.set_script(load("res://tests/quest_bot.gd")); qb.p = p; qb.a = self; add_child(qb)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part
@@ -531,3 +532,29 @@ func _msee(h: PlayHall) -> void:   # «Куча мала» с двух стор�
 	_wtk = k; var l := []; for id: int in h.players: var o: Vector3 = h.players[id].position; l.append("%d:%.1f,%.1f,%.1f" % [1 if id == 1 else 2, o.x, o.y, o.z])
 	var t := []; for i: int in g.kin: if is_instance_valid(g.kin[i]): var o: Vector3 = g.kin[i].global_position; t.append("%d:%.1f,%.1f,%.1f" % [i, o.x, o.y, o.z])
 	print("СЕТЬ ", k, " ", g.phase, " | ", " ".join(l), " | ", t.size(), " ", " ".join(t.slice(0, 12)))
+
+var _qs := 0
+var _qt := 0.0
+func _quit(p: PlayHall, d: float) -> void:   # --qtry: свободный курсор, голосование за выход, возврат в холл
+	if p.busy or p.me() == null: return
+	_qt += d
+	if _qs == 0 and p.place and _qt > 6.0:
+		_qs = 1; _qt = 0.0; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if multiplayer.is_server():
+			p.menu.emit(); print("ВЫХОД меню ", p.get_parent()._pause.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)); p.menu.emit()
+			if has("qnat"): p.me().bot = false; p.tact.phase = "over"; p.tact.left = 1.5; p.tact._push(1.5)
+			else: p.quit_mode()
+	elif _qs == 1 and _qt > 3.0:
+		_qs = 2; print("ВЫХОД голосование ", p.vote, " панель ", p._panel.visible, " место ", p.place.id if p.place else "hall"); var e := InputEventKey.new(); e.physical_keycode = KEY_Y; e.pressed = true
+		if not multiplayer.is_server(): Input.parse_input_event(e)
+	elif _qs == 2 and p.place == null:
+		_qs = 3; _qt = 0.0
+	elif _qs == 3 and _qt > 1.0:
+		_qs = 4; _q0 = p.me().position; p.me().wish = Vector2(0, -1); p.me().bot = true
+	elif _qs == 4:
+		p.me().wish = Vector2(0, -1)
+		if _qt > 2.2: _qs = 5; print("ВЫХОД в холле: курсор ", Input.mouse_mode, ", встал ", _q0.snappedf(0.1), ", прошёл ", snappedf(_q0.distance_to(p.me().position), 0.1), ", камера ", p.me().cam.current, ", виден ", p.me().visible, ", высота глаз ", p.me().eye, " темп ", p.me().pace); if multiplayer.is_server(): p.ask("king" if arg("door") == "wild" else "wild")
+	elif _qs == 5 and not multiplayer.is_server() and p.vote: _qs = 6; p.cast(true)
+	elif _qs in [5, 6] and p.place: _qs = 7; _qt = 0.0; print("ВЫХОД снова в режиме ", p.place.id)
+	elif _qs == 7 and _qt > 4.0: get_tree().quit()
+var _q0 := Vector3.ZERO
