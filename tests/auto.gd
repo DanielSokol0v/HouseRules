@@ -423,7 +423,31 @@ func _hop(p: PlayHall, d: float) -> void:   # по кругу между мес�
 	_hpt -= d; if _hpt > 0.0 or p.busy or not Net.all_here(): return
 	var L := arg("hop").split(","); _hpt = float(arg("stay", "8")); _hp += 1
 	print("ХОП %d из %s: память %d МБ, видео %d МБ, узлов %d, сирот %d, объектов %d, ресурсов %d" % [_hp, p.place.id if p.place else "hall", OS.get_static_memory_usage() >> 20, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)) >> 20, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)])
+	if has("who") and p.place == null: _who(p)
 	p.move_all(L[_hp % L.size()])
+var _seen := {}
+func _who(p: PlayHall) -> void:   # --who: кто держит память в холле, что нового с прошлого раза
+	var cnt := {}; var st: Array = [get_tree().root]
+	while st:
+		var n: Node = st.pop_back(); st.append_array(n.get_children()); var a := n; while a.get_parent() and a.get_parent() != p and a.get_parent() != get_tree().root and a.get_parent() != p.hud: a = a.get_parent()
+		var k := "%s/%s" % [a.name, n.get_class()]; cnt[k] = cnt.get(k, 0) + 1
+	var l := []; for k: String in cnt: if cnt[k] != _seen.get(k, 0): l.append([cnt[k] - _seen.get(k, 0), k])
+	l.sort_custom(func(x: Array, y: Array) -> bool: return absi(x[0]) > absi(y[0])); _seen = cnt; print("КТО ", l.slice(0, 14))
+	var now := {}
+	for dir: String in ["res://art", "res://art/tex", "res://shaders", "res://art/wild", "res://art/tact", "res://art/mess"]:
+		for f: String in ResourceLoader.list_directory(dir):
+			var q := dir + "/" + f
+			if ResourceLoader.has_cached(q): now[q] = 1
+	var add := []
+	for q: String in now: if not q in _tx0: add.append(q.trim_prefix("res://art/"))
+	if _tx0.is_empty(): print("В КЭШЕ сразу ", now.size()); _tx0 = now
+	else: print("ОСТАЛОСЬ ", add.size(), ": ", " ".join(add))
+	var ks := []
+	for k: Variant in Kit._m: if not k in _km: ks.append("%s:%d" % [k, (Kit._m[k] as RefCounted).get_reference_count()])
+	print("КРАСКИ ", Kit._m.size(), " новые ", ks); if _km.is_empty(): _km = Kit._m.keys()
+	print("ВИДЕО текстуры %d буферы %d" % [int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)) >> 20, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)) >> 20])
+var _tx0 := {}
+var _km := []
 var _bt := 0.0
 func _bout(p: PlayHall, d: float) -> void:   # бой целиком и настоящий щелчок по кнопке «В холл»
 	var c := p.duel; _bt += d

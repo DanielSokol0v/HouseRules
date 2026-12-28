@@ -19,7 +19,8 @@ func get_s(n: String, loop := false) -> AudioStream:
 	if loop: s = s.duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(s.get_length() * s.mix_rate)
 	_c[n] = s; return s
 func forget() -> void:   # музыка и фон мест, где нас уже нет
-	for k: String in _c.keys(): if (_c[k] as Resource).get_reference_count() <= 1: _c.erase(k)
+	var probe := {0: RefCounted.new()}; var idle := Warm._refs(probe, 0)   # короткие звуки оставляем, чтобы не дёргалось
+	for k: String in _c.keys(): if Warm._refs(_c, k) <= idle and (_c[k] as AudioStream).get_length() > 8.0: _c.erase(k)
 func play(n: String, db := 0.0, pitch := 1.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = get_s(n); p.bus = "Fx"

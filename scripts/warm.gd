@@ -21,8 +21,13 @@ static func _want(n: String) -> void:   # дочитать в фоне обще�
 static func leave(n: String) -> void:   # пришли в новое место: всё, что было нужно только старому, из памяти вон
 	_here = n; if DisplayServer.get_name() == "headless": return
 	for p: String in _keep.keys(): if not home(p.get_file().get_basename()) in ["", n]: _keep.erase(p)
-	for d: Dictionary in [Kit._m, RacePlace._mats]: for k: Variant in d.keys(): if d[k] is RefCounted and (d[k] as RefCounted).get_reference_count() <= 1: d.erase(k)
-	Snd.forget(); _want(n)
+	_sweep(); Snd.forget(); _want(n); var tr: SceneTree = Engine.get_main_loop()
+	for t: float in [0.6, 3.0]: tr.create_timer(t).timeout.connect(_sweep)   # старое место исчезает не сразу и до того держит свои краски
+static func _sweep() -> void:   # сам подсчёт тоже держит вещь, поэтому сравниваем с заведомо ничьей
+	var probe := {0: RefCounted.new()}; var idle := _refs(probe, 0)
+	for d: Dictionary in [Kit._m, RacePlace._mats, TactPlace._gm]:
+		for k: Variant in d.keys(): if _refs(d, k) <= idle: d.erase(k)
+static func _refs(d: Dictionary, k: Variant) -> int: return (d[k] as RefCounted).get_reference_count()
 static var _busy := false
 static func _pump() -> void:   # по четыре файла за раз
 	_busy = true; var tr: SceneTree = Engine.get_main_loop(); await tr.process_frame; var run: Array[String] = []
