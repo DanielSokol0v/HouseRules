@@ -208,7 +208,9 @@ func _mid(b: MessBody, p: int, o: MessBody, op: int) -> Vector3:   # точка 
 	var id := _by(); if not S or not here(): return
 	var b: MessBody = kin.get(bid); if b == null or not pid in b.parts: return
 	var c := b.where(pid).origin
-	if b.axle: b.axle = 0; (b.joint.queue_free() if is_instance_valid(b.joint) else null); b.joint = null; b.sleeping = false; _tell(b)
+	if b.axle:
+		if is_instance_valid(b.joint): b.joint.queue_free()
+		b.axle = 0; b.joint = null; b.sleeping = false; _tell(b)
 	elif b.links.is_empty(): _to(id, &"_nope", ["Эта деталь ни к чему не приклеена"]); return
 	else: _split(b, pid)
 	_all(&"_event", ["pop", id, c])
@@ -435,7 +437,10 @@ func _cast(a: PackedByteArray) -> void: for id: int in Net.here: if id != 1 and 
 	var b: MessBody = kin.get(a[0]); var fresh := not is_instance_valid(b)
 	if fresh: b = MessBody.new(); b.g = self; b.bid = a[0]; b.name = "K%d" % a[0]; map().add_child(b); kin[a[0]] = b
 	b.parts = a[2]; b.links = a[3]; b.axle = a[4]; b.ax = a[5]; b.global_transform = a[1]; b.build()
-@rpc("authority", "call_local", "reliable") func _lost(bid: int) -> void: if not multiplayer.is_server() and bid in kin: (kin[bid].queue_free() if is_instance_valid(kin[bid]) else null); kin.erase(bid)
+@rpc("authority", "call_local", "reliable") func _lost(bid: int) -> void:
+	if multiplayer.is_server() or not bid in kin: return
+	var o: Variant = kin[bid]; kin.erase(bid)
+	if is_instance_valid(o): o.queue_free()
 @rpc("authority", "call_local", "reliable") func _flip(bid: int, pid: int, on_: bool, t: float) -> void:
 	var b: MessBody = kin.get(bid); if is_instance_valid(b) and pid in b.parts: b.parts[pid].on = on_; b.parts[pid].t = t; Snd.at("o_lever", b, -4.0, 1.1 if on_ else 0.9)
 @rpc("authority", "call_local", "reliable") func _held(id: int, bid: int, _pid: int) -> void:
@@ -474,7 +479,7 @@ func _process(d: float) -> void:
 	_sayt = maxf(0.0, _sayt - d)
 	for id: int in play.players: if not id in folk: folk[id] = play.players[id]; me_.dress(id)
 	for id: int in folk.keys(): if not is_instance_valid(folk[id]): folk.erase(id)
-	var p := play.me(); if p == null: return
+	var p := play.me(); if p == null or not is_instance_valid(p.cam): return
 	map().see(p.cam.global_position, d); var c := p.cam.global_position; for b: MessBody in kin.values(): if is_instance_valid(b): b.lively(d, b.global_position.distance_squared_to(c) < 1600.0)
 	if phase in ["wait", "go"]:
 		var z := map().zone_at(p.position); if z != _zone and not me_.falling():

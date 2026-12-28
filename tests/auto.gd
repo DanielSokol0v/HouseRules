@@ -92,7 +92,8 @@ func _process(d: float) -> void:
 	if _live: pass
 	elif p.slash.here() or p.haunt.here() or p.duel.here() or p.quest.here(): pass
 	elif p.place and p.place.id == "theatre": m.wish = Vector2.ZERO
-	elif p.place and p.place.id in ["mess", "wild"]: pass
+	elif p.place and p.place.id in ["mess", "wild"]:
+		if p.place.id == "mess" and arg("mtry") == "": m.wish = Vector2.ZERO
 	elif _hold_ or has("walk"): pass
 	elif fmod(th, 1.7) < d: m.wish = Vector2(randf_range(-0.4, 0.4), -1.0) if randf() < 0.8 else Vector2.ZERO; m.yaw += randf_range(-1.4, 1.4)
 	if th > 1.5 and th - d <= 1.5: m.emote(Player.EMOTES[Net.me() % 5])
@@ -502,6 +503,7 @@ func _tact(p: PlayHall, d: float) -> void:   # «Тактика»: --door=tact -
 
 var _mt: Node
 func _mess(p: PlayHall, _d: float) -> void:   # «Куча мала»: --door=mess --mtry=physics|tour
+	if p.mess.here() and not p.busy and has("wsee"): _msee(p)
 	if _mt or not p.mess.here() or p.busy or arg("mtry") == "" or not multiplayer.is_server(): return
 	if not p.mess.ready_all(): return
 	_mt = load("res://tests/mess_try.gd").new(); add_child(_mt); _mt.g = p.mess; _mt.go(arg("mtry"))
@@ -522,3 +524,10 @@ func _wsee(g: Wild) -> void:   # обе стороны печатают, что 
 	_wtk = int(g.clock) / 4; var l := []; for id: int in g.folk: if g.body(id): var o := g.body(id).position; l.append("%d:%.1f,%.1f,%.1f" % [signi(id) if id > 1 else id, o.x, o.y, o.z])
 	var t := []; for i: int in g.items: var o: Vector3 = g.items[i].global_position; t.append("%s:%.1f,%.1f,%.1f" % [g.items[i].k, o.x, o.y, o.z])
 	print("СЕТЬ ", _wtk * 4, " ", g.phase, " ", g.mode(), " ", g.pub.get("map"), " ts", g.pub.get("ts"), " живы", g.pub.get("alive", []).size(), " | ", " ".join(l), " | ", " ".join(t), " | руки ", g.holds.values().filter(func(h: Dictionary) -> bool: return not h.is_empty()).size())
+
+func _msee(h: PlayHall) -> void:   # «Куча мала» с двух сторон
+	var g := h.mess; var k := int(Time.get_unix_time_from_system()) / 4
+	if k == _wtk: return
+	_wtk = k; var l := []; for id: int in h.players: var o: Vector3 = h.players[id].position; l.append("%d:%.1f,%.1f,%.1f" % [1 if id == 1 else 2, o.x, o.y, o.z])
+	var t := []; for i: int in g.kin: if is_instance_valid(g.kin[i]): var o: Vector3 = g.kin[i].global_position; t.append("%d:%.1f,%.1f,%.1f" % [i, o.x, o.y, o.z])
+	print("СЕТЬ ", k, " ", g.phase, " | ", " ".join(l), " | ", t.size(), " ", " ".join(t.slice(0, 12)))

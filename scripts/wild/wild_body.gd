@@ -113,8 +113,9 @@ func _physics_process(d: float) -> void:
 	if gone > 0.0: return
 	var fl := p.is_on_floor(); var m := g.map(); var wet := g.slippery(); p.weigh = g.gravity(); p.leap = 6.0 if g.gravity() > 0.7 else 5.0
 	if by:
-		if g.body(by) == null: held_by(0, "")
-		return
+		var hh: Dictionary = g.holds.get(by, {})   # держащий улетел или отпустил, а весть потерялась
+		if g.body(by) == null or hh.get("t", "") != "p" or hh.id != id or p.position.y < m.kill: held_by(0, "")
+		else: return
 	if zip >= 0: _zipping(d); return
 	if climb: climb[3] += d / 0.38; if climb[3] >= 1.0: climb = []; p.pin = Callable(); p.velocity = Vector3.ZERO; say("")
 	if climb: return

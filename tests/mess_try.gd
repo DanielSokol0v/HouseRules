@@ -7,7 +7,7 @@ func at(l: int, along := 0.0, side := 0.0, y := 0.4) -> Vector3: var a: Array = 
 func face(v: Vector3) -> void: var e := v - (p.position + Vector3(0, 0.86, 0)); p.yaw = atan2(-e.x, -e.z); p.pitch = atan2(e.y, Vector2(e.x, e.z).length())
 func ok(n: String, v: bool, s := "") -> void: print("ПРОВЕРКА ", "ДА  " if v else "НЕТ ", n, " ", s)
 func go(kind: String) -> void:
-	p = g.play.me(); p.bot = true; g.set_opt("events", 0); g.start(); g.ui.panel = false; g.ui.refresh(true); await w(1.0); await call(kind)
+	p = g.play.me(); p.bot = true; p.wish = Vector2.ZERO; g.set_opt("events", 0); g.start(); g.ui.panel = false; g.ui.refresh(true); await w(1.0); await call(kind)
 	print("ПРОВЕРКА КОНЕЦ"); if not "--stay" in OS.get_cmdline_user_args(): get_tree().quit()
 func clear() -> void: for b: MessBody in g.kin.values().duplicate(): g._kill(b)
 func make(k: String, l: int, along: float, side := 0.0, y := 0.6, b := Basis()) -> MessBody: return g.spawn(k, Transform3D(Basis(Vector3.UP, float(g.map().info.ledge[l][9])) * b, at(l, along, side, y)))
@@ -31,7 +31,10 @@ func physics() -> void:
 	# бомба, прыгалка, поломка
 	var k := make("spring", 0, 2.0); await w(0.6); p.place(k.global_position + Vector3(0, 0.9, 0), 0.0); var top := 0.0; for i in 80:
 		await get_tree().physics_frame; top = maxf(top, p.position.y - k.global_position.y); if i % 10 == 0: print("   пр ", p.position - k.global_position, " ", k.global_position, " пол ", p.is_on_floor(), " ", g.me_._ride, p.velocity)
-	ok("прыгалка", top > 2.5, "%.1f м" % top); clear(); var bm := make("bomb", 0, 6.0); var cr := make("crate", 0, 6.0, 1.0); await w(0.5); var c0 := cr.global_position; g._work.rpc_id(1, bm.bid, bm.parts.keys()[0]); await w(3.8); ok("бомба", not is_instance_valid(cr) or cr.global_position.distance_to(c0) > 1.0); clear()
+	ok("прыгалка", top > 2.5, "%.1f м" % top); clear(); var bm := make("bomb", 0, 4.0); var cr := make("crate", 0, 4.0, 1.0); await w(0.5); var c0 := cr.global_position; g._work.rpc_id(1, bm.bid, bm.parts.keys()[0])
+	for i in 10:
+		await w(0.38); print("   бомба ", i, " ", bm.global_position if is_instance_valid(bm) else Vector3.ZERO, " ", cr.global_position if is_instance_valid(cr) else Vector3.ZERO, cr.freeze if is_instance_valid(cr) else false)
+	ok("бомба", not is_instance_valid(cr) or cr.global_position.distance_to(c0) > 1.0, "бомба цела %s, ящик сдвинут %.2f" % [is_instance_valid(bm), cr.global_position.distance_to(c0) if is_instance_valid(cr) else -1.0]); clear()
 	var pl := make("plank", 0, 4.0, 0.0, 12.0); for ii in 8: await w(0.32); print("   пад ", pl.global_position if is_instance_valid(pl) else 0, " ", pl.linear_velocity if is_instance_valid(pl) else 0)
 	ok("доска с высоты сломалась", not is_instance_valid(pl) or not pl.bid in g.kin or g.kin.size() > 1, str(g.kin.size())); clear()
 	# подъёмник

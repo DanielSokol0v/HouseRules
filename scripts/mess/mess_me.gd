@@ -53,7 +53,8 @@ func _pose(b: Array, id: int) -> Vector3:
 # ---------- прицел
 func _ray(a: Vector3, b: Vector3, mask: int) -> Dictionary: var q := PhysicsRayQueryParameters3D.create(a, b, mask); q.exclude = [p().get_rid()]; return p().get_world_3d().direct_space_state.intersect_ray(q)
 func _look() -> void:
-	var q := p(); var c := q.cam.global_position; var f := -q.cam.global_basis.z; var eye := q.position + Vector3(0, 0.8, 0); var o := {}
+	var q := p(); if q == null or not is_instance_valid(q.cam) or not q.cam.is_inside_tree(): return
+	var c := q.cam.global_position; var f := -q.cam.global_basis.z; var eye := q.position + Vector3(0, 0.8, 0); var o := {}
 	var far := c.distance_to(eye) + 11.0; var h := _ray(c + f * maxf(0.0, (eye - c).dot(f) - 0.2), c + f * far, 1 | 2 | 32); var hd := 99.0
 	if h:
 		hd = eye.distance_to(h.position); var n: Node = h.collider
