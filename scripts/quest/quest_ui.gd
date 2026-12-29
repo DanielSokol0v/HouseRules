@@ -331,8 +331,10 @@ func _life(r: Rect2, id: int, c: Color) -> void:
 func _paint() -> void:
 	var Z := _hud.size; var c := get_viewport().get_camera_3d(); if c == null: return
 	if d.phase == "tale":
+		if d.stage.tt < 0.0: _txt(Z / 2, "Ждём, пока у всех построится долина", 24, Color(1, 1, 1, 0.8), 1); return
 		var b := Z.y * 0.085; _hud.draw_rect(Rect2(0, 0, Z.x, b), Color.BLACK); _hud.draw_rect(Rect2(0, Z.y - b, Z.x, b), Color.BLACK); _txt(Vector2(Z.x - 24, Z.y - b * 0.4), "Пробел: пропустить", 15, Color(1, 1, 1, 0.6), 2, 500); return
 	if d.phase == "wait":
+		if d.stage.greet: _txt(Vector2(Z.x - 24, Z.y - 24), "Пробел: пропустить" if int(d.pub.get("show", 0)) == 1 else "Ждём остальных", 15, Color(1, 1, 1, 0.7), 2, 500)
 		return
 	if d.phase != "play" or not d.pub.has("hero"): return
 	var i := 0

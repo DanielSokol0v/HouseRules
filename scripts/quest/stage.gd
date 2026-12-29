@@ -48,7 +48,7 @@ func enter(ph: String) -> void:
 		"wait":
 			_fight_off(); land().wipe(); _sit(); d.play.me().cam.current = true; Snd.music("m_qmenu", -14.0)
 		"tale":
-			_fight_off(); d.play._flash.color.a = 1.0; land().wipe(); land().build(int(d.pub.seed), d.pub.story, true); _sit(); tt = 0.0; cam.current = true; Snd.music("m_tale", -15.0); create_tween().tween_property(d.play._flash, "color:a", 0.0, 1.2)
+			_fight_off(); d.play._flash.color.a = 1.0; land().wipe(); land().build(int(d.pub.seed), d.pub.story, true); _sit(); tt = -1.0; cam.current = true; Snd.music("m_tale", -15.0); d.built()
 		"play":
 			land().build(int(d.pub.seed), d.pub.story)
 			tt = -1.0; for id: int in d.play.players: var p := P(id); p.pin = Callable(); p.pose = ""; p.body.extra = _act.bind(id); p.home = Vector3(0, 0.6, 4)
@@ -60,6 +60,9 @@ func enter(ph: String) -> void:
 			for i in ids.size():
 				if P(ids[i]): var a := (i - (ids.size() - 1) / 2.0) * minf(0.34, 2.6 / ids.size()); P(ids[i]).place(Vector3(sin(a + 0.65) * 3.1, 0.1, cos(a + 0.65) * 3.1), PI + a + 0.65); P(ids[i]).pose = "cheer" if Tale.ENDS[d.pub.result.end][2] > 0 else "cry"
 			cam.current = true; Snd.music("m_qgood" if Tale.ENDS[d.pub.result.end][2] > 0 else "m_qbad", -12.0)
+func roll_film(t: float) -> void:   # у всех с одного места
+	if tt < 0.0: create_tween().tween_property(d.play._flash, "color:a", 0.0, 1.2)
+	tt = maxf(t, 0.001)
 func _sit() -> void:   # все за столом
 	var ids: Array = d.play.players.keys(); ids.sort(); var n := ids.size()
 	for i in n:
@@ -158,7 +161,8 @@ func at(who: int) -> Vector3:   # где сейчас стоит
 func body_of(who: int) -> Node3D: return (P(who) as Node3D) if who > 0 else (fight.foes[-1 - who] as Node3D) if fight and -1 - who < fight.foes.size() else null
 func _fight_on() -> void:
 	if not d.fighting() or not ready_(): return
-	var f: Dictionary = d.pub.fray; var fresh := fight.is_empty(); if fresh: fight = {"foes": [], "spot": int(f.spot), "mine": false}
+	if fight and fight.n != d.pub.fray.n: _fight_off()   # прошлый бой сменился новым без паузы
+	var f: Dictionary = d.pub.fray; var fresh := fight.is_empty(); if fresh: fight = {"n": f.n, "foes": [], "spot": int(f.spot), "mine": false}
 	if fresh and fight.spot >= 0: var s: Dictionary = land().spots[fight.spot]; for p: Puppet in s.get("pups", []) + ([s.pup] if s.has("pup") and (s.sc in ["boss"] or s.sc.begins_with("k_")) else []): p.visible = false
 	if d.in_fray(d.me()) and not fight.mine:   # я в бою
 		fight.mine = true; Snd.play("whoosh", -4.0); Snd.music(_battle(f), -12.0, 0.4); if f.boss: d.play._flash.color.a = 1.0; create_tween().tween_property(d.play._flash, "color:a", 0.0, 0.45)
@@ -424,7 +428,10 @@ func _aside(me: Player) -> void:   # кто встал между камерой
 func _duo_off(me: Player) -> void: if _duo_on: _aside_off(); _duo_on = false; _duo_i = -1; me.body.visible = true; me.lock_third = false; me.first = _duo_first
 func _view(dt: float, me: Player) -> void:
 	var use := false; var p := Vector3.ZERO; var to := Vector3.ZERO; var k := 4.0; var fov := 62.0
-	if d.phase == "tale" and tt >= 0.0: tt += dt; _film(); return
+	if d.phase == "tale":
+		if tt >= 0.0: tt += dt; tt = lerpf(tt, 34.0 - d.left, 0.08) if d.left > 0.0 and absf(tt - 34.0 + d.left) < 6.0 else tt; _film()
+		else: d.play._flash.color = Color.BLACK
+		return
 	if d.phase == "wait" and greet: use = true; var a := 0.25 * sin(_spin * 0.25); p = QuestPlace.STUDY + Vector3(sin(a) * 2.0, 1.75, cos(a) * 1.75); to = QuestPlace.STUDY + Vector3(0, 1.75, -2.2); fov = 48.0
 	elif d.phase == "over" and ready_(): use = true; var a := 0.65 + sin(_spin * 0.2) * 0.16; var far := 6.7 + d.crew().size() * 0.22; p = Vector3(sin(a) * far, 1.75, cos(a) * far); to = Vector3(sin(0.65) * 3.1, 1.75 - (far - 3.1) * 0.54, cos(0.65) * 3.1); k = 2.0
 	elif d.in_fray(d.me()) and fight and d.pub.fray.turn == "intro" and d.pub.fray.boss:   # хозяин подземелья показывается сам

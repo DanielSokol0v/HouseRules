@@ -13,6 +13,8 @@ var ft := 0.0
 var last := ""
 var dbg := 0.0
 var stay := 0.0
+var _sync := ""
+var _ft := 0.0
 func _process(dt: float) -> void:
 	if not is_instance_valid(p): return
 	var d := p.quest; if d == null or not d.here(): return
@@ -20,6 +22,9 @@ func _process(dt: float) -> void:
 	t += dt; th -= dt; var me := d.me(); var m := p.me(); m.bot = true
 	if d.phase != ph: ph = d.phase; th = 1.5; print("КВЕСТ ", a.arg("name"), " ", snappedf(t, 0.1), " ", ph, " ", d.pub.get("story", ""), " ", d.pub.get("seed", ""), " ", d.pub.get("result", ""))
 	if not d.talk.is_empty() or d.fighting(): stay += dt
+	var k := "%s %s" % [ph, "крутит" if d.stage.tt >= 0.0 else "здоровается %d" % d.pub.get("show", 0) if ph == "wait" else ""]
+	if k != _sync: _sync = k; print("СИНХР ", snappedf(Time.get_unix_time_from_system() - 1798000000.0, 0.01), " ", k)
+	_ft -= dt; if d.fighting() and _ft < 0.0: _ft = 4.0; print("БОЙ ", d.pub.fray.n, " я в бою ", d.in_fray(me), " врагов видно ", d.stage.fight.get("foes", []).filter(func(o: Node3D) -> bool: return o.visible).size(), "/", d.pub.fray.foes.size(), " где ", range(d.pub.fray.foes.size()).map(func(i: int) -> Vector3: return d.stage.at(-1 - i).round()))
 	dbg -= dt; if a.has("dbg") and dbg < 0.0: dbg = 20.0; print("СТОИТ? ", a.arg("name"), " ", snappedf(t, 1), " fps ", Engine.get_frames_per_second(), " бой ", d.pub.get("fray", {}).get("turn", "-"), " кто ", d.pub.get("fray", {}).get("who", []), " did ", d.pub.get("fray", {}).get("did", []), " враги ", d.pub.get("fray", {}).get("foes", []).map(func(q: Dictionary) -> int: return q.hp), " hp ", d.crew().map(func(i: int) -> int: return d.hero(i).hp), " разговор ", d.talk.get("n", "-"), " бросок ", d.roll.get("by", 0), " голос ", d.pub.get("vote", {}).get("t", "-"), " done ", d.pub.get("done", []).size(), " поз ", d.pos(me).round(), " жизни ", d.pub.get("lives", 0))
 	if a.arg("spy") != "" and d.phase == "play" and d.land().life: _spy(d, me, m, dt); return
 	if th > 0.0: return

@@ -35,6 +35,7 @@ var _heavy := false
 var _kn := {}                # кого толкнуло: [вектор, время]
 var _shake := 0.0
 var _st_t := 0.0
+var _am_t := 0.0             # только что стрелял или зарядил: хозяин ещё не знает
 var _bul := {}
 var _tomc := 0.0
 var _vt := 0.0
@@ -64,6 +65,7 @@ func able(id: int, m: String) -> bool:   # осталось ли, чем это 
 		"roll": return legs(id) > 0
 		"l", "l1", "l2", "l3", "h", "lunge", "whirl", "toss": return has_blade(id)
 	return true
+static func need(m: String) -> float: return 10.0 if m in ["roll", "step", "h"] else 0.0   # обычный удар, пинок и перезарядка доступны и без сил
 func watching() -> bool: return phase in ["pick", "fight", "end"] and (not fit(Net.me()) or (dead(Net.me()) and phase != "pick"))
 func goal() -> int: return points(int(pub.opt.mode), int(pub.opt.goal))
 static func points(m: int, g: int) -> int: return g * 2 if m == 1 else mini(g * 2, LADDER.size()) if m == 3 else g * 10 if m == 4 else g
@@ -212,7 +214,7 @@ func _serve(d: float) -> void:
 		q[0] -= d; if q[0] <= 0.0: S.pend.erase(q); _land(q[1], q[2], q[3], q[4], q[5], q[6]); if not phase in ["wait", "fight"]: return
 	_fly(d); S.vt -= d
 	if S.vt <= 0.0:
-		S.vt = 0.12; var o := {}; for id: int in S.f: o[id] = [snappedf(S.f[id].hp, 0.1), snappedf(S.f[id].st, 0.1)]
+		S.vt = 0.12; var o := {}; for id: int in S.f: o[id] = [snappedf(S.f[id].hp, 0.1), snappedf(S.f[id].st, 0.1), S.f[id].ammo]
 		_all(&"_vit", [o])
 var _hs := 0.0
 func on_hill(id: int) -> bool: var p := body(id); return p != null and live(id) and Vector2(p.position.x, p.position.z).length() < HILL_R and absf(p.position.y - arena().hill_y()) < 1.3
@@ -245,7 +247,7 @@ func _tick(f: Dictionary, d: float, now: float) -> void:
 		return
 	f.cool = maxf(0.0, f.cool - d); f.ript = maxf(0.0, f.ript - d); f.safe = maxf(0.0, f.safe - d); f.shot = maxf(0.0, f.shot - d); f.hot = maxf(0.0, f.hot - d * 2.2); f.pt = maxf(0.0, f.pt - d); if f.pt <= 0.0: f.pn = 0
 	if f.stop > 0.0: f.stop -= d; return
-	f.rest = maxf(0.0, f.rest - d); if f.rest <= 0.0: f.st = minf(100.0, f.st + 27.0 * Moves.BREATH[arm] * (0.35 if f.g and not w in Moves.GUN else 1.0) * d)
+	f.rest = maxf(0.0, f.rest - d); f.st = clampf(f.st + 34.0 * Moves.BREATH[arm] * (0.35 if f.rest > 0.0 else 1.0) * (0.5 if f.g and not w in Moves.GUN else 1.0) * d, 0.0, 100.0)   # силы копятся всегда, сразу после удара медленнее
 	var p := body(id); if p == null: return
 	if _world(f, p): return
 	if phase == "fight" and not back() and Vector2(p.position.x, p.position.z).length() > ring_at(tm):
@@ -359,8 +361,8 @@ func act(id: int, m: String, dir: Vector3) -> bool:
 	if not able(id, m) or (m == "reload" and f.ammo >= Moves.GUN[w].mag): return false
 	var q := Moves.get_move(w, m); if q.is_empty() or m in ["hurt", "stag", "guardbreak", "down", "die", "win", "parry", "deflect", "shot"]: return false
 	var lame := 1.6 if legs(id) < 2 and m in ["roll", "step"] else 1.0
-	if not can(w, f.m, f.t, m, 0.10 if id > 1 else 0.02) or f.st < (9.0 if m in ["roll", "step"] else 2.0): return false
-	f.st = maxf(0.0, f.st - q.get("st", 0) * lame * (1.15 if pub.kit[id][1] == 2 and m == "roll" else 1.0)); if q.get("st", 0) > 0: f.rest = 0.55
+	if not can(w, f.m, f.t, m, 0.10 if id > 1 else 0.02) or f.st < need(m) - 1.0: return false
+	f.st = maxf(0.0, f.st - q.get("st", 0) * lame * (1.15 if pub.kit[id][1] == 2 and m == "roll" else 1.0)); if q.get("st", 0) > 0: f.rest = 0.45
 	f.m = m; f.t = 0.0; f.hit = []; f.two = false; f.dir = dir; f.ch = m == "h"; f.cht = 0.0; f.n += 1; if trick: f.cool = Moves.TRICK_COOL
 	log_["%s: %s" % ["бот" if id < 0 else "я", m]] = log_.get("%s: %s" % ["бот" if id < 0 else "я", m], 0) + 1; _all(&"_act", [id, m, dir, false]); return true
 func guard(id: int, v: bool) -> void:
@@ -469,6 +471,7 @@ func _wait_in(id: int) -> void: if phase == "wait": S.f[id] = _fresh(id); pub.ki
 	_dress(); ui.refresh()
 @rpc("authority", "call_local", "unreliable") func _vit(o: Dictionary) -> void:
 	for id: int in o:
+		if id == Net.me() and has_gun(id) and _am_t <= 0.0 and rig(id) and rig(id).move != "reload": ammo = o[id][2]   # патроны считает хозяин
 		if id == Net.me() and _st_t > 0.0 and id in vit: vit[id][0] = o[id][0]
 		else: vit[id] = o[id]
 @rpc("authority", "call_local", "reliable") func _nak(_m: String) -> void: var r := rig(Net.me()); if r and not multiplayer.is_server() and r.move in ["l1", "l2", "l3", "h", "kick", "roll", "step", "reload", "toss"] + Moves.TRICKS and r.t < 0.35: r.move = ""; _heavy = false
@@ -721,10 +724,10 @@ func _try() -> void:   # начать приём, как только тело �
 	if m == "l": var q := r.spec(); m = q.next if r.move.begins_with("l") and r.move != "lunge" and q.get("next", "") != "" else "l1"
 	if not able(Net.me(), m): _buf = []; ui.no(); return
 	if not can(r.w, r.move, r.t, m): return
-	var v: Array = vit.get(Net.me(), [100.0, 100.0]); var sp := Moves.get_move(r.w, m); if v[1] < (10.0 if m in ["roll", "step"] else 4.0): _buf = []; ui.no(); return
+	var v: Array = vit.get(Net.me(), [100.0, 100.0]); var sp := Moves.get_move(r.w, m); if v[1] < need(m): _buf = []; ui.no(); return
 	var dir: Vector3 = _buf[1]; _buf = []; v[1] = maxf(0.0, v[1] - sp.get("st", 0)); vit[Net.me()] = v; if sp.get("st", 0) > 0: _st_t = 0.5
 	r.play(m, 0.0, dir); _noise(play.me(), r.w, m); if m == "h": r.charge = true; _heavy = true
-	if m == "reload": get_tree().create_timer(sp.d).timeout.connect(func() -> void: if rig(Net.me()) == r and r.move != "hurt": ammo = mag())
+	if m == "reload": get_tree().create_timer(sp.d).timeout.connect(func() -> void: if rig(Net.me()) == r and r.move in ["reload", ""] and has_gun(Net.me()): ammo = mag(); _am_t = 0.6)
 	if m in Moves.TRICKS: cool = Moves.TRICK_COOL
 	_do.rpc_id(1, m, dir)
 func r_trick() -> String: return pub.kit.get(Net.me(), kit)[2]
@@ -732,7 +735,7 @@ func _fire() -> void:
 	var r := rig(Net.me()); var m := play.me(); if r == null or not has_gun(Net.me()) or not can(r.w, r.move, r.t, "shot"): return
 	var G: Dictionary = Moves.GUN[r.w]; var pw := maxf(0.2, r.draw) if r.w == "bow" else 1.0
 	if ammo <= 0: Snd.play("click", -6.0, 0.7); _want("reload"); return
-	ammo -= 1; var c := m.cam.global_position; var f := -m.cam.global_basis.z; var to := c + f * 40.0; var h := m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c, to, 1)); if h: to = h.position
+	ammo -= 1; _am_t = 0.6; var c := m.cam.global_position; var f := -m.cam.global_basis.z; var to := c + f * 40.0; var h := m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c, to, 1)); if h: to = h.position
 	var n := near_line(c + f * 0.2, to, Net.me(), 0.34); if n: to = n[1]
 	if not _up.get(Net.me(), false) and not G.get("kind", "") in ["arrow", "pellet", "skull"]: to += (m.cam.global_basis.x * randf_range(-1, 1) + m.cam.global_basis.y * randf_range(-1, 1)) * c.distance_to(to) * 0.018   # от бедра пули разлетаются
 	var from := m.position + Vector3(0, 0.58, 0); r.play("shot"); _shake = maxf(_shake, {"arrow": 0.06, "pellet": 0.62, "skull": 0.16}.get(G.get("kind", ""), 0.16 if G.auto else 0.3)); m.pitch += {"arrow": 0.004, "pellet": 0.07, "skull": 0.012}.get(G.get("kind", ""), 0.010 if G.auto else 0.03); m.yaw += randf_range(-0.008, 0.008); _shoot.rpc_id(1, (to - from).normalized() * pw)
@@ -770,7 +773,8 @@ func _process(d: float) -> void:
 	if not multiplayer.is_server(): left = maxf(0.0, left - d)
 	if phase == "pick": Snd.count("pick", left, 3, false)
 	elif phase == "fight" and left > 0.0: Snd.count("duel", left)
-	var a := arena(); a.clock = tm if phase in ["fight", "end"] else 0.0 if phase == "pick" else -1.0; a.fire_r = ring_at(tm) if phase == "fight" and not back() else 99.0; a.hill.visible = int(pub.get("opt", opt).mode) == 4 and phase in ["pick", "fight"]; if a.hill.visible: (a.hill.material_override as ShaderMaterial).set_shader_parameter("power", 0.35 if not pub.get("king", 0) else 0.9); _tomc = maxf(0.0, _tomc - d); _st_t = maxf(0.0, _st_t - d); cool = maxf(0.0, cool - d)
+	var a := arena(); a.clock = tm if phase in ["fight", "end"] else 0.0 if phase == "pick" else -1.0; a.fire_r = ring_at(tm) if phase == "fight" and not back() else 99.0; a.hill.visible = int(pub.get("opt", opt).mode) == 4 and phase in ["pick", "fight"]; if a.hill.visible: (a.hill.material_override as ShaderMaterial).set_shader_parameter("power", 0.35 if not pub.get("king", 0) else 0.9);
+	_tomc = maxf(0.0, _tomc - d); _st_t = maxf(0.0, _st_t - d); _am_t = maxf(0.0, _am_t - d); cool = maxf(0.0, cool - d)
 	a.clown.pose = play.clown.pose; a.clown.talk = play.clown.talk; a.clown.vow = play.clown.vow; a.clown.target_evil = play.clown.target_evil
 	for k: int in _bul.keys():
 		var q: Array = _bul[k]; q[2] += d

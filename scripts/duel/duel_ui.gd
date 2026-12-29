@@ -155,8 +155,8 @@ func _paint() -> void:
 		elif d.has_blade(me) and not d.has_gun(me): tip = "%s удар, держать: сильный     %s блок     %s кувырок     %s пинок" % [Settings.key("hit"), Settings.key("block"), Settings.key("jump"), Settings.key("sab")]
 		if tip != "" and (ph == "wait" or d.tm < 14.0): _txt(Vector2(Z.x / 2, o.y - 16), tip, 17, Color(1, 0.96, 0.86, 0.95), 1)
 		if d.has_gun(me):
-			if Moves.GUN[r.w].auto: _txt(Vector2(o.x - 30, o.y + 28), str(d.ammo), 34, Color("f0b860") if d.ammo > 6 else Color("ff7a5a"), 2, 850); _txt(Vector2(o.x - 26, o.y + 28), "/30", 15, Color(1, 1, 1, 0.6))
-			else: for i in d.mag(): _hud.draw_style_box(UI.box(Color("f0b860") if i < d.ammo else Color(1, 1, 1, 0.16), 4, 0, Color.WHITE, 0), Rect2(o.x - 22 - (d.mag() - i) * 15, o.y + 4, 9, 24))
+			if Moves.GUN[r.w].auto: _txt(Vector2(o.x - 30, o.y + 28), str(d.ammo), 34, Color("f0b860") if d.ammo > 6 else Color("ff7a5a"), 2, 850); _txt(Vector2(o.x - 26, o.y + 28), "/%d" % d.mag(), 15, Color(1, 1, 1, 0.6))
+			else: for i in d.mag(): _hud.draw_style_box(UI.box(Color("f0b860") if i < d.ammo else Color(1, 1, 1, 0.16), 4, 0, Color.WHITE, 0), Rect2(o.x - 22 - (d.mag() - i) * minf(15.0, 200.0 / d.mag()), o.y + 4, minf(9.0, 130.0 / d.mag()), 24))
 			if r.move == "reload": _txt(Vector2(o.x - 128, o.y - 10), "перезарядка", 13, UI.GOLD, 1)
 			if r.move != "reload":
 				var q := Z / 2; var gp := 7.0 if d._up.get(me, false) else 14.0; for a in 4: var n := Vector2.from_angle(a * PI / 2); _hud.draw_line(q + n * gp, q + n * (gp + 9), Color(0.05, 0.02, 0.05, 0.6), 5.0, true); _hud.draw_line(q + n * gp, q + n * (gp + 9), Color(1, 0.95, 0.8, 0.95), 3.0, true)

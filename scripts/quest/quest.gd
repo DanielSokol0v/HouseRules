@@ -71,12 +71,34 @@ func hint() -> String:
 func _push(t := -1.0) -> void:
 	if t >= 0.0: left = t
 	pub.t = left; _all(&"_got", [phase, pub])
-func opening() -> void: phase = "wait"; S = {}; pub = {"opt": opt, "came": came.keys(), "pick": {}}; _push(0.0)
+func opening() -> void: phase = "wait"; S = {}; _gt = -1.0; pub = {"opt": opt, "came": came.keys(), "pick": {}, "show": 0}; _push(0.0)
+var _gt := -1.0               # приветствие ведущего: одно на всех, время у хозяина
+var _gs := {}                 # кто просит пропустить
+var _built := {}              # у кого готова долина
+func _greeting(dt: float) -> void:   # 0 ждём всех, 1 здоровается, 2 правила и выбор героя
+	if pub.show == 0:
+		if came.is_empty(): return
+		_gt = 0.0 if _gt < 0.0 else _gt + dt
+		if ready_all() or _gt > 12.0: _gt = 0.0; _gs = {}; pub.show = 1; _push(); _all(&"_speak", ["q_hi"])
+	elif pub.show == 1:
+		_gt += dt; if _gt > float(Snd.lines["q_hi"].len) + 0.7 or _gs.size() * 2 > Net.players.size(): pub.show = 2; _push(); _all(&"_speak", ["q_rules"])
 func close() -> void: phase = "off"; came = {}; pub = {}; S = {}; _push(0.0)
 func set_opt(k: String, v: int) -> void: if multiplayer.is_server() and phase == "wait": opt[k] = v; pub.opt = opt; _push()
 func ready_all() -> bool: return Net.players.keys().all(func(i: int) -> bool: return i in pub.get("came", []))
 func choose(c: String) -> void: _pick.rpc_id(1, c)
-@rpc("any_peer", "call_local", "reliable") func _came() -> void: if multiplayer.is_server(): came[_by()] = true; if on(): pub.came = came.keys(); _push()
+@rpc("any_peer", "call_local", "reliable") func _came() -> void: if multiplayer.is_server(): _enter(_by())
+func _enter(id: int) -> void:
+	came[id] = true; if not on(): return
+	pub.came = came.keys(); if phase in ["tale", "play"] and not id in pub.hero and id in Net.players: _late(id)
+	_push(); if phase == "tale" and S.get("roll", false): _to(id, &"_rolling", [34.0 - left])
+func _late(id: int) -> void:   # пришёл посреди игры: свой прежний герой или новый, не слабее остальных
+	var nm: Array = [Net.players[id].name, Net.players[id].kind]; var h: Dictionary = S.lost.get(nm, {}); S.lost.erase(nm)
+	if h.is_empty():
+		var used := crew().map(func(o: int) -> String: return hero(o).cls); var free: Array = Tale.CLASSES.keys().filter(func(c: String) -> bool: return not c in used); var lv := 1; var xp := 0
+		for o: int in crew(): if hero(o).xp > xp: lv = hero(o).lvl; xp = hero(o).xp
+		h = {"cls": (free if free else Tale.CLASSES.keys()).pick_random(), "lvl": lv, "xp": xp, "hp": 1, "luck": 1, "w": "", "a": "", "c": "", "bag": ["potion"], "buff": {}, "sec": [randi() % Tale.SECRETS.size(), 0, false], "down": false}
+	pub.names[id] = nm; pub.hero[id] = h; h.hp = most(id); h.down = false; if not id in S.stat: S.stat[id] = {"dmg": 0, "heal": 0, "crit": 0, "fail": 0, "kill": 0, "down": 0}
+	_all(&"_note", ["%s снова в отряде: %s" % [nm[0], Tale.CLASSES[h.cls].n]])
 @rpc("any_peer", "call_local", "reliable") func _pick(c: String) -> void:
 	if not multiplayer.is_server() or phase != "wait" or (c != "" and not c in Tale.CLASSES): return
 	pub.pick[_by()] = c; _push()
@@ -89,11 +111,13 @@ func start() -> void:
 		names[id] = [Net.players[id].name, Net.players[id].kind]; H[id] = {"cls": c, "lvl": 1, "xp": 0, "hp": 1, "luck": 0, "w": "", "a": "", "c": "", "bag": ["potion"], "buff": {}, "sec": [sc[i % sc.size()], 0, false], "down": false}; i += 1
 	pub = {"opt": opt, "came": came.keys(), "pick": pub.get("pick", {}), "names": names, "hero": H, "seed": sd if sd else 1 + randi() % 999999, "story": st, "gold": 10, "keys": [], "flags": {}, "done": [], "sides": {}, "marks": 0, "lives": 3, "fray": {}, "vote": {}, "mood": "day", "round": _old.get("round", 0) + 1, "best": {}}
 	for id: int in ids: H[id].hp = most(id); H[id].luck = 1 + stat(id, "luk") / 2
-	S = {"talk": {}, "pend": {}, "tried": {}, "tm": 0.0, "card": 100.0, "deck": range(Tale.CARDS.size()), "said": -99.0, "shop": _stock(), "tiles": {}, "skip": {}, "stat": {}, "again": {}, "rep": 0}; S.deck.shuffle(); for id: int in ids: S.stat[id] = {"dmg": 0, "heal": 0, "crit": 0, "fail": 0, "kill": 0, "down": 0}
+	S = {"talk": {}, "pend": {}, "tried": {}, "tm": 0.0, "card": 100.0, "deck": range(Tale.CARDS.size()), "said": -99.0, "shop": _stock(), "tiles": {}, "skip": {}, "stat": {}, "again": {}, "rep": 0, "lost": {}, "roll": false, "wait": 0.0}; _built = {}; S.deck.shuffle(); for id: int in ids: S.stat[id] = {"dmg": 0, "heal": 0, "crit": 0, "fail": 0, "kill": 0, "down": 0}
 	phase = "tale"; _push(34.0)
 func skip() -> void: _skip.rpc_id(1)
 @rpc("any_peer", "call_local", "reliable") func _skip() -> void:
-	if not multiplayer.is_server() or phase != "tale": return
+	if not multiplayer.is_server(): return
+	if phase == "wait": _gs[_by()] = true; return
+	if phase != "tale" or not S.roll: return
 	S.skip[_by()] = true; if S.skip.size() * 2 > Net.players.size(): left = 0.0
 func _stock() -> Array: var L := ["potion", "potion", "kit", ["pick", "tome", "tea", "candy"].pick_random(), "bomb", "elixir"]; var t: Array = Tale.TIER[1].filter(func(k: String) -> bool: return Tale.ITEMS[k].k != "u"); t.shuffle(); L.append_array([t[0], t[1], ["needle", "quilt"].pick_random(), (Tale.TIER[2] as Array).pick_random()]); return L
 func gone(id: int) -> void:   # игрок вышел
@@ -102,10 +126,18 @@ func gone(id: int) -> void:   # игрок вышел
 	if phase in ["tale", "play"]:
 		S.get("talk", {}).erase(id); S.get("pend", {}).erase(id); if fighting(): fray.drop(id)
 		if pub.get("vote", {}): pub.vote.yes.erase(id); pub.vote.no.erase(id)
+		if id in pub.hero and id in pub.names: S.lost[pub.names[id]] = pub.hero[id]
 		pub.hero.erase(id)
 	_push()
+func built() -> void: _ready_.rpc_id(1)
+@rpc("any_peer", "call_local", "reliable") func _ready_() -> void: if multiplayer.is_server(): _built[_by()] = true
+@rpc("authority", "call_local", "reliable") func _rolling(t: float) -> void: if phase == "tale" and here(): stage.roll_film(t)
 func _serve(d: float) -> void:
+	if phase == "wait" and Net.online() and here(): _greeting(d); return
 	if not Net.online() or S.is_empty(): return
+	if phase == "tale" and not S.roll:   # вступление начинается у всех разом, когда долина построена у каждого
+		S.wait += d; left = 34.0; if crew().all(func(i: int) -> bool: return i in _built) or S.wait > 20.0: S.roll = true; _push(34.0); _all(&"_rolling", [0.0])
+		return
 	if phase == "tale":
 		if left <= 0.0:
 			phase = "play"; var w := {}; var ids := crew(); for i in ids.size(): var a: float = i * TAU / ids.size() + 0.4; w[ids[i]] = [Vector3(sin(a) * 4.2, 0.1, cos(a) * 4.2), a]
@@ -365,17 +397,14 @@ func _over(e: String) -> void:
 	var was := _was; var old := _old; phase = ph; pub = p.duplicate(true) if not multiplayer.is_server() else p; left = p.get("t", 0.0); _was = ph; _old = p.duplicate(true)
 	if not here(): ui.refresh(); return
 	if was != ph or old.get("round", 0) != pub.get("round", 0): stage.enter(ph)
+	if ph == "wait": var sh: int = pub.get("show", 2); if sh != _show or was != ph: _show = sh; stage.greet = sh < 2; ui.panel = sh == 2
+	if old.get("fray", {}).get("n", -1) != pub.get("fray", {}).get("n", -1): fray.fresh()
 	stage.dress(old); ui.refresh()
+var _show := -1
 func arrived() -> void:
 	stage.setup(); _came.rpc_id(1); if on(): _was = phase; stage.enter(phase); stage.dress({})
-	ui.refresh(); _hello()
-func _hello() -> void:   # ведущий здоровается и объясняет правила, пока выбирают героев
-	if phase != "wait": return
-	stage.greet = true; ui.panel = false; ui.refresh(true); await get_tree().create_timer(1.0).timeout
-	for n: String in ["q_hi", "q_rules"]:
-		if n == "q_rules": stage.greet = false; ui.panel = true; ui.refresh(true)
-		if phase != "wait" or not here() or pub.pick.has(me()): stage.greet = false; return
-		play.speak(n, "talk", 0.0); await get_tree().create_timer(float(Snd.lines[n].len) + 0.7).timeout
+	if phase == "wait": _show = pub.get("show", 0); stage.greet = _show < 2; ui.panel = _show == 2
+	ui.refresh()
 func leave() -> void: talk = {}; roll = {}; stage.leave(); _was = "off"; _old = {}
 @rpc("authority", "call_local", "reliable") func _scene(t: Dictionary) -> void:
 	talk = t; if t: Snd.play("talk0", -10.0, 1.1); roll = {} if roll.get("by", 0) == me() else roll
@@ -405,6 +434,7 @@ func _process(d: float) -> void:
 	if multiplayer.is_server(): _serve(d)
 func _unhandled_input(e: InputEvent) -> void:
 	if not here() or not (e is InputEventKey) or not e.pressed or e.is_echo(): return
+	if phase == "wait" and stage.greet and e.is_action("jump"): skip(); return
 	if phase == "tale" and (e.is_action("jump") or e.is_action("use")): skip(); return
 	if in_fray(me()): return
 	if e.is_action("map"): ui.toggle(); get_viewport().set_input_as_handled(); return

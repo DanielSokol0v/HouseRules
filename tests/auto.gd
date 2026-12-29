@@ -414,6 +414,7 @@ func _spar(p: PlayHall, c: Duel, d: float) -> void:   # проверка сво�
 	var m := p.me(); var r := c.rig(m.id); if c.tgt == 0: c.tgt = c._pick_t(0)
 	var o := c.body(c.tgt); if o == null or r == null: m.wish = Vector2.ZERO; return
 	var g := o.position - m.position; g.y = 0; var l := g.length(); m.yaw = lerp_angle(m.yaw, atan2(-g.x, -g.z), 1.0 - exp(-9.0 * d)); m.wish = Vector2(0.5 * sin(t), -1.0 if l > Moves.reach(r.w) else 0.0)
+	if fmod(t, 3.0) < d: print("СИЛЫ ", arg("name"), " ", c.vit.get(m.id, []), " патроны ", c.ammo, "/", c.mag(), " ", r.w, " приём ", r.move, " у хозяина ", c.S.get("f", {}).values().map(func(f: Dictionary) -> Array: return [int(f.st), f.ammo, f.m]))
 	m.pitch = atan2(-0.16, maxf(0.6, l)); _db.w = _db.get("w", 0.0) - d; if _db.w > 0.0: return
 	_db.w = randf_range(0.3, 0.9); var q := randf(); c._up[m.id] = c.has_gun(m.id) or q > 0.75; if c._up[m.id] != _db.get("g", false): _db.g = c._up[m.id]; c._hold.rpc_id(1, _db.g)
 	if c.has_gun(m.id) and l > 1.6: r.aim = true; m.pitch = atan2(-0.16, l); m.cam.look_at(o.position + Vector3(0, 0.55, 0)); (c._fire() if r.w != "bow" or r.draw > 0.9 or c.ammo <= 0 else null); _db.w = 0.0 if r.w in ["rifle", "bow"] else 0.4; return

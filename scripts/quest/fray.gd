@@ -16,7 +16,9 @@ var _next := ""
 var _st := 0.0
 var _mt := 0.0
 var _out := {}               # кто сколько стоит за краем поля
+var _n := 0                  # номер боя: по нему гости понимают, что начался новый
 var _r: Array = []           # что показали кубики урона: [граней, выпало]
+func fresh() -> void: if not multiplayer.is_server(): net = []
 func F() -> Dictionary: return d.pub.get("fray", {})
 func st(who: int) -> Dictionary: return F().foes[-1 - who].st if who < 0 else F().st.get(who, {})
 func foe(who: int) -> Dictionary: return F().foes[-1 - who]
@@ -47,7 +49,7 @@ func _fire(e: Dictionary) -> void:
 	d.pub.fray.merge(f, true); d.pub.gold = gold; for id: int in H: if id in d.pub.hero: var h := d.hero(id); h.hp = H[id][0]; h.down = H[id][1]; h.bag = H[id][2]; h.luck = H[id][3]
 	if d.here(): d.stage._fight_on()
 @rpc("authority", "call_remote", "unreliable_ordered") func _move(a: PackedFloat32Array) -> void:
-	if a.size() / 4 < net.size(): return
+	if not d.fighting() or a.size() / 4 < F().foes.size(): return   # хвост прошлого боя
 	net.resize(a.size() / 4); for i in net.size(): net[i] = [Vector3(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]), a[i * 4 + 3]]
 func _share(dt: float) -> void:
 	_mt -= dt; _st -= dt; net.resize(mind.B.size()); for i in net.size(): net[i] = [mind.B[i].p, mind.B[i].yaw]
@@ -87,7 +89,7 @@ func begin(id: int, list: Array, spot: int, after: String, hard: int, boss := fa
 		for i in c: foes.append(_foe(list[i % list.size()], k, df - 1 + int(lv / 2.0) + hard, df - 1 + crowd))
 	var S := {}; var C := {}; for o: int in who: S[o] = {}; C[o] = {}; d.S.talk.erase(o); d._to(o, &"_scene", [{}])
 	mind = FrayMind.new(); mind.g = self; _out = {}; net = []; var R := 7.2 if deep else 11.0
-	d.pub.fray = {"who": who, "foes": foes, "at": at, "turn": "intro", "st": S, "cd": C, "after": after, "spot": spot, "boss": boss, "by": id, "env": 1 + n / 4, "half": false, "R": R}
+	_n += 1; d.pub.fray = {"n": _n, "who": who, "foes": foes, "at": at, "turn": "intro", "st": S, "cd": C, "after": after, "spot": spot, "boss": boss, "by": id, "env": 1 + n / 4, "half": false, "R": R}
 	for i in foes.size(): var q: Vector3 = mind.room(at * (Vector3(0, 0, -2.6) if boss else Vector3((i % 3 - (mini(3, foes.size()) - 1) / 2.0) * 1.9, 0, -1.2 - 1.8 * (i / 3)))); foes[i].p = q; mind.born(q, at.basis.get_euler().y + PI)
 	if boss:
 		var w := {}; for i in n: if d.pos(who[i]).distance_to(at.origin) > R - 1.0: w[who[i]] = [at * Vector3((i % 6 - (mini(6, n) - 1) / 2.0) * 1.3, 0.2, 3.6 + 1.1 * (i / 6)), at.basis.get_euler().y]
@@ -130,7 +132,7 @@ func _edge(dt: float) -> void:   # подошёл к полю: в бою. Ушё
 	for id: int in d.crew():
 		var p := d.pos(id); var g := Vector2(p.x - c.x, p.z - c.z).length(); if absf(p.y - c.y) > 9.0: g += 50.0
 		if not id in f.who:
-			if g < float(f.R) - 0.5 and not id in d.S.pend and not id in d.S.talk: enter(id)
+			if g < float(f.R) + 0.5 and not id in d.S.pend: enter(id)
 		elif g > float(f.R) + 3.0 and not d.hero(id).down and not f.boss:
 			_out[id] = float(_out.get(id, 0.0)) + dt; if _out[id] > 0.7: _run(id); if f != F() or f.who.is_empty() or not live(): return
 		else: _out.erase(id)
