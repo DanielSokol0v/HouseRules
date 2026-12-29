@@ -97,9 +97,24 @@ func hair2() -> void:   # волосы крупно
 	await wait(1.0); var h := Horror.new(); p.add_child(h); h.global_position = p.me().global_position + Vector3(0, 1.0, 0); var o := h.global_position + Vector3(0, 0.75, 0); var k := Camera3D.new(); p.add_child(k); k.fov = 42; p.me().visible = false
 	for an in [0.0, 1.3, PI]: await wait(1.2); k.global_position = o + Vector3(sin(an) * 1.5, 0.15, -cos(an) * 1.5); k.look_at(o); k.current = true; await wait(0.4); k.current = true; await snap(3, 1)
 	save()
+func nosave() -> void:   # «Куча мала»: --sv=1 с привалами, 0 без
+	p.move_all("mess"); await wait(5.0); var g := p.mess; var sv: int = int(a.arg("sv")); g.set_opt("events", 0); g.set_opt("save", sv); await wait(0.3); g.start(); await wait(2.0); var m := p.me()
+	m.place(g.camp_at(3).origin + Vector3(0.5, 0.4, 0.5), 0.0); await wait(4.0); print("П93 привалы ", sv, " отмечен ", g.pub.camp[1]); print("П93 1) ", p.unstick()); await wait(9.0); print("П93 2) ", p.unstick()); await wait(1.0)
+	if m.position.distance_to(g.camp_at(0).origin) > 8.0 and sv == 0 or sv == 1: await wait(8.5); print("П93 3) ", p.unstick()); await wait(1.0)
+	print("П93 до привала 0: ", snappedf(m.position.distance_to(g.camp_at(0).origin), 0.1), " до привала 3: ", snappedf(m.position.distance_to(g.camp_at(3).origin), 0.1)); await snap(1, 1); save()
+func kart() -> void:   # «Я застрял» в заезде
+	p.move_all("race"); await wait(5.0); var r := p.race; r.set_opt("map", 0); r.begin(); while r.phase != "run": await wait(0.2)
+	await wait(6.0); var k: Kart = r.my; var a0 := k.position; var pr := k.prog; print("П93 до ", snappedf(pr, 1.0), " ответ «", p.unstick(), "» рука ", snappedf(k.lost, 0.1)); await wait(3.5); print("П93 после ", snappedf(k.prog, 1.0), " сдвиг ", snappedf(k.position.distance_to(a0), 0.1), " на дороге ", k.grounded, " поперёк ", snappedf(k.at.x, 0.1), " из ", snappedf(k.at.hw, 0.1), " едет ", snappedf(k.speed, 0.1)); await snap(1, 1); save()
 func hair() -> void:   # клоун: добрый и злой облик, спереди, сбоку и сзади
 	await wait(1.0); var c := Clown.new(); p.add_child(c); var o := p.me().global_position + Vector3(0, 0.2, -1.5); c.global_position = o; var l := OmniLight3D.new(); p.add_child(l); l.global_position = o + Vector3(1.2, 1.8, -1.6); l.light_energy = 2.0; l.omni_range = 6.0; var k := Camera3D.new(); p.add_child(k); k.fov = 40
 	for ev in 2:
 		c.target_evil = float(ev); await wait(3.0)
 		for an in [0.0, 1.2, PI]: k.global_position = o + Vector3(sin(an) * 2.4, 1.3, -cos(an) * 2.4); k.look_at(o + Vector3(0, 0.95, 0)); k.current = true; await wait(0.6); k.current = true; await snap(3, 2)
 	save()
+
+func voices() -> void:   # каждая реплика есть и её длина совпадает с записью
+	var bad := 0; var n := 0
+	for k: String in Snd.lines:
+		var l: Dictionary = Snd.lines[k]; var st: AudioStream = Snd.get_s("v_" + k); n += 1; var tail: float = st.get_length() - float(l.len) if st else -9.0
+		if st == null or tail < 0.0 or tail > 3.0 or l.env.size() != l.shape.size() or absf(l.env.size() * float(l.step) - float(l.len)) > 0.2: bad += 1; print("П93 плохо ", k, " запись ", st.get_length() if st else 0.0, " ждём ", l.len, " рот ", l.env.size() * float(l.step))
+	print("П93 реплик ", n, " плохих ", bad, " h_go ", Snd.lines.h_go1.len, " ", Snd.lines.h_go2.len, " go ", Snd.lines.go.len); await wait(1.0); im = Image.create(4, 4, false, Image.FORMAT_RGB8); save()

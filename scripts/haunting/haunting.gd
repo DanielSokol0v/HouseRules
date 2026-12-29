@@ -372,7 +372,7 @@ func _enter(ph: String) -> void:
 		"over": if me: me.frozen = true
 	_tune("m_manor" if ph != "over" else {"lost": "m_fall", "secret": "m_dawn", "full": "m_dawn"}.get(pub.result.win, "m_result"))
 func _overture() -> void:   # дверь захлопнулась, свет погас
-	_speak("h_go%d" % (1 + int(pub.seed) % 2)); var r: int = pub.round; await get_tree().create_timer(5.2).timeout
+	var go := "h_go%d" % (1 + int(pub.seed) % 2); _speak(go); var r: int = pub.round; await get_tree().create_timer(maxf(5.2, float(Snd.lines[go].len) + 0.2)).timeout
 	if not here() or phase != "intro" or pub.get("round", 0) != r: return
 	Snd.play("slam", 2.0, 0.7); manor().flash(); await get_tree().create_timer(1.3).timeout
 	if not here() or phase != "intro": return

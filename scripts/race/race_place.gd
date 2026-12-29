@@ -144,6 +144,17 @@ func _slab(s0: float, s1: float, xc: float, hw: float, rise: Callable, m: Shader
 	st.generate_normals(); var o := MeshInstance3D.new(); o.mesh = st.commit(); o.material_override = m; _world.add_child(o)
 func _ramp(r: Array) -> void:   # клин точно по физике трамплина
 	var hw := track.ramp_w(r); var len := float(r[3]); _slab(float(r[0]) - len, float(r[0]), float(r[1]), hw, func(u: float) -> float: return u * float(r[4]) + 0.02, Gfx.mat("arrows", {"tex": load("res://art/tex/woodlight.res"), "nrm": load("res://art/tex/woodlight_n.res"), "base": Color("b07048"), "color": Color("ff9a28"), "half_w": hw, "len": len, "step_m": 1.35, "speed": 2.6}))
+	var wood := StandardMaterial3D.new(); wood.albedo_color = Color("6e3f26"); wood.albedo_texture = load("res://art/tex/woodlight.res"); wood.roughness = 0.6; var iron := StandardMaterial3D.new(); iron.albedo_color = Color("d9a03a"); iron.metallic = 0.8; iron.roughness = 0.35
+	for sd: float in ([] if track.id == "mad" else [-1.0, 1.0]):   # в «Безумии» дорога гнётся, там без бортов
+		# видно, где край и куда прыгать
+		var last: Vector3; var n := 6
+		for i in n + 1:
+			var u := i / float(n); var o := track.spot(0, float(r[0]) - len * (1.0 - u)); var q := o.p + o.r * (float(r[1]) + sd * (hw - 0.05)) + o.u * (u * float(r[4]) + 0.07)
+			if i: var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.16, 0.16, last.distance_to(q) + 0.05); b.mesh = bm; b.material_override = wood; b.transform = Transform3D(Basis.looking_at(q - last, o.u), (q + last) / 2.0); _world.add_child(b)
+			last = q
+			if i in [0, n]:
+				var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.10; cm.bottom_radius = 0.12; cm.height = u * float(r[4]) + 0.34; c.mesh = cm; c.material_override = wood; c.transform = Transform3D(Basis(o.r, o.u, -o.t), q + o.u * (0.24 - cm.height / 2.0)); _world.add_child(c)
+				var k := MeshInstance3D.new(); var km := SphereMesh.new(); km.radius = 0.13; km.height = 0.26; k.mesh = km; k.material_override = iron; k.position = q + o.u * 0.30; _world.add_child(k)
 func _pad(r: Array, bad := false) -> void:
 	var c := Color("ff2038") if bad else Color("38ff8c"); _slab(float(r[0]) - 3.0, float(r[0]) + 3.0, float(r[1]), 1.9, func(_u: float) -> float: return 0.06, Gfx.mat("arrows", {"tex": load("res://art/tex/metal.res"), "nrm": load("res://art/tex/metal_n.res"), "base": Color("5a5e78"), "color": c, "half_w": 1.9, "len": 6.0, "step_m": 1.5, "speed": 6.0, "metal": 1.0}))
 	var o := track.spot(0, r[0]); var h := Node3D.new(); h.transform = Transform3D(Basis(o.r, o.u, -o.t), o.p + o.r * float(r[1])); _world.add_child(h); h.set_meta("z", 1)

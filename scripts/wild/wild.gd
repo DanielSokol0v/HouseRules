@@ -252,7 +252,7 @@ func _physics_process(d: float) -> void:
 	for i: int in S.tile.keys(): S.tile[i] = float(S.tile[i]) - d * 20.0; if S.tile[i] > 230.0: S.tile.erase(i); tile(i)
 	for i: int in S.tile.keys(): if S.tile[i] <= 0.0: S.tile.erase(i)
 	for id: int in S.back.keys(): S.back[id] -= d; if S.back[id] <= 0.0: S.back.erase(id); _spawn(id)
-	for o: WildItem in items.values(): _tend(o, d)
+	for o: Variant in items.values(): if is_instance_valid(o): _tend(o, d)   # взрыв одного мог убрать соседей
 func _tend(o: WildItem, d: float) -> void:
 	if o.ttl > 0.0: o.ttl -= d; if o.ttl <= 0.0: event("puff", 0, o.global_position); kill(o); return
 	if o.fuse > 0.0: o.fuse -= d; if o.fuse <= 0.0: var p := o.global_position; var by := o.by; kill(o); boom(p, by); return

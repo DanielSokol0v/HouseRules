@@ -200,7 +200,7 @@ func unstick() -> String:   # «Я застрял»: сначала туда, г
 	var again := m.position.distance_to(_freed) < 6.0 and now - _free_t < 90.0; _free_t = now; var to := Vector3.INF
 	if not again: for i in range(_trail.size() - 1, -1, -1): if _trail[i].distance_to(m.position) > 4.0: to = _trail[i]; break
 	if to == Vector3.INF:
-		if place.id == "mess": mess.me_.home(); _freed = Vector3.INF; return "Вы у своего привала"
+		if place.id == "mess": mess.me_.home(); _trail.clear(); _freed = Vector3.INF; return "Вы у своего привала"
 		if place.id in ["camp", "manor", "arena", "tact", "quest"] and m.home != Vector3(0, 0.5, 10): to = m.home
 		else: var ids := players.keys(); ids.sort(); to = _start(ids.find(m.id), ids.size())[0]
 		_trail.clear(); _freed = Vector3.INF
