@@ -168,7 +168,7 @@ func _enter(ph: String, was: String) -> void:
 			_cp = Vector3.ZERO
 		"run":
 			if karts.is_empty(): _late()
-			if was == "count": Snd.play("r_go", -3.0); Snd.play("v_ngo", 1.0); _start()
+			if was == "count": Snd.play("r_go", -3.0); Snd.play("v_ngo", -7.0); _start()
 		"end": Snd.music("m_result", -11.0, 0.6); _podium()
 		"off": pass
 func _madden() -> void: if pub.map == "mad" and mad == null: mad = Madness.new(); mad.race = self; add_child(mad)
@@ -217,7 +217,7 @@ func _process(d: float) -> void:
 var _beep := 9
 func _count(d: float) -> void:
 	var c := ceili(left)
-	if c != _beep and c in [1, 2, 3]: Snd.play("r_beep", -9.0); Snd.play("v_n%d" % c, 0.0)
+	if c != _beep and c in [1, 2, 3]: Snd.play("r_beep", -9.0); Snd.play("v_n%d" % c, -8.0)
 	_beep = c; if my: _hold = _hold + d if _gas() > 0.5 else 0.0; my.look.rider.g.y = sin(_t * 30.0) * 0.1 if _hold > 0.0 else 0.0
 func _gas() -> float:
 	if _bot: return 1.0 if left < 1.3 or phase == "run" else 0.0
