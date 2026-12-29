@@ -1,6 +1,7 @@
 """eleven.py : голос Хохотуна из ElevenLabs. Весёлые фразы читает «Hahatun Dobri», страшные «Hahatun Zloi».
 Запуск Python из Blender: eleven.py c2 r1 m1 (выбранные фразы) или eleven.py all. --dry считает знаки без запросов, --redo читает заново.
 Чистые дубли лежат в F:/FunHouse_tmp/eleven и второй раз кредиты не тратят. Ключ берётся из файла вне игры и нигде не печатается."""
+from concurrent.futures import ThreadPoolExecutor
 import os, sys, json, urllib.request, urllib.error, wave, numpy as np, dsp, voice
 RAW = os.environ.get('ELEVEN_RAW', 'F:/FunHouse_tmp/eleven'); OUT = os.environ.get('ELEVEN_OUT', voice.OUT)
 KEY = os.path.expanduser('~/Documents/Claude/Проверки/elevenlabs.txt'); API = 'https://api.elevenlabs.io'; MODEL = 'eleven_v3'
@@ -23,7 +24,7 @@ def get(n, kind, text, who, redo):
 def finish(n, kind, text, x):   # тишина по краям, громкость, лёгкий зал, движение рта
     on = np.nonzero(np.abs(x) > .01 * np.abs(x).max())[0]; y = x[max(0, on[0] - 300):on[-1] + 1200].copy(); y[-700:] *= np.linspace(1, 0, 700); y = dsp.norm(dsp.filt(y, 55 if kind == 'evil' else 80, 11500), .16); y = np.tanh(y * 1.15) * .85
     e = np.sqrt(np.convolve(y ** 2, np.ones(1200) / 1200, 'same')); s = voice.shape(y); s = np.clip((s - np.median(s)) / (s.std() + 1e-6) * .5, -1, 1); h = int(SR * STEP)
-    x = dsp.hall(y, 1.9, .10, 3800) if kind == 'evil' else dsp.hall(y, .8, .05, 7000, .018); x = x / np.abs(x).max() * .93; x[-2400:] *= np.linspace(1, 0, 2400)[:, None]; dsp.write(f'{OUT}/v_{n}.wav', x)
+    x = dsp.hall(y, 1.9, .10, 3800) if kind == 'evil' else dsp.hall(y, .8, .05, 7000, .018); x = x * min(.93 / np.abs(x).max(), (.105 if kind == 'evil' else .125) / np.sqrt((x ** 2).mean())); x[-2400:] *= np.linspace(1, 0, 2400)[:, None]; dsp.write(f'{OUT}/v_{n}.wav', x)
     a = np.array([e[i:i + h].mean() for i in range(0, len(e), h)]); a = np.clip(a / np.percentile(a[a > a.max() * .1], 85), 0, 1.15); a = np.clip((a - .10) / .90, 0, 1); q = np.where(a > .06, np.resize(np.r_[s, np.zeros(len(a))], len(a)), 0)
     return dict(text=text, len=round(len(y) / SR, 2), kind=kind, step=STEP, env=[round(float(v), 2) for v in a], shape=[round(float(v), 2) for v in q])
 if __name__ == '__main__':
@@ -31,5 +32,6 @@ if __name__ == '__main__':
     os.makedirs(RAW, exist_ok=True); redo = '--redo' in sys.argv; new = [k for k in do if redo or not os.path.exists(f'{RAW}/{k}.wav')]; print('фраз', len(do), 'новых', len(new), 'знаков', sum(len(L[k]['text']) for k in new))
     if '--dry' in sys.argv: sys.exit()
     who = ids() if new else {}
-    for k in do: L[k] = finish(k, L[k]['kind'], L[k]['text'], get(k, L[k]['kind'], L[k]['text'], who, redo)); print(k, L[k]['len'], 'с', flush=True)
+    with ThreadPoolExecutor(2) as ex: raw = list(ex.map(lambda k: get(k, L[k]['kind'], L[k]['text'], who, redo), do))   # сначала все дубли, потом замена в игре
+    for k, x in zip(do, raw): old = L[k]['len']; L[k] = finish(k, L[k]['kind'], L[k]['text'], x); print(k, old, '->', L[k]['len'], flush=True)
     json.dump(L, open(OUT + '/lines.json', 'w', encoding='utf8'), ensure_ascii=False)

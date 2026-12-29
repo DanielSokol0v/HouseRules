@@ -87,6 +87,16 @@ func post() -> void:   # картинки к новости: таблица св
 	p.move_all("tact"); await wait(6.0); var g := p.tact; g._team.rpc_id(1, 0); await wait(0.5); g.opt = {"map": 0, "goal": 5, "fill": 6, "skill": 0}; g.pub.opt = g.opt; g.start(); await wait(6.0); g.brain.stop(); g.pub.cash[1] = 9000; g._push(); g.ui.shop(); await wait(0.4)
 	for q in [KEY_1, KEY_1]: var e := InputEventKey.new(); e.physical_keycode = q; e.pressed = true; g.ui.keys(e); await wait(0.6)
 	g.ui._cat = 0; g.ui.refresh(true); await wait(0.5); await big("shop"); g.ui.shop(); await wait(0.6); a.get_parent()._menu_in(); await wait(0.5); await big("esc")
+func ramp1() -> void:   # трамплин крупно с трёх сторон
+	p.move_all("race"); await wait(5.0); var c := Camera3D.new(); p.add_child(c); p.race.ui.visible = false
+	for m: String in ["grave", "mad"]:
+		p.race.place.load_map(m); await wait(0.6); var r: Array = p.race.place.track.info.ramps[0]; var o := p.race.place.track.spot(0, float(r[0]) - 2.0); var q := o.p + o.r * float(r[1])
+		for v: Vector3 in [Vector3(-3.5, 2.2, -6.5), Vector3(-6.0, 1.6, 0.5), Vector3(-3.0, 1.8, 6.5)]: c.global_position = q + o.r * v.x + Vector3(0, v.y, 0) + o.t * v.z; c.look_at(q + Vector3(0, 0.4, 0)); c.current = true; await wait(0.4); c.current = true; await snap(3, 2)
+	save()
+func hair2() -> void:   # волосы крупно
+	await wait(1.0); var h := Horror.new(); p.add_child(h); h.global_position = p.me().global_position + Vector3(0, 1.0, 0); var o := h.global_position + Vector3(0, 0.75, 0); var k := Camera3D.new(); p.add_child(k); k.fov = 42; p.me().visible = false
+	for an in [0.0, 1.3, PI]: await wait(1.2); k.global_position = o + Vector3(sin(an) * 1.5, 0.15, -cos(an) * 1.5); k.look_at(o); k.current = true; await wait(0.4); k.current = true; await snap(3, 1)
+	save()
 func hair() -> void:   # клоун: добрый и злой облик, спереди, сбоку и сзади
 	await wait(1.0); var c := Clown.new(); p.add_child(c); var o := p.me().global_position + Vector3(0, 0.2, -1.5); c.global_position = o; var l := OmniLight3D.new(); p.add_child(l); l.global_position = o + Vector3(1.2, 1.8, -1.6); l.light_energy = 2.0; l.omni_range = 6.0; var k := Camera3D.new(); p.add_child(k); k.fov = 40
 	for ev in 2:

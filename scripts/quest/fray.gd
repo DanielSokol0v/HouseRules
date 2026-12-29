@@ -82,11 +82,11 @@ func begin(id: int, list: Array, spot: int, after: String, hard: int, boss := fa
 	var n := who.size(); var lv := 0.0; for o: int in who: lv += d.hero(o).lvl - 1.0
 	lv /= n; var df := int(d.pub.opt.diff); var foes: Array = []; var crowd := 0 if n == 1 else roundi(0.4 * (n - 1) + 0.6 * lv)   # толпе героев достаётся крепче
 	if boss:
-		var k: float = TOUGH * 2.0 * (0.18 + 0.36 * n) * [0.78, 1.0, 1.2][df] * (1.0 + 0.05 * lv); if list[0] != "clown": k *= 1.0 - 0.14 * d.pub.keys.size() - (0.14 if d.flag("weak") else 0.0)
-		foes.append(_foe(list[0], k, df - 1, df - 1 + crowd))
+		var k: float = TOUGH * 2.0 * (0.18 + 0.36 * n) * [0.80, 1.25, 1.55][df] * (1.0 + 0.05 * lv); if list[0] != "clown": k *= 1.0 - 0.14 * d.pub.keys.size() - (0.14 if d.flag("weak") else 0.0)
+		foes.append(_foe(list[0], k, [-1, 1, 3][df], [-1, 1, 2][df] + crowd))
 	else:
-		var want := list.size() * (0.30 + 0.35 * n) * (1.0 + 0.15 * hard); var c := clampi(roundi(want), 1, 9); var k: float = TOUGH * clampf(want / c, 0.62, 2.2) * [0.75, 1.0, 1.2][df] * (1.0 + 0.10 * lv)
-		for i in c: foes.append(_foe(list[i % list.size()], k, df - 1 + int(lv / 2.0) + hard, df - 1 + crowd))
+		var want := list.size() * (0.30 + 0.35 * n) * (1.0 + 0.15 * hard); var c := clampi(roundi(want), 1, 9); var k: float = TOUGH * clampf(want / c, 0.62, 2.2) * [0.78, 1.25, 1.55][df] * (1.0 + 0.10 * lv)
+		for i in c: foes.append(_foe(list[i % list.size()], k, [-1, 1, 3][df] + int(lv / 2.0) + hard, [-1, 1, 2][df] + crowd))
 	var S := {}; var C := {}; for o: int in who: S[o] = {}; C[o] = {}; d.S.talk.erase(o); d._to(o, &"_scene", [{}])
 	mind = FrayMind.new(); mind.g = self; _out = {}; net = []; var R := 7.2 if deep else 11.0
 	_n += 1; d.pub.fray = {"n": _n, "who": who, "foes": foes, "at": at, "turn": "intro", "st": S, "cd": C, "after": after, "spot": spot, "boss": boss, "by": id, "env": 1 + n / 4, "half": false, "R": R}
