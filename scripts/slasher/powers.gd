@@ -141,7 +141,7 @@ func serve(dt: float) -> bool:   # каждый кадр у хозяина; true
 # выстрел: хозяин отматывает всех на то время, которое видел стрелок
 @rpc("any_peer", "call_local", "reliable") func _shot(from: Vector3, dir: Vector3, steady: bool) -> void: if multiplayer.is_server(): shot(d._by(), from, dir, steady)
 func shot(by: int, from: Vector3, dir: Vector3, steady: bool) -> void:
-	if d.phase != "play" or by != d.killer() or kind() != "ranger" or d.S.stun > 0.0 or d.S.pw.load > 0.25 or d.pub.bolts <= 0 or d.hold(): return
+	if d.phase != "play" or by != d.killer() or kind() != "ranger" or d.S.is_empty() or d.S.stun > 0.0 or d.S.pw.load > 0.25 or d.pub.bolts <= 0 or d.hold(): return
 	var p := d.pos(by); if from.distance_to(p + Vector3(0, 1.6, 0)) > 2.0: from = p + Vector3(0, d.K().eye, 0)
 	var sp := 0.004 if steady else 0.016; dir = (dir.normalized() + Vector3(randfn(0, sp), randfn(0, sp), randfn(0, sp))).normalized(); d.pub.bolts -= 1
 	var q := d.play.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * Killers.FAR, 1)); var end: Vector3 = q.position if q else from + dir * Killers.FAR; var best := from.distance_to(end); var h := 0; var now := Time.get_ticks_msec() / 1000.0; var lag: float = 0.0 if by <= 1 else minf(d.S.lag.get(by, 0.1), 0.25)
@@ -289,7 +289,7 @@ func bot(id: int, b: Dictionary, p: Player, t: int, tl: float, dt: float) -> boo
 		"ranger":
 			if t and b.pq <= 0.0 and tl > 6.0: go.call(0, 0.0, y)
 			b.pa = b.get("pa", 0.0)
-			if t and tl > 5.0 and tl < 30.0 and d.pub.bolts > 0 and d.S.pw.load <= 0.0:
+			if t and tl > 5.0 and tl < 30.0 and d.pub.bolts > 0 and (d.S.is_empty() or d.S.pw.load <= 0.0):
 				p.yaw = lerp_angle(p.yaw, y, 1.0 - exp(-9.0 * dt)); p.wish = Vector2.ZERO; b.pa += dt; aiming = true
 				if b.pa > 1.3: b.pa = 0.0; aiming = false; var e := p.position + Vector3(0, 1.65, 0); var g: Vector3 = d.pos(t) + Vector3(0, 0.6, 0) + d.folk[t].velocity * 0.05 - e; var s := 0.05; shot(id, e, g.normalized() + Vector3(randfn(0, s), randfn(0, s * 0.4), randfn(0, s)), true)
 				return true

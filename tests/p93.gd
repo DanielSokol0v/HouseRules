@@ -78,5 +78,12 @@ func ramps() -> void:   # все трамплины одной картинко�
 	save()
 func mad() -> void:   # «Безумие» во время заезда
 	p.move_all("race"); await wait(5.0); var r := p.race; r.opt = {"cup": 0, "map": 5, "class": 1, "all": 6}; r.set_opt("map", 5); Madness.skip = 45.0; r.begin(); while r.phase != "run": await wait(0.2)
-	for i in 9: await wait(3.4); await snap(3, 3)
+	for i in 9: await wait(3.4); await snap(3, 3); await big(str(i))
 	save()
+func big(n_: String) -> void: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(a.arg("out").get_basename() + "_" + n_ + ".png")
+func post() -> void:   # картинки к новости: таблица связи, меню
+	while Net.players.size() < 3: await wait(0.3)
+	await wait(6.0); a.get_parent()._menu_in(); await wait(0.4); a.get_parent()._menu_in(); Input.action_press("map"); await wait(2.5); await big("tab"); Input.action_release("map")
+	p.move_all("tact"); await wait(6.0); var g := p.tact; g._team.rpc_id(1, 0); await wait(0.5); g.opt = {"map": 0, "goal": 5, "fill": 6, "skill": 0}; g.pub.opt = g.opt; g.start(); await wait(6.0); g.brain.stop(); g.pub.cash[1] = 9000; g._push(); g.ui.shop(); await wait(0.4)
+	for q in [KEY_1, KEY_1]: var e := InputEventKey.new(); e.physical_keycode = q; e.pressed = true; g.ui.keys(e); await wait(0.6)
+	g.ui._cat = 0; g.ui.refresh(true); await wait(0.5); await big("shop"); g.ui.shop(); await wait(0.6); a.get_parent()._menu_in(); await wait(0.5); await big("esc")
