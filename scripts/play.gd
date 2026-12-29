@@ -51,7 +51,7 @@ signal menu
 func me() -> Player:
 	return players.get(Net.me())
 func _ready() -> void:
-	add_child(hall)
+	hall.name = "Hall"; add_child(hall)   # имя одинаковое у всех, иначе команды гостей в холле теряются
 	hall.mood(0.6)
 	clown = Clown.new()
 	add_child(clown)

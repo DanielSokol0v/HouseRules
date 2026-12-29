@@ -13,7 +13,8 @@ func arg(k: String, d := "") -> String:
 	return d
 func has(k: String) -> bool: return "--" + k in a or arg(k) != ""
 func _ready() -> void:
-	a = OS.get_cmdline_user_args(); Net.my_name = arg("name", "Бот"); Net.solo = has("solo"); Madness.skip = float(arg("mad", "0"))
+	a = OS.get_cmdline_user_args(); for i in int(arg("shift", "0")): add_child(Node3D.new())   # у гостей другие служебные имена, как на разных компьютерах
+	Net.my_name = arg("name", "Бот"); Net.solo = has("solo"); Madness.skip = float(arg("mad", "0"))
 	Voice.heard.connect(func(id: int, lv: float, m: int) -> void:
 		if id != Net.me() and lv > 0.0: log_in["%d/%d" % [id, m]] = log_in.get("%d/%d" % [id, m], 0) + 1)
 	if has("backs"): add_child(load("res://tests/backs.gd").new())
@@ -117,6 +118,7 @@ func _process(d: float) -> void:
 		asked = true; if arg("door") in ["camp", "manor", "arena", "quest", "tact", "mess", "wild"]: p.move_all(arg("door"))
 		else: p.ask(arg("below", "decoy") if arg("door") == "horror" else arg("door"))
 	if p.vote and not Net.me() in p.vote.votes and p.vote.left < 19.0 - fmod(Net.me(), 7) * 0.3: p.cast(arg("no") == "")
+	if has("toy") and not has("host") and p.place == null and fmod(th, 1.0) < d: p.lobby._act.rpc("bone", 1)
 	if has("walk"): _walk(p, d)
 	if arg("back") != "" and p.place and not _home:
 		_bback += d

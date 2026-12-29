@@ -15,6 +15,7 @@ var _skip_l: Label
 var _pause: Control
 var _in_room := false
 var _opts: SettingsUI
+var _mates: PanelContainer
 var _fps: Label
 var _tab: Pings
 func _ready() -> void:
@@ -32,6 +33,11 @@ func _ready() -> void:
 		if _stage and _in_room:
 			var a: Animal = _stage.get_node_or_null("A%d" % i)
 			if a: a.talk = lv; a.manner = mn)
+	Net.steam_up.connect(func() -> void:
+		if Net.online() or play or intro: return
+		if _opts and is_instance_valid(_opts): _opts.closed.connect(menu)
+		else: menu()
+		say("Steam подключился, можно играть через интернет."))
 	Net.changed.connect(_room); Net.failed.connect(func(w: String) -> void: menu(); say(w)); Net.ended.connect(func(w: String) -> void: menu(); say(w)); Net.begin.connect(_begin); Net.trying.connect(say); Net.changed.connect(_skip_sum)
 	_tab = Pings.new(); _layer.add_child(_tab)
 	if Warm.need(): await Warm.first(self)
@@ -42,9 +48,9 @@ func say(t: String) -> void:
 	await get_tree().create_timer(6.0).timeout
 	if _msg.text == t: _msg.text = ""
 func _clear() -> void:
-	for n in [_opts, ui, intro, play, _stage, _pause, _skip_l]:
+	for n in [_opts, _mates, ui, intro, play, _stage, _pause, _skip_l]:
 		if n and is_instance_valid(n): n.queue_free()
-	_opts = null; ui = null; intro = null; play = null; _stage = null; _pause = null; _skip_l = null
+	_opts = null; _mates = null; ui = null; intro = null; play = null; _stage = null; _pause = null; _skip_l = null
 func _yard() -> void:
 	_stage = Node3D.new()
 	add_child(_stage)
@@ -99,9 +105,29 @@ func menu() -> void:
 	if Net.steam_ok:
 		var via := UI.button("", func() -> void: pass, Color("3a4a80"), 16); var paint := func() -> void: via.text = "Связь: домашняя сеть" if Settings.v.lan else "Связь: Steam, через интернет"
 		paint.call(); via.pressed.connect(func() -> void: Settings.put("lan", not Settings.v.lan); paint.call()); v.add_child(via)
-	else: var no := UI.label("Steam не запущен, поэтому играть можно только в домашней сети. Для игры через интернет запустите Steam, потом игру.", 14, Color("ffc9a0"), 550); no.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(no)
+	else: var no := UI.label("Рядом с игрой не хватает её файлов, поэтому Steam недоступен. Не копируйте HouseRules.exe отдельно: держите папку целиком, а на рабочий стол вынесите ярлык." if Net.steam_why == "files" else "Steam пока не отвечает. Откройте его и войдите в аккаунт: игра подключится сама. Без него можно играть только в домашней сети.", 14, Color("ffc9a0"), 550); no.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(no)
 	v.add_child(UI.button("Настройки", _settings, Color("3a4a80"), 19))
 	v.add_child(UI.button("Выход", func() -> void: get_tree().quit(), Color("6a3050"), 17))
+func _pals() -> void:   # свой список вместо окна Steam: оно не открывается, если игра запущена не из библиотеки
+	if _mates and is_instance_valid(_mates): _mates.queue_free(); _mates = null; return
+	_mates = PanelContainer.new(); _mates.add_theme_stylebox_override("panel", UI.box(Color(0.07, 0.05, 0.16, 0.96), 20, 2, UI.GOLD, 18)); _layer.add_child(_mates); _mates.custom_minimum_size = Vector2(500, 0); UI.pin(_mates, "c")
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); _mates.add_child(v); v.add_child(UI.label("Позвать друзей", 30, UI.GOLD, 850))
+	var tip := UI.label("Другу придёт приглашение в чат Steam. Пусть сначала откроет House Rules, потом нажмёт «Присоединиться». Или пусть введёт название комнаты: " + Net.room, 15, Color("d8d0ff"), 550); tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tip.custom_minimum_size.x = 460; v.add_child(tip)
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(460, 300); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(sc); var l := VBoxContainer.new(); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.add_theme_constant_override("separation", 6); sc.add_child(l)
+	v.add_child(UI.button("Закрыть", _pals, Color("6a3050"), 17)); var sent := {}
+	var fill := func() -> void:
+		for c in l.get_children(): c.queue_free()
+		var all := Net.pals()
+		if all.is_empty(): l.add_child(UI.label("Сейчас никого из друзей нет в сети Steam", 17, Color(1, 1, 1, 0.7), 550))
+		for f: Dictionary in all:
+			var h := HBoxContainer.new(); l.add_child(h); var t := UI.label(f.name + ("  •  игра открыта" if f.game else "  •  отошёл" if f.away else ""), 18, Color("a8ffc4") if f.game else Color.WHITE, 650); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.clip_text = true; h.add_child(t)
+			var fresh_: bool = Time.get_ticks_msec() - int(sent.get(f.id, -99999)) > 15000; var b := UI.button("Позвать" if fresh_ else "Отправлено", func() -> void: pass, Color("2c9a58"), 16); b.disabled = not fresh_; h.add_child(b)
+			b.pressed.connect(func() -> void:
+				if Net.call_pal(f.id): sent[f.id] = Time.get_ticks_msec(); b.text = "Отправлено"; b.disabled = true
+				else: b.text = "Не вышло")
+	fill.call(); var tm := Timer.new(); tm.wait_time = 4.0; tm.autostart = true; _mates.add_child(tm); tm.timeout.connect(func() -> void:
+		if Net.lobby == 0 or Net.playing: _mates.queue_free(); _mates = null
+		else: fill.call())
 func _settings() -> void:
 	if _opts and is_instance_valid(_opts): return
 	_opts = SettingsUI.new(); _layer.add_child(_opts)
@@ -124,7 +150,7 @@ func _room() -> void:   # список игроков поменялся
 	ui.add_child(v)
 	v.add_child(UI.label("Название комнаты", 16, Color(1, 1, 1, 0.75), 600)); v.add_child(UI.label(Net.room, 46, Color("a8ffc4"), 900)); v.add_child(UI.label("Скажите его друзьям" + (": они входят через Steam" if Net.lobby else ", которые с вами в одной сети"), 15, Color("d8d0ff"), 550))
 	v.add_child(UI.label("Компания: %d из %d" % [n, Net.MAX], 34, UI.GOLD, 850)); var ids: Array = Net.players.keys(); ids.sort()
-	if Net.lobby: v.add_child(UI.button("Позвать друзей", Net.invite, Color("2c9a58")))
+	if Net.lobby: v.add_child(UI.button("Позвать друзей", _pals, Color("2c9a58")))
 	var mic := UI.button("Микрофон: включён" if Voice.on else "Микрофон: выключен", func() -> void: Voice.on = not Voice.on; _room(), Color("3a6fb0") if Voice.on else Color("4a4460")); v.add_child(mic)
 	if Net.is_host(): var b := UI.button("Поехали!" if n > 1 else "Попробовать одному", Net.start, Color("e0772a"), 26); b.disabled = not Net.can_start(); v.add_child(b)
 	else: v.add_child(UI.label("Ждём, когда хозяин нажмёт «Поехали!»", 18, Color("d8d0ff"), 550))

@@ -93,3 +93,7 @@ power={
 "type": "float",
 "value": 1.0
 }
+
+[steam]
+
+multiplayer_peer/max_channels=8

@@ -118,3 +118,45 @@ func voices() -> void:   # каждая реплика есть и её длин
 		var l: Dictionary = Snd.lines[k]; var st: AudioStream = Snd.get_s("v_" + k); n += 1; var tail: float = st.get_length() - float(l.len) if st else -9.0
 		if st == null or tail < 0.0 or tail > 3.0 or l.env.size() != l.shape.size() or absf(l.env.size() * float(l.step) - float(l.len)) > 0.2: bad += 1; print("П93 плохо ", k, " запись ", st.get_length() if st else 0.0, " ждём ", l.len, " рот ", l.env.size() * float(l.step))
 	print("П93 реплик ", n, " плохих ", bad, " h_go ", Snd.lines.h_go1.len, " ", Snd.lines.h_go2.len, " go ", Snd.lines.go.len); await wait(1.0); im = Image.create(4, 4, false, Image.FORMAT_RGB8); save()
+class Ear extends "res://scripts/voice.gd":
+	var got := PackedFloat32Array()
+	func _frame(b: PackedFloat32Array) -> void: got.append_array(b)
+func mic() -> void:   # чистота звука: тон с устройства 44,1 и 48 кГц после фильтра и сжатия, потом живое устройство (только числа)
+	for rate: float in [44100.0, 48000.0]:
+		for hz: float in [300.0, 1000.0, 3000.0, 11000.0]:
+			var e := Ear.new(); var t := 0; var out_: PackedFloat32Array
+			while t < rate * 1.2:
+				var x := PackedVector2Array(); x.resize(randi_range(300, 900))
+				for i in x.size(): var s := 0.3 * sin(TAU * hz * t / rate); x[i] = Vector2(s, s); t += 1
+				e.feed(x, rate)
+			out_ = e.got; var st := [0, 0]; var y := PackedFloat32Array(); var d0 := e.got.size() / 640
+			for f in d0: for v in e.decode(e.encode(out_.slice(f * 640, f * 640 + 640), st)): y.append(v.x)
+			var res := []
+			for z: PackedFloat32Array in [out_, y]:   # вычесть лучший синус, остаток и есть грязь
+				var sa := 0.0; var ca := 0.0; var pw := 0.0; var n := 0
+				for i in range(1600, 16000): var w := TAU * hz * i / 16000.0; sa += z[i] * sin(w); ca += z[i] * cos(w); pw += z[i] * z[i]; n += 1
+				var amp := 2.0 * sqrt(sa * sa + ca * ca) / n; res.append("сила %.3f чистота %.0f дБ" % [amp, 10.0 * log(amp * amp / 2.0 / maxf(pw / n - amp * amp / 2.0, 1e-12)) / log(10.0)])
+			print("П93 ", int(rate), " Гц тон ", int(hz), " отсчётов/с ", int(e.got.size() / 1.2), " до сжатия ", res[0], " после ", res[1]); e.free()
+	AudioServer.set_bus_mute(0, true); Voice.testing = true; Voice.echo = true; await wait(1.5)
+	for dev: String in AudioServer.get_input_device_list():
+		AudioServer.input_device = dev; Voice.restart(); await wait(2.0); var s0: int = Voice._me.get_skips(); var low := 99999; var n0 := 0; var t1 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t1 < 5000: await get_tree().process_frame; low = mini(low, Voice._room_ - Voice._me.get_frames_available()); n0 += 1
+		print("П93 устройство ", dev, " частота ", AudioServer.get_input_mix_rate(), " обрывов ", Voice._me.get_skips() - s0, " наименьший запас ", low, " тишина ", snappedf(Voice.dead, 0.1), " уровень ", snappedf(Voice.meter, 0.01))
+	Voice.echo = false; Voice.testing = false; im = Image.create(4, 4, false, Image.FORMAT_RGB8); save()
+class Fake extends Object:
+	func getNumLobbyMembers(_l: int) -> int: return 1
+	func getLobbyMemberByIndex(_l: int, _i: int) -> int: return 3
+	func getFriendCount(_f: int) -> int: return 9
+	func getFriendByIndex(i: int, _f: int) -> int: return i
+	func getFriendPersonaState(i: int) -> int: return [1, 0, 3, 1, 1, 1, 4, 1, 1][i]
+	func getFriendPersonaName(i: int) -> String: return ["Петушок", "Спит", "Кролик с очень длинным именем для проверки", "Уже тут", "Бык", "Тигр", "Мышь", "Дракон", "Коза"][i]
+	func getFriendGamePlayed(i: int) -> Dictionary: return {"id": 480} if i in [4, 7] else {}
+	func inviteUserToLobby(_l: int, i: int) -> bool: return i != 7
+func pals() -> void:
+	var m: Node = get_tree().root.get_node("Main")
+	if Net.steam_ok:   # настоящий Steam: только числа, приглашение самому себе
+		print("П93 друзей в сети ", Net.pals().size(), " оверлей ", Net.steam.call("isOverlayEnabled")); Net.steam.call("createLobby", 0, 2); await wait(6.0); print("П93 комната ", Net.lobby != 0, " позвать себя ", Net.call_pal(int(Net.steam.call("getSteamID"))), " друзей ", Net.pals().size()); get_tree().quit(); return
+	var f := Fake.new(); Net.steam = f; Net.steam_ok = true; Net.lobby = 5; Net.playing = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; m._pals(); await wait(0.5); await snap(2, 1)
+	var hit := 0
+	for b: Button in m._mates.find_children("*", "Button", true, false): if b.text == "Позвать" and hit < 2: b.pressed.emit(); hit += 1
+	await wait(0.4); await snap(2, 1); print("П93 список ", Net.pals().map(func(q: Dictionary) -> String: return q.name)); Net.lobby = 0; await wait(4.3); print("П93 закрылся сам ", m._mates == null); Net.steam_ok = false; Net.playing = true; save()

@@ -9,15 +9,16 @@ var echo := false          # слушать себя
 var meter := 0.0           # живой уровень для полоски
 var dead := 0.0            # сколько секунд из микрофона не идёт вообще ничего
 var _me: AudioStreamGeneratorPlayback
+var _room_ := 0
+var _open_ := false
 var _mep: AudioStreamPlayer
 const FAR := [7.0, 18.0, 30.0]   # докуда долетает шёпот, речь, крик
 var level := 0.0
 var manner := 1
-var _mic: AudioStreamPlayer
-var _cap: AudioEffectCapture
+var _live := false          # микрофон включён
 var _acc := 0.0
-var _sum := 0.0
-var _cnt := 0
+var _last := 0.0
+var _lp := [0.0, 0.0, 0.0, 0.0]   # память фильтра
 var _buf := PackedFloat32Array()
 var _noise := 0.004
 var _usual := 0.07
@@ -30,15 +31,8 @@ const STEP: Array[int] = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,
 const IDX: Array[int] = [-1, -1, -1, -1, 2, 4, 6, 8]
 
 func _ready() -> void:
-	Settings.start(); Settings.apply("voice"); AudioServer.add_bus()
-	var b := AudioServer.bus_count - 1
-	AudioServer.set_bus_name(b, "Mic")
-	AudioServer.set_bus_mute(b, true)
-	_cap = AudioEffectCapture.new()
-	_cap.buffer_length = 0.4
-	AudioServer.add_bus_effect(b, _cap)
-	_mic = AudioStreamPlayer.new(); _mic.stream = AudioStreamMicrophone.new(); _mic.bus = "Mic"; add_child(_mic)
-	_mep = AudioStreamPlayer.new(); var g := AudioStreamGenerator.new(); g.mix_rate = RATE; g.buffer_length = 0.4; _mep.stream = g; add_child(_mep); if Settings.v.mic: on = true
+	Settings.start(); Settings.apply("voice"); _open_ = true
+	_mep = AudioStreamPlayer.new(); var g := AudioStreamGenerator.new(); g.mix_rate = RATE; g.buffer_length = 0.5; _mep.stream = g; add_child(_mep); if Settings.v.mic: on = true
 func _set_on(v: bool) -> void:
 	on = v; _run()
 	if not v: level = 0.0; heard.emit(multiplayer.get_unique_id(), 0.0, 1)
@@ -46,37 +40,43 @@ func _set_on(v: bool) -> void:
 func _set_test(v: bool) -> void:
 	testing = v; dead = 0.0; meter = 0.0; _run()
 func _run() -> void:
-	if _mic == null: return
+	if not _open_: return
 	var want := on or testing
-	if want and not _mic.playing: _cap.clear_buffer(); _mic.play()
-	elif not want and _mic.playing: _mic.stop()
+	if want == _live: return
+	_live = want; AudioServer.set_input_device_active(want); if want: _drop()
+func _drop() -> void: AudioServer.get_input_frames(AudioServer.get_input_frames_available())   # старые остатки не нужны
 func restart() -> void:
-	if _mic.playing: _mic.stop(); _cap.clear_buffer(); dead = 0.0; await get_tree().create_timer(0.2).timeout; _run()
+	if _live: AudioServer.set_input_device_active(false); _live = false; dead = 0.0; await get_tree().create_timer(0.2).timeout; _run()
 func pressed() -> bool:   # можно ли сейчас говорить: рация или свободный микрофон
 	if not Settings.v.ptt: return true
 	var f := get_viewport().gui_get_focus_owner(); return Input.is_action_pressed("talk") and not f is LineEdit
 func _process(_d: float) -> void:
 	meter = maxf(0.0, meter - _d * 1.6)
-	if echo and not _mep.playing: _mep.play(); _me = _mep.get_stream_playback()
+	if echo and not _mep.playing: _mep.play(); _me = _mep.get_stream_playback(); _room_ = _me.get_frames_available()
 	elif not echo and _mep.playing: _mep.stop(); _me = null
 	if not on and not testing: return
 	dead += _d
-	var n := _cap.get_frames_available()
-	if n > 0: feed(_cap.get_buffer(n), AudioServer.get_mix_rate())
+	# напрямую с устройства: через шину при объёмных наушниках 7.1 звук приходит вчетверо чаще и рубится пустотой
+	var n := AudioServer.get_input_frames_available(); if n > 0: feed(AudioServer.get_input_frames(n), AudioServer.get_input_mix_rate())
 func feed(x: PackedVector2Array, rate: float) -> void:   # отдельно от микрофона, чтобы можно было проверить
 	var st := RATE / rate; var k: float = Settings.v.gain * 0.5
-	for v in x:
-		_sum += (v.x + v.y) * k; _cnt += 1; _acc += st
+	var w := tan(PI * 6600.0 / rate); var g1 := 1.0 / (1.0 + w * (w + 1.848)); var g2 := 1.0 / (1.0 + w * (w + 0.765)); var a: float = _lp[0]; var b: float = _lp[1]; var c: float = _lp[2]; var e: float = _lp[3]
+	for v in x:   # срезать верх, который не помещается в 16 кГц, потом взять точку между отсчётами
+		var s := (v.x + v.y) * k; var h := (s - (w + 1.848) * a - b) * g1; var m := w * h + a; var lo := w * m + b; a = w * h + m; b = w * m + lo
+		h = (lo - (w + 0.765) * c - e) * g2; m = w * h + c; lo = w * m + e; c = w * h + m; e = w * m + lo; _acc += st
 		if _acc >= 1.0:
-			_acc -= 1.0; _buf.append(_sum / _cnt); _sum = 0.0; _cnt = 0
+			_acc -= 1.0; var o := lerpf(lo, _last, _acc / st); if absf(o) > 0.7: o = signf(o) * (0.7 + 0.3 * tanh((absf(o) - 0.7) / 0.3))   # громкий крик не трещит
+			_buf.append(o)
 			if _buf.size() >= FRAME: _frame(_buf); _buf = PackedFloat32Array()
+		_last = lo
+	_lp = [a, b, c, e]
 func _frame(b: PackedFloat32Array) -> void:
 	var e := 0.0; var z := 0; var p := 0.0; var hi := 0.0
 	for v in b: e += v * v; hi += (v - p) * (v - p); z += 1 if (v > 0) != (p > 0) else 0; p = v
 	var r := sqrt(e / b.size())
 	if r > 0.00002: dead = 0.0
 	meter = maxf(meter, clampf((linear_to_db(maxf(r, 0.00001)) + 56.0) / 48.0, 0.0, 1.0))
-	if _me and _me.can_push_buffer(b.size()): _push(b)
+	if _me: _push(b)
 	var open := pressed() or testing
 	var airy := hi / maxf(e, 1e-9)   # шёпот шипит: много верха, мало силы
 	if r < _noise * 1.5: _noise = lerpf(_noise, r, 0.10)
@@ -102,7 +102,13 @@ func plain() -> void:   # вернуть обычную слышимость
 func _push(b: PackedFloat32Array) -> void:
 	var f := PackedVector2Array(); f.resize(b.size())
 	for i in b.size(): f[i] = Vector2(b[i], b[i])
-	_me.push_buffer(f)
+	_room_ = _queue(_me, f, _room_)
+static func _queue(pb: AudioStreamGeneratorPlayback, f: PackedVector2Array, full: int) -> int:   # запас 100 мс, когда очередь опустела; лишнее отставание выбросить
+	var free := pb.get_frames_available(); full = maxi(full, free); var q := full - free
+	if q < 200: var gap := PackedVector2Array(); gap.resize(1600); pb.push_buffer(gap)
+	elif q > 5200: return full
+	if pb.can_push_buffer(f.size()): pb.push_buffer(f)
+	return full
 static func _code(s: int, st: Array) -> int:
 	var step := STEP[st[1]]; var d: int = s - int(st[0]); var c := 0
 	if d < 0: c = 8; d = -d
@@ -132,8 +138,7 @@ static func decode(d: PackedByteArray) -> PackedVector2Array:
 	if o.is_empty() or not is_instance_valid(o.player): o = _flat(id)
 	if o.player is AudioStreamPlayer3D and not rule.is_valid(): o.player.max_distance = lerpf(o.player.max_distance, FAR[clampi(mn, 0, 2)], 0.35)
 	var f := decode(d); var pb: AudioStreamGeneratorPlayback = o.play
-	if pb.get_frames_available() > int(RATE * 0.5) - 700: var gap := PackedVector2Array(); gap.resize(1280); pb.push_buffer(gap)   # запас 80 мс от рывков сети
-	if pb.can_push_buffer(f.size()): pb.push_buffer(f)
+	o.full = _queue(pb, f, o.get("full", 0))
 func attach(id: int, node: Node3D) -> void:
 	if id in out and is_instance_valid(out[id].player) and out[id].player is AudioStreamPlayer: out[id].player.queue_free()
 	var p := AudioStreamPlayer3D.new()

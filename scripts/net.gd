@@ -23,7 +23,7 @@ var steam_ok := false
 var lobby := 0
 var room := ""             # название комнаты: латиница и цифры
 var busy := false          # идёт поиск или создание комнаты
-const VER := "15"
+const VER := "16"
 var pings := {}            # id -> [мс, потери в процентах], у хозяина и у всех гостей
 var _run := 0              # номер подключения: новое отменяет старое
 var _back := false         # возвращаемся после обрыва
@@ -49,10 +49,19 @@ func _ready() -> void:
 	_steam_start()
 	if Settings.v.name != "": my_name = Settings.v.name
 
+var steam_why := ""   # почему нет Steam: files значит рядом с игрой нет её файлов, off значит Steam закрыт или ещё не вошёл
+signal steam_up       # связь со Steam появилась уже после запуска игры
 func _steam_start() -> void:
-	if not Engine.has_singleton("Steam") or not ClassDB.class_exists("SteamMultiplayerPeer") or "--nosteam" in OS.get_cmdline_user_args(): return
+	if "--nosteam" in OS.get_cmdline_user_args(): return
+	if not Engine.has_singleton("Steam") or not ClassDB.class_exists("SteamMultiplayerPeer"): steam_why = "files"; return
+	if not _steam_try():
+		steam_why = "off"; var t := Timer.new(); t.wait_time = 4.0; t.autostart = true; add_child(t)   # Steam могли открыть позже игры
+		t.timeout.connect(func() -> void: if not online() and not busy and _steam_try(): steam_why = ""; t.queue_free(); steam_up.emit())
+var _late := 0
+func _steam_try() -> bool:
+	if "--steamlate" in OS.get_cmdline_user_args() and _late < 2: _late += 1; return false   # проверка: первые попытки мимо
 	steam = Engine.get_singleton("Steam"); var r: Dictionary = steam.call("steamInitEx", STEAM_APP, true); steam_ok = int(r.get("status", 1)) == 0
-	if not steam_ok: print("Steam: ", r); return
+	if not steam_ok: print("Steam: ", r); return false
 	my_name = String(steam.call("getPersonaName")).substr(0, 20)
 	steam.connect("lobby_created", func(ok: int, id: int) -> void:
 		if ok != 1: failed.emit("Steam не смог создать комнату."); return
@@ -75,6 +84,7 @@ func _steam_start() -> void:
 	for i in a.size() - 1:
 		if a[i] == "+connect_lobby": join_lobby.call_deferred(int(a[i + 1]))
 
+	return true
 static func clean(s: String) -> String:   # название комнаты: только латиница и цифры, большими
 	var o := ""
 	for c in s.to_upper(): if (c >= "A" and c <= "Z") or (c >= "0" and c <= "9"): o += c
@@ -202,8 +212,16 @@ func _cut() -> void:   # связь с хозяином пропала
 @rpc("any_peer", "call_remote", "unreliable", 3) func _tock(ms: int) -> void:
 	var id := multiplayer.get_remote_sender_id(); if not id in players: return
 	var v := clampi(Time.get_ticks_msec() - ms, 0, 9999); _got[id] = 0; pings[id] = [int(lerpf(pings[id][0], v, 0.4)) if id in pings else v, pings[id][1] if id in pings else 0]
-func invite() -> void:
-	if steam_ok and lobby: steam.call("activateGameOverlayInviteDialog", lobby)
+func pals() -> Array:   # друзья в сети, которых ещё нет в комнате; сначала те, у кого открыта игра
+	var o := []; if not steam_ok: return o
+	var here := {}
+	if lobby: for i in int(steam.call("getNumLobbyMembers", lobby)): here[int(steam.call("getLobbyMemberByIndex", lobby, i))] = true
+	for i in int(steam.call("getFriendCount", 4)):
+		var id := int(steam.call("getFriendByIndex", i, 4)); var st := int(steam.call("getFriendPersonaState", id)); if st == 0 or id in here: continue
+		var g: Variant = steam.call("getFriendGamePlayed", id); var app := int(g.get("id", 0)) if g is Dictionary else 0
+		o.append({"id": id, "name": String(steam.call("getFriendPersonaName", id)), "game": app == STEAM_APP, "away": st in [3, 4]})
+	o.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0 if a.game == b.game else a.game); return o
+func call_pal(id: int) -> bool: return steam_ok and lobby != 0 and bool(steam.call("inviteUserToLobby", lobby, id))
 func host(port := PORT) -> bool:
 	stop(); var p := ENetMultiplayerPeer.new()
 	if p.create_server(port, MAX + 3) != OK: failed.emit("Порт %d занят: игра уже запущена?" % port); return false
