@@ -123,7 +123,7 @@ func port(w: Dictionary, dark: bool) -> void:
 	for id: int in w:
 		var p := P(id); if p == null: continue
 		var q: Vector3 = w[id][0]; if q.y > -50.0 and ready_(): q.y = maxf(q.y, land().high(q.x, q.z) + 0.15)
-		p.pin = Callable(); p.pose = ""; p.place(q, w[id][1])
+		p.pin = Callable(); p.pose = ""; p.place(q, w[id][1]); p.home = q
 	_snap = true; if mine and dark: await get_tree().create_timer(0.15).timeout; create_tween().tween_property(d.play._flash, "color:a", 0.0, 0.5)
 func ouch(id: int) -> void:
 	act(id, "hurt"); if P(id): Snd.at("s_grunt", P(id), -4.0, randf_range(1.2, 1.5))
@@ -443,6 +443,7 @@ func _view(dt: float, me: Player) -> void:
 		if _duo_on and cam.current and d.phase == "play" and not d.fighting():   # возвращаемся в глаза или за спину плавно
 			_duo_t += dt; var w := smoothstep(0.0, 0.45, _duo_t); cam.global_transform = _eye.interpolate_with(me.cam.global_transform, w); cam.fov = lerpf(_duo_f, me.cam.fov, w); me.body.visible = cam.global_position.distance_to(me.position + Vector3(0, 0.8, 0)) > 0.75; if w < 1.0: return
 		_duo_off(me); if cam.current and d.phase in ["play", "wait"]: me.cam.current = true
+		if me.cam == null: return
 		if _shake > 0.0: me.cam.h_offset = sin(_spin * 91.0) * 0.04 * _shake; me.cam.v_offset = cos(_spin * 77.0) * 0.04 * _shake
 		else: me.cam.h_offset = 0.0; me.cam.v_offset = 0.0
 		_snap = true; return

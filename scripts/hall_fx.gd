@@ -45,6 +45,8 @@ func _ready() -> void:
 		var b := Basis(Vector3.UP, d.yaw); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_texture = Gfx.dot(); m.disable_fog = true; m.albedo_color = Color(d.color) * Color(1, 1, 1, 0.30)
 		var o := _quad(Vector2(2.2, 1.9) * d.big, m, Vector3(d.pos[0], d.pos[1] + 0.035, d.pos[2]) + b * Vector3(0, 0, 0.35), Vector3(-PI / 2, d.yaw, 0)); o.name = "glow_" + d.id
 		if Gfx.high: var g := Gfx.sparks(7, 3.5, Vector3(0.6, 0.1, 0.1) * d.big, Vector3.UP, 0.45, 0.035, Color(d.color) * 2.0); g.position = Vector3(d.pos[0], d.pos[1] + 0.25, d.pos[2]) + b * Vector3(0, 0, 0.28); g.rotation.y = d.yaw; add_child(g)
+func hush(v: bool) -> void:   # пока компания в режиме, холл молчит: иначе его часы тикали бы и там
+	for q in hall.find_children("*", "AudioStreamPlayer", true, false) + hall.find_children("*", "AudioStreamPlayer3D", true, false): q.stream_paused = v
 func strike(far := 0.6) -> void:   # молния, гром приходит позже
 	_flash = 1.0; await get_tree().create_timer(far).timeout
 	if has_node("/root/Snd") and is_visible_in_tree(): get_node("/root/Snd").play("thunder", -9.0 - far * 5.0, randf_range(0.8, 1.05))

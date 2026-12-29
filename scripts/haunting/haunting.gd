@@ -509,6 +509,7 @@ func _look() -> void:   # что рядом
 	var m := manor(); var p := me.position; _ub = 9.0; var f := Basis(Vector3.UP, me.yaw) * Vector3.FORWARD; var take := func(at: Vector3, r: float, do: String, k: int, t: String, w := 1.0) -> void:
 		if absf(at.y - p.y) > 1.9: return
 		var g := at - p; g.y = 0.0; var l := g.length(); if l > r: return
+		if do in ["take", "hide", "solve", "riddle"] and m.room_at(p) != m.room_at(at + Vector3(0, 0.1, 0)) and wall(p + Vector3(0, 1.0, 0), at + Vector3(0, 0.6, 0)): return   # не сквозь стену: иначе шкаф утаскивал в запертую комнату
 		var s := l / r * w + (0.35 if l > 0.5 and f.dot(g / l) < 0.2 else 0.0); if s < _ub: _ub = s; _use = {"do": do, "k": k, "text": t}
 	var v: Array = pub.inv.get(Net.me(), ["", ""])
 	for id: int in crew():

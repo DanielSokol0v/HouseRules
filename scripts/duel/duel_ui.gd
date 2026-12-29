@@ -130,7 +130,7 @@ func _process(dt: float) -> void:
 		var v: Array = d.vit[id]; if not id in _show: _show[id] = [v[0], v[0], v[1]]
 		var s: Array = _show[id]; s[0] = lerpf(s[0], v[0], 1.0 - exp(-18.0 * dt)); s[1] = maxf(s[0], move_toward(s[1], s[0], dt * 28.0)) if s[1] >= s[0] else s[0]; s[2] = lerpf(s[2], v[1], 1.0 - exp(-14.0 * dt))
 	if d.phase == "pick":
-		var c := ceili(d.left); if c != _cnt and c <= 3 and c > 0: say(str(c), UI.GOLD, 0.95); Snd.play("clock", -4.0)
+		var c := ceili(d.left); if c != _cnt and c <= 3 and c > 0: say(str(c), UI.GOLD, 0.95)
 		_cnt = c
 	elif _cnt != 99: _cnt = 99; if d.phase == "fight": say("Бой!", Color("ff8a50"), 1.0)
 	_hud.queue_redraw()

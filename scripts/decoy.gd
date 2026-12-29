@@ -322,7 +322,7 @@ func _process(d: float) -> void:
 	var m := play.me(); _tune(); m.frozen = _still() or m.grabbed; _look(); _light(); var sb: String = pub.get("sab", "")
 	if sb == "crit":
 		_tick -= d; Gfx.dread(0.35 + 0.25 * sin(Time.get_ticks_msec() * 0.006))
-		if _tick <= 0.0: _tick = 1.0 if left > 12.0 else 0.5; Snd.play("clock", 0.0, 1.0 + (50.0 - left) * 0.012); if randf() < 0.3: play.place.flicker(0.25)
+		if _tick <= 0.0: _tick = 1.0 if left > 12.0 else 0.5; if randf() < 0.3: play.place.flicker(0.25)
 	elif sb == "noise": _tick -= d; if _tick <= 0.0: _tick = randf_range(1.2, 3.0); Snd.play(["zap", "whisper", "knock", "laugh"].slice(0, 3).pick_random(), -12.0, randf_range(0.5, 1.8))
 	for id: int in play.players:
 		var p: Player = play.players[id]; if p.mine: continue

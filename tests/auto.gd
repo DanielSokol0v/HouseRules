@@ -21,6 +21,7 @@ func _ready() -> void:
 	if has("prof"): var pf := Node.new(); pf.set_script(load("res://tests/prof.gd")); add_child(pf)
 	await get_tree().create_timer(0.5).timeout
 	if has("p93"): var pp := Node.new(); pp.set_script(load("res://tests/p93.gd")); pp.a = self; add_child(pp); pp.run()
+	if has("fuzz"): var pf := Node.new(); pf.set_script(load("res://tests/fuzz.gd")); pf.a = self; add_child(pf); pf.run()
 	if has("host"): Net.host(int(arg("port", "27016")))
 	elif has("join"):
 		await get_tree().create_timer(float(arg("wait", "1.5"))).timeout
@@ -85,6 +86,7 @@ func _process(d: float) -> void:
 	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _wild(p, d); _duel(p, d)
 	if p and has("qtry"): _quit(p, d)
 	if p and arg("fin") != "" and t > float(arg("fin")) and has("host") and p.race.phase == "run" and not log_in.has("fin"): log_in.fin = 1; p.race._finish()
+	if p and has("go") and has("host") and t > 14.0 and not log_in.has("go"): log_in.go = 1; (p.wild if p.wild.on() else p.mess).start()
 	if p and has("who") and p.me() and fmod(t, 4.0) < d:   # кто что видит: для проверки входа посреди игры
 		var q: Node = null; for z: Node in [p.race, p.slash, p.haunt, p.duel, p.decoy, p.wild, p.mess]: if z.on(): q = z
 		if q: var pb: Dictionary = q.pub; print("КТО ", arg("name"), " %.0f " % t, q.name, " ", q.phase, " cast ", pb.get("cast", pb.get("grid", [])).size(), " fit ", pb.get("fit", []), " st ", pb.get("st", {}), " я ", Net.me(), " вид ", p.me().visible, " где ", p.me().position.snapped(Vector3.ONE * 0.1), " камера ", get_viewport().get_camera_3d().get_parent().name, " карты ", p.race.karts.values().map(func(k: Kart) -> Array: return [k.key, k.mine, k.auto, roundi(k.prog), k.slots]) if q == p.race else "", " folk ", q.folk.size() if "folk" in q else -1)

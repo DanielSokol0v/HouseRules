@@ -569,7 +569,7 @@ func _look() -> void:
 		elif v[1] == "oars" and not pub.oars: take.call(0.2, 1.0, "oars", 0, "вставить вёсла")
 	for id: int in pub.snared: if id != Net.me(): take.call(flat(p, pos(id)) * 0.5, 1.2, "untrap", id, "разжать капкан: " + who(id)[0])
 	for i: int in pub.traps: if pub.traps[i][2] == 0: take.call(flat(p, pub.traps[i][0]), 1.7, "disarm", i, "обезвредить капкан")
-	for i in c.hides.size(): if not i in pub.hid.values(): take.call(flat(p, c.hides[i].p), 1.5, "hide", i, "спрятаться")
+	for i in c.hides.size(): if not i in pub.hid.values() and c.inside(p) == c.inside(c.hides[i].p): take.call(flat(p, c.hides[i].p), 1.5, "hide", i, "спрятаться")
 	for i in c.pals.size(): var z: int = pub.pals.get(i, 0); if z < 2: take.call(flat(p, c.pals[i].p), 1.9 if z == 0 else 1.6, ["fell", "hurdle"][z], i, ["уронить заслон", "перепрыгнуть"][z])
 	for i in c.vaults.size(): take.call(flat(p, c.vaults[i].p), 1.3, "vault", i, "перелезть в окно")
 	for i in c.leaves.size(): if pub.doors.get(i, 0) < 2: take.call(flat(p, c.leaves[i].p) + 0.3, 1.7, "door", i, "открыть дверь" if pub.doors.get(i, 0) == 1 else "закрыть дверь")

@@ -183,6 +183,29 @@ func _input(e: InputEvent) -> void:   # голос за возврат в хол
 	if vote.get("door", "") != "hall" or not (e is InputEventKey) or not e.pressed or e.is_echo() or not (e.is_action("yes") or e.is_action("no")): return
 	cast(e.is_action("yes")); get_viewport().set_input_as_handled()
 func quit_mode() -> void: _ask_out.rpc_id(1)
+var _trail: Array[Vector3] = []   # где игрок недавно стоял на ногах
+var _tr_t := 0.0
+var _freed := Vector3.INF
+var _free_t := -99.0
+func _steps(d: float) -> void:
+	_tr_t -= d; var m := me(); if _tr_t > 0.0 or m == null or place == null or not m.is_on_floor() or m.pin.is_valid() or m.frozen or not m.visible: return
+	_tr_t = 0.4; if _trail.is_empty() or _trail[-1].distance_to(m.position) > 1.5: _trail.append(m.position)
+	if _trail.size() > 24: _trail.pop_front()
+func unstick() -> String:   # «Я застрял»: сначала туда, где недавно ходили, повторно в начало или на привал
+	var m := me(); var now := Time.get_ticks_msec() / 1000.0
+	if m == null or place == null or busy: return ""
+	if place.id == "race": return race.unstick()
+	if not m.visible or m.grabbed or m.pin.is_valid() and not place.id in ["mess", "wild"]: return "Сейчас нельзя"
+	if now - _free_t < 8.0: return "Подождите несколько секунд"
+	var again := m.position.distance_to(_freed) < 6.0 and now - _free_t < 90.0; _free_t = now; var to := Vector3.INF
+	if not again: for i in range(_trail.size() - 1, -1, -1): if _trail[i].distance_to(m.position) > 4.0: to = _trail[i]; break
+	if to == Vector3.INF:
+		if place.id == "mess": mess.me_.home(); _freed = Vector3.INF; return "Вы у своего привала"
+		if place.id in ["camp", "manor", "arena", "tact", "quest"] and m.home != Vector3(0, 0.5, 10): to = m.home
+		else: var ids := players.keys(); ids.sort(); to = _start(ids.find(m.id), ids.size())[0]
+		_trail.clear(); _freed = Vector3.INF
+	else: _freed = to
+	m.pin = Callable(); m.stun = 0.0; m.place(to + Vector3(0, 0.1, 0), m.yaw); return "Если снова застряли, нажмите ещё раз: вернём в начало" if _freed != Vector3.INF else "Вы в начале"
 func to_center() -> void:   # застряли в холле: вернуться на начальное место
 	var m := me(); if m == null or place or busy or m.grabbed: return
 	var ids := players.keys(); ids.sort(); m.frozen = false; m.pin = Callable(); m.place(Intro.spot(ids.find(m.id), ids.size()) + Vector3(0, 0.05, 0), 0.0); m.cam.current = true
@@ -376,7 +399,7 @@ func land(n: String) -> void:   # вся компания оказывается
 	if vote.get("door", "") == "hall": vote = {}; _panel.visible = false
 	if place: remove_child(place); place.queue_free(); place = null; await get_tree().process_frame; await get_tree().process_frame
 	Warm.leave(n)
-	var up := n == "hall"; hall.visible = up; hall.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED; clown.visible = up
+	var up := n == "hall"; hall.visible = up; hall.fx.hush(not up); _trail.clear(); hall.process_mode = Node.PROCESS_MODE_INHERIT if up else Node.PROCESS_MODE_DISABLED; clown.visible = up
 	if up: _low = false; hall.we.environment = hall.env; hall.mood(0.6); hall.fx.set_process(true)
 	else: place = RacePlace.create() if n == "race" else CampPlace.create() if n == "camp" else ManorPlace.create() if n == "manor" else ArenaPlace.create() if n == "arena" else QuestPlace.create() if n == "quest" else TactPlace.create() if n == "tact" else MessPlace.create() if n == "mess" else WildPlace.create() if n == "wild" else Place.make(n); place.position = AT[n]; add_child(place); hall.we.environment = place.env
 	var ids := players.keys(); ids.sort()
@@ -502,7 +525,7 @@ func _go(d: String) -> void:
 	if me(): me().cam.current = true
 	create_tween().tween_property(_flash, "color:a", 0.0, 0.4); busy = false
 func _process(d: float) -> void:
-	_clown_t += d
+	_clown_t += d; _steps(d)
 	if vote:
 		vote.left -= d
 		_left.text = "Осталось %d с. Решает большинство." % maxi(0, ceili(vote.left))

@@ -201,6 +201,10 @@ func _menu_in() -> void:
 	if play and play.place and not play.busy and play.vote.is_empty():
 		var out := func() -> void:
 			_menu_in(); play.quit_mode()
+		var free := func() -> void:
+			_menu_in(); var t := play.unstick()
+			if t != "": say(t)
+		v.add_child(UI.button("Я застрял", free, Color("3a4a80")))
 		v.add_child(UI.button("Закончить режим", out, Color("8a5a20")))
 	elif play and play.place == null and not play.busy:
 		var mid := func() -> void:

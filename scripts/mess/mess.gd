@@ -1,6 +1,6 @@
 class_name Mess extends Node
 # режим «КУЧА МАЛА»: вместе забраться на гору, собирая мосты и машины из хлама. Физику, склейку и правила считает хозяин комнаты; своё управление в mess_me.gd, экран в mess_ui.gd, механизмы горы в mess_place.gd
-const OPTS := [["zone", "Начать с зоны", [0, 1, 2, 3, 4]], ["events", "Проделки Хохотуна", [0, 1]]]
+const OPTS := [["zone", "Начать с зоны", [0, 1, 2, 3, 4]], ["save", "Привалы", [1, 0]], ["events", "Проделки Хохотуна", [0, 1]]]
 const REACH := 3.4           # дальше лапы не достают
 const ARM := 900.0           # сила одной лапы, Н
 const HZ := 0.066
@@ -9,7 +9,7 @@ var me_: MessMe
 var ui: MessUI
 var phase := "off"           # off wait go over
 var pub := {}
-var opt := {"zone": 0, "events": 1}
+var opt := {"zone": 0, "save": 1, "events": 1}
 var clock := 0.0
 var folk := {}
 var acts := {}               # кто что делает лапами: hold climb mantle hang fly tote
@@ -296,7 +296,7 @@ func _slow() -> void:   # раз в секунду: привалы, уточки
 		var p := body(id); if p == null or not id in S.f: continue
 		var camps: Array = map().info.camps
 		for i in camps.size():
-			if i <= int(pub.camp.get(id, 0)): continue
+			if i <= int(pub.camp.get(id, 0)) or int(pub.opt.get("save", 1)) == 0: continue
 			if Vector2(p.position.x - camps[i][0], p.position.z - camps[i][2]).length() < 5.0 and absf(p.position.y - camps[i][1]) < 2.2: pub.camp[id] = i; ch = true; if i > int(pub.best): pub.best = i; _all(&"_event", ["camp", id, camp_at(i).origin])
 		for i in map().info.ducks.size(): if not i in pub.ducks and MessPlace.v(map().info.ducks[i]).distance_to(p.position) < 1.3: pub.ducks.append(i); ch = true; _all(&"_event", ["duck", id, MessPlace.v(map().info.ducks[i])])
 	if ch: _push()

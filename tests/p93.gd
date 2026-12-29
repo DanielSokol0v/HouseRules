@@ -62,3 +62,9 @@ func stove() -> void:   # печь в подвале с разных сторо�
 	for q: Array in [[Vector3(-1.0, 1.5, 3.6), Vector3(-5.4, 0.8, 3.6)], [Vector3(-2.5, 1.7, 6.0), Vector3(-5.2, 0.6, 3.6)], [Vector3(3.5, 2.2, 0.0), Vector3(-5, 0.6, 3.6)], [Vector3(-4.4, 1.0, 1.0), Vector3(-4.6, 0.6, 4.6)], [Vector3(2, 2.0, 7), Vector3(-3, 0.0, 2)], [Vector3(-5, 2.2, 7), Vector3(-3, 0, 1)]]:
 		var k := Camera3D.new(); p.add_child(k); k.fov = 70; k.global_position = c + q[0]; k.look_at(c + q[1]); k.current = true; await wait(0.8); await snap(2, 3); k.queue_free()
 	save()
+func loose() -> void:   # «Я застрял» и прятки сквозь стену
+	p.move_all("manor"); await wait(5.0); var h := p.haunt; var s := p.hall.find_children("*", "AudioStreamPlayer3D", true, false); print("П93 звуков холла ", s.size(), " молчат ", s.filter(func(q: AudioStreamPlayer3D) -> bool: return q.stream_paused).size())
+	h.opt = {"diff": 0, "fill": 1, "time": 30}; h.start(); await wait(1.0); h.left = 0.0; await wait(1.0); var me := p.me(); me.bot = true
+	me.place(Vector3(9.3, 3.85, -0.8), -PI / 2); await wait(0.5); print("П93 у унитаза: ", h._use, " комната ", h.manor().room_at(me.position))
+	me.place(Vector3(10.9, 3.85, -1.0), PI / 2); await wait(0.5); print("П93 у шкафа: ", h._use, " комната ", h.manor().room_at(me.position))
+	me.place(Vector3(0, 0.1, 5), 0.0); await wait(1.0); me.place(Vector3(0, 0.1, 0), 0.0); await wait(1.0); print("П93 след ", p._trail.size()); print("П93 раз: ", p.unstick(), " ", me.position); await wait(8.5); print("П93 два: ", p.unstick(), " ", me.position)

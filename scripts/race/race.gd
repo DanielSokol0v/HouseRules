@@ -255,6 +255,10 @@ func _step(d: float) -> void:
 		if not k.done:
 			k.time = clock; var lp := clampi(floori(k.prog / L) + 1, 1, place.track.laps); if lp > k.lap: k.lap = lp; if k == my: _lap(lp)
 			if k.prog >= L * place.track.laps and was < k.prog: k.done = true; _fin.rpc_id(1, k.key, clock); if k == my: _done()
+func unstick() -> String:
+	if phase != "run" or my == null or my.done: return "Сейчас нельзя"
+	if my.lost <= 0.0: my._fall()
+	return ""
 func _band(k: Kart) -> float:   # соперники держатся рядом с лучшим из людей
 	var best := -1e9; for q: Kart in karts.values(): if q.key > 0: best = maxf(best, q.prog)
 	return 0.90 + 0.09 * k.brain.skill + clampf((best - k.prog) / 260.0, -0.09, 0.08) + (0.03 if opt["class"] == 2 else 0.0)
