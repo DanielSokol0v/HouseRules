@@ -20,6 +20,7 @@ func _ready() -> void:
 	if has("cap"): var cp := Node.new(); cp.set_script(load("res://tests/cap.gd")); cp.dir = arg("cap"); add_child(cp)
 	if has("prof"): var pf := Node.new(); pf.set_script(load("res://tests/prof.gd")); add_child(pf)
 	await get_tree().create_timer(0.5).timeout
+	if has("p93"): var pp := Node.new(); pp.set_script(load("res://tests/p93.gd")); pp.a = self; add_child(pp); pp.run()
 	if has("host"): Net.host(int(arg("port", "27016")))
 	elif has("join"):
 		await get_tree().create_timer(float(arg("wait", "1.5"))).timeout

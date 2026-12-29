@@ -54,15 +54,19 @@ static func dirs(k: String, yaw: float, pitch: float, i: float, sp: float, id: i
 static func harm(k: String, zone: String, dist: float, arm: float, helm: bool) -> Array:   # [урон, сколько съела броня]
 	var q: Dictionary = ALL[k]; var d: float = float(q.dmg) * pow(float(q.get("fall", 1.0)), dist / 20.0) * (float(q.head) if zone == "h" else 0.75 if zone == "l" else 1.0); var by: bool = arm > 0.0 and (zone == "b" or (zone == "h" and helm))
 	return [d * float(q.ap), d * (1.0 - float(q.ap)) * 0.5] if by else [d, 0.0]
-const THICK := {"w": 0.9, "c": 1.6, "d": 0.45, "m": 0.30, "s": 0.16, "r": 9.0}   # сколько метров проходит самая сильная пуля
-const LOSS := {"w": 0.55, "c": 0.25, "d": 0.9, "m": 1.0, "s": 1.6, "r": 0.1}
+const THICK := {"w": 1.7, "c": 1.6, "d": 0.45, "m": 0.30, "s": 0.16, "r": 9.0}   # сколько метров проходит самая сильная пуля
+const LOSS := {"w": 0.45, "c": 0.25, "d": 0.9, "m": 1.0, "s": 1.6, "r": 0.1}
+static var mask := 1          # по чему летит пуля: у карт с моделями это сама модель, а не коробки для ходьбы
 static func ray(sp: PhysicsDirectSpaceState3D, k: String, from: Vector3, dir: Vector3) -> Array:   # путь пули по миру: [[откуда, докуда, сила]], [[точка, нормаль, материал, вышла ли]]
 	var segs := []; var marks := []; var p := from; var left := REACH; var pw := 1.0; var pen: float = ALL[k].get("pen", 0.0)
-	for step in 4:
-		var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + dir * left, 1))
+	for step in 8:
+		var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + dir * left, mask))
 		if h.is_empty(): segs.append([p, p + dir * left, pw]); break
-		segs.append([p, h.position, pw]); var m := mat_of(h); marks.append([h.position, h.normal, m, false]); left -= p.distance_to(h.position); var far: float = THICK[m] * pen; if far < 0.05 or left < 0.5 or step == 3: break
-		var a: Vector3 = h.position + dir * far; var b := sp.intersect_ray(PhysicsRayQueryParameters3D.create(a, h.position, 1)); if b.is_empty() or b.collider != h.collider or b.shape != h.shape: break
+		segs.append([p, h.position, pw]); var m := mat_of(h); marks.append([h.position, h.normal, m, false]); left -= p.distance_to(h.position); var far: float = THICK[m] * pen; if far < 0.02 or left < 0.5 or step == 7: break
+		var b := {}
+		for k2: float in [0.04, 0.10, 0.22, 0.45, 0.8, 1.2, 1.7]:   # ближайшая обратная сторона: доска в два пальца это не весь ящик
+			var a: Vector3 = h.position + dir * minf(k2, far); b = sp.intersect_ray(PhysicsRayQueryParameters3D.create(a, h.position + dir * 0.002, mask)); if b or k2 >= far: break
+		if b.is_empty(): break
 		var t: float = (h.position as Vector3).distance_to(b.position); if t < 0.005: break
 		pw *= maxf(0.0, 1.0 - t * float(LOSS[m]) / maxf(0.1, pen) - 0.10); if pw < 0.15: break
 		marks.append([b.position, b.normal, m, true]); p = b.position + dir * 0.01; left -= t
@@ -77,12 +81,19 @@ static func zone(a: Vector3, b: Vector3, at: Vector3, yaw: float, duck: bool) ->
 		var o := (bs * LOW * (1.0 if z[0] == "h" else 0.55)) if duck else Vector3.ZERO; var c := Geometry3D.get_closest_points_between_segments(a, b, at + bs * z[1] + o, at + bs * z[2] + o); var m := c[0].distance_to(c[1]); if m > z[3]: continue
 		var hit := c[0] - d * sqrt(maxf(0.0, z[3] * z[3] - m * m)); var l := a.distance_to(hit); if best.is_empty() or l < best[2]: best = [z[0], hit, l]
 	return best
+# стёкла прицелов: [вдоль ствола, радиус, высота] спереди и сзади
+const LENS := {"needle": [[-.101, .0147, .102], [.039, .0126, .102]], "hush": [[-.117, .0172, .100], [.059, .0148, .100]], "verdict": [[-.139, .0202, .110], [.073, .0173, .110]]}
+static var _lm: StandardMaterial3D
+static func _lens() -> StandardMaterial3D:
+	if _lm == null: _lm = StandardMaterial3D.new(); _lm.albedo_color = Color("16304e"); _lm.metallic = 0.75; _lm.roughness = 0.06; _lm.emission_enabled = true; _lm.emission = Color("0c2c50"); _lm.rim_enabled = true; _lm.rim = 0.8; _lm.rim_tint = 0.2
+	return _lm
 static func has(k: String) -> bool: return ResourceLoader.exists("res://art/c_g_%s.res" % k)
 static func model(k: String) -> Node3D:   # оружие: ствол к -Z, рукоять в начале координат; подвижные части отдельными узлами
 	var o := Node3D.new(); o.name = "gun"
 	if has(k):
 		o.add_child(Kit.kart("c_g_" + k))
 		for q: String in ["mag", "bolt", "part"]: if ResourceLoader.exists("res://art/c_g_%s_%s.res" % [k, q]): var m := Kit.kart("c_g_%s_%s" % [k, q]); m.name = q; m.position = v3(pts(k)[q]) if q != "mag" and q in pts(k) else Vector3.ZERO; m.set_meta("at", m.position); o.add_child(m)
+		for q: Array in LENS.get(k, []): var g_ := MeshInstance3D.new(); g_.name = "lens"; var cy := CylinderMesh.new(); cy.top_radius = q[1]; cy.bottom_radius = q[1]; cy.height = 0.002; cy.radial_segments = 20; cy.rings = 0; g_.mesh = cy; g_.material_override = _lens(); g_.rotation.x = PI / 2; g_.position = Vector3(0, q[2], q[0]); o.add_child(g_)
 		return o
 	var c := MeshInstance3D.new(); var b := BoxMesh.new(); var l: float = {"pistol": .20, "smg": .36, "rifle": .52, "shotgun": .56, "sniper": .66, "heavy": .62}.get(ALL[k].cat, .10); b.size = Vector3(.035, .06, l); c.mesh = b; c.position = Vector3(0, .05, -l * .35); o.add_child(c); return o
 # где дуло, где вторая лапа, где приклад: в осях оружия

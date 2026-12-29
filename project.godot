@@ -1,6 +1,8 @@
 config_version=5
 
 [application]
+
+run/flush_stdout_on_print=true
 config/name="House Rules"
 run/main_scene="res://main.tscn"
 config/icon="res://art/icon.png"

@@ -28,7 +28,8 @@ func build(m: String) -> void:
 		if not k in by: var s := StaticBody3D.new(); s.collision_layer = 1; s.collision_mask = 0; s.set_meta("mat", k); add_child(s); by[k] = s; solids.append(s)
 		var x := Vector3(b[3], b[4], b[5]); var y := Vector3(b[6], b[7], b[8]); var z := Vector3(b[9], b[10], b[11]); var c := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(x.length(), y.length(), z.length()); c.shape = bx; c.transform = Transform3D(Basis(x.normalized(), y.normalized(), z.normalized()), Vector3(b[0], b[1], b[2])); by[k].add_child(c)
 		if grey: var o := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bx.size; o.mesh = bm; o.transform = c.transform; o.material_override = _grey(k); add_child(o)
-	if not grey: _dress(); _lively()
+	Guns.mask = 1
+	if not grey: _dress(); _lively(); _shell()
 	_apply()
 static var _gm := {}
 static func _grey(k: String) -> Material:
@@ -57,6 +58,29 @@ func _lively() -> void:   # огонь, карусель, мишени, стой
 			for i in 6: var o := Guns.model(arms[n % arms.size()]); n += 1; o.transform = Transform3D(Basis(Vector3.UP, q[3]), Vector3(q[0], q[1], q[2])) * Transform3D(Basis(Vector3.BACK, 0.0) * Basis(Vector3.UP, PI / 2 if i % 2 else -PI / 2), Vector3((-0.24 if i % 2 else 0.24) * q[4], 0.36 + 0.29 * i, 0.06)); add_child(o)
 const DUST := {"range": ["3a3034", 0.2, 0.3], "ash": ["d8b27c", 1.0, 1.3], "plague": ["4c5a3a", 0.7, 0.7], "citadel": ["5a4a48", 0.6, 1.2], "factory": ["6a5a48", 0.8, 0.5], "carnival": ["4a3a30", 0.6, 1.0]}
 var look := {}                # огни, лошади и прочее живое
+const SOFT := ["bulb", "neon", "w_lit", "torch", "pglow", "puddle", "moss", "straw", "page", "wax"]   # свет, трава и мелочь пулю не держат
+static func stuff(k: String) -> String:   # из чего сделано то, что видно
+	if k in SOFT or k.begins_with("leaf"): return ""
+	if k in ["sail", "sailr", "sheet", "linen", "coir", "w_curt", "pane2"]: return "c"
+	if k in ["sandm", "sackc", "ground"]: return "d"
+	if k == "mirg" or k in ["cast", "brass", "steel", "tin", "copper", "rusty", "gold", "bronze", "bonegold", "f_cor", "f_corr", "f_corg", "f_haz"]: return "m"
+	if k in ["beam", "beamd", "wood", "woodlight", "dwood", "floorwood", "bark", "red", "green", "teal", "cream", "cred"] or k.begins_with("n_") or k.begins_with("w_"): return "w"
+	return "s"
+func _shell() -> void:   # пуля летит по самой модели: между перил и досок пусто, доску пробивает, камень нет
+	var by := {}; var pre := "tm_%s_" % map
+	for f in ResourceLoader.list_directory("res://art"):
+		if not f.begins_with(pre) or not f.ends_with(".res") or f.contains("_far"): continue
+		var m: ArrayMesh = load("res://art/" + f)
+		for i in m.get_surface_count():
+			var k := stuff(m.surface_get_name(i).get_slice("|", 1)); if k == "": continue
+			var a := m.surface_get_arrays(i); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: Variant = a[Mesh.ARRAY_INDEX]; var o := PackedVector3Array()
+			if ix: o.resize(ix.size()); for j: int in ix.size(): o[j] = v[ix[j]]
+			else: o = v
+			if not k in by: by[k] = PackedVector3Array()
+			by[k].append_array(o)
+	for k: String in by:
+		var c := ConcavePolygonShape3D.new(); c.set_faces(by[k]); var s := StaticBody3D.new(); s.collision_layer = 64; s.collision_mask = 0; s.set_meta("mat", k); var q := CollisionShape3D.new(); q.shape = c; s.add_child(q); add_child(s)
+	if by: Guns.mask = 64
 func _dress() -> void:
 	look = JSON.parse_string(FileAccess.get_file_as_string("res://art/tact/%s_look.json" % map)); var pre := "tm_%s_" % map
 	for f in ResourceLoader.list_directory("res://art"):

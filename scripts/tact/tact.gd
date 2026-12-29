@@ -178,7 +178,7 @@ func _done(f: Dictionary) -> void:
 	var w: Dictionary = Guns.ALL[q.k]; var n: int = mini(1 if w.get("shells", false) else int(w.mag) - q.mag, q.res); q.mag += n; q.res -= n; _give(f.id)
 	if w.get("shells", false) and q.mag < int(w.mag) and q.res > 0: f.act = "reload"; f.at = w.rl; _all(&"_anim", [f.id, "reload", float(w.rl)])
 func _takes(f: Dictionary, k: String) -> bool: return (k == "kit" and side(f.id) == 1 and not f.kit) or (k in Guns.ALL and Guns.slot(k) in [1, 2] and not Guns.slot(k) in f.inv)
-func _lay_item(k: String, q: Dictionary, p: Vector3, v: Vector3) -> void: S.it += 1; var at := nades.settle(p + Vector3(0, 0.5, 0), v); pub.item[S.it] = {"k": k, "q": q, "p": at}; _all(&"_item", [S.it, pub.item[S.it], p + Vector3(0, 0.5, 0)])
+func _lay_item(k: String, q: Dictionary, p: Vector3, v: Vector3) -> void: S.it += 1; var at := nades.settle(p + Vector3(0, 0.5, 0), v); pub.item[S.it] = {"k": k, "q": q, "p": at}; _all(&"_item", [S.it, pub.item[S.it], p + Vector3(0, 0.5, 0), v])
 func _pick(id: int, k: int) -> void:
 	var f: Dictionary = S.f[id]; var it: Dictionary = pub.item[k]; pub.item.erase(k); _all(&"_noitem", [k, id])
 	if it.k == "kit": f.kit = true
@@ -303,7 +303,17 @@ func burn(by: int, at: Vector3, r: float, d: float) -> void:   # огонь по
 		var p := body(o); if p == null or (o != by and not foes(by, o)) or absf(p.position.y - at.y) > 0.9 or Vector2(p.position.x - at.x, p.position.z - at.z).length() > r: continue
 		var f: Dictionary = S.f[o]; f.burn += d; if f.burn >= 0.25: f.burn = 0.0; _hurt(by, o, 9.0, 0.0, "fire", "l", p.position + Vector3(0, .2, 0), Vector3.UP)
 # ---------- просьбы игроков
-@rpc("any_peer", "call_local", "reliable") func _came() -> void: if multiplayer.is_server() and on(): came[_by()] = true; pub.came = came.keys(); _push()
+@rpc("any_peer", "call_local", "reliable") func _came() -> void:
+	if not multiplayer.is_server() or not on(): return
+	var id := _by(); came[id] = true; pub.came = came.keys()
+	if phase in ["buy", "live", "end"] and side(id) < 0 and id in Net.players:   # пришёл посреди матча: место в меньшей команде, до следующего раунда смотрит
+		var t := 0 if crew(0).size() < crew(1).size() or (crew(0).size() == crew(1).size() and randf() < 0.5) else 1; var bots: Array = crew(t).filter(func(i: int) -> bool: return i < 0)
+		if bots and pub.team.size() >= int(pub.opt.fill):
+			if S.f.get(bots[0], {}).get("heart", false) and body(bots[0]): _loose_heart(bots[0], body(bots[0]).position)
+			_drop_bot(bots[0])
+		pub.team[id] = t; pub.names[id] = [Net.players[id].name, Net.players[id].kind]; pub.cash[id] = maxi(START, 2000 if int(pub.round) > 2 else START); pub.kd[id] = {"k": 0, "d": 0, "a": 0, "dmg": 0, "mvp": 0}; S.f[id] = _fresh(id); S.f[id].hp = 0.0
+		_to(id, &"_nope", ["Раунд уже идёт. Вы вступите в бой со следующего"]); _wipe()
+	_push()
 @rpc("any_peer", "call_local", "reliable") func _team(t: int) -> void:   # заявки идут по одной, поэтому двое разом равновесие не сломают
 	if not multiplayer.is_server() or not t in [0, 1]: return
 	var id := _by(); if side(id) >= 0 and phase != "wait": _nope.rpc_id(id, "Сторону меняют между матчами"); return
@@ -346,8 +356,10 @@ func work(id: int, v: bool) -> void:   # держит «действие»: за
 		await _travel(pub.map); if here() and map().map == pub.get("map", ""): _got(phase, pub)
 		return
 	if fresh: _enter(ph)
+	if ph == "buy" and hash(pub.get("where")) != _spot: _spot = hash(pub.get("where")); _place()   # хозяин уточнил места после загрузки карты
 	_people(); ui.refresh()
 var _going := false
+var _spot := 0
 func _travel(m: String) -> void:   # вся компания переезжает на карту
 	if _going: return
 	_going = true; play._flash.color.a = 1.0; await get_tree().process_frame; await get_tree().process_frame; if not here(): _going = false; return
@@ -363,7 +375,6 @@ func _enter(ph: String) -> void:
 	fx.phase_(ph); ui.phase_(ph)
 	for id: int in rigs: if ph in ["buy", "wait"] and rigs[id].move == "die": rigs[id].move = ""
 	if ph == "wait": _settle()
-	if ph == "buy": _place()
 var _set := {}
 func _place() -> void:
 	for id: int in pub.get("where", {}): var p := body(id); if p: p.place(pub.where[id][0], pub.where[id][1]); p.home = pub.where[id][0]; p.pitch = 0.0
@@ -409,23 +420,24 @@ func _people() -> void:   # тела, форма и оружие всем, ко�
 	var r := rig(id); var p := body(id); if r and p: var dir: Vector3 = Vector3.BACK if body(by) == null or by == id else (p.position - body(by).position); dir.y = 0.0; dir = Basis(Vector3.UP, p.body.rotation.y).inverse() * dir.normalized(); r.act("die", 99.0, dir); r.dead_piece(); fx.died(id, by, k, z)
 	ui.feed(id, by, k, z, wall, help); if id == Net.me(): me_.died(by)
 @rpc("authority", "call_local", "reliable") func _event(e: String, id: int, at: Vector3) -> void: if here(): fx.event(e, id, at); ui.event(e, id)
-@rpc("authority", "call_local", "reliable") func _item(n: int, q: Dictionary, from: Vector3) -> void: if "item" in pub: pub.item[n] = q; if here(): fx.item(n, q, from)
+@rpc("authority", "call_local", "reliable") func _item(n: int, q: Dictionary, from: Vector3, v := Vector3.ZERO) -> void: if "item" in pub: pub.item[n] = q; if here(): fx.item(n, q, from, v)
 @rpc("authority", "call_local", "reliable") func _noitem(n: int, id: int) -> void: if "item" in pub: pub.item.erase(n); if here(): fx.noitem(n, id)
 @rpc("authority", "call_local", "reliable") func _bought(id: int, k: String) -> void: if here(): ui.bought(id, k); if body(id): Snd.at("t_buy", body(id), -8.0, randf_range(0.95, 1.05))
 @rpc("authority", "call_local", "reliable") func _fly(n: int, k: String, by: int, from: Vector3, v: Vector3) -> void: if here(): nades.throw_(n, k, by, from, v); if by != Net.me() and rig(by): rig(by).act("throw", 0.45)
 @rpc("authority", "call_local", "reliable") func _pop(n: int, k: String, by: int, at: Vector3) -> void: if here(): nades.pop(n, k, by, at)
 func arrived() -> void:
-	folk = {}; _set = {}; _was = ""; for id: int in play.players: folk[id] = play.players[id]
+	Snd.open_air = true; _spot = 0; folk = {}; _set = {}; _was = ""; for id: int in play.players: folk[id] = play.players[id]
 	_came.rpc_id(1); if on(): _got(phase, pub)
 	ui.refresh()
 func leave() -> void:
+	Snd.open_air = false
 	fx.clear(); nades.wipe(); me_.quit(); for id: int in rigs.keys(): var p := body(id); if p: rigs[id].remove(p.body)
 	for id: int in folk.keys():
 		if not is_instance_valid(folk[id]): continue
 		if id < 0: folk[id].queue_free()
 		else: _plain(folk[id])
 	rigs = {}; folk = {}; _set = {}; _was = ""; my = {}; hp = {}
-func _plain(p: Player) -> void: p.visible = true; p.strafe = false; p.lens = 0.0; p.lock_first = false; p.lock_third = false; p.eye = 0.86; p.rate = 1.0; p.push = Vector3.ZERO; p.hop = true; p.frozen = false; p.sneak = false; p.low_walk = false; p.leap = 6.0; p.punch = Vector2.ZERO; p.pace = Vector2(Player.WALK, Player.RUN); p.wish = Vector2.ZERO; p.pose = ""; p.quiet = 0.0; p.collision_layer = 2
+func _plain(p: Player) -> void: p.visible = true; p.strafe = false; p.lens = 0.0; p.lock_first = false; p.lock_third = false; p.eye = 0.86; p.rate = 1.0; p.push = Vector3.ZERO; p.hop = true; p.frozen = false; p.sneak = false; p.low_walk = false; p.leap = 6.0; p.punch = Vector2.ZERO; p.pace = Vector2(Player.WALK, Player.RUN); p.wish = Vector2.ZERO; p.pose = ""; p.quiet = 0.0; p.far_step = 0.0; p.tread = 0.0; p.collision_layer = 2
 func _process(d: float) -> void:
 	if not here(): return
 	if not multiplayer.is_server(): left = maxf(0.0, left - d); if planted(): pub.bomb.t = maxf(0.0, float(pub.bomb.t) - d)
@@ -435,4 +447,5 @@ func _process(d: float) -> void:
 		if r == null: continue
 		r.pitch = p.pitch; r.vel = Basis(Vector3.UP, p.body.rotation.y).inverse() * p.velocity; r.fp = p.mine and p.body.first_person and not me_.watching(); r.shown = not (p.mine and p.body.first_person) or r.fp; r.walk = p.low_walk
 		if p.puppet: p.strafe = true; p.hop = false
+		if not p.mine: p.far_step = 34.0; p.tread = 8.0
 		if r.fp and not is_instance_valid(r.eyes): r.eyes = GunHands.new(p.body, r); p.cam.add_child(r.eyes)

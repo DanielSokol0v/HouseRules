@@ -5,6 +5,7 @@ const CALM := ["m_hall", "m_hall2", "m_quest", "m_qvillage", "m_qforest", "m_qsw
 var _mus: AudioStreamPlayer
 var _name := ""
 var _c := {}
+var open_air := false         # под открытым небом без эха зала: направление слышно точнее
 var _left := {}               # где прервалась тема: вернётся с того же места
 func _ready() -> void:
 	Settings.start(); Settings.apply("fx"); Settings.apply("music"); Settings.apply("master")
@@ -37,7 +38,7 @@ func count(key: String, left: float, top := 10, marks := true) -> void:   # ди
 	if c <= top and c >= 1 and c <= 10: play("v_n%d" % c, -1.0)
 	elif marks and c in [60, 30]: play("v_n%d" % c, -1.0)
 func at(n: String, node: Node3D, db := 0.0, pitch := 1.0, loop := false) -> AudioStreamPlayer3D:
-	var p := AudioStreamPlayer3D.new(); p.stream = get_s(n, loop); p.volume_db = db; p.pitch_scale = pitch; p.unit_size = 6.0; p.bus = "Hall"; p.max_distance = 50; node.add_child(p); p.play()
+	var p := AudioStreamPlayer3D.new(); p.stream = get_s(n, loop); p.volume_db = db; p.pitch_scale = pitch; p.unit_size = 6.0; p.bus = "Fx" if open_air else "Hall"; p.max_distance = 50; p.panning_strength = 1.5 if open_air else 1.0; node.add_child(p); p.play()
 	if not loop: p.finished.connect(p.queue_free)
 	return p
 func bed(n: String, db: float, under: Node) -> AudioStreamPlayer:   # ровный фон, живёт вместе со сценой

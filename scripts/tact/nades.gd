@@ -14,9 +14,15 @@ const SMOKE_R := 2.3
 func throw_(n: int, k: String, by: int, from: Vector3, v: Vector3) -> void: var o := Guns.model(k); g.fx.root().add_child(o); o.position = from; _fly[n] = {"k": k, "by": by, "p": from, "v": v, "t": 0.0, "o": o, "still": 0.0}; if g.body(by): Snd.at("whoosh", g.body(by), -12.0, 1.5)
 func _step(p: Vector3, v: Vector3, d: float) -> Array:   # отскок от мира: [место, скорость, удар]
 	v.y -= 13.0 * d; var sp := g.play.get_world_3d().direct_space_state; var to := p + v * d; var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p, to + v.normalized() * R, 1)); if h.is_empty(): return [to, v, 0.0, Vector3.ZERO]
-	var nr: Vector3 = h.normal; var hit := absf(v.dot(nr)); v = v.bounce(nr); v = v.slide(nr) * 0.74 + nr * v.dot(nr) * 0.42; return [h.position + nr * (R + 0.002), v, hit, nr]
+	var nr: Vector3 = h.normal; var hit := absf(v.dot(nr)); v = v.bounce(nr); v = v.slide(nr) * 0.80 + nr * v.dot(nr) * (0.56 if hit > 2.0 else 0.35)   # звонкий отскок от стен, у самого пола быстро затихает
+	return [h.position + nr * (R + 0.002), v, hit, nr]
+func trail(p: Vector3, v: Vector3) -> PackedVector3Array:   # путь брошенной вещи с отскоками, по точке каждую 1/40 с
+	var o := PackedVector3Array([p])
+	for i in 90:
+		var q := _step(p, v, 1.0 / 40); p = q[0]; v = q[1]; o.append(p); if q[2] > 0.0 and (q[3] as Vector3).y > 0.7 and v.length() < 1.2: break
+	return o
 func settle(p: Vector3, v: Vector3) -> Vector3:   # где вещь ляжет на пол
-	for i in 90: var q := _step(p, v, 1.0 / 40); p = q[0]; v = q[1]; if q[2] > 0.0 and (q[3] as Vector3).y > 0.7 and v.length() < 1.2: break
+	var tr := trail(p, v); p = tr[-1]
 	var h := g.play.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, .1, 0), p - Vector3(0, 6, 0), 1)); return h.position if h else p
 func sees(a: Vector3, b: Vector3) -> bool: return g.play.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()
 func fogged(a: Vector3, b: Vector3) -> bool:   # между ними дым

@@ -8,11 +8,13 @@ var _seen := -1.0
 var hidden := false          # смотрит в оптику
 func gr() -> GunRig: return r as GunRig
 func _build() -> void:
-	super(); main = null; other = null; for c in get_children(): if c.name.begins_with("gun"): c.queue_free()
+	super()   # он копирует оружие с тела: здесь рисуем своё, копию убираем, иначе второй ствол висит сверху
+	for o: Node3D in [main, other]: if is_instance_valid(o): remove_child(o); o.queue_free()
+	main = null; other = null
 	_k = gr().arm; if _k != "": main = Guns.model(_k); add_child(main); FightRig._lay(main, 2); _calm(main)
 func bang(k: String) -> void:
-	var c: String = Guns.ALL[k].cat; var s: float = {"pistol": 1.1, "smg": .65, "rifle": .9, "shotgun": 2.2, "sniper": 2.4, "heavy": .8}.get(c, 1.0); _sv += Vector3(1.9 * s, 1.4 * s, randf_range(-0.8, 0.8) * s)
-static func hip(k: String) -> Vector3: return {"pistol": Vector3(.082, -.108, -.30), "smg": Vector3(.092, -.112, -.19), "": Vector3(.13, -.13, -.30), "nade": Vector3(.13, -.13, -.28)}.get(Guns.ALL[k].cat, Vector3(.098, -.116, -.165))
+	var c: String = Guns.ALL[k].cat; var s: float = {"pistol": 1.7, "smg": 1.0, "rifle": 1.4, "shotgun": 3.0, "sniper": 3.2, "heavy": 1.2}.get(c, 1.0); _sv += Vector3(1.9 * s, 1.4 * s, randf_range(-0.8, 0.8) * s)
+static func hip(k: String) -> Vector3: return {"pistol": Vector3(.098, -.128, -.345), "smg": Vector3(.112, -.138, -.245), "": Vector3(.13, -.13, -.30), "nade": Vector3(.13, -.13, -.28), "heavy": Vector3(.135, -.185, -.25)}.get(Guns.ALL[k].cat, Vector3(.116, -.142, -.225))   # справа внизу, стволом к перекрестию: середина экрана всегда свободна
 func _process(d: float) -> void:
 	if not is_instance_valid(a) or a.rig != r: visible = false; return
 	visible = r.fp and r.on and not r.move in ["die"] and not hidden; var R := gr()
@@ -23,8 +25,8 @@ func _process(d: float) -> void:
 	_sway = _sway.lerp((dv / maxf(d, 0.001)).limit_length(6.0) * 0.006, 1.0 - exp(-10.0 * d)); var wk := clampf(a.speed / 3.0, 0.0, 1.0) * (1.0 - 0.8 * u); var st := a._step
 	position = (Vector3(_sway.x + sin(st) * 0.008 * wk, -_sway.y - absf(cos(st)) * 0.011 * wk + sin(a._t * 1.7) * 0.0025, 0) + Vector3(0, 0, 0)) * 0.4; rotation = Vector3(-_sway.y, _sway.x, sin(st) * 0.010 * wk) * 0.8
 	var k := R.arm; if k == "" or main == null: _reach("r", Vector3(0.18, -0.30, -0.26)); _reach("l", Vector3(-0.18, -0.30, -0.26)); return
-	var q := clampf(r.t / R.dur, 0.0, 1.0) if r.move != "" else 1.0; var h := Transform3D(Basis(Vector3.RIGHT, 0.03) * Basis(Vector3.UP, 0.05), hip(k)); var e := Guns.v3(Guns.pts(k).eye); var g := h
-	if Guns.is_gun(k): g = h.interpolate_with(Transform3D(Basis(), Vector3(-e.x, -e.y - 0.004, -0.20 if Guns.slot(k) == 1 else -0.36)), u)
+	var q := clampf(r.t / R.dur, 0.0, 1.0) if r.move != "" else 1.0; var h := Transform3D(Basis(Vector3.RIGHT, 0.03) * Basis(Vector3.UP, 0.05), hip(k)); var g := h
+	if Guns.is_gun(k): g = h.interpolate_with(Transform3D(Basis(Vector3.UP, 0.03), hip(k) + Vector3(-0.022, -0.012, 0.045)), u)   # прицеливание приближает взгляд, а ствол остаётся сбоку и не закрывает цель
 	match r.move:
 		"draw": var v := 1.0 - smoothstep(0.0, 0.75, q); g = Transform3D(Basis(Vector3.RIGHT, -0.95 * v) * Basis(Vector3.BACK, 0.5 * v) * g.basis, g.origin + Vector3(0.02, -0.22, 0.05) * v)
 		"reload":

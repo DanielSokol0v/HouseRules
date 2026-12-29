@@ -70,6 +70,7 @@ var quiet := 0.0            # медленнее этого шагов не сл
 var leap := 6.0             # сила прыжка
 var punch := Vector2.ZERO    # отдача: на сколько увело взгляд, градусы [вправо, вверх]
 var tread := 0.0            # насколько громче или тише шаги, дБ
+var far_step := 0.0         # докуда слышны чужие шаги, 0: как обычно
 var deep := 0.0              # высота шага, 0: сама по росту
 var _shk := 0.0
 func shake(k: float) -> void: _shk = maxf(_shk, k)
@@ -140,7 +141,9 @@ func wear(b: Animal, h: float, e: float) -> void:   # другое тело: м�
 	was.queue_free(); lit = lit
 func _stepped() -> void:
 	if low_walk or velocity.length() < quiet: return
-	_sh += 1; var g := velocity.length() > WALK + 0.4; var fk := _floor(); Snd.at(fk if "_" in fk else "%s%d" % [fk, _sh % 2 + 1], self, (-9.0 if mine else -5.0) + (3.0 if tall > 1.3 else 0.0) + (1.5 if g else -3.0) + tread, randf_range(0.9, 1.1) * (deep if deep > 0.0 else 0.72 if tall > 1.3 else 1.0)); trod.emit(g)
+	_sh += 1; var g := velocity.length() > WALK + 0.4; var fk := _floor(); var sn := Snd.at(fk if "_" in fk else "%s%d" % [fk, _sh % 2 + 1], self, (-9.0 if mine else -5.0) + (3.0 if tall > 1.3 else 0.0) + (1.5 if g else -3.0) + tread, randf_range(0.9, 1.1) * (deep if deep > 0.0 else 0.72 if tall > 1.3 else 1.0))
+	if far_step > 0.0 and not mine: sn.max_distance = far_step; sn.unit_size = 7.0; sn.attenuation_filter_cutoff_hz = 9000.0
+	trod.emit(g)
 signal trod(run: bool)
 func _set_lit(v: bool) -> void:
 	lit = v

@@ -4,7 +4,7 @@ const RED := Color("ff6a5a")
 const BLU := Color("7ab4ff")
 const BONE := Color("f2e6cf")
 const WHY := {"kill": "враги кончились", "time": "время вышло", "blast": "Сердце разорвалось", "calm": "Сердце остановлено", "match": ""}
-const COLS := [["pistol"], ["smg", "shotgun"], ["rifle"], ["sniper", "heavy"], ["nade", "gear"]]
+const COLS := [["pistol"], ["smg", "shotgun", "heavy"], ["rifle", "sniper"], ["nade"], ["gear"]]
 var g: Tact
 var panel := true            # окно команд перед матчем
 var store := false
@@ -39,14 +39,14 @@ func _table(v: bool) -> void: if v != table: table = v; refresh(true)
 func shop() -> void:
 	if g.phase == "wait": panel = not panel; store = false
 	elif store: store = false
-	elif g.can_buy(Net.me()): store = true
+	elif g.can_buy(Net.me()): store = true; _cat = -1
 	else: say("Лавка открыта только у своего лагеря в начале раунда" if g.alive(Net.me()) else "Дождитесь следующего раунда", RED, 1.6); return
 	refresh(true)
 func say(t: String, c := UI.GOLD, sec := 1.4) -> void: _word = [t, sec, c]
 func head(t: String, sub: String, c: Color, sec := 3.0) -> void: _big_w = [t, sub, sec, c]
 func cash(n: int, why: String) -> void: if n != 0: _got.push_front([n, why, 3.5]); _got.resize(mini(_got.size(), 4))
 func wheel_() -> void: _wheel = 2.2
-func bought(id: int, k: String) -> void: if id == Net.me(): say("Куплено: " + (Guns.GEAR[k].n if k in Guns.GEAR else Guns.ALL[k].n), Color("b8ffb0"), 1.0); refresh(true)
+func bought(id: int, k: String) -> void: if id == Net.me(): _now.append(k); say("Куплено: " + (Guns.GEAR[k].n if k in Guns.GEAR else Guns.ALL[k].n), Color("b8ffb0"), 1.0); refresh(true)
 func hurt(from: Vector3) -> void: _hurts.append([from, 1.2])
 func dazzle(v: float) -> void: _white.color.a = maxf(_white.color.a, v); var t := create_tween(); t.tween_interval(1.3 * v); t.tween_property(_white, "color:a", 0.0, 1.9 * v)
 func hit(a: int, b: int, dm: int, z: String, _at: Vector3, _k: String) -> void:
@@ -56,21 +56,21 @@ func feed(id: int, by: int, k: String, z: String, wall: bool, help: int) -> void
 	_feed.push_front([by, id, k, z, wall, help, 6.5]); if _feed.size() > 6: _feed.resize(6)
 	if by == Net.me() and id != by: _mark = [0.45, z == "h", true]; say("%s%s" % ["В голову! " if z == "h" else "", g.who(id)[0]], Color("ffd9a0"), 1.3)
 	elif id == Net.me(): say("Вас достал %s: %s" % [g.who(by)[0], _gun(k)] if by and by != id else "Вы сами себя", RED, 3.0)
-func _gun(k: String) -> String: return "Сердце" if k == "heart" else Guns.ALL[k].n if k in Guns.ALL else ""
+func _gun(k: String) -> String: return "Сердце (бомба)" if k == "heart" else Guns.ALL[k].n if k in Guns.ALL else ""
 func event(e: String, id: int) -> void:
 	match e:
-		"planted": head("СЕРДЦЕ ЗАВЕДЕНО", "точка %s, сорок секунд" % g.bomb().get("site", ""), RED, 3.2)
+		"planted": head("СЕРДЦЕ ЗАВЕДЕНО", "точка %s, сорок секунд до взрыва. %s" % [{"A": "А", "B": "Б"}.get(g.bomb().get("site", ""), ""), "Не подпускайте Орден!" if g.side(Net.me()) == 0 else "Подойдите к нему и держите %s, чтобы остановить" % Settings.key("use")], RED, 4.5)
 		"calm": say("%s остановил Сердце" % g.who(id)[0], BLU, 3.0)
 		"heart_down": if g.side(Net.me()) == 0: say("Сердце упало! Подберите", RED, 2.4)
-		"heart_up": if id == Net.me(): say("Сердце у вас. Отнесите на точку А или Б", UI.GOLD, 3.0)
+		"heart_up": if id == Net.me(): say("Бомба у вас: отнесите Сердце на точку А или Б и держите %s" % Settings.key("use"), UI.GOLD, 3.0)
 func phase_(ph: String) -> void:
 	match ph:
 		"wait": panel = true; store = false; _feed.clear(); _got.clear()
 		"buy":
 			panel = false; store = false; table = false; _hurts.clear(); _last = 99; var me := Net.me(); var s := g.side(me)
 			if g.pub.get("swap", false): head("СМЕНА СТОРОН", "теперь вы %s" % Tact.SIDE[maxi(s, 0)], UI.GOLD, 4.0)
-			else: head("РАУНД %d" % g.pub.round, ("Несите Сердце на точку А или Б" if s == 0 else "Не дайте завести Сердце") + ". %s: лавка" % Settings.key("shop"), RED if s == 0 else BLU, 4.0)
-		"live": head("ВПЕРЁД!", "", BONE, 1.0)
+			else: head("РАУНД %d" % g.pub.round, ("Бомба у вас! Отнесите Сердце на точку А или Б" if s == 0 and g.my.get("heart", false) else "Прикрывайте того, кто несёт Сердце, до точки А или Б" if s == 0 else "Защищайте точки А и Б: не дайте завести Сердце") + ". %s: лавка" % Settings.key("shop"), RED if s == 0 else BLU, 4.0)
+		"live": head("ВПЕРЁД!", "", BONE, 1.0); _prev = _now if _now else _prev; _now = []
 		"end": store = false; var r: Dictionary = g.pub.get("res", {}); if r: head("ПОБЕДА" if r.win == g.side(Net.me()) else "РАУНД ЗА ВРАГОМ" if g.side(Net.me()) >= 0 else Tact.SIDE[r.win], "%s: %s%s" % [Tact.SIDE[r.win], WHY.get(r.why, ""), ". Лучший: " + g.who(r.star)[0] if r.star else ""], RED if r.win == 0 else BLU, 4.6)
 		"over": store = false; table = false
 func _clean(c: Node) -> void: for q in c.get_children(): c.remove_child(q); q.queue_free()
@@ -102,7 +102,7 @@ func _opt(k: String, x: int) -> String:
 		"fill": return "без ботов" if x == 0 else str(x)
 	return ["робкие", "обычные", "злые"][x]
 func _wait() -> void:
-	var v := _card(860, Color("8a6a3a")); _line(v, "ХОХОТУН: ТАКТИКА", 34, UI.GOLD, 900); _line(v, "Гильдия несёт Сердце Хохотуна и заводит его на точке А или Б. Орден не даёт. Деньги за раунд, оружие в лавке, смена сторон в середине матча.", 16, Color("d8c8b0"))
+	var v := _card(860, Color("8a6a3a")); _line(v, "ХОХОТУН: ТАКТИКА", 34, UI.GOLD, 900); _line(v, "Сердце Хохотуна это бомба. Она у одного бойца Гильдии: он несёт её на точку А или Б и заводит, держа %s. Через сорок секунд взрыв, и раунд за Гильдией. Орден не даёт завести Сердце или останавливает его. Кто перебил всех врагов, тоже победил." % Settings.key("use"), 16, Color("d8c8b0"))
 	var h := _row(v, 14); h.alignment = BoxContainer.ALIGNMENT_CENTER
 	for s in 2:
 		var p := PanelContainer.new(); p.custom_minimum_size = Vector2(395, 236); var mine: bool = g.side(Net.me()) == s; p.add_theme_stylebox_override("panel", UI.box(Color(Outfit.COL[s], 0.20), 14, 3 if mine else 1, [RED, BLU][s], 12)); h.add_child(p); var q := VBoxContainer.new(); q.add_theme_constant_override("separation", 5); p.add_child(q)
@@ -128,20 +128,40 @@ static var _ics := {}
 static func icon(k: String) -> Texture2D:
 	if not k in _ics: var f := "res://art/tact/ic_%s.png" % k; _ics[k] = load(f) if ResourceLoader.exists(f) else null
 	return _ics[k]
+const HEAD := ["Пистолеты", "Средний класс", "Винтовки", "Гранаты", "Снаряжение"]
+var _cat := -1                # какой раздел лавки открыт цифрой
+var _now: Array = []          # куплено в этом раунде
+var _prev: Array = []         # закупка прошлого раунда
+func _wares(c: int) -> Array:   # товары раздела по порядку цифр
+	var o := []
+	for q: String in COLS[c]: o.append_array(Guns.GEAR.keys().filter(func(k: String) -> bool: return k != "kit" or g.side(Net.me()) == 1) if q == "gear" else Guns.list(q))
+	return o
+func keys(e: InputEvent) -> bool:   # лавка с клавиатуры: цифра раздела, потом цифра товара
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and _cat >= 0: _cat = -1; refresh(true); return true
+	if not e is InputEventKey or not e.pressed: return false
+	var n: int = e.physical_keycode - KEY_0
+	if e.physical_keycode == KEY_BACKSPACE or n == 0: _cat = -1; refresh(true); return true
+	if e.is_action("report"): repeat_(); return true
+	if n < 1 or n > 9: return false
+	if _cat < 0: _cat = n - 1 if n <= COLS.size() else -1
+	else:
+		var l := _wares(_cat); if n <= l.size(): g._buy.rpc_id(1, l[n - 1]); _cat = -1
+	refresh(true); return true
+func repeat_() -> void: for k: String in _prev: g._buy.rpc_id(1, k)
 func _shop() -> void:
-	var v := _card(1130, Color("9a7436")); var me := Net.me(); var money: int = g.pub.cash.get(me, 0); var top := HBoxContainer.new(); v.add_child(top); var a := UI.label("ЛАВКА", 28, UI.GOLD, 900); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(a); top.add_child(UI.label("%d монет" % money, 26, Color("b8ffb0"), 850)); var h := _row(v, 10); h.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var tip := UI.label("Наведите на товар. %s закрыть лавку." % Settings.key("shop"), 16, Color("d8c8b0")); tip.custom_minimum_size.y = 46; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; var tn := {}; for c: Array in Guns.CATS: tn[c[0]] = c[1]
-	for col: Array in COLS:
-		var q := VBoxContainer.new(); q.custom_minimum_size.x = 208; q.add_theme_constant_override("separation", 5); h.add_child(q)
-		for c: String in col:
-			q.add_child(UI.label(tn[c], 15, Color("d0b080"), 750)); var l: Array = Guns.GEAR.keys() if c == "gear" else Guns.list(c)
-			for k: String in l:
-				if k == "kit" and g.side(me) != 1: continue
-				var d: Dictionary = Guns.GEAR.get(k, Guns.ALL.get(k, {})); var f: Dictionary = g.my; var vt: Array = g.hp.get(me, [100, 0, false]); var cost: int = 350 if k == "helm" and vt[1] >= 100 else int(d.cost)
-				var own: bool = f.get("inv", {}).values().any(func(z: Dictionary) -> bool: return z.k == k) or (k == "vest" and vt[1] >= 100) or (k == "helm" and vt[2] and vt[1] >= 100) or (k == "kit" and f.get("kit", false)); var cnt: int = f.get("nades", []).count(k)
-				var b := UI.button("", func() -> void: g._buy.rpc_id(1, k), Color("4a3d30") if not own else Color("2f5a3a"), 14); b.custom_minimum_size = Vector2(208, 50); b.disabled = cost > money and not own; q.add_child(b); var ic := icon(k)
-				if ic: var tr := TextureRect.new(); tr.texture = ic; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(94, 2); tr.size = Vector2(110, 42); tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(tr); tr.modulate.a = 0.4 if b.disabled else 1.0
-				var n := UI.label(d.n + (" ×%d" % cnt if cnt else ""), 14, Color.WHITE, 700); n.position = Vector2(9, 3); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(n); var pr := UI.label("есть" if own else str(cost), 14, Color("b8ffb0") if cost <= money else RED, 700); pr.position = Vector2(9, 22); pr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(pr); b.mouse_entered.connect(func() -> void: tip.text = _about(k, d))
+	var v := _card(1190, Color("9a7436")); var me := Net.me(); var money: int = g.pub.cash.get(me, 0); var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 18); v.add_child(top); top.add_child(UI.label("ЛАВКА", 28, UI.GOLD, 900)); var a := UI.label("%d монет" % money, 28, Color("b8ffb0"), 900); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(a)
+	if _prev: top.add_child(UI.button("%s  как в прошлый раз" % Settings.key("report"), repeat_, Color("3a5a8a"), 15))
+	top.add_child(UI.button("%s  закрыть" % Settings.key("shop"), shop, Color("5a4a5a"), 15)); var h := _row(v, 8); h.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var tip := UI.label("Цифра открывает раздел, вторая цифра покупает: например, 3 и 1. Или мышью." if _cat < 0 else "Цифра покупает. 0 или правая кнопка мыши: назад к разделам.", 16, Color("d8c8b0")); tip.custom_minimum_size.y = 46; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for ci in COLS.size():
+		var pc := PanelContainer.new(); var act := _cat == ci; pc.add_theme_stylebox_override("panel", UI.box(Color(0.20, 0.15, 0.09, 0.95) if act else Color(0.11, 0.08, 0.09, 0.85), 10, 2 if act else 0, UI.GOLD, 8)); pc.size_flags_vertical = Control.SIZE_EXPAND_FILL; pc.modulate.a = 1.0 if _cat < 0 or act else 0.55; h.add_child(pc)
+		var q := VBoxContainer.new(); q.custom_minimum_size.x = 204; q.add_theme_constant_override("separation", 5); pc.add_child(q); var hd := UI.button("%d   %s" % [ci + 1, HEAD[ci]], func() -> void: _cat = -1 if _cat == ci else ci; refresh(true), Color("6a4c22") if act else Color("33272c"), 16); q.add_child(hd); var num := 0
+		for k: String in _wares(ci):
+			num += 1; var d: Dictionary = Guns.GEAR.get(k, Guns.ALL.get(k, {})); var f: Dictionary = g.my; var vt: Array = g.hp.get(me, [100, 0, false]); var cost: int = 350 if k == "helm" and vt[1] >= 100 else int(d.cost)
+			var own: bool = f.get("inv", {}).values().any(func(z: Dictionary) -> bool: return z.k == k) or (k == "vest" and vt[1] >= 100) or (k == "helm" and vt[2] and vt[1] >= 100) or (k == "kit" and f.get("kit", false)); var cnt: int = f.get("nades", []).count(k)
+			var b := UI.button("", func() -> void: g._buy.rpc_id(1, k), Color("4a3d30") if not own else Color("2f5a3a"), 14); b.custom_minimum_size = Vector2(204, 52); b.disabled = cost > money and not own; q.add_child(b); var ic := icon(k)
+			if ic: var tr := TextureRect.new(); tr.texture = ic; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(96, 4); tr.size = Vector2(104, 42); tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(tr); tr.modulate.a = 0.4 if b.disabled else 1.0
+			var n := UI.label("%d  %s" % [num, d.n] + (" ×%d" % cnt if cnt else ""), 14, UI.GOLD if act else Color.WHITE, 750); n.position = Vector2(9, 4); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(n); var pr := UI.label("есть" if own else str(cost), 15, Color("b8ffb0") if cost <= money else RED, 750); pr.position = Vector2(9, 25); pr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(pr); b.mouse_entered.connect(func() -> void: tip.text = _about(k, d))
 	v.add_child(tip)
 static func _about(k: String, d: Dictionary) -> String:
 	var t: String = d.n + ". " + d.ab
@@ -177,7 +197,7 @@ func _paint() -> void:
 	if not g.here(): return
 	var me := Net.me(); var m := g.me_; var z := size; var c := z * 0.5; var ph := g.phase; var p := m.p(); if p == null: return
 	if ph == "wait": _txt(Vector2(c.x, z.y - 54), "%s команды и старт    1-4 оружие    %s стрелять    %s перезарядка" % [Settings.key("shop"), Settings.key("hit"), Settings.key("report")], 17, BONE, 1) if not panel else null
-	else: _top(z, c); _plan(z)
+	else: _top(z, c); _plan(z); _sites(z, c)
 	if not m.watching(): _body(z, c, me, m)
 	else: var o := g.body(m._eye); if o: _box(Rect2(c.x - 170, z.y - 108, 340, 58)); _txt(Vector2(c.x, z.y - 82), g.who(m._eye)[0], 21, [RED, BLU][maxi(g.side(m._eye), 0)], 1, 850); _txt(Vector2(c.x, z.y - 60), "%s  следующий" % Settings.key("hit"), 14, BONE, 1)
 	var y := 78.0
@@ -187,6 +207,16 @@ func _paint() -> void:
 		_txt(Vector2(x, y), t0, 15, Color([RED, BLU][maxi(g.side(q[0]), 0)], al)); _txt(Vector2(x + w0, y), mid, 14, Color(BONE, al)); _txt(Vector2(x + w0 + wm, y), t1, 15, Color([RED, BLU][maxi(g.side(q[1]), 0)], al)); y += 28.0
 	if _big_w[2] > 0.0: var al := clampf(_big_w[2] * 1.6, 0.0, 1.0); _txt(Vector2(c.x, z.y * 0.24), _big_w[0], 44, Color(_big_w[3], al), 1, 900); _txt(Vector2(c.x, z.y * 0.24 + 30), _big_w[1], 19, Color(BONE, al), 1)
 	if _word[1] > 0.0: _txt(Vector2(c.x, z.y * 0.70), _word[0], 21, Color(_word[2], clampf(_word[1] * 3.0, 0.0, 1.0)), 1, 800)
+func _sites(z: Vector2, c: Vector2) -> void:   # где точки и Сердце, прямо в мире: куда нести и куда бежать
+	var me := Net.me(); var p := g.me_.p(); if p == null or not g.phase in ["buy", "live"]: return
+	var cam := get_viewport().get_camera_3d(); var bm := g.bomb(); var mine: bool = g.my.get("heart", false) and g.alive(me); var l := []
+	if bm.st == "planted" or (bm.st == "ground" and g.side(me) == 0): l.append(["♥", bm.p + Vector3(0, 0.5, 0), RED])
+	elif bm.st != "planted" and (mine or g.phase == "buy" or g.side(me) == 1): for n: String in g.map().info.site: var q: Array = g.map().info.site[n]; l.append([{"A": "А", "B": "Б"}.get(n, n), Vector3((q[0] + q[2]) * 0.5, p.position.y + 1.3, (q[1] + q[3]) * 0.5), Color("ffd860")])
+	for q: Array in l:
+		if cam.is_position_behind(q[1]): continue
+		var s := cam.unproject_position(q[1]) * z / get_viewport_rect().size; if s.x < 30 or s.x > z.x - 30 or s.distance_to(c) < 40.0: continue
+		var al := 0.85 if mine or q[0] == "♥" else 0.4; s.y = clampf(s.y, 120, z.y - 130); _hud.draw_circle(s, 15, Color(0.05, 0.03, 0.05, 0.55 * al)); _hud.draw_arc(s, 15, 0, TAU, 28, Color(q[2], al), 2.0, true); _txt(s + Vector2(0, 7), q[0], 19, Color(q[2], al), 1, 900); _txt(s + Vector2(0, 32), "%d м" % int(p.position.distance_to(q[1])), 13, Color(BONE, al), 1)
+	if mine and g.phase == "live" and g.map().in_site(p.position) == "" and not g.me_.watching(): _txt(Vector2(c.x, z.y - 122), "Вы несёте бомбу (Сердце). Отнесите на точку А или Б", 16, Color(UI.GOLD, 0.9), 1)
 func _top(z: Vector2, c: Vector2) -> void:
 	var sc: Array = g.pub.get("score", [0, 0]); _box(Rect2(c.x - 78, 10, 156, 62)); var t := g.left; var tx := "%d:%02d" % [int(t) / 60, int(t) % 60]; var cl := BONE
 	if g.planted(): tx = "♥ %d" % ceili(g.bomb().t); cl = Color("ff5a4a").lerp(Color.WHITE, 0.35 + 0.35 * sin(Time.get_ticks_msec() * 0.012))
@@ -197,7 +227,7 @@ func _top(z: Vector2, c: Vector2) -> void:
 func _plan(z: Vector2) -> void:   # план в углу: свои, Сердце, замеченные враги
 	var pl := g.map(); if pl.tex == null: return
 	var b: Array = pl.info.box; var s := minf(z.y * 0.26, 230.0); var k: float = s / maxf(b[2] - b[0], b[3] - b[1]); var r := Rect2(Vector2(20, 58), Vector2(b[2] - b[0], b[3] - b[1]) * k); _box(r.grow(6), Color(0.05, 0.035, 0.05, 0.7)); _hud.draw_texture_rect(pl.tex, r, false, Color(1, 1, 1, 0.92)); var at := func(p: Vector3) -> Vector2: return r.position + pl.on_map(p) * r.size
-	for n: String in pl.info.site: var q: Array = pl.info.site[n]; _txt(at.call(Vector3((q[0] + q[2]) * 0.5, 0, (q[1] + q[3]) * 0.5)) + Vector2(0, 7), n, 20, Color("ffd860"), 1, 900)
+	for n: String in pl.info.site: var q: Array = pl.info.site[n]; _txt(at.call(Vector3((q[0] + q[2]) * 0.5, 0, (q[1] + q[3]) * 0.5)) + Vector2(0, 7), {"A": "А", "B": "Б"}.get(n, n), 20, Color("ffd860"), 1, 900)
 	var me := Net.me(); var s0 := g.side(me)
 	for id: int in g.pub.get("alive", []):
 		var p := g.body(id); if p == null or (g.side(id) != s0 and s0 >= 0 and not id in _seen): continue
@@ -239,8 +269,8 @@ func _body(z: Vector2, c: Vector2, me: int, m: TactMe) -> void:
 	if m.act in ["plant", "defuse"]: var tot := Tact.PLANT if m.act == "plant" else Tact.DEFUSE * (0.5 if g.my.get("kit", false) else 1.0); _work = minf(1.0, _work + get_process_delta_time() / tot); _box(Rect2(c.x - 150, z.y * 0.62, 300, 20)); _hud.draw_rect(Rect2(c.x - 146, z.y * 0.62 + 4, 292.0 * _work, 12), [RED, BLU][0 if m.act == "plant" else 1]); _txt(Vector2(c.x, z.y * 0.62 - 8), "Заводим Сердце" if m.act == "plant" else "Останавливаем Сердце", 17, BONE, 1)
 	else:
 		_work = 0.0; var t := ""; var p := m.p(); if g.phase == "live":
-			if g.side(me) == 0 and g.my.get("heart", false) and g.map().in_site(p.position) != "": t = "%s  завести Сердце" % Settings.key("use")
-			elif g.side(me) == 1 and g.planted() and p.position.distance_to(g.bomb().p) < 1.15: t = "%s  остановить Сердце" % Settings.key("use")
+			if g.side(me) == 0 and g.my.get("heart", false) and g.map().in_site(p.position) != "": t = "Держите %s: завести Сердце" % Settings.key("use")
+			elif g.side(me) == 1 and g.planted() and p.position.distance_to(g.bomb().p) < 1.15: t = "Держите %s: остановить Сердце" % Settings.key("use")
 		if t == "" and g.phase in ["buy", "live"]: var it := m.near_item(); if it: t = "%s  взять: %s" % [Settings.key("use"), _gun(g.pub.item[it].k)]
 		if t: _txt(Vector2(c.x, z.y * 0.62), t, 19, UI.GOLD, 1)
 var _work := 0.0

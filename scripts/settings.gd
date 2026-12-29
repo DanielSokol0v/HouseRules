@@ -3,8 +3,8 @@ class_name Settings
 const DEF := {"master": 0.9, "music": 0.7, "fx": 0.9, "voice": 1.0, "high": true, "scale": 1.0, "auto": true, "full": false, "vsync": true, "fps": false, "bright": 1.0,
 	"mic": false, "ptt": false, "device": "Default", "gain": 1.0, "sens": 1.0, "invert": false, "ready": "", "name": "", "room": "", "lan": false}
 const ACTS := [["fwd", "Вперёд", KEY_W], ["back", "Назад", KEY_S], ["left", "Влево", KEY_A], ["right", "Вправо", KEY_D], ["jump", "Прыжок", KEY_SPACE], ["run", "Бег", KEY_SHIFT], ["use", "Действие, открыть дверь", KEY_E], ["view", "Вид от лица или сзади", KEY_V],
-	["torch", "Фонарик", KEY_F], ["wheel", "Колесо эмоций", KEY_T], ["talk", "Говорить (рация)", KEY_B], ["mic", "Включить микрофон", KEY_M], ["yes", "Голос «за»", KEY_Y], ["no", "Голос «против»", KEY_N],
-	["map", "План здания", KEY_TAB], ["report", "Сообщить о находке", KEY_R], ["hit", "Удар, применить вещь", -1], ["sab", "Саботаж, способность", KEY_Q], ["duck", "Красться", KEY_CTRL], ["drop", "Бросить ношу, арсенал", KEY_G], ["block", "Блок, парирование, прицел", -2], ["shop", "Лавка в «Тактике»", KEY_C]]
+	["torch", "Фонарик", KEY_F], ["wheel", "Колесо эмоций", KEY_T], ["talk", "Говорить (рация)", KEY_K], ["mic", "Включить микрофон", KEY_M], ["yes", "Голос «за»", KEY_Y], ["no", "Голос «против»", KEY_N],
+	["map", "План здания", KEY_TAB], ["report", "Сообщить о находке", KEY_R], ["hit", "Удар, применить вещь", -1], ["sab", "Саботаж, способность", KEY_Q], ["duck", "Красться", KEY_CTRL], ["drop", "Бросить ношу, арсенал", KEY_G], ["block", "Блок, парирование, прицел", -2], ["shop", "Лавка в «Тактике»", KEY_B]]
 static var v := {}
 static var binds := {}
 static var _path := "user://settings.cfg"
@@ -17,6 +17,7 @@ static func start() -> void:
 	if c.load(_path) == OK:
 		for k: String in DEF: if typeof(c.get_value("set", k, DEF[k])) == typeof(DEF[k]): v[k] = c.get_value("set", k, DEF[k])
 		for k: String in binds: binds[k] = int(c.get_value("keys", k, binds[k]))
+		if int(c.get_value("keys", "ver", 0)) < 1 and binds.shop == KEY_C and binds.talk == KEY_B: binds.shop = KEY_B; binds.talk = KEY_K   # лавка теперь на B, как все привыкли
 	for k: String in binds: _bind(k)
 static func put(k: String, x: Variant) -> void:
 	v[k] = x; apply(k); store()
@@ -24,6 +25,7 @@ static func store() -> void:
 	var c := ConfigFile.new()
 	for k: String in v: c.set_value("set", k, v[k])
 	for k: String in binds: c.set_value("keys", k, binds[k])
+	c.set_value("keys", "ver", 1)
 	c.save(_path)
 static func bus(n: String) -> int:   # громкости: музыка, звуки, голоса друзей
 	var i := AudioServer.get_bus_index(n)

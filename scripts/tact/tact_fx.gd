@@ -50,7 +50,7 @@ static func loud(k: String) -> float: return {"pistol": 3.0, "smg": 2.0, "rifle"
 func shot(id: int, k: String, from: Vector3, dirs: Array) -> void:
 	var p := g.body(id); var r := g.rig(id); if p == null: return
 	var mine := id == Net.me(); var m := from; if r: if not mine: r.act("shot", minf(0.3, maxf(0.12, float(Guns.ALL[k].gap)))); m = r.muzzle(); if m == Vector3.ZERO: m = from + dirs[0] * 0.4
-	var a := Snd.at("g_" + k, p, loud(k) - (3.0 if mine else 0.0), randf_range(0.96, 1.04)); a.max_distance = 90.0 if k != "hush" else 30.0; a.unit_size = 9.0
+	var a := Snd.at("g_" + k, p, loud(k) - (3.0 if mine else 0.0), randf_range(0.96, 1.04)); a.max_distance = 140.0 if k != "hush" else 30.0; a.unit_size = 11.0
 	var c: String = Guns.ALL[k].cat; var z: float = {"pistol": .16, "smg": .16, "rifle": .24, "shotgun": .34, "sniper": .36, "heavy": .28}.get(c, .2); var s := spot(m, 0.9); var fwd: Vector3 = dirs[0]
 	if mine and g.me_.zoom > 0 and int(Guns.ALL[k].get("scope", 0)) > 0: z = 0.0   # в оптику вспышку не видно
 	if z > 0.0:
@@ -115,10 +115,10 @@ func died(id: int, by: int, _k: String, _z: String) -> void:
 	var p := g.body(id); Snd.at("scream", p, -9.0, randf_range(1.4, 1.75)); Snd.at("t_fall", p, -2.0); var s := spot(p.position + Vector3(0, .45, 0), 3.0); s.add_child(Gfx.burst(Gfx.bits(34, 2.2, Vector3.ONE * 0.16, Vector3.UP, 1.6, Vector2.ONE * 0.06, Color(1.0, 0.98, 0.94, 0.95), "dot", Vector3(0, -1.0, 0), 80.0)))
 	s.add_child(Gfx.burst(Gfx.bits(3, 2.4, Vector3.ONE * 0.1, Vector3.UP, 0.9, Vector2.ONE * 0.5, Color(0.55, 1.6, 0.9, 0.35), "smoke", Vector3(0, 0.5, 0), 20.0)))   # душа уходит вверх
 	if by == Net.me() and id != by: Snd.play("t_kill", -9.0)
-func item(n: int, q: Dictionary, from: Vector3) -> void:
+func item(n: int, q: Dictionary, from: Vector3, v := Vector3.ZERO) -> void:
 	if n in _items and is_instance_valid(_items[n]): return
-	var o := Node3D.new(); root().add_child(o); var m: Node3D = Guns.model(q.k) if q.k != "kit" else (Kit.kart("c_g_kit") if Guns.has("kit") else Guns.model("frag")); o.add_child(m); m.rotation = Vector3(0, 0, PI / 2); m.position.y = 0.025; o.position = from; var yaw := randf() * TAU; var to: Vector3 = q.p; var t := clampf(from.distance_to(to) * 0.22, 0.18, 0.6)
-	var w := o.create_tween().set_parallel(); w.tween_property(o, "position:x", to.x, t); w.tween_property(o, "position:z", to.z, t); w.tween_property(o, "position:y", to.y, t).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); w.tween_property(o, "rotation:y", yaw + 5.0, t).from(yaw); w.chain().tween_callback(func() -> void: Snd.at("t_drop", o, -8.0, randf_range(0.9, 1.1))); _items[n] = o
+	var o := Node3D.new(); root().add_child(o); var m: Node3D = Guns.model(q.k) if q.k != "kit" else (Kit.kart("c_g_kit") if Guns.has("kit") else Guns.model("frag")); o.add_child(m); m.rotation = Vector3(0, 0, PI / 2); m.position.y = 0.025; o.position = from; var yaw := randf() * TAU; var to: Vector3 = q.p; var tr := g.nades.trail(from, v); tr.append(to); var t := maxf(0.15, tr.size() / 40.0)
+	var w := o.create_tween().set_parallel(); w.tween_method(func(u: float) -> void: var i := mini(int(u), tr.size() - 2); o.position = tr[i].lerp(tr[i + 1], clampf(u - i, 0.0, 1.0)), 0.0, tr.size() - 1.0, t); w.tween_property(o, "rotation:y", yaw + 5.0 * t / 0.5, t).from(yaw); w.chain().tween_callback(func() -> void: Snd.at("t_drop", o, -8.0, randf_range(0.9, 1.1))); _items[n] = o
 func noitem(n: int, id: int) -> void:
 	if n in _items: if is_instance_valid(_items[n]): _items[n].queue_free()
 	_items.erase(n); if g.body(id): Snd.at("t_pick", g.body(id), -8.0)

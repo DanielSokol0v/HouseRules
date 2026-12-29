@@ -12,6 +12,7 @@ var at := 0.0
 var slow := 0.0
 var sp_now := 1.0            # разброс сейчас, для перекрестия
 var shake := 0.0
+var _jolt := Vector2.ZERO   # толчок выстрела: взгляд подбрасывает и отпускает
 var _far := true             # бросок изо всех сил
 var _cook := false
 var _re := false             # снова прицелиться после перезарядки затвора
@@ -27,7 +28,7 @@ func shells() -> bool: return Guns.ALL[cur()].get("shells", false)
 func live() -> bool: return g.phase == "wait" or (g.alive(Net.me()) and g.phase in ["buy", "live", "end"])
 func watching() -> bool: return g.phase in ["buy", "live", "end"] and not g.alive(Net.me())
 func free_kit() -> void: g.my = {"inv": {1: {"k": "thunder", "mag": 30, "res": 90}, 2: {"k": "nut", "mag": 15, "res": 60}}, "nades": ["frag", "flash", "smoke", "fire"], "heart": false, "kit": false, "cur": "thunder"}
-func fresh() -> void: act = ""; zoom = 0; idx = 0.0; trig = false; _cook = false; slow = 0.0; _eye = 0; next = 0.0
+func fresh() -> void: _jolt = Vector2.ZERO; act = ""; zoom = 0; idx = 0.0; trig = false; _cook = false; slow = 0.0; _eye = 0; next = 0.0
 func got() -> void: var R := r(); if R and p(): R.hold(p().body, cur())   # пришло снаряжение
 func held(k: String) -> void:
 	if cur() != k or not r() or r().arm != k: _wear(k)
@@ -58,6 +59,7 @@ func _input(e: InputEvent) -> void:
 	var vp := get_viewport()
 	if e.is_action_pressed("shop"): g.ui.shop(); vp.set_input_as_handled(); return
 	if e.is_action("map"): g.ui.table = e.is_pressed(); vp.set_input_as_handled(); return
+	if g.ui.store and g.ui.keys(e): vp.set_input_as_handled(); return
 	if g.ui.busy(): return
 	if watching(): if e.is_action_pressed("hit") or e.is_action_pressed("jump"): _eye = _other(1); vp.set_input_as_handled(); return
 	if not live(): return
@@ -129,7 +131,7 @@ func fire() -> void:
 	n += 1; q.mag -= 1; var sp := Guns.spread(k, idx, speed(), m._air, m.low_walk, zoom); var from := m.cam.global_position; var yaw := m.yaw; var pitch := m.pitch
 	g.fx.shot(Net.me(), k, from, Guns.dirs(k, yaw, pitch, idx, sp, Net.me(), n)); if g.phase != "wait": g._shot.rpc_id(1, k, from, yaw, pitch, idx, sp, n, zoom)
 	R.act("shot", float(w.gap) if float(w.gap) > 0.25 else 0.16); if is_instance_valid(R.eyes): (R.eyes as GunHands).bang(k)
-	idx += 1.0; shake = maxf(shake, {"shotgun": .5, "sniper": .55, "heavy": .22, "pistol": .2}.get(w.cat, .16))
+	var jl: float = {"pistol": 1.5, "smg": .55, "rifle": .9, "shotgun": 3.6, "sniper": 4.2, "heavy": .6}.get(w.cat, .8); _jolt = Vector2(randf_range(-0.25, 0.25) * jl, minf(_jolt.y + jl, jl * 1.6)); idx += 1.0; shake = maxf(shake, {"shotgun": .5, "sniper": .55, "heavy": .22, "pistol": .2}.get(w.cat, .16))
 	if w.get("scope", 0) == 2 and zoom > 0: _re = true; zoom = 0
 	if q.mag <= 0 and q.res > 0: create_tween().tween_callback(func() -> void: if act == "" and cur() == k: reload()).set_delay(float(w.gap) + 0.15)
 func died(by: int) -> void: act = ""; zoom = 0; trig = false; _cook = false; _eye = by if by else 0; _look = 2.2; shake = 1.0
@@ -159,7 +161,7 @@ func _process(d: float) -> void:
 	if g.phase == "wait": m.box = AABB(Vector3(-60, -5, -60), Vector3(120, 40, 120))
 	if act != "": at -= d; if at <= 0.0: _done()
 	if Guns.is_gun(k): if _t > next + float(w.gap) * 0.15: idx = Guns.cool(k, idx, d)
-	var kk := Guns.kick(k, idx) * (0.62 if zoom == 0 else 0.85) if Guns.is_gun(k) and idx > 0.0 else Vector2.ZERO; m.punch = m.punch.lerp(kk, 1.0 - exp(-(38.0 if kk.length() > m.punch.length() else 13.0) * d))
+	var kk := Guns.kick(k, idx) * (0.80 if zoom == 0 else 0.90) if Guns.is_gun(k) and idx > 0.0 else Vector2.ZERO; _jolt = _jolt.lerp(Vector2.ZERO, 1.0 - exp(-11.0 * d)); kk += _jolt; m.punch = m.punch.lerp(kk, 1.0 - exp(-(38.0 if kk.length() > m.punch.length() else 13.0) * d))
 	if _re and _t > next - 0.35 and Guns.ALL[k].get("scope", 0) == 2: _re = false; if Input.is_action_pressed("block") or Settings.v.get("rescope", true): zoom = 1
 	m.lens = 82.0 if zoom == 0 else float(w.zoom[mini(zoom, w.zoom.size()) - 1]); if act in ["reload", "draw"] and zoom > 0: zoom = 0
 	sp_now = lerpf(sp_now, Guns.spread(k, idx, speed(), m._air, m.low_walk, zoom) if Guns.is_gun(k) else 0.8, 1.0 - exp(-18.0 * d))
