@@ -160,3 +160,31 @@ func pals() -> void:
 	var hit := 0
 	for b: Button in m._mates.find_children("*", "Button", true, false): if b.text == "Позвать" and hit < 2: b.pressed.emit(); hit += 1
 	await wait(0.4); await snap(2, 1); print("П93 список ", Net.pals().map(func(q: Dictionary) -> String: return q.name)); Net.lobby = 0; await wait(4.3); print("П93 закрылся сам ", m._mates == null); Net.steam_ok = false; Net.playing = true; save()
+func girls() -> void:   # девушки-призраки со всех сторон
+	await wait(1.0); p.hud.visible = false; var o := p.me().global_position; p.me().visible = false; var k := Camera3D.new(); p.add_child(k); k.fov = 32; var l := OmniLight3D.new(); p.add_child(l); l.omni_range = 7.0; l.light_energy = 2.2; var w: String = a.arg("w"); var g := GhostGirl.born(w); p.add_child(g); g.global_position = o
+	for v: Array in [[0.0, 0.95, 4.0], [0.9, 0.95, 4.0], [PI, 0.95, 4.0], [0.0, 1.58, 0.95], [0.7, 1.58, 0.95], [-1.4, 1.3, 1.9]]:
+		k.global_position = o + Vector3(sin(v[0]) * v[2], v[1] + 0.05, -cos(v[0]) * v[2]); l.global_position = o + Vector3(sin(v[0] + 0.6) * 2.4, 2.3, -cos(v[0] + 0.6) * 2.4); k.look_at(o + Vector3(0, v[1], 0)); k.current = true; await wait(0.5); k.current = true; await snap(3, 3)
+	g.raise = 1.0; k.global_position = o + Vector3(0.7, 1.6, -4.8); k.look_at(o + Vector3(-0.1, 1.5, 0)); await wait(1.0); k.current = true; await snap(3, 3); await big("girl_%s_flag" % w); g.raise = 0.0; await wait(1.0)
+	k.global_position = o + Vector3(0.12, 1.68, -0.80); k.look_at(o + Vector3(0, 1.65, 0)); await wait(0.3); k.current = true; await big("girl_%s_face" % w)
+	k.global_position = o + Vector3(1.1, 1.35, -3.1); k.look_at(o + Vector3(0.0, 1.0, 0)); await wait(0.3); k.current = true; await big("girl_%s_body" % w); save()
+func gstart() -> void:   # старт с девушками: --rm номер трассы, --full весь заезд
+	p.move_all("race"); await wait(5.0); var r := p.race; var m := int(a.arg("rm", "0")); r.opt = {"cup": 0, "map": m, "class": 1, "all": 6}; r.set_opt("map", m); r._bot = true; r.begin()
+	while r.girls == null: await wait(0.1)
+	var last := {"at": 99.0}; var t := Timer.new(); add_child(t); t.wait_time = 0.02; t.start(); t.timeout.connect(func() -> void:
+		if r.girls == null: return
+		if r.girls._at < last.at: print("П93 девушка ", r.phase, " ", snappedf(r.clock, 0.1), " место ", r.my.rank if r.my else 0, " длина ", r.girls._len, " Хохотун ", not r._line.is_empty())
+		last.at = r.girls._at)
+	while r.phase != "intro" or r.left > 1.0: await get_tree().process_frame
+	await snap(3, 3)
+	for l in [3.2, 2.2, 1.0]:
+		while r.phase == "intro" or (r.phase == "count" and r.left > l): await get_tree().process_frame
+		await snap(3, 3)
+		if l == 2.2: await big("count")
+	while r.phase != "run": await get_tree().process_frame
+	for l in [0.15, 0.4, 0.9]:
+		while r.clock < l: await get_tree().process_frame
+		await snap(3, 3)
+	if a.arg("full") != "":
+		while r.my and not r.my.done and r.phase == "run" and r.my.prog < r.place.track.length * r.place.track.laps - 28.0: await wait(0.05)
+		await snap(3, 3); await big("fin"); await wait(6.0); await snap(3, 3); print("П93 место ", r.my.rank, " фаза ", r.phase)
+	save()

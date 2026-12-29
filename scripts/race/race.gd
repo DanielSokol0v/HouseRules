@@ -15,6 +15,9 @@ var my: Kart
 var cam := Camera3D.new()
 var ref := Clown.new()       # Хохотун: судья, спасатель и болельщик
 var mad: Madness             # только на карте «Безумие»
+var girls: StartGirls        # Луна и Вега с флагами
+var _stalled := false
+var _jumped := false
 var _line := {}
 var _lt := 0.0
 var _rp := Vector3.ZERO
@@ -140,6 +143,7 @@ func pick(p: Array, rd: bool) -> void:
 func _wipe() -> void:
 	items.clear(); for k: Kart in karts.values(): if k.look: k.look.queue_free(); k.queue_free()
 	if mad: mad.queue_free(); mad = null
+	if girls: girls.queue_free(); girls = null
 	karts.clear(); my = null; _drag.clear(); for q: Node3D in _shades.values(): q.queue_free()
 	_shades.clear()
 func _make(q: Array, i: int) -> void:
@@ -150,6 +154,7 @@ func _make(q: Array, i: int) -> void:
 	else:
 		var l := Label3D.new(); l.text = k.nick; l.font = UI.bold(700); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position.y = 2.2; l.pixel_size = 0.0045; l.font_size = 44; l.outline_size = 12; l.visibility_range_begin = 7.0; l.modulate = ClownRider.tint(k.kind).lightened(0.35); l.visibility_range_end = 45.0; k.look.add_child(l); l.name = "Nick"
 	karts[k.key] = k; k.landed.connect(func(v: float) -> void: k.look.bounce(clampf(v * 0.35, 0.0, 5.0)); if v > 3.0: _snd("land", k, -8.0))
+	k.boosted.connect(func(lv: int) -> void: if k == my and lv == 3 and girls and clock > 6.0: girls.chat(girls.pick("g_d", 3)))
 	k.boosted.connect(func(lv: int) -> void: _snd("r_boost", k, -4.0 if lv > 1 else -7.0, [1.0, 0.95, 1.05, 1.2, 1.25][clampi(lv, 0, 4)])); k.fell.connect(func() -> void: _snd("r_fall", k, 0.0)); k.show_look(0.016)
 func _enter(ph: String, was: String) -> void:
 	match ph:
@@ -159,7 +164,7 @@ func _enter(ph: String, was: String) -> void:
 		"load":
 			play._flash.color.a = 1.0; _wipe(); ui.load_card(); await get_tree().process_frame; await get_tree().process_frame; if place == null: return
 			place.load_map(pub.map); for i in pub.grid.size(): _make(pub.grid[i], i)
-			_madden(); _said = {}; _line = {}; _rp = Vector3.ZERO; clock = 0.0; place.clock = 0.0; _hold = 0.0; _stall = 0.0
+			_madden(); _girls(); _said = {}; _line = {}; _rp = Vector3.ZERO; clock = 0.0; place.clock = 0.0; _hold = 0.0; _stall = 0.0
 			for i in 3: await get_tree().process_frame
 			if place: _loaded.rpc_id(1); Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		"intro": create_tween().tween_property(play._flash, "color:a", 0.0, 0.5); Snd.music("m_" + pub.map, -11.0, 0.3)
@@ -168,13 +173,14 @@ func _enter(ph: String, was: String) -> void:
 			_cp = Vector3.ZERO
 		"run":
 			if karts.is_empty(): _late()
-			if was == "count": Snd.play("r_go", -3.0); Snd.play("v_ngo", -7.0); _start()
+			if was == "count": Snd.play("r_go", -3.0); _start(); girls.go()
 		"end": Snd.music("m_result", -11.0, 0.6); _podium()
 		"off": pass
 func _madden() -> void: if pub.map == "mad" and mad == null: mad = Madness.new(); mad.race = self; add_child(mad)
+func _girls() -> void: if girls == null: girls = StartGirls.new(); add_child(girls); girls.setup(self); _stalled = false; _jumped = false
 func _late() -> void:   # пришли посреди заезда: смотрим
 	play._flash.color.a = 0.0; place.load_map(pub.map); clock = pub.get("clock", 0.0); place.clock = clock; for i in pub.get("grid", []).size(): _make(pub.grid[i], i)
-	_madden()
+	_madden(); _girls()
 func _stand() -> void:   # гараж: машины всех, кто выбирает, стоят на старте
 	var ids: Array = Net.players.keys(); ids.sort(); ids.erase(Net.me()); ids.push_front(Net.me())
 	for k: int in karts.keys(): if not k in ids: karts[k].look.queue_free(); karts[k].queue_free(); karts.erase(k)
@@ -191,8 +197,8 @@ func _start() -> void:   # отсчёт кончился
 	for k: Kart in karts.values():
 		if not k.mine: continue
 		var h := _hold if k == my else randf_range(0.0, 2.2) if randf() < 0.8 else 0.0
-		if h > 0.7 and h < 1.75: k.give(1.25, 1.1); k.boosted.emit(2)
-		elif h >= 2.6 and k == my: _stall = 1.1; boom("puff", k.position); Snd.play("r_stall", -3.0)
+		if h > 0.7 and h < 1.75: k.give(1.25, 1.1); k.boosted.emit(2); if k == my: _jumped = true
+		elif h >= 2.6 and k == my: _stall = 1.1; _stalled = true; boom("puff", k.position); Snd.play("r_stall", -3.0)
 func order() -> Array:   # по местам
 	var a: Array = karts.values(); var f: Dictionary = pub.get("fin", {}); a.sort_custom(func(x: Kart, y: Kart) -> bool:
 		var fx: float = f.get(x.key, x.time if x.done and x.mine else 1e6); var fy: float = f.get(y.key, y.time if y.done and y.mine else 1e6)
@@ -211,13 +217,14 @@ func _process(d: float) -> void:
 	if phase == "count": _count(d)
 	items.tick(d); for k: Kart in karts.values(): k.show_look(d)
 	_camera(d); if mad: mad.tick(d)
+	if girls: girls.tick(d)
 	if place.giant: place.giant.eyes_to = my.position if my else cam.position
 	if my: place.dust_at(cam.position)
 	_judge(d); ui.tick(d)
 var _beep := 9
 func _count(d: float) -> void:
 	var c := ceili(left)
-	if c != _beep and c in [1, 2, 3]: Snd.play("r_beep", -9.0); Snd.play("v_n%d" % c, -8.0)
+	if c != _beep and c in [1, 2, 3]: Snd.play("r_beep", -9.0); girls.count(c)
 	_beep = c; if my: _hold = _hold + d if _gas() > 0.5 else 0.0; my.look.rider.g.y = sin(_t * 30.0) * 0.1 if _hold > 0.0 else 0.0
 func _gas() -> float:
 	if _bot: return 1.0 if left < 1.3 or phase == "run" else 0.0
@@ -269,7 +276,8 @@ func _bad(k: Kart) -> Array:
 	return a
 func _lap(n: int) -> void:
 	if n < 2: return
-	var last := n == place.track.laps; Snd.play("r_final" if last else "r_lap", -1.0); if last: _once("last", "r4")
+	var last := n == place.track.laps; Snd.play("r_final" if last else "r_lap", -1.0); if last and randf() < 0.5: _once("last", "r4")
+	elif last and girls: girls.say(girls.pick("g_l", 4))
 	ui.banner("ПОСЛЕДНИЙ КРУГ!" if last else "КРУГ %d" % n, UI.GOLD if last else Color.WHITE)
 	if last and Snd._mus: Snd._mus.create_tween().tween_property(Snd._mus, "pitch_scale", 1.12, 0.6)
 func _done() -> void: Snd.play("r_finish", 0.0); my.look.win = my.rank <= 3; ui.banner("%d МЕСТО" % my.rank if my.rank > 1 else "ПОБЕДА!", UI.GOLD)
@@ -429,7 +437,7 @@ func shade(uid: int, p: Vector3, u: float) -> void:   # растущая тен�
 	_shades[uid].position = p + Vector3(0, 0.12, 0); _shades[uid].scale = Vector3(1, 1, 1) * (0.5 + 3.0 * u)
 # Хохотун
 func say(n: String) -> void:   # реплика судьи
-	if not n in Snd.lines or (_lt < _line.get("len", 0.0) + 1.0 and _line): return
+	if not n in Snd.lines or (_lt < _line.get("len", 0.0) + 1.0 and _line) or (girls and girls.busy()): return
 	_line = Snd.lines[n]; _lt = 0.0; Snd.play("v_" + n, 2.0); ref.target_evil = 1.0 if _line.kind == "evil" else 0.0
 func _judge(d: float) -> void:
 	_lt += d; var tr := place.track; var k := my; ref.visible = true; ref.talk = 0.0; ref.vow = 0.0; var p := Vector3.ZERO; var to := cam.position; var sp := 5.0; ref.pose = "float"; ref.light.light_energy = 1.2
@@ -440,18 +448,26 @@ func _judge(d: float) -> void:
 	var s := tr.spot(0, 0.0)
 	match phase:
 		"garage", "off": s = tr.spot(0, 8.5); p = s.p - s.r * 2.3 + Vector3(0, 0.6 + 0.2 * sin(_t * 1.3), 0); ref.pose = "juggle"
-		"load", "intro": s = tr.spot(0, 16.0); p = s.p + Vector3(0, 1.0, 0)
+		"load", "intro": s = tr.spot(0, 16.0); p = s.p + Vector3(0, 1.0, 0); if phase == "intro" and girls and not girls.solo(): _once("start", "r%d" % (1 + int(pub.get("n", 0) + pub.get("grid", [[0]])[0][0]) % 3))
 		"count":
-			s = tr.spot(0, k.prog + tr.length + 7.5 if k else 14.0); var u := clampf((4.0 - left) / 0.8, 0.0, 1.0); p = s.p - s.r * 2.6 + Vector3(0, 1.5 + (1.0 - u) * 5.0 + 0.1 * sin(_t * 2.0), 0); ref.pose = "point_l" if left < 1.0 else "talk"; if left < 3.6: _once("start", "r%d" % (1 + int(pub.get("n", 0) + pub.get("grid", [[0]])[0][0]) % 3))
+			s = tr.spot(0, k.prog + tr.length + 7.5 if k else 14.0); var u := clampf((4.0 - left) / 0.8, 0.0, 1.0); p = s.p - s.r * 2.6 + Vector3(0, 1.5 + (1.0 - u) * 5.0 + 0.1 * sin(_t * 2.0), 0); ref.pose = "point_l" if left < 1.0 else "talk"
 		_:
-			if k and k.lost > 0.0: p = k.position + Vector3(0, 1.75, 0) + k.fwd() * -0.2; ref.pose = "scare"; sp = 14.0; _once("f%d" % k.lap, "r5" if randf() < 0.6 else "r6")
+			if k and k.lost > 0.0: p = k.position + Vector3(0, 1.75, 0) + k.fwd() * -0.2; ref.pose = "scare"; sp = 14.0; _off(k.lap)
 			elif phase == "run" and clock < 2.5: p = _rp + Vector3(0, 9.0 * d * clock, 0); sp = 30.0; ref.pose = "scare"
 			elif k and k.done or phase == "end": var o: Kart = k if k else order()[0]; p = o.position + o.fwd() * 0.5 - o.fwd().cross(Vector3.UP) * 1.9 + Vector3(0, 0.6 + 0.15 * sin(_t * 1.7), 0); ref.pose = "laugh" if k and k.rank > 3 else "juggle"; sp = 7.0
 			else: s = tr.spot(0, 4.0); p = s.p - s.r * (s.hw + 0.6) + Vector3(0, 1.6 + 0.3 * sin(_t * 1.1), 0); ref.pose = "laugh" if fmod(_t, 7.0) < 2.5 else "bow"; sp = 60.0
-	if k and k.done: _once("fin", "r7" if k.rank <= 3 else "r8")
+	if k and k.done and not _said.has("fin"): _cheer(k.rank)
 	if _rp.distance_to(p) > 60.0 or _rp == Vector3.ZERO: _rp = p
 	_rp = _rp.lerp(p, 1.0 - exp(-sp * d)); ref.position = _rp; if mad: var w := mad.warp(_rp); ref.position = Vector3(w.x, w.y, w.z)
 	var g := to - _rp; _ry = lerp_angle(_ry, atan2(-g.x, -g.z), 1.0 - exp(-8.0 * d)); ref.rotation.y = _ry; ref.look_at_pos = to_global(to)
+func _off(lap: int) -> void:   # вылетел с дороги: замечание от Хохотуна или от девушек
+	if _said.has("f%d" % lap): return
+	_said["f%d" % lap] = 1
+	if randf() < 0.5 and girls: girls.say(girls.pick("g_x", 6))
+	else: say("r5" if randf() < 0.6 else "r6")
+func _cheer(rank: int) -> void:   # финиш: победу и последние места встречают девушки, остальное Хохотун
+	if girls and (rank == 1 or rank > 3): if girls.say(girls.pick("g_w" if rank == 1 else "g_f", 6), true): _line = {}; _said.fin = 1
+	else: _once("fin", "r7" if rank <= 3 else "r8")
 func _once(k: String, n: String) -> void:
 	if not _said.has(k): _said[k] = 1; say(n)
 # камера
