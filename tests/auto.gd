@@ -84,6 +84,10 @@ func _process(d: float) -> void:
 	if Snd._name != _mus: _mus = Snd._name; print("МУЗЫКА %.0f %s" % [t, _mus])
 	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _wild(p, d); _duel(p, d)
 	if p and has("qtry"): _quit(p, d)
+	if p and arg("fin") != "" and t > float(arg("fin")) and has("host") and p.race.phase == "run" and not log_in.has("fin"): log_in.fin = 1; p.race._finish()
+	if p and has("who") and p.me() and fmod(t, 4.0) < d:   # кто что видит: для проверки входа посреди игры
+		var q: Node = null; for z: Node in [p.race, p.slash, p.haunt, p.duel, p.decoy, p.wild, p.mess]: if z.on(): q = z
+		if q: var pb: Dictionary = q.pub; print("КТО ", arg("name"), " %.0f " % t, q.name, " ", q.phase, " cast ", pb.get("cast", pb.get("grid", [])).size(), " fit ", pb.get("fit", []), " st ", pb.get("st", {}), " я ", Net.me(), " вид ", p.me().visible, " где ", p.me().position.snapped(Vector3.ONE * 0.1), " камера ", get_viewport().get_camera_3d().get_parent().name, " карты ", p.race.karts.values().map(func(k: Kart) -> Array: return [k.key, k.mine, k.auto, roundi(k.prog), k.slots]) if q == p.race else "", " folk ", q.folk.size() if "folk" in q else -1)
 	if p and arg("cut") != "" and t > float(arg("cut")) and not log_in.has("cut"): log_in.cut = 1; print("ОБРЫВ"); multiplayer.multiplayer_peer.close()
 	if p and p.quest and p.quest.here() and not _qb: _qb = true; var qb := Node.new(); qb.set_script(load("res://tests/quest_bot.gd")); qb.p = p; qb.a = self; add_child(qb)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):

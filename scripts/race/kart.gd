@@ -3,7 +3,8 @@ class_name Kart extends Node3D
 const TOP := 23.0
 const SPARK := [0.75, 1.65, 2.8]      # сколько держать занос до искр
 const KICK := [0.7, 1.25, 2.0]
-var key := 1                 # у людей номер игрока, у кукол от 1001
+var key := 1                 # у людей номер игрока, у кукол от -1001 и ниже
+var seat := 0                # место в списке заезда: по нему машину узнают в сети
 var kind := "rat"
 var nick := ""
 var parts := [0, 0, 0]
@@ -207,7 +208,7 @@ func _towed(d: float) -> void:   # «Рука дома» тащит вперёд
 	var o := track.spot(0, at.s + sp * d); var x := lerpf(at.x, 0.0, 1.0 - exp(-2.0 * d)); var to := o.p + o.r * x + o.u * 0.15; vel = o.t * sp; speed = sp; position = to; yaw = lerp_angle(yaw, atan2(-o.t.x, -o.t.z), 1.0 - exp(-10.0 * d)); at = o; at.x = x; grounded = true; glide = false; _progress(d)
 	if not o.ground: pull = maxf(pull, 0.1)
 	if pull <= 0.05: vel = o.t * s_top * turbo; give(0.4)
-func pack() -> Array: return [float(key), position.x, position.y, position.z, vel.x, vel.y, vel.z, yaw, prog, float((1 << 20 if fury > 0.0 else 0) | (1 if grounded else 0) | (2 if glide else 0) | (4 if boost > 0.0 else 0) | (8 if stun > 0.0 else 0) | (16 if star > 0.0 else 0) | (32 if small > 0.0 else 0) | (64 if ghost > 0.0 else 0) | (128 if pull > 0.0 else 0) | (256 if trick > 0.0 else 0) | (512 if lost > 0.0 else 0) | (1024 if done else 0) | level * 2048 | (drift + 1) * 8192 | wisps * 32768), steer, float(RaceItems.DB.keys().find(shown()) + 1 + (16 if trail != "" else 0) + 32 * (trick_no + 4 * (slots[0][1] if orbit() else 0)))]
+func pack() -> Array: return [float(seat), position.x, position.y, position.z, vel.x, vel.y, vel.z, yaw, prog, float((1 << 20 if fury > 0.0 else 0) | (1 if grounded else 0) | (2 if glide else 0) | (4 if boost > 0.0 else 0) | (8 if stun > 0.0 else 0) | (16 if star > 0.0 else 0) | (32 if small > 0.0 else 0) | (64 if ghost > 0.0 else 0) | (128 if pull > 0.0 else 0) | (256 if trick > 0.0 else 0) | (512 if lost > 0.0 else 0) | (1024 if done else 0) | level * 2048 | (drift + 1) * 8192 | wisps * 32768), steer, float(RaceItems.DB.keys().find(shown()) + 1 + (16 if trail != "" else 0) + 32 * (trick_no + 4 * (slots[0][1] if orbit() else 0)))]
 func unpack(a: PackedFloat32Array, o: int) -> void:
 	_net = Vector3(a[o + 1], a[o + 2], a[o + 3]); _nvel = Vector3(a[o + 4], a[o + 5], a[o + 6]); _nyaw = a[o + 7]; prog = a[o + 8]; var f := int(a[o + 9]); grounded = f & 1; glide = f & 2; boost = 0.2 if f & 4 else 0.0; stun = maxf(stun, 0.2) if f & 8 else 0.0; star = 0.3 if f & 16 else 0.0; small = 0.3 if f & 32 else 0.0; ghost = 0.3 if f & 64 else 0.0; pull = 0.3 if f & 128 else 0.0
 	if f & 256 and trick <= 0.0: trick = 0.7

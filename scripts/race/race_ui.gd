@@ -95,7 +95,7 @@ func _results() -> void:
 	for c in _board.get_children(): c.queue_free()
 	var fin: bool = r.pub.get("final", true) and r.pub.of > 1; _board.add_child(UI.label("ИТОГ КУБКА" if fin else "Финиш: " + RacePlace.NAMES[r.pub.map], 28, UI.GOLD, 900)); var l: Array = r.pub.res.duplicate(); if fin: l.sort_custom(func(a: Array, b: Array) -> bool: return a[5] > b[5])
 	for i in l.size():
-		var q: Array = l[i]; var h := HBoxContainer.new(); _board.add_child(h); var c := UI.GOLD if q[0] == Net.me() else Color.WHITE if q[0] < 1000 else Color("b8b0d8"); var a := UI.label(str(i + 1), 21, c, 900); a.custom_minimum_size.x = 36; h.add_child(a); var n := UI.label(q[1], 20, c, 750); n.size_flags_horizontal = SIZE_EXPAND_FILL; n.clip_text = true; h.add_child(n)
+		var q: Array = l[i]; var h := HBoxContainer.new(); _board.add_child(h); var c := UI.GOLD if q[0] == Net.me() else Color.WHITE if q[0] > 0 else Color("b8b0d8"); var a := UI.label(str(i + 1), 21, c, 900); a.custom_minimum_size.x = 36; h.add_child(a); var n := UI.label(q[1], 20, c, 750); n.size_flags_horizontal = SIZE_EXPAND_FILL; n.clip_text = true; h.add_child(n)
 		var t := UI.label("%d:%05.2f" % [int(q[3]) / 60, fmod(q[3], 60.0)] if q[3] > 0.0 and not fin else "не доехал" if not fin else "", 17, Color(c, 0.8), 600); t.custom_minimum_size.x = 104; h.add_child(t); if r.pub.of > 1: var p := UI.label("+%d" % q[4] if not fin else str(q[5]), 19, Color("8dffb0"), 800); p.custom_minimum_size.x = 48; h.add_child(p)
 		h.modulate.a = 0.0; var w := create_tween(); w.tween_interval(0.08 * (l.size() - i)); w.tween_property(h, "modulate:a", 1.0, 0.2)
 	if r.multiplayer.is_server(): _board.add_child(UI.button("Дальше", func() -> void: r.skip_end(), Color("2c9a58"), 20)); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -115,7 +115,7 @@ func tick(d: float) -> void:
 	else: _big.text = "ЖМИ!" if r.clock < 1.0 else ""; _big.modulate.a = clampf(2.0 - r.clock * 2.0, 0.0, 1.0)
 	_mini.queue_redraw(); _time.text = "%d:%05.2f" % [int(r.clock) / 60, fmod(r.clock, 60.0)]; if r.pub.has("last") and r.phase == "run": _time.text += "\nлидер уже на финише"
 	_place.visible = k != null; _suf.visible = k != null; for b in _box: b.visible = k != null
-	if k == null: _lapl.text = "Вы смотрите, следующий заезд ваш"; return
+	if k == null: _lapl.text = "Вы смотрите заезд, в следующем поедете сами"; return
 	_place.text = str(k.rank); _pw = maxf(0.0, _pw - d * 3.0); if _was != k.rank: _pw = 1.0; _was = k.rank
 	_place.pivot_offset = _place.size / 2; _place.scale = Vector2.ONE * (1.0 + 0.35 * _pw); _place.add_theme_color_override("font_color", [UI.GOLD, Color("d8e0f0"), Color("e09a5a")][k.rank - 1] if k.rank < 4 else Color("b8a8e8")); _lapl.text = "Круг %d/%d" % [clampi(k.lap, 1, r.place.track.laps), r.place.track.laps]; _wisp.text = "Огоньки %d" % k.wisps + ("  (предел)" if k.wisps == 10 else "")
 	_wrong.visible = k.wrong > 1.0 and fmod(k.wrong, 0.6) < 0.4 and not k.done

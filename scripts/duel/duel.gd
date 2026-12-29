@@ -449,7 +449,18 @@ func near_line(a: Vector3, c: Vector3, by: int, r: float) -> Array:   # перв
 	return best
 # ---------- просьбы ----------
 @rpc("any_peer", "call_local", "reliable") func _came() -> void: if multiplayer.is_server(): came[_by()] = true; pub.came = came.keys(); _wait_in(_by()); _push()
-func _wait_in(id: int) -> void: if phase == "wait": S.f[id] = _fresh(id); pub.kit = _kits(came.keys())
+func _wait_in(id: int) -> void:
+	if phase == "wait": S.f[id] = _fresh(id); pub.kit = _kits(came.keys())
+	elif phase in ["pick", "fight", "end"] and not id in pub.cast and id in Net.players:   # пришёл посреди матча: смотрит, а со следующего боя дерётся
+		pub.cast.append(id); pub.names[id] = [Net.players[id].name, Net.players[id].kind]; pub.score[id] = 0; S.stat[id] = {"kill": 0, "parry": 0, "dmg": 0}; pub.kit[id] = kits.get(id, ["sword", 1, "lunge"])
+		if int(pub.opt.mode) == 0: S.q.append(id); pub.next = S.q.duplicate()
+		if int(pub.opt.mode) == 2: pub.team[id] = _less()
+func _less() -> int:   # в какой команде меньше бойцов
+	var c := [0, 0]; for q: int in pub.team: if q in pub.cast: c[pub.team[q]] += 1
+	return 0 if c[0] <= c[1] else 1
+func _folk_in() -> void:   # кого ещё нет на арене: новые игроки и боты
+	for id: int in play.players: if not id in folk: folk[id] = play.players[id]
+	for id: int in pub.get("bots", []): if not id in folk and id in pub.cast: var b := Player.make(id, pub.names[id][1], pub.names[id][0]); b.puppet = true; b.name = "Bot%d" % -id; b.position = Vector3(0, -40 - id, 0); play.add_child(b); b.low = -90.0; b.indoors = false; b.floor_kind = _sole; folk[id] = b
 @rpc("any_peer", "call_local", "reliable") func _kit(k: Array) -> void:
 	if not multiplayer.is_server() or k.size() != 3 or not k[0] in Moves.SETS or not k[2] in Moves.TRICKS: return
 	kits[_by()] = [k[0], clampi(int(k[1]), 0, 2), k[2]]; if phase in ["wait", "pick"] and "kit" in pub: pub.kit[_by()] = kits[_by()]; if _by() in S.f: S.f[_by()] = _fresh(_by())
@@ -616,6 +627,7 @@ func _stick(b: Node3D, p: Vector3, g: Vector3, on_: int, kind: String) -> void: 
 func arrived() -> void:
 	folk = {}; for id: int in play.players: folk[id] = play.players[id]
 	_came.rpc_id(1); _kit.rpc_id(1, kit); if on(): _was = phase; _enter(phase); _dress()
+	if phase in ["fight", "end"]: _folk_in(); var s := _seat(play.players.size()); play.me().place(s[0], s[1]); play.me().home = s[0]
 	ui.refresh()
 func leave() -> void:
 	_clear(); for id: int in folk.keys(): if is_instance_valid(folk[id]): _plain(folk[id])
@@ -640,7 +652,7 @@ func _enter(ph: String) -> void:
 		"wait": _clear(); for id: int in folk: _plain(folk[id]); folk[id].lit = false; if folk[id].mine and Vector2(folk[id].position.x, folk[id].position.z).length() > (14.6 if map() == 0 else 0.0): folk[id].place(ArenaMaps.spots(map())[5 if map() == 1 else 4] + Vector3(randf_range(-1.5, 1.5), 0.1, 0), 0.0)
 		"pick":
 			if int(pub.bout) == 1: _clear()
-			for id: int in pub.bots: if not id in folk: var b := Player.make(id, pub.names[id][1], pub.names[id][0]); b.puppet = true; b.name = "Bot%d" % -id; b.position = Vector3(0, -40 - id, 0); play.add_child(b); b.low = -90.0; b.indoors = false; b.floor_kind = _sole; folk[id] = b
+			_folk_in()
 			var k := 0; var ids := folk.keys(); ids.sort()
 			for id: int in ids:
 				var p: Player = folk[id]; p.visible = true; p.pose = ""; _plain(p); p.hop = false; vit[id] = [100.0, 100.0]; if id in rigs: rigs[id].move = ""

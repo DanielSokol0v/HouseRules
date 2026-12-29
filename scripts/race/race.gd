@@ -59,12 +59,23 @@ func begin() -> void:   # хозяин нажал «Поехали»
 	var ids: Array = Net.players.keys(); ids.sort(); var g: Array = []
 	for id: int in ids: g.append([id, Net.players[id].kind, Net.players[id].name, pub.picks.get(id, Parts.any()), 0.0])
 	var free := range(11); free.shuffle(); var n := maxi(maxi(ids.size(), 6 if ids.size() < 2 else 2), mini(12, int(opt.all)))   # одному всегда есть с кем ехать
-	for i in n - ids.size(): g.append([1001 + i, "clown%d" % free[i], "Клоун " + ClownRider.NAMES[free[i]], Parts.any(), randf_range(0.35, 1.0)])
+	for i in n - ids.size(): g.append([-1001 - i, "clown%d" % free[i], "Клоун " + ClownRider.NAMES[free[i]], Parts.any(), randf_range(0.35, 1.0)])
 	S.racers = g; S.pts = {}; S.n = 0; S.maps = [RacePlace.MAPS[opt.map]] if not opt.cup else RacePlace.MAPS.duplicate(); _next()
+func _seats() -> void:   # перед заездом: ушедших убрать, пришедших посадить
+	var g: Array = S.racers; var fresh: Array = Net.players.keys().filter(func(i: int) -> bool: return not g.any(func(q: Array) -> bool: return q[0] == i)); fresh.sort()
+	for id: int in fresh:
+		var q: Array = [id, Net.players[id].kind, Net.players[id].name, pub.get("picks", {}).get(id, Parts.any()), 0.0]; var j := -1
+		for i in g.size(): if g[i][0] > 0 and not g[i][0] in Net.players and g[i][1] == q[1] and g[i][2] == q[2]: j = i
+		if j >= 0: S.pts[id] = S.pts.get(g[j][0], 0); S.pts.erase(g[j][0]); q[3] = g[j][3]; g[j] = q; continue   # вернулся тот же игрок: очки его
+		if g.size() >= 12: for i in g.size(): if g[i][0] < 0: S.pts.erase(g[i][0]); g.remove_at(i); break
+		if g.size() < 12: g.append(q)
+	for i in range(g.size() - 1, -1, -1): if g[i][0] > 0 and not g[i][0] in Net.players: S.pts.erase(g[i][0]); g.remove_at(i)
+	if g.size() < 2: g.append([-1012, "clown0", "Клоун " + ClownRider.NAMES[0], Parts.any(), 0.6])
 func _next() -> void:
+	_seats()
 	var g: Array = S.racers.duplicate(); g.shuffle()
 	if S.pts: g.sort_custom(func(a: Array, b: Array) -> bool: return S.pts.get(a[0], 0) < S.pts.get(b[0], 0))
-	else: g.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > 1000 and b[0] < 1000)
+	else: g.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < 0 and b[0] > 0)
 	S.loaded = {}; S.fin = {}; S.first = -1.0; S.uid = 1; S.busy = {}; phase = "load"; pub = {"map": S.maps[S.n], "grid": g, "n": S.n, "of": S.maps.size(), "pts": S.pts.duplicate(), "fin": {}, "picks": pub.get("picks", {}), "ready": []}; _push(14.0)
 func _serve(d: float) -> void:
 	if phase != "garage" and Net.players.is_empty(): return
@@ -74,7 +85,7 @@ func _serve(d: float) -> void:
 		"count": if left <= 0.0: phase = "run"; _push(0.0)
 		"run":
 			for k: String in S.busy.keys(): S.busy[k] = S.busy[k] - d
-			var hum: Array = S.racers.filter(func(q: Array) -> bool: return q[0] < 1000 and q[0] in Net.players); var wait := hum.filter(func(q: Array) -> bool: return not q[0] in S.fin)
+			var hum: Array = S.racers.filter(func(q: Array) -> bool: return q[0] > 0 and q[0] in Net.players); var wait := hum.filter(func(q: Array) -> bool: return not q[0] in S.fin)
 			if S.fin.size() and S.first < 0.0 and hum.any(func(q: Array) -> bool: return q[0] in S.fin): S.first = 30.0; pub.last = 30.0; _push(0.0)
 			if S.first > 0.0: S.first -= d
 			if wait.is_empty() and S.first < 27.0 and S.first >= 0.0 or (S.first < 0.0 and S.fin.size() and hum.any(func(q: Array) -> bool: return q[0] in S.fin)) or clock > 420.0: _finish()
@@ -132,9 +143,9 @@ func _wipe() -> void:
 	karts.clear(); my = null; _drag.clear(); for q: Node3D in _shades.values(): q.queue_free()
 	_shades.clear()
 func _make(q: Array, i: int) -> void:
-	var k := Kart.new(); k.key = q[0]; k.kind = q[1]; k.nick = q[2]; k.parts = Parts.fix(q[3]); k.track = place.track; k.race = self; k.mine = k.key == Net.me() or (k.key > 1000 and multiplayer.is_server()); add_child(k); k.setup(); k.look = KartLook.make(k.kind, k.parts); add_child(k.look)
+	var k := Kart.new(); k.key = q[0]; k.kind = q[1]; k.nick = q[2]; k.parts = Parts.fix(q[3]); k.track = place.track; k.race = self; k.mine = k.key == Net.me() or (k.key < 0 and multiplayer.is_server()); k.seat = i; add_child(k); k.setup(); k.look = KartLook.make(k.kind, k.parts); add_child(k.look)
 	var g := place.track.grid(i); k.put(g[0], g[1]); k.at.x = -2.4 if i % 2 else 2.4; k.turbo = CLASS[opt["class"]][1]; if k.prog > 0.0: k.prog -= place.track.length
-	if k.key > 1000 and multiplayer.is_server(): k.auto = true; k.brain = Brain.make(k, q[4])
+	if k.key < 0 and multiplayer.is_server(): k.auto = true; k.brain = Brain.make(k, q[4])
 	if k.key == Net.me(): my = k
 	else:
 		var l := Label3D.new(); l.text = k.nick; l.font = UI.bold(700); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position.y = 2.2; l.pixel_size = 0.0045; l.font_size = 44; l.outline_size = 12; l.visibility_range_begin = 7.0; l.modulate = ClownRider.tint(k.kind).lightened(0.35); l.visibility_range_end = 45.0; k.look.add_child(l); l.name = "Nick"
@@ -245,7 +256,7 @@ func _step(d: float) -> void:
 			k.time = clock; var lp := clampi(floori(k.prog / L) + 1, 1, place.track.laps); if lp > k.lap: k.lap = lp; if k == my: _lap(lp)
 			if k.prog >= L * place.track.laps and was < k.prog: k.done = true; _fin.rpc_id(1, k.key, clock); if k == my: _done()
 func _band(k: Kart) -> float:   # соперники держатся рядом с лучшим из людей
-	var best := -1e9; for q: Kart in karts.values(): if q.key < 1000: best = maxf(best, q.prog)
+	var best := -1e9; for q: Kart in karts.values(): if q.key > 0: best = maxf(best, q.prog)
 	return 0.90 + 0.09 * k.brain.skill + clampf((best - k.prog) / 260.0, -0.09, 0.08) + (0.03 if opt["class"] == 2 else 0.0)
 func _bad(k: Kart) -> Array:
 	var a: Array = []
@@ -478,6 +489,7 @@ func _net(d: float) -> void:
 	if place == null or a.size() % Kart.PACK or a.size() > Kart.PACK * 12: return
 	var by := _by()
 	for i in a.size() / Kart.PACK:
-		var key := int(a[i * Kart.PACK]); if (by != 1 and key != by) or not key in karts or karts[key].mine: continue
+		var st := int(a[i * Kart.PACK]); var gr: Array = pub.get("grid", []); if st < 0 or st >= gr.size(): continue
+		var key: int = gr[st][0]; if (by != 1 and key != by) or not key in karts or karts[key].mine: continue
 		var ok := true; for j in Kart.PACK: ok = ok and is_finite(a[i * Kart.PACK + j])
 		if ok: karts[key].unpack(a, i * Kart.PACK)

@@ -106,7 +106,7 @@ func start() -> void:
 	var where := {}; for i in n: where[run[i]] = [Vector3((i % 4 - 1.5) * 1.1, 0.1, 7.6 - (i / 4) * 1.1), 0.0]
 	var op := {}; for k: String in m.leaves: op[k] = false
 	for k: String in ["g0", "g1", "g3", "u0", "u2", "c1"]: op[k] = true
-	pub = {"opt": opt, "came": came.keys(), "cast": run, "bots": bl, "names": names, "seed": seed_, "items": _hide(n), "inv": {}, "keys": [], "fuses": 0, "power": false, "open": op, "free": [], "solved": [], "docs": [], "put": [], "stage": "find", "sym": 0, "fl": [false, false, false, false, false, false], "hold": 0.0, "val": [false, false], "toy": false, "hid": {}, "where": where, "round": randi()}
+	pub = {"opt": opt, "came": came.keys(), "cast": run, "n": n, "bots": bl, "names": names, "seed": seed_, "items": _hide(n), "inv": {}, "keys": [], "fuses": 0, "power": false, "open": op, "free": [], "solved": [], "docs": [], "put": [], "stage": "find", "sym": 0, "fl": [false, false, false, false, false, false], "hold": 0.0, "val": [false, false], "toy": false, "hid": {}, "where": where, "round": randi()}
 	S.next = 1000; mind.fresh(); omens.fresh(); brain.fresh(); phase = "intro"; _push(11.0)
 func _hide(n: int) -> Dictionary:   # разложить вещи так, чтобы каждый ключ лежал там, куда уже можно войти
 	var m := manor(); var by := {}
@@ -136,6 +136,7 @@ func _hide(n: int) -> Dictionary:   # разложить вещи так, что
 func gone(id: int) -> void:   # игрок вышел
 	came.erase(id); if "came" in pub: pub.came = came.keys()
 	if not on(): return
+	if phase in ["intro", "play"] and id in S.get("life", {}) and S.life[id].st == Life.DEAD: S.get_or_add("fell", []).append(pub.names[id])
 	if phase in ["intro", "play"] and id in S.get("life", {}): _drop(id, 0); _drop(id, 1); _out(id, Life.DEAD); S.life.erase(id); _check()
 	_push()
 func secs_left() -> bool: return secs() > 0.0 or stage() in ["run", "free"]
@@ -304,7 +305,12 @@ func _solve(by: int, n: String) -> void:
 				v[0] = q; pub.inv[by] = v; _relic(by, q)
 	_push()
 func wall(a: Vector3, b: Vector3) -> bool: return not play.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()
-@rpc("any_peer", "call_local", "reliable") func _came() -> void: if multiplayer.is_server(): came[_by()] = true; pub.came = came.keys(); _push()
+@rpc("any_peer", "call_local", "reliable") func _came() -> void: if multiplayer.is_server(): came[_by()] = true; pub.came = came.keys(); _late(_by()); _push()
+func _late(id: int) -> void:   # пришёл посреди ночи: дверь впускает его к остальным
+	if not phase in ["intro", "play"] or S.is_empty() or id in S.life or not id in Net.players or not stage() in ["find", "ritual"]: return
+	var nm: Array = [Net.players[id].name, Net.players[id].kind]; if nm in S.get("fell", []): return   # его уже поймали: только смотреть
+	S.life[id] = Life.new(); S.score[id] = {"docs": 0, "solve": 0, "relic": 0, "save": 0, "hits": 0}; if not id in pub.cast: pub.cast.append(id)
+	pub.names[id] = nm; pub.where[id] = [Vector3((pub.cast.size() % 4 - 1.5) * 1.1, 0.1, 7.6), 0.0]
 @rpc("any_peer", "call_local", "reliable") func _wish(do: String, k: int) -> void: if multiplayer.is_server(): wish(_by(), do, k)
 @rpc("any_peer", "call_local", "reliable") func _stop() -> void: if multiplayer.is_server() and S and S.jobs.stop(_by()): _all(&"_busy", [_by(), "", 0.0])
 @rpc("any_peer", "call_local", "unreliable") func _noise(r: float) -> void: if multiplayer.is_server() and phase == "play" and _by() in S.life and not S.life[_by()].gone(): loud(pos(_by()), clampf(r, 0.0, 26.0), _by())
@@ -329,7 +335,7 @@ func wall(a: Vector3, b: Vector3) -> bool: return not play.get_world_3d().direct
 	await get_tree().create_timer(1.6).timeout; if is_instance_valid(n): Snd.at("h_alarm", n, 2.0, 1.0, true).max_distance = 40.0; var t := n.create_tween().set_loops(); t.tween_property(n, "rotation:z", 0.10, 0.03); t.tween_property(n, "rotation:z", -0.10, 0.03)
 @rpc("authority", "call_local", "reliable") func _got(ph: String, p: Dictionary) -> void:
 	var was := _was; var old := _old; phase = ph; pub = p.duplicate(true) if not multiplayer.is_server() else p; left = p.get("t", 0.0); _was = ph; _old = p.duplicate(true)
-	if "seed" in pub and lore.get("sd", -1) != pub.seed: lore = Lore.make(pub.seed, pub.cast.size()); lore.sd = pub.seed
+	if "seed" in pub and lore.get("sd", -1) != pub.seed: lore = Lore.make(pub.seed, int(pub.get("n", pub.cast.size()))); lore.sd = pub.seed
 	if not here(): ui.refresh(); return
 	if was != ph or old.get("round", 0) != pub.get("round", 0): _enter(ph)
 	_dress(old); ui.refresh()
@@ -358,11 +364,7 @@ func _enter(ph: String) -> void:
 		"wait": _clear(); _plain(); m.reset(); m.gloom = 0.0; mst = "gone"
 		"intro":
 			_clear(); _plain(); m.reset(); mst = "gone"; mob.set_meta("f", 0.0); charge = 1.0; m.gloom = 0.0
-			for id: int in pub.bots:
-				var b := Player.make(id, pub.names[id][1], pub.names[id][0]); b.puppet = true; b.name = "Bot%d" % -id; b.position = pub.where[id][0]; play.add_child(b); b.low = -8.0; b.indoors = false; b.floor_kind = _sole; folk[id] = b
-			for id: int in pub.where:
-				if not id in folk: continue
-				var p: Player = folk[id]; p.place(pub.where[id][0], pub.where[id][1]); p.pitch = 0.0; p.hop = false; p.lock_first = true; p.sneak = true; p.home = pub.where[id][0]; p.pace = Vector2(WALK, RUN); if not p.trod.is_connected(_trod): p.trod.connect(_trod.bind(id))
+			_suited = {}; _guests()
 			if me: me.cam.current = true; me.frozen = true
 			_overture()
 		"play":
@@ -382,6 +384,18 @@ func _clear() -> void:
 	for k: int in _things: if is_instance_valid(_things[k]): _things[k].queue_free()
 	for k: int in _ringing: if is_instance_valid(_ringing[k]): _ringing[k].queue_free()
 	_things.clear(); _ringing.clear(); _spec_off()
+var _suited := {}
+func _guests() -> void:   # поставить тех, кого ещё не поставили; кто только смотрит, тех не видно
+	for id: int in play.players: if not id in folk: folk[id] = play.players[id]
+	if not phase in ["intro", "play"] or not "cast" in pub: return
+	for id: int in pub.bots:
+		if id in folk: continue
+		var b := Player.make(id, pub.names[id][1], pub.names[id][0]); b.puppet = true; b.name = "Bot%d" % -id; b.position = pub.where[id][0]; play.add_child(b); b.low = -8.0; b.indoors = false; b.floor_kind = _sole; folk[id] = b
+	for id: int in pub.where:
+		if not id in folk or _suited.get(id) == folk[id]: continue
+		_suited[id] = folk[id]; var p: Player = folk[id]; p.place(pub.where[id][0], pub.where[id][1]); p.pitch = 0.0; p.hop = false; p.lock_first = true; p.sneak = true; p.home = pub.where[id][0]; p.pace = Vector2(WALK, RUN); if not p.trod.is_connected(_trod): p.trod.connect(_trod.bind(id))
+		if id == Net.me() and phase == "play" and not st(id) in [Life.DEAD, Life.OUT]: p.visible = true; p.lit = true; p.cam.current = true; _spec_off(); ui.say("Дверь впустила вас. Остальные уже внутри", UI.GOLD, 5.0)
+	for id: int in play.players: if not id in pub.where: play.players[id].visible = false; if id == Net.me() and phase == "play" and _spec == null: play.players[id].lit = false; _spec_on()
 func _sole(p: Vector3) -> String:
 	if manor() == null: return "wood"
 	if p.y < -1.0: return "step"
@@ -566,8 +580,8 @@ func _process(d: float) -> void:
 	if not on(): return
 	for id: int in folk.keys(): if not is_instance_valid(folk[id]): folk.erase(id)
 	left = maxf(0.0, left - d) if phase in ["intro", "play"] else left; if phase == "play" and secs_left(): Snd.count("manor", left)
-	if not here() or play.me() == null: return
-	var m := play.me(); _fast = maxf(0.0, _fast - d); if job: job.t += d
+	if not here() or play.me() == null or play.me().cam == null: return
+	_guests(); var m := play.me(); _fast = maxf(0.0, _fast - d); if job: job.t += d
 	if riddle and (STN.any(func(s: String) -> bool: return riddle is Riddle and riddle.kind == s and s in pub.solved) or (riddle.kind == "wires" and pub.power)): close_riddle()
 	m.frozen = phase in ["intro", "over"] or ui.busy() or riddle != null or (job.size() > 0 and job.do != "take"); _look(); var s := mine()
 	m.rate = 1.0 if phase != "play" else (0.88 if s == Life.HURT else 0.30 if s == Life.DOWN else 1.0) * (1.25 if _fast > 0.0 else 1.0); if s == Life.DOWN: m.lit = false; m.low_walk = false; m.sneak = false

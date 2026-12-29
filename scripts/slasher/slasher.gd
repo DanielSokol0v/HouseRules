@@ -348,19 +348,30 @@ func _enter(ph: String) -> void:
 			_clear(); _plain(); c.reset(); if play.me(): play.me().lock_first = false
 		"intro":
 			_clear(); _plain(); c.reset(); _things.clear()
-			for id: int in pub.bots:
-				var b := Player.make(id, pub.names[id][1], pub.names[id][0]); b.puppet = true; b.name = "Bot%d" % -id; b.position = pub.where[id][0]; play.add_child(b); b.low = -8.0; b.indoors = false; b.floor_kind = _sole; folk[id] = b
+			_bots_in()
 			for id: int in pub.where:
 				if not id in folk: continue
-				var p: Player = folk[id]; p.place(pub.where[id][0], pub.where[id][1]); p.pitch = 0.0; p.hop = false; p.lock_first = true; p.sneak = id != killer(); p.home = pub.where[id][0]; p.trod.connect(_track.bind(id)) if not p.trod.is_connected(_track) else null
-				if id == killer(): var bt := Butcher.born(pub.kind); p.wear(bt, K().tall, K().eye); p.deep = K().pitch; p.tread = linear_to_db(maxf(0.1, K().step)); if p.mine: bt.view(p.cam)
-				if id == killer(): p.pace = Vector2(K().walk, K().run)
-				else: p.pace = Vector2(Killers.RUNNER.walk, Killers.RUNNER.run)
+				_suit(id)
 			if play.me(): play.me().cam.current = true; play.me().frozen = true
 			Snd.play("thunder", -4.0); c.flicker(1.4); _speak("s_go%d" % (1 + int(pub.round) % 2))
 		"play": Snd.play("ask", -6.0, 0.7); if play.me(): play.me().frozen = false
 		"over": if play.me(): play.me().frozen = true
+	if ph in ["play", "over"] and _was == ph and not folk.keys().any(func(i: int) -> bool: return i in pub.get("where", {}) and folk[i].lock_first): _bots_in(); for id: int in pub.get("where", {}): if id in folk: _suit(id)   # пришли посреди матча
+	if ph == "play" and not Net.me() in pub.cast: get_tree().create_timer(0.3).timeout.connect(_spec_on)
 	_tune("m_fire" if ph == "wait" else _night())
+func _bots_in() -> void:
+	for id: int in pub.bots:
+		if id in folk: continue
+		var b := Player.make(id, pub.names[id][1], pub.names[id][0]); b.puppet = true; b.name = "Bot%d" % -id; b.position = pub.where[id][0]; play.add_child(b); b.low = -8.0; b.indoors = false; b.floor_kind = _sole; folk[id] = b
+func _suit(id: int) -> void:   # одеть и поставить на место
+	var p: Player = folk[id]; p.place(pub.where[id][0], pub.where[id][1]); p.pitch = 0.0; p.hop = false; p.lock_first = true; p.sneak = id != killer(); p.home = pub.where[id][0]; if not p.trod.is_connected(_track): p.trod.connect(_track.bind(id))
+	if id == killer(): var bt := Butcher.born(pub.kind); p.wear(bt, K().tall, K().eye); p.deep = K().pitch; p.tread = linear_to_db(maxf(0.1, K().step)); if p.mine: bt.view(p.cam)
+	if id == killer(): p.pace = Vector2(K().walk, K().run)
+	else: p.pace = Vector2(Killers.RUNNER.walk, Killers.RUNNER.run)
+func _guests() -> void:   # кто пришёл посреди матча: невидим и ни на что не влияет
+	for id: int in play.players:
+		if not id in folk: folk[id] = play.players[id]
+		if phase in ["intro", "play"] and "cast" in pub and not id in pub.cast: play.players[id].visible = false; if id == Net.me(): play.me().frozen = false; play.me().lit = false
 func _clear() -> void:
 	for id: int in folk.keys(): if id < 0: if is_instance_valid(folk[id]): folk[id].queue_free()
 	folk = {}; for id: int in play.players: folk[id] = play.players[id]
@@ -510,7 +521,8 @@ func _hear(id: int, p: Node, mn: int) -> bool:   # выбывшие говоря
 	var table := phase != "play" or (im and he); p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED if table else AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; p.panning_strength = 0.35 if table else 1.0; var w := not table and play.me() != null and wall(play.me().position, pos(id)); p.max_distance = 0.0 if table else Voice.FAR[clampi(mn, 0, 2)] * (0.65 if w else 1.0); p.bus = "Wall" if w else "Voice"; p.volume_db = 5.0; return true
 # камера выбывших
 func _spec_on() -> void:
-	if not here() or phase != "play" or not mine() in [Life.DEAD, Life.OUT] or bad(): return
+	if not here() or phase != "play" or not mine() in [Life.DEAD, Life.OUT] or bad() or _spec: return
+	if not Net.me() in pub.cast: ui.say("Матч уже идёт. Вы смотрите, а в следующем играете", UI.GOLD, 6.0)
 	if _spec == null: _spec = Camera3D.new(); _spec.fov = 70.0; play.add_child(_spec)
 	_spec.current = true; _spec_next()
 func _spec_off() -> void: if _spec: _spec.queue_free(); _spec = null; if play.me(): play.me().cam.current = true
@@ -602,7 +614,8 @@ func _process(d: float) -> void:
 	for id: int in folk.keys(): if not is_instance_valid(folk[id]): folk.erase(id)   # кто-то вышел
 	if phase == "play": Snd.count("camp", left, 10, false)
 	left = maxf(0.0, left - d) if phase in ["intro", "play"] else left; if multiplayer.is_server(): _serve(d)
-	if not here() or play.me() == null: return
+	if not here() or play.me() == null or play.me().cam == null: return
+	_guests()
 	var m := play.me(); cool = maxf(0.0, cool - d); dash_cool = maxf(0.0, dash_cool - d); _slow = maxf(0.0, _slow - d); _fast = maxf(0.0, _fast - d); _spy = maxf(0.0, _spy - d); if job: job.t += d
 	m.frozen = phase in ["intro", "over"] or ui.busy() or (job.size() > 0 and not job.do in ["take"]); _look(); _pace(m, d)
 	if phase == "play" and m.bot: brain.play_me(d)
