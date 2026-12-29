@@ -16,6 +16,7 @@ var _pause: Control
 var _in_room := false
 var _opts: SettingsUI
 var _fps: Label
+var _tab: Pings
 func _ready() -> void:
 	Gfx.start(); Warm.load_all(); if DisplayServer.get_name() != "headless" and not "--prof" in OS.get_cmdline_user_args(): add_child(AutoRes.new())
 	_fps = UI.label("", 16, Color("8dffb0")); UI.pin(_fps, "br", Vector2(12, 6)); var fl := CanvasLayer.new(); fl.layer = 20; add_child(fl); fl.add_child(_fps)
@@ -31,7 +32,8 @@ func _ready() -> void:
 		if _stage and _in_room:
 			var a: Animal = _stage.get_node_or_null("A%d" % i)
 			if a: a.talk = lv; a.manner = mn)
-	Net.changed.connect(_room); Net.failed.connect(func(w: String) -> void: menu(); say(w)); Net.ended.connect(func(w: String) -> void: menu(); say(w)); Net.begin.connect(_begin)
+	Net.changed.connect(_room); Net.failed.connect(func(w: String) -> void: menu(); say(w)); Net.ended.connect(func(w: String) -> void: menu(); say(w)); Net.begin.connect(_begin); Net.trying.connect(say); Net.changed.connect(_skip_sum)
+	_tab = Pings.new(); _layer.add_child(_tab)
 	if Warm.need(): await Warm.first(self)
 	menu()
 	if ResourceLoader.exists("res://tests/auto.gd") and "--auto" in OS.get_cmdline_user_args(): var a := Node.new(); a.set_script(load("res://tests/auto.gd")); a.name = "Auto"; add_child(a)
@@ -208,15 +210,20 @@ func _menu_in() -> void:
 	v.add_child(UI.button("Настройки", _settings, Color("3a4a80")))
 	v.add_child(UI.button("Покинуть дом", menu, Color("6a3050")))
 func _input(e: InputEvent) -> void:
+	if intro and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE: _skip.rpc_id(1); get_viewport().set_input_as_handled(); return
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F11: Settings.put("full", not Settings.v.full); get_viewport().set_input_as_handled()
-func _unhandled_input(e: InputEvent) -> void:
-	if intro and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE: _skip.rpc()
-@rpc("any_peer", "call_local", "reliable") func _skip() -> void:   # пропуск, только если согласны все
+@rpc("any_peer", "call_local", "reliable") func _skip() -> void:   # считает только хозяин: большинство за пропуск, и он пропускает у всех сразу
+	if not multiplayer.is_server(): return
 	var id := multiplayer.get_remote_sender_id()
 	if id == 0: id = Net.me()
-	_skips[id] = true
-	if _skip_l: _skip_l.text = "Пропустить: %d из %d" % [_skips.size(), Net.players.size()]
-	if intro and _skips.size() >= Net.players.size(): intro.skip = true
+	_skips[id] = true; _skip_sum()
+func _skip_sum() -> void:
+	if not Net.is_host() or not Net.playing or _skips.is_empty(): return
+	for id: int in _skips.keys(): if not id in Net.players: _skips.erase(id)
+	var need := Net.players.size() / 2 + 1; _skipped.rpc(_skips.size(), need)
+@rpc("authority", "call_local", "reliable") func _skipped(n: int, need: int) -> void:
+	if _skip_l: _skip_l.text = "Пропустить: %d из %d" % [n, need]
+	if intro and n >= need: intro.skip = true
 func _process(d: float) -> void:
 	_fps.visible = Settings.v.fps
 	if Settings.v.fps: _fps.text = "%d к/с" % Engine.get_frames_per_second()

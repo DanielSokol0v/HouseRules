@@ -83,6 +83,7 @@ func _process(d: float) -> void:
 	if Snd._name != _mus: _mus = Snd._name; print("МУЗЫКА %.0f %s" % [t, _mus])
 	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _wild(p, d); _duel(p, d)
 	if p and has("qtry"): _quit(p, d)
+	if p and arg("cut") != "" and t > float(arg("cut")) and not log_in.has("cut"): log_in.cut = 1; print("ОБРЫВ"); multiplayer.multiplayer_peer.close()
 	if p and p.quest and p.quest.here() and not _qb: _qb = true; var qb := Node.new(); qb.set_script(load("res://tests/quest_bot.gd")); qb.p = p; qb.a = self; add_child(qb)
 	if i and i.part != last and arg("shots") != "" and not has("skip"):
 		last = i.part

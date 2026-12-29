@@ -28,6 +28,7 @@ var _send := 0.0
 var _net_pos := Vector3.ZERO
 var _net_yaw := 0.0
 var _net_vel := Vector3.ZERO
+var _age := 0.0             # сколько секунд нет вестей от этого игрока
 var _air := false
 var _tag: Label3D
 var _dip := 0.0
@@ -213,10 +214,11 @@ func _physics_process(d: float) -> void:
 		if puppet:
 			if _send <= 0.0: _send = 0.066; for o: int in Net.here: if o != 1: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, -1, int(lit) + 2 * int(low_walk))
 		elif _send <= 0.0 and Net.players.size() > 1:
-			_send = 0.05
+			_send = 0.05 if Net.players.size() <= 5 else 0.066 if Net.players.size() <= 8 else 0.09   # чем больше гостей, тем тяжелее хозяину раздавать
 			for o: int in Net.here: if o != id and not o in hush: _state.rpc_id(o, position, body.rotation.y, Vector2(yaw, pitch), velocity, _air, EMOTES.find(_emote), int(lit) + 2 * int(low_walk))
 	else:
-		_net_pos += _net_vel * d * 0.8
+		_age += d; if _age < 0.3: _net_pos += _net_vel * d * 0.8   # недолго угадываем, куда идёт; дольше нельзя, иначе убежит сквозь стену
+		elif _age < 0.6: _net_vel = _net_vel.lerp(Vector3.ZERO, 1.0 - exp(-14.0 * d))
 		var g := _net_pos - position
 		position = _net_pos if g.length() > 4.0 else position + g * (1.0 - exp(-14.0 * d))
 		body.rotation.y = lerp_angle(body.rotation.y, _net_yaw, 1.0 - exp(-14.0 * d))
@@ -262,7 +264,7 @@ func _process(d: float) -> void:
 	_net_yaw = by
 	yaw = lk.x
 	pitch = lk.y
-	_net_vel = v
+	_net_vel = v; _age = 0.0
 	_air = air
 	_emote = EMOTES[em] if em >= 0 and em < EMOTES.size() else ""
 func place(p: Vector3, y: float) -> void:
