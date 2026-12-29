@@ -3,8 +3,9 @@ class_name Track extends RefCounted
 class Way:
 	var n: int; var ds: float; var length: float; var closed: bool; var a: float; var b: float; var tag: String
 	var P: PackedVector3Array; var T: PackedVector3Array; var R: PackedVector3Array; var k: PackedFloat32Array; var hw: PackedFloat32Array; var wl: PackedFloat32Array; var wr: PackedFloat32Array; var rl: PackedByteArray; var rr: PackedByteArray; var f: PackedByteArray
+	var sl: PackedFloat32Array; var sr: PackedFloat32Array   # где на самом деле кончается место: у обочины стоят вещи
 	func _init(d: Dictionary) -> void:
-		n = int(d.n); ds = d.ds; length = d.len; closed = d.closed; a = d.a; b = d.b; tag = d.tag; P = _v(d.P); T = _v(d.T); R = _v(d.R); k = PackedFloat32Array(d.k); hw = PackedFloat32Array(d.hw); wl = PackedFloat32Array(d.wl); wr = PackedFloat32Array(d.wr); rl = PackedByteArray(d.rl); rr = PackedByteArray(d.rr); f = PackedByteArray(d.f)
+		n = int(d.n); ds = d.ds; length = d.len; closed = d.closed; a = d.a; b = d.b; tag = d.tag; P = _v(d.P); T = _v(d.T); R = _v(d.R); k = PackedFloat32Array(d.k); hw = PackedFloat32Array(d.hw); wl = PackedFloat32Array(d.wl); wr = PackedFloat32Array(d.wr); rl = PackedByteArray(d.rl); rr = PackedByteArray(d.rr); f = PackedByteArray(d.f); sl = wl.duplicate(); sr = wr.duplicate()
 	func _v(q: Array) -> PackedVector3Array:
 		var o := PackedVector3Array(); o.resize(q.size() / 3)
 		for i in o.size(): o[i] = Vector3(q[i * 3], q[i * 3 + 1], q[i * 3 + 2])
@@ -22,7 +23,17 @@ var length := 100.0
 static func read(n: String) -> Track:
 	var t := Track.new(); t.id = n; t.info = JSON.parse_string(FileAccess.get_file_as_string("res://art/trk_%s.json" % n))
 	for d: Dictionary in t.info.paths: t.ways.append(Way.new(d))
-	t.laps = int(t.info.laps); t.length = t.ways[0].length; return t
+	t.laps = int(t.info.laps); t.length = t.ways[0].length; t._fit(); for r: Array in t.info.ramps: r[2] = t.ramp_w(r)   # толкает ровно там, где видны доски
+	return t
+static var _cut: Dictionary
+func _fit() -> void:   # вещи у обочины твёрдые: место сужается к ним плавно, чтобы не било об угол. Снято tests/trk.gd
+	if _cut.is_empty() and FileAccess.file_exists("res://art/trk_fit.json"): _cut = JSON.parse_string(FileAccess.get_file_as_string("res://art/trk_fit.json"))
+	for k: String in _cut.get(id, {}):
+		var q := k.split(":"); var w := ways[int(q[0])]; var i := int(q[2]); var x := maxf(3.4, float(_cut[id][k])); var m := int(14.0 / w.ds)
+		for j in range(-m, m + 1):
+			var n := w.id(i + j); var v := x + maxf(0.0, absf(j) * w.ds - 1.2) * 0.22
+			if q[1] == "1": w.sr[n] = minf(w.sr[n], v)
+			else: w.sl[n] = minf(w.sl[n], v)
 func spot(wi: int, s: float, o: Spot = null) -> Spot:   # рамка трассы на расстоянии s
 	if o == null: o = Spot.new()
 	var w := ways[wi]; s = fposmod(s, w.length) if w.closed else clampf(s, 0.0, w.length); var q := s / w.ds; var i := int(q); var u := q - i; i = w.id(i); var j := w.id(i + 1)

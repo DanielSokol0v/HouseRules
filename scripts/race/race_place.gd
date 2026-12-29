@@ -180,12 +180,13 @@ func _cry(h: Dictionary, o: Array) -> void:   # помеха подаёт гол
 	if h.type == "fall": var u := fposmod(clock + h.ph, h.per) / float(h.per); go = u < h.get("u", 0.0); h.u = u
 	if not go or not h.k in CRY: return
 	var c := get_viewport().get_camera_3d(); if c and c.global_position.distance_to(h.node.global_position) < 42.0: var q := Snd.at(CRY[h.k], h.node, -3.0, randf_range(0.92, 1.08)); q.max_distance = 48.0; q.bus = "Fx"
+const SIZE := {"jack": [0.6, 0.6], "hand": [1.1, 0.5], "h_bell": [1.4, 1.4], "h_log": [0.9, 1.5], "h_tent": [0.75, 0.75], "h_pinw": [3.7, 0.7], "h_cabb": [1.25, 1.25], "h_applr": [0.95, 0.95], "h_fork": [0.6, 0.3], "p_eggg": [1.0, 0.95], "h_jack": [0.8, 0.8], "h_ball": [0.95, 0.95], "h_pend": [1.05, 0.35], "p_star": [0.95, 0.9], "h_chand": [1.05, 1.05], "h_eye": [1.05, 1.05], "h_arm": [0.65, 0.65], "h_clock": [0.75, 1.1]}   # половина ширины и длины по самой модели
 func hz_hit(o: Track.Spot, y: float) -> bool:   # задела ли помеха машину
 	if o.w: return false
 	for h in hz:
 		if h.now[2] < -1.0: continue
-		var ds := fposmod(o.s - h.now[0] + track.length * 0.5, track.length) - track.length * 0.5; var wd: float = 3.6 if h.type == "run" else 99.0 if h.type == "chop" else h.r + 0.45
-		if absf(ds) < h.r + 0.7 and absf(o.x - h.now[1]) < wd and absf(y + 0.5 - h.now[2]) < h.r + 0.45: return true
+		var ds := fposmod(o.s - h.now[0] + track.length * 0.5, track.length) - track.length * 0.5; var sz: Array = SIZE.get(h.k, [h.r, h.r]); var wd: float = 99.0 if h.type == "chop" else float(sz[0]) + 0.5; var ln: float = h.r + 0.7 if h.type == "chop" else float(sz[1]) + 0.75
+		if absf(ds) < ln and absf(o.x - h.now[1]) < wd and absf(y + 0.5 - h.now[2]) < h.r + 0.45: return true
 	return false
 func _process(d: float) -> void:
 	_t += d; if _world == null: return

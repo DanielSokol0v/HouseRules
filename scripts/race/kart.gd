@@ -1,7 +1,7 @@
 class_name Kart extends Node3D
 # машина. Свою (и кукол у хозяина) считаем здесь, чужие плавно идут за данными по сети
 const TOP := 23.0
-const SPARK := [0.75, 1.65, 2.8]      # сколько держать занос до искр
+const SPARK := [1.05, 2.3, 3.8]      # сколько держать занос до искр
 const KICK := [0.7, 1.25, 2.0]
 var key := 1                 # у людей номер игрока, у кукол от -1001 и ниже
 var seat := 0                # место в списке заезда: по нему машину узнают в сети
@@ -103,7 +103,7 @@ func step(d: float) -> void:   # один шаг физики
 	mad = maxf(0.0, mad - d * 0.025)
 	if lost > 0.0: _carry(d); return
 	if pull > 0.0: _towed(d); return
-	var st := clampf(steer, -1, 1) if stun <= 0.0 else 0.0; if fury > 0.0 and grounded and not (at and at.flag & 3): st = clampf(st + 0.34 * sin(fury * 4.2), -1, 1)
+	var st := clampf(steer, -1, 1) if stun <= 0.0 else 0.0; if fury > 0.0 and grounded and not (at and at.flag & 3): st = clampf(st + 0.12 * sin(fury * 3.0), -1, 1)
 	var g := gas if stun <= 0.0 else 0.0; var mx := top()
 	at = track.find(position, at.w, at.s, at, maxf(6.0, vel.length() * d * 3.0)); at = track.fork(at, position); var base := track.bump(at); var off := absf(at.x) > at.hw + 0.3 and grounded
 	_off = off; var f := fwd()
@@ -123,7 +123,7 @@ func step(d: float) -> void:   # один шаг физики
 		# поворот
 		var u := clampf(absf(speed) / 9.0, 0.0, 1.0); var rate := lerpf(2.3, 1.45, clampf(speed / TOP, 0.0, 1.0)) * s_turn * u * signf(speed if absf(speed) > 0.3 else 1.0)
 		if drift:
-			var q := st * drift; yaw -= drift * (1.05 + 0.72 * q) * s_turn * d * clampf(speed / 14.0, 0.0, 1.15); charge += d * (1.0 + 0.45 * maxf(q, 0.0)) * s_drift
+			var q := st * drift; yaw -= drift * (0.92 + 0.66 * q) * s_turn * d * clampf(speed / 14.0, 0.0, 1.15); charge += d * (1.0 + 0.45 * maxf(q, 0.0)) * s_drift
 			var lv := 0
 			for z in 3: if charge > SPARK[z]: lv = z + 1
 			level = lv
@@ -189,8 +189,8 @@ func _progress(d: float) -> void:
 func _walls() -> void:   # ограда: скользим, теряя скорость при ударе в лоб
 	var w := track.ways[at.w]; var i := at.i; var pad := 0.75
 	for q in 2:
-		var sg := -1.0 if q == 0 else 1.0; var lim := (at.wl if q == 0 else at.wr) - pad
-		if (w.rl[i] if q == 0 else w.rr[i]) and at.x * sg > lim and at.x * sg < lim + 3.0 and at.h < 2.2 and at.h > -1.5:
+		var sg := -1.0 if q == 0 else 1.0; var full := at.wl if q == 0 else at.wr; var got: float = w.sl[i] if q == 0 else w.sr[i]; var lim := minf(full, got) - pad
+		if ((w.rl[i] if q == 0 else w.rr[i]) or got < full - 0.05) and at.x * sg > lim and at.x * sg < lim + 3.0 and at.h < 2.2 and at.h > -1.5:
 			var over := at.x * sg - lim; position -= at.r * sg * over; at.x -= sg * over; var vn := vel.dot(at.r) * sg
 			if vn > 0.0:
 				vel -= at.r * sg * vn * (1.25 if vn > 5.0 else 1.0)

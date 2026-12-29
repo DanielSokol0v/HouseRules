@@ -1,10 +1,10 @@
 class_name Madness extends Node3D
 # карта «Безумие»: Хохотун закручивает, тянет и гнёт мир. Всё считается от времени заезда, поэтому у всех одинаково. Формула та же, что в shaders/warp.gdshaderinc
-const WAVE := 11.0
+const WAVE := 17.0
 const FROM := 21.0
 static var skip := 0.0        # для проверок: начать с этой секунды
 # закрутка, изгиб вбок, изгиб вверх, растяжение, волна, дыхание
-const HOW := [[1.5, 0.0, 0.10, 0.10, 0.2, 0.05], [0.5, 0.34, 0.05, 0.0, 0.5, 0.05], [0.3, 0.0, 0.42, 0.25, 0.3, 0.10], [-1.9, -0.12, 0.0, 0.0, 0.4, 0.08], [0.4, -0.36, -0.10, 0.45, 0.8, 0.04], [2.6, 0.15, 0.22, 0.2, 0.3, 0.16], [-0.8, 0.0, -0.22, 0.6, 1.2, 0.10]]
+const HOW := [[0.22, 0.0, 0.05, 0.0, 0.1, 0.03], [0.0, 0.16, 0.03, 0.0, 0.15, 0.03], [0.1, 0.0, 0.18, 0.08, 0.1, 0.05], [-0.26, -0.08, 0.0, 0.0, 0.1, 0.04], [0.0, -0.17, -0.04, 0.12, 0.2, 0.03], [0.32, 0.06, 0.10, 0.05, 0.1, 0.07], [-0.12, 0.0, -0.10, 0.15, 0.3, 0.05]]   # спокойно: мир дышит и клонится, но дорога всегда читается
 const WORDS := ["СТЕНЫ ДЫШАТ", "ПРЯМО - ЭТО КУДА?", "ДОРОГА СМОТРИТ НА ВАС", "ХА-ХА-ХА-ХА", "ЭТОГО ПОВОРОТА НЕ БЫЛО", "НЕ МОРГАЙТЕ", "ВЫ ТУТ УЖЕ ПРОЕЗЖАЛИ"]
 var race: Race
 var big := Clown.new()
@@ -43,7 +43,7 @@ func tick(d: float) -> void:
 	c = k.position; var o := race.place.track.spot(k.at.w, k.at.s + 3.0); f = f.lerp(o.t, 1.0 - exp(-5.0 * d)).normalized() if f.dot(o.t) > -0.5 else o.t
 	var h: Array = [0, 0, 0, 0, 0, 0]
 	if t > FROM:
-		var u := (t - FROM) / WAVE; var i := int(u); var b := smoothstep(0.0, 0.22, u - i); var A: Array = HOW[(i - 1 + HOW.size() * 9) % HOW.size()] if i > 0 else h; var B: Array = HOW[i % HOW.size()]; h = []; for q in 6: h.append(lerpf(A[q], B[q], b) * lv * (0.85 + 0.15 * sin(t * 0.9 + q)))
+		var u := (t - FROM) / WAVE; var i := int(u); var b := smoothstep(0.0, 0.5, u - i); var A: Array = HOW[(i - 1 + HOW.size() * 9) % HOW.size()] if i > 0 else h; var B: Array = HOW[i % HOW.size()]; h = []; for q in 6: h.append(lerpf(A[q], B[q], b) * lv * (0.85 + 0.15 * sin(t * 0.9 + q)))
 		if i != _said and race.phase == "run":
 			_said = i; if i > 0: Snd.play("r_mad", -5.0, randf_range(0.8, 1.1)); race.ui.banner(WORDS[i % WORDS.size()], Color("ff4a4a"))
 			if i in [1, 4, 8]: race.say("d%d" % {1: 3, 4: 4, 8: 5}[i])

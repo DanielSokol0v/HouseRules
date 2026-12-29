@@ -68,3 +68,15 @@ func loose() -> void:   # «Я застрял» и прятки сквозь с�
 	me.place(Vector3(9.3, 3.85, -0.8), -PI / 2); await wait(0.5); print("П93 у унитаза: ", h._use, " комната ", h.manor().room_at(me.position))
 	me.place(Vector3(10.9, 3.85, -1.0), PI / 2); await wait(0.5); print("П93 у шкафа: ", h._use, " комната ", h.manor().room_at(me.position))
 	me.place(Vector3(0, 0.1, 5), 0.0); await wait(1.0); me.place(Vector3(0, 0.1, 0), 0.0); await wait(1.0); print("П93 след ", p._trail.size()); print("П93 раз: ", p.unstick(), " ", me.position); await wait(8.5); print("П93 два: ", p.unstick(), " ", me.position)
+func ramps() -> void:   # все трамплины одной картинкой
+	p.move_all("race"); await wait(5.0); var c := Camera3D.new(); p.add_child(c); im = Image.create(320 * 5, 180 * 5, false, Image.FORMAT_RGB8); var k := 0
+	for m: String in RacePlace.MAPS:
+		p.race.place.load_map(m); await wait(0.6)
+		for r: Array in p.race.place.track.info.ramps:
+			var o := p.race.place.track.spot(0, float(r[0]) - 3.0); c.current = true; c.global_position = o.p + o.r * float(r[1]) - o.t * 9.0 - o.r * 4.5 + Vector3(0, 4.0, 0); c.look_at(o.p + o.r * float(r[1]) + Vector3(0, 0.6, 0)); await wait(0.25); c.current = true
+			await RenderingServer.frame_post_draw; var q := get_viewport().get_texture().get_image(); q.convert(Image.FORMAT_RGB8); q.resize(320, 180, Image.INTERPOLATE_BILINEAR); im.blit_rect(q, Rect2i(0, 0, 320, 180), Vector2i(k % 5 * 320, k / 5 * 180)); k += 1
+	save()
+func mad() -> void:   # «Безумие» во время заезда
+	p.move_all("race"); await wait(5.0); var r := p.race; r.opt = {"cup": 0, "map": 5, "class": 1, "all": 6}; r.set_opt("map", 5); Madness.skip = 45.0; r.begin(); while r.phase != "run": await wait(0.2)
+	for i in 9: await wait(3.4); await snap(3, 3)
+	save()
