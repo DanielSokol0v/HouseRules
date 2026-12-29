@@ -87,3 +87,9 @@ func post() -> void:   # картинки к новости: таблица св
 	p.move_all("tact"); await wait(6.0); var g := p.tact; g._team.rpc_id(1, 0); await wait(0.5); g.opt = {"map": 0, "goal": 5, "fill": 6, "skill": 0}; g.pub.opt = g.opt; g.start(); await wait(6.0); g.brain.stop(); g.pub.cash[1] = 9000; g._push(); g.ui.shop(); await wait(0.4)
 	for q in [KEY_1, KEY_1]: var e := InputEventKey.new(); e.physical_keycode = q; e.pressed = true; g.ui.keys(e); await wait(0.6)
 	g.ui._cat = 0; g.ui.refresh(true); await wait(0.5); await big("shop"); g.ui.shop(); await wait(0.6); a.get_parent()._menu_in(); await wait(0.5); await big("esc")
+func hair() -> void:   # клоун: добрый и злой облик, спереди, сбоку и сзади
+	await wait(1.0); var c := Clown.new(); p.add_child(c); var o := p.me().global_position + Vector3(0, 0.2, -1.5); c.global_position = o; var l := OmniLight3D.new(); p.add_child(l); l.global_position = o + Vector3(1.2, 1.8, -1.6); l.light_energy = 2.0; l.omni_range = 6.0; var k := Camera3D.new(); p.add_child(k); k.fov = 40
+	for ev in 2:
+		c.target_evil = float(ev); await wait(3.0)
+		for an in [0.0, 1.2, PI]: k.global_position = o + Vector3(sin(an) * 2.4, 1.3, -cos(an) * 2.4); k.look_at(o + Vector3(0, 0.95, 0)); k.current = true; await wait(0.6); k.current = true; await snap(3, 2)
+	save()
