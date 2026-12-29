@@ -75,7 +75,7 @@ func start() -> void:
 	if not FileAccess.file_exists("res://art/tact/%s.json" % pub.map): pub.map = "ash"
 	for id: int in pub.team: pub.cash[id] = START; pub.kd[id] = {"k": 0, "d": 0, "a": 0, "dmg": 0, "mvp": 0}; S.f[id] = _fresh(id)
 	S.stat = {"win": [0, 0], "time": [], "why": {}, "gun": {}, "nade": {}}; _next()
-func _fresh(id: int) -> Dictionary: return {"id": id, "hp": 100.0, "vest": 0.0, "helm": false, "kit": false, "inv": {2: {"k": "nut", "mag": 15, "res": 60}}, "nades": [], "heart": false, "cur": "nut", "act": "", "at": 0.0, "idx": 0.0, "last": 0.0, "next": 0.0, "n": 0, "by": {}, "burn": 0.0, "hold": 0.0, "pick": 0.0}
+func _fresh(id: int) -> Dictionary: return {"id": id, "hp": 100.0, "vest": 0.0, "helm": false, "kit": false, "inv": {2: {"k": "nut", "mag": 15, "res": 60}}, "nades": [], "heart": false, "cur": "nut", "act": "", "at": 0.0, "idx": 0.0, "last": 0.0, "next": 0.0, "n": 0, "by": {}, "burn": 0.0, "hold": 0.0, "pick": 0.0, "paid": {}}
 func _even() -> void:   # после ухода игроков снова не больше одного разницы: первыми переходят боты, потом те, кто пришёл позже
 	for guard in 12:
 		var a := crew(0); var b := crew(1); if absi(a.size() - b.size()) <= 1: return
@@ -109,13 +109,14 @@ func _next() -> void:
 		for s: int in f.inv: _full(f.inv[s])
 		f.cur = _best(f)
 	var g_ := crew(0); var hum: Array = g_.filter(func(i: int) -> bool: return i > 0); var h: int = (hum if hum and randf() < 0.7 else g_).pick_random(); S.f[h].heart = true; pub.bomb.by = h
-	S.h = {}; phase = "buy"; S.t0 = clock; _hands(); _push(FREEZE); for id: int in pub.team: _give(id); _vit(id)
+	S.h = {}; phase = "buy"; S.t0 = clock; for id: int in S.f: S.f[id].paid = {}
+	_hands(); _push(FREEZE); for id: int in pub.team: _give(id); _vit(id)
 	brain.round_()
 func _full(q: Dictionary) -> void: var a: Dictionary = Guns.ALL[q.k]; q.mag = a.mag; q.res = a.res
 func _best(f: Dictionary) -> String: return f.inv[1].k if 1 in f.inv else f.inv[2].k if 2 in f.inv else "knife"
 func _hands() -> void: pub.hands = {}; pub.gear = {}; for id: int in S.f: pub.hands[id] = S.f[id].cur; pub.gear[id] = [S.f[id].vest > 0.0, S.f[id].helm, S.f[id].kit, S.f[id].inv.get(1, {}).get("k", ""), S.f[id].inv.get(2, {}).get("k", "")]
 func _give(id: int) -> void:   # рассказать игроку, что у него есть
-	if id in S.f: var f: Dictionary = S.f[id]; _to(id, &"_inv", [{"inv": f.inv, "nades": f.nades, "heart": f.heart, "kit": f.kit, "cur": f.cur}])
+	if id in S.f: var f: Dictionary = S.f[id]; _to(id, &"_inv", [{"inv": f.inv, "nades": f.nades, "heart": f.heart, "kit": f.kit, "cur": f.cur, "paid": f.paid}])
 func _vit(id: int) -> void: if id in S.f: _all(&"_hp", [id, [ceilf(S.f[id].hp), ceilf(S.f[id].vest), S.f[id].helm]])
 func _pay(id: int, n: int, why := "") -> void: if id in pub.cash: pub.cash[id] = clampi(pub.cash[id] + n, 0, TOP); if why != "": _to(id, &"_cash", [n, why])
 func _end(win: int, why: String, star := 0) -> void:
@@ -259,7 +260,7 @@ func _kill(id: int, by: int, k: String, z: String, wall: bool) -> void:
 	elif 2 in f.inv and f.inv[2].k != "nut": _lay_item(f.inv[2].k, f.inv[2], at, v)
 	if f.kit: _lay_item("kit", {}, at, -v)
 	if f.heart: _loose_heart(id, at)
-	f.inv = {}; f.nades = []; f.kit = false; f.vest = 0.0; _all(&"_dead", [id, by, k, z, wall, help]); _push(); if phase == "live": _wipe()
+	f.inv = {}; f.nades = []; f.paid = {}; f.kit = false; f.vest = 0.0; _all(&"_dead", [id, by, k, z, wall, help]); _push(); if phase == "live": _wipe()
 func _loose_heart(id: int, at: Vector3) -> void: S.f[id].heart = false; pub.bomb = {"st": "ground", "by": id, "p": nades.settle(at + Vector3(0, .5, 0), Vector3(randf_range(-1, 1), 1, randf_range(-1, 1))), "t": 0.0, "site": ""}; _all(&"_event", ["heart_down", id, pub.bomb.p])
 func reload(id: int) -> void:
 	if not id in S.f or not alive(id): return
@@ -277,18 +278,44 @@ func buy(id: int, k: String) -> String:   # пусто: куплено
 	if k in Guns.ALL and Guns.slot(k) in [1, 2] and f.inv.get(Guns.slot(k), {}).get("k", "") == k: return "Уже в лапах"
 	if pub.cash[id] < c: return "Не хватает %d" % (c - pub.cash[id])
 	pub.cash[id] -= c
+	if k == "vest" or k == "helm": f.paid[k] = [c, f.vest, f.helm]   # что вернуть, если передумает
+	else: f.paid[k] = [int(f.paid.get(k, [0])[0]) + c]
 	if k == "vest": f.vest = 100.0
 	elif k == "helm": f.vest = 100.0; f.helm = true
 	elif k == "kit": f.kit = true
 	elif k in Guns.NADES: f.nades.append(k)
 	else:
-		var s := Guns.slot(k); if s in f.inv and f.inv[s].k != "nut" and body(id): _lay_item(f.inv[s].k, f.inv[s], body(id).position, Vector3(randf_range(-1, 1), 1, randf_range(-1, 1)))
+		var s := Guns.slot(k); if s in f.inv: f.paid.erase(f.inv[s].k)
+		if s in f.inv and f.inv[s].k != "nut" and body(id): _lay_item(f.inv[s].k, f.inv[s], body(id).position, Vector3(randf_range(-1, 1), 1, randf_range(-1, 1)))
 		f.inv[s] = {"k": k, "mag": Guns.ALL[k].mag, "res": Guns.ALL[k].res}; f.pick = 1.5; _take(f, k)
 	_vit(id); _hands(); _give(id); _all(&"_bought", [id, k]); _push(); return ""
+func refund(id: int, k: String) -> String:   # вернуть купленное в этом раунде, пока не тронуто
+	if not id in S.f or not can_buy(id) or phase == "wait": return "Лавка закрыта"
+	var f: Dictionary = S.f[id]; if not k in f.paid: return "Вернуть можно только то, что куплено в этом раунде"
+	var c: int = f.paid[k][0]
+	match k:
+		"vest", "helm":
+			if f.vest < 100.0: return "Броня уже побита"
+			if k == "vest" and "helm" in f.paid: refund(id, "helm"); if not "vest" in f.paid: return ""
+			f.vest = f.paid[k][1]; f.helm = f.paid[k][2]
+		"kit": f.kit = false
+		_:
+			if k in Guns.NADES:
+				if not k in f.nades: return "Уже потрачено"
+				c = int(Guns.ALL[k].cost if k in Guns.ALL else Guns.GEAR[k].cost); f.nades.erase(k); f.paid[k][0] -= c
+			else:
+				var s := Guns.slot(k); var q: Dictionary = f.inv.get(s, {}); if q.get("k", "") != k or q.mag < int(Guns.ALL[k].mag) or q.res < int(Guns.ALL[k].res): return "Из него уже стреляли"
+				f.inv.erase(s); if s == 2: f.inv[2] = {"k": "nut", "mag": Guns.ALL.nut.mag, "res": Guns.ALL.nut.res}
+			if f.act in ["reload", "draw"]: f.act = ""
+			if f.cur == k and not k in f.nades: _take(f, _best(f))
+	if not k in Guns.NADES or f.paid[k][0] <= 0: f.paid.erase(k)
+	pub.cash[id] += c; _vit(id); _hands(); _give(id); _all(&"_sold", [id, k, c]); _push(); return ""
+@rpc("any_peer", "call_local", "reliable") func _sell(k: String) -> void: if multiplayer.is_server(): var e := refund(_by(), k); if e: _nope.rpc_id(_by(), e)
+@rpc("authority", "call_local", "reliable") func _sold(id: int, k: String, c: int) -> void: ui.sold(id, k, c)
 func toss(id: int, k: String, from: Vector3, v: Vector3) -> void:
 	if not phase in ["live"] or not alive(id) or not k in S.f[id].nades: return
 	var f: Dictionary = S.f[id]; if from.distance_to(body(id).position + Vector3(0, .8, 0)) > 1.6: return
-	f.nades.erase(k); S.it += 1; S.stat.nade[k] = S.stat.nade.get(k, 0) + 1; _all(&"_fly", [S.it, k, id, from, v.limit_length(17.0)]); _give(id)
+	f.nades.erase(k); f.paid.erase(k); S.it += 1; S.stat.nade[k] = S.stat.nade.get(k, 0) + 1; _all(&"_fly", [S.it, k, id, from, v.limit_length(17.0)]); _give(id)
 	_take(f, k if k in f.nades else _best(f)); _hands(); _give(id)
 func popped(k: String, by: int, at: Vector3) -> void:   # граната сработала у хозяина
 	if k == "frag":
@@ -339,7 +366,7 @@ func work(id: int, v: bool) -> void:   # держит «действие»: за
 	var id := _by(); if not multiplayer.is_server() or not alive(id) or not id in S.f: return
 	var f: Dictionary = S.f[id]; var p := body(id); var v := Basis(Vector3.UP, p.yaw) * Vector3(0, 1.5, -4.0); f.pick = 1.0
 	if f.cur == "heart": S.f[id].heart = false; pub.bomb = {"st": "ground", "by": id, "p": nades.settle(p.position + Vector3(0, .6, 0), v), "t": 0.0, "site": ""}; _all(&"_event", ["heart_down", id, pub.bomb.p])
-	elif Guns.is_gun(f.cur): var s := Guns.slot(f.cur); _lay_item(f.cur, f.inv[s], p.position, v); f.inv.erase(s)
+	elif Guns.is_gun(f.cur): var s := Guns.slot(f.cur); _lay_item(f.cur, f.inv[s], p.position, v); f.paid.erase(f.cur); f.inv.erase(s)
 	else: return
 	_take(f, _best(f)); _hands(); _give(id); _push()
 @rpc("any_peer", "call_local", "reliable") func _grab(k: int) -> void: var id := _by(); if multiplayer.is_server() and alive(id) and k in pub.get("item", {}) and pub.item[k].k != "kit" and body(id).position.distance_to(pub.item[k].p) < 1.8: S.f[id].pick = 1.2; _pick(id, k)

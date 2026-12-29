@@ -50,3 +50,15 @@ func holes() -> void:   # что пробивается: лучи по карт�
 			var kk := "" ; for w: Array in q[1]: kk += w[2] + ("'" if w[3] else "")
 			st[kk] = st.get(kk, 0) + 1; var box := sp.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + d * 90, 1)); if box and q[0][-1][1].distance_to(from) > from.distance_to(box.position) + 4.0 and kk.count("'") == 0: leak += 1
 		var ks: Array = st.keys(); ks.sort_custom(func(x: String, y: String) -> bool: return st[x] > st[y]); print("П93 ", m, " сборка ", ms, " мс, луч ", us / 3000, " мкс, дальше коробок без пробития ", leak, " | ", ks.slice(0, 9).map(func(k: String) -> String: return k + ":" + str(st[k])))
+func refund() -> void:   # купить и вернуть
+	p.move_all("tact"); await wait(4.0); var g := p.tact; g._team.rpc_id(1, 1); await wait(0.3); g.opt = {"map": 0, "goal": 5, "fill": 2, "skill": 0}; g.pub.opt = g.opt; g.start(); await wait(1.5); g.brain.stop(); g.pub.cash[1] = 9000; g._push(14.0); var S := func() -> String: return "%d %s %s броня %s" % [g.pub.cash[1], g.S.f[1].inv.values().map(func(q: Dictionary) -> String: return q.k), g.S.f[1].nades, [g.S.f[1].vest, g.S.f[1].helm, g.S.f[1].kit]]
+	for k: String in ["guard", "baron", "vest", "helm", "kit", "flash", "flash", "frag"]: print("П93 купил ", k, " ", g.buy(1, k), " | ", S.call())
+	g.ui.shop(); await wait(0.4); await snap(1, 3)
+	for k: String in ["guard", "baron", "vest", "kit", "flash", "flash", "frag", "guard"]: print("П93 вернул ", k, " ", g.refund(1, k), " | ", S.call())
+	g.ui.trade("thunder"); await wait(0.3); print("П93 ", S.call()); g.ui.trade("thunder"); await wait(0.3); print("П93 ", S.call()); await snap(1, 3)
+	g.ui.trade("thunder"); await wait(0.3); g.S.f[1].inv[1].mag -= 1; print("П93 стрелял ", g.refund(1, "thunder")); save()
+func stove() -> void:   # печь в подвале с разных сторон
+	await wait(1.0); var c: Vector3 = p.hall.cellar.position; p.me().place(c + Vector3(-1.0, 0.1, 3.6), PI / 2); await wait(2.0)
+	for q: Array in [[Vector3(-1.0, 1.5, 3.6), Vector3(-5.4, 0.8, 3.6)], [Vector3(-2.5, 1.7, 6.0), Vector3(-5.2, 0.6, 3.6)], [Vector3(3.5, 2.2, 0.0), Vector3(-5, 0.6, 3.6)], [Vector3(-4.4, 1.0, 1.0), Vector3(-4.6, 0.6, 4.6)], [Vector3(2, 2.0, 7), Vector3(-3, 0.0, 2)], [Vector3(-5, 2.2, 7), Vector3(-3, 0, 1)]]:
+		var k := Camera3D.new(); p.add_child(k); k.fov = 70; k.global_position = c + q[0]; k.look_at(c + q[1]); k.current = true; await wait(0.8); await snap(2, 3); k.queue_free()
+	save()

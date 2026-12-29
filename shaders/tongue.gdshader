@@ -5,7 +5,7 @@ uniform vec3 core : source_color = vec3(1.0, 0.93, 0.65); uniform vec3 body : so
 #include "res://shaders/warp.gdshaderinc"
 instance uniform float warped : instance_index(1) = 0.0; varying float h; varying vec3 w0;
 void vertex() {
-	float k = CUSTOM0.r, ph = MODEL_MATRIX[3].x * 1.7 + MODEL_MATRIX[3].z; h = k * 10.0; VERTEX.x += (sin(TIME * 9.0 + ph) + 0.6 * sin(TIME * 17.0 + ph * 2.0)) * 0.16 * k * k * 10.0; VERTEX.z += sin(TIME * 11.0 + ph * 1.3) * 0.13 * k * k * 10.0; VERTEX.y += (0.5 + 0.5 * sin(TIME * 13.0 + ph)) * k * 0.25;
+	float k = clamp(CUSTOM0.r, 0.0, 0.11), ph = MODEL_MATRIX[3].x * 1.7 + MODEL_MATRIX[3].z; h = k * 10.0; VERTEX.x += (sin(TIME * 9.0 + ph) + 0.6 * sin(TIME * 17.0 + ph * 2.0)) * 0.16 * k * k * 10.0; VERTEX.z += sin(TIME * 11.0 + ph * 1.3) * 0.13 * k * k * 10.0; VERTEX.y += (0.5 + 0.5 * sin(TIME * 13.0 + ph)) * k * 0.25;
 	w0 = VERTEX; if (warped * mad_c.w > 0.5) { vec3 a = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec4 q = warp(a); mat3 mm = mat3(MODEL_MATRIX); VERTEX += transpose(mm) * (q.xyz - a) / max(dot(mm[1], mm[1]), 1e-6); }
 }
 void fragment() {

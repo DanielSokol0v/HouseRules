@@ -145,23 +145,29 @@ func keys(e: InputEvent) -> bool:   # лавка с клавиатуры: циф
 	if n < 1 or n > 9: return false
 	if _cat < 0: _cat = n - 1 if n <= COLS.size() else -1
 	else:
-		var l := _wares(_cat); if n <= l.size(): g._buy.rpc_id(1, l[n - 1]); _cat = -1
+		var l := _wares(_cat); if n <= l.size(): trade(l[n - 1]); _cat = -1
 	refresh(true); return true
+func _back(k: String) -> bool: return k in g.my.get("paid", {}) and not k in Guns.NADES   # вернуть можно купленное сейчас
+func trade(k: String) -> void: (g._sell if _back(k) else g._buy).rpc_id(1, k)   # повторный выбор купленного возвращает его, как в КС
+func sold(id: int, k: String, c: int) -> void:
+	if id != Net.me(): return
+	_now.erase(k); say("Возвращено: %s, +%d" % [Guns.GEAR.get(k, Guns.ALL.get(k, {})).get("n", ""), c], Color("b8ffb0")); Snd.play("click", -4.0, 0.8); refresh(true)
 func repeat_() -> void: for k: String in _prev: g._buy.rpc_id(1, k)
 func _shop() -> void:
 	var v := _card(1190, Color("9a7436")); var me := Net.me(); var money: int = g.pub.cash.get(me, 0); var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 18); v.add_child(top); top.add_child(UI.label("ЛАВКА", 28, UI.GOLD, 900)); var a := UI.label("%d монет" % money, 28, Color("b8ffb0"), 900); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top.add_child(a)
 	if _prev: top.add_child(UI.button("%s  как в прошлый раз" % Settings.key("report"), repeat_, Color("3a5a8a"), 15))
 	top.add_child(UI.button("%s  закрыть" % Settings.key("shop"), shop, Color("5a4a5a"), 15)); var h := _row(v, 8); h.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var tip := UI.label("Цифра открывает раздел, вторая цифра покупает: например, 3 и 1. Или мышью." if _cat < 0 else "Цифра покупает. 0 или правая кнопка мыши: назад к разделам.", 16, Color("d8c8b0")); tip.custom_minimum_size.y = 46; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var tip := UI.label("Цифра открывает раздел, вторая цифра покупает: например, 3 и 1. Или мышью. Купленное можно вернуть: выберите его ещё раз, гранату правой кнопкой." if _cat < 0 else "Цифра покупает. 0 или правая кнопка мыши: назад к разделам.", 16, Color("d8c8b0")); tip.custom_minimum_size.y = 46; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for ci in COLS.size():
 		var pc := PanelContainer.new(); var act := _cat == ci; pc.add_theme_stylebox_override("panel", UI.box(Color(0.20, 0.15, 0.09, 0.95) if act else Color(0.11, 0.08, 0.09, 0.85), 10, 2 if act else 0, UI.GOLD, 8)); pc.size_flags_vertical = Control.SIZE_EXPAND_FILL; pc.modulate.a = 1.0 if _cat < 0 or act else 0.55; h.add_child(pc)
 		var q := VBoxContainer.new(); q.custom_minimum_size.x = 204; q.add_theme_constant_override("separation", 5); pc.add_child(q); var hd := UI.button("%d   %s" % [ci + 1, HEAD[ci]], func() -> void: _cat = -1 if _cat == ci else ci; refresh(true), Color("6a4c22") if act else Color("33272c"), 16); q.add_child(hd); var num := 0
 		for k: String in _wares(ci):
 			num += 1; var d: Dictionary = Guns.GEAR.get(k, Guns.ALL.get(k, {})); var f: Dictionary = g.my; var vt: Array = g.hp.get(me, [100, 0, false]); var cost: int = 350 if k == "helm" and vt[1] >= 100 else int(d.cost)
 			var own: bool = f.get("inv", {}).values().any(func(z: Dictionary) -> bool: return z.k == k) or (k == "vest" and vt[1] >= 100) or (k == "helm" and vt[2] and vt[1] >= 100) or (k == "kit" and f.get("kit", false)); var cnt: int = f.get("nades", []).count(k)
-			var b := UI.button("", func() -> void: g._buy.rpc_id(1, k), Color("4a3d30") if not own else Color("2f5a3a"), 14); b.custom_minimum_size = Vector2(204, 52); b.disabled = cost > money and not own; q.add_child(b); var ic := icon(k)
+			var bk: bool = _back(k); var b := UI.button("", func() -> void: trade(k), Color("4a3d30") if not own else Color("2f5a3a"), 14); b.custom_minimum_size = Vector2(204, 52); b.disabled = cost > money and not own; q.add_child(b); var ic := icon(k)
 			if ic: var tr := TextureRect.new(); tr.texture = ic; tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; tr.position = Vector2(96, 4); tr.size = Vector2(104, 42); tr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(tr); tr.modulate.a = 0.4 if b.disabled else 1.0
-			var n := UI.label("%d  %s" % [num, d.n] + (" ×%d" % cnt if cnt else ""), 14, UI.GOLD if act else Color.WHITE, 750); n.position = Vector2(9, 4); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(n); var pr := UI.label("есть" if own else str(cost), 15, Color("b8ffb0") if cost <= money else RED, 750); pr.position = Vector2(9, 25); pr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(pr); b.mouse_entered.connect(func() -> void: tip.text = _about(k, d))
+			var n := UI.label("%d  %s" % [num, d.n] + (" ×%d" % cnt if cnt else ""), 14, UI.GOLD if act else Color.WHITE, 750); n.position = Vector2(9, 4); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(n); var pr := UI.label("вернуть +%d" % f.paid[k][0] if bk else "есть" if own else str(cost), 15, Color("b8ffb0") if cost <= money else RED, 750); pr.position = Vector2(9, 25); pr.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(pr); b.gui_input.connect(func(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and k in g.my.get("paid", {}): b.accept_event(); g._sell.rpc_id(1, k))
+			b.mouse_entered.connect(func() -> void: tip.text = _about(k, d))
 	v.add_child(tip)
 static func _about(k: String, d: Dictionary) -> String:
 	var t: String = d.n + ". " + d.ab
