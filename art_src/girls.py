@@ -1,57 +1,94 @@
-# blender -b --factory-startup -P girls.py -- art_src luna|vega : взрослые девушки-призраки, дают старт гонкам. Сборка, кости и запись как у fiends.py, фигура, лицо и одежда свои. Лицо в -Z
-import os, sys
-H_ = os.path.dirname(os.path.abspath(__file__)); S_ = open(H_ + '/fiends.py', encoding='utf8').read()
-def cut(a, b, new):
-    global S_; i = S_.index(a); j = S_.index(b, i); S_ = S_[:i] + new + S_[j:]
-cut('J = dict(', "f3 = ", "J = dict(hip=.985, sp=1.10, hd=(1.475, .005), sh=(.150, 1.375, .015), el=(.262, 1.150, .025), wr=(.345, .945, -.030), kn=(.088, .515, -.012), lg=(.080, .915, 0), ft=.085)\nVX = .0062\n")
-cut("if WHO == 'hunter':", 'TG = np.array(b.tags)', '''
-SK, LIP, INK = 'd9e2ec', 'c2264e', '14121c'; LU = WHO == 'luna'
-HR, CO, PA, BO, TR = ('8fd6ee', '16323c', '20222c', '14141a', 'f2f0e8') if LU else ('ff5f8a', 'b8182c', 'ece8de', '1a181e', '16161c')
-MATS.update(skin=('doll', SK), lip=('gloss', LIP), ink=('gloss', INK), hair=('locks', HR), jak=('jacket', CO), stripe=('gloss', TR), pants=('denim' if LU else 'race', PA), boot=('jacket', BO), gold=('iron', 'd0a04a'), glove=('jacket', INK), tee=('cloth', 'f0ece0'), glass=('glass', '28d0d8'))
-# тело под курткой
-for q in (tor, b.t('jak')):
-    q.ell((0, 1.075, .0), (.112, .10, .084), CO, 'spine', .05).ell((0, 1.225, .012), (.136, .130, .100), CO, 'spine', .07).ell((0, 1.355, .015), (.142, .052, .076), CO, 'spine', .05).ell((.050, 1.245, -.052), (.062, .062, .052), CO, 'spine', .05, both=True)
-b.cap(SH, EL, .049, .043, CO, 'armL', .035, True).cap(EL, (.330, .985, -.022), .046, .041, CO, 'foreL', .02, True).ell((.146, 1.370, .015), (.046, .044, .047), CO, 'armL', .03, both=True)
-b.t('jak').add(band(1.030, 1.075, .012, .012), CO, 'spine', .004).add(lambda p: np.maximum(np.abs(np.hypot(p[..., 0], (p[..., 2] - .008) * 1.05) - .066 - .25 * (p[..., 1] - 1.40)) - .010, np.abs(p[..., 1] - 1.420) - .030 + .20 * np.clip(-p[..., 2], 0, .1)), CO, 'spine', .008)
-b.t('pants').ell((0, 1.000, .002), (.116, .075, .088), PA, 'hips', .04).ell((0, .925, .006), (.146, .090, .108), PA, 'hips', .05).cap(LG, KN, .080, .054, PA, 'legL', .035, True).cap(KN, (.092, .30, .012), .053, .050, PA, 'footL', .02, True)
-b.t('glove').add(lambda p: np.maximum(np.abs(np.hypot(p[..., 0] / 1.28, p[..., 2] - .001) - .104) - .011, np.abs(p[..., 1] - 1.008) - .017), INK, 'hips', .002); b.t('gold').ell((0, 1.008, -.106), (.026, .021, .008), 'd0a04a', 'hips', .002)
-# сапоги выше икры на каблуке
-b.t('boot').cap((.090, .435, .004), (.093, .27, .014), .066, .058, BO, 'footL', .01, True).cap((.093, .27, .014), (.094, .12, .012), .057, .041, BO, 'footL', .02, True).ell((.090, .440, .004), (.071, .014, .071), BO, 'footL', .006, both=True).ell((.096, .062, -.075), (.040, .034, .078), BO, 'toeL', .03, both=True).ell((.095, .095, .005), (.040, .044, .048), BO, 'toeL', .03, both=True).cap((.095, .075, .038), (.095, .012, .046), .023, .015, BO, 'toeL', .012, True).ell((.096, .022, -.082), (.043, .015, .082), INK, 'toeL', .006, both=True)
-hand(INK, 'glove', .68); b.t('glove').cap((.334, .975, -.025), WR, .044, .034, INK, 'foreL', .006, True)
-# шея и лицо
-b.t('skin').cap((0, 1.36, .018), (0, 1.505, .006), .043, .040, SK, 'spine', .025).ell((0, 1.618, .002), (.088, .104, .098), SK, 'head', .03).ell((0, 1.560, -.030), (.066, .062, .064), SK, 'head', .04).ell((0, 1.512, -.058), (.026, .020, .024), SK, 'head', .035).ell((.043, 1.570, -.058), (.032, .026, .028), SK, 'head', .025, both=True).cap((0, 1.602, -.088), (0, 1.573, -.105), .008, .0105, SK, 'head', .012).ell((.0085, 1.568, -.098), (.008, .006, .008), SK, 'head', .006, both=True)
-b.ell((.0085, 1.5435, -.0875), (.0125, .0055, .0085), SK, 'head', .006, -.16, both=True).ell((0, 1.5325, -.0865), (.0165, .0072, .0095), SK, 'head', .007)
-EYES += [((s * .0405, 1.6040, -.0905), (.0275, .0235, .0065)) for s in (-1, 1)]
-# волосы: шапка с открытым лицом
-b.t('hair').add(lambda p: np.maximum(ell(p, (0, 1.638, .012), (.101, .104, .110), 0, 0), np.minimum(-.036 - p[..., 2], 1.672 + .10 * p[..., 0] - p[..., 1])), HR, 'head', .012)
-g = np.random.default_rng(5)
-if LU:   # высокий хвост и длинные пряди у лица
-    b.path([(-.030, 1.700, -.070), (.030, 1.690, -.094), (.074, 1.645, -.078), (.088, 1.585, -.050), (.082, 1.520, -.050)], [.020, .024, .020, .014, .003], HR, 'head', .012).path([(-.030, 1.700, -.070), (-.070, 1.665, -.078), (-.090, 1.600, -.052), (-.086, 1.500, -.050), (-.078, 1.420, -.066)], [.018, .019, .016, .012, .003], HR, 'head', .012)
-    b.path([(0, 1.690, .080), (0, 1.755, .135)], [.042, .034], HR, 'head', .02); b.t('gold').add(torus((0, 1.752, .130), .036, .010), 'd0a04a', 'head', .003); b.t('hair')
-    for i in range(16):
-        a = i * 2.4; r_ = .040 * np.sqrt((i + .5) / 16); dx, dy = r_ * np.cos(a), r_ * np.sin(a); L_ = g.uniform(.72, 1.); w = g.uniform(-.035, .035); b.path([(dx * .5, 1.755 + dy * .3, .135), (dx * 1.3, 1.780 + dy, .200 + dy), (dx * 1.8 + w * .4, 1.640 + dy * .4, .262 + dy), (dx * 1.7 + w, 1.640 - .34 * L_, .262 + dy * .8), (dx * .9 + w * 1.5, 1.640 - .66 * L_, .205 + dy * .4)], [.024, .026, .025, .020, .003], HR, 'knotL' if i % 2 else 'knotR', .010)
-else:   # пышное каре и гоночные очки на лбу
-    for i in range(34):
-        a = pi + (i / 33 - .5) * 4.5; o = np.array((np.sin(a), 0, -np.cos(a))); c0 = np.array((0, 1.690, .012)) + o * (.074, 0, .080); L_ = g.uniform(.19, .245); w = g.uniform(-.014, .014); t_ = np.array((np.cos(a), 0, np.sin(a))) * w; b.path([c0, c0 + o * .036 + (0, -.070, 0), c0 + o * .046 + t_ + (0, -L_ * .72, 0), c0 + o * .012 + t_ * 2 + (0, -L_, -.006)], [.026, .027, .023, .005], HR, 'knotL' if o[0] > .5 else 'knotR' if o[0] < -.5 else 'head', .010)
-    for x0, x1 in ((-.045, -.020), (-.015, .018), (.018, .048), (.045, .074)): b.path([(x0 * .8, 1.715, -.070), (x0, 1.690, -.096), (x1, 1.656, -.099)], [.018, .019, .004], HR, 'head', .008)
-    b.t('glove').add(lambda p: np.maximum(np.abs(ell(p, (0, 1.638, .012), (.113, .116, .122), 0, 0)) - .006, np.abs(p[..., 1] - 1.712 + .22 * (p[..., 2] + .06)) - .011), INK, 'head', .003)
-    for s in (-1, 1): b.t('gold').add(disc((s * .038, 1.722, -.106), (s * .28, .42, -1), .032, .012), 'd0a04a', 'head', .004); b.t('glass').ell((s * .0395, 1.727, -.119), (.0245, .0245, .008), '28d0d8', 'head', .002, rot=0.)
-LO, HI = (-.47, -.02, -.24), (.47, 1.92, .37)
-''')
-S_ = S_.replace("    F = dict(cloth=cloth,", '''    def doll(q):   # кожа и макияж краской: губы, тени, стрелки, брови, румянец
-        o = list(m_skin(p[q], n[q], base[q])); X, Y, Z = ax[q], y[q], z[q]; f_ = 1. * (Z < -.03); o[1] = o[1] * .35; e = np.hypot((X - .041) / .036, (Y - 1.615) / .024); o[0] = ov(o[0], '2a86b4' if LU else '8a2aa0', f_ * ss(1.15, .45, e) * .70); o[0] = ov(o[0], 'ff86a4', f_ * ss(1.1, .2, np.hypot((X - .054) / .024, (Y - 1.566) / .016)) * .38)
-        o[0] = ov(o[0], '15141f', f_ * ss(1.12, .96, np.hypot((X - .0405) / .0265, (Y - 1.6035) / .0185)) * .22); u = np.clip((X - .015) / .056, 0, 1); by = 1.6385 + .013 * np.sin(np.pi * np.clip(u * .85 + .12, 0, 1)) - .006 * u; o[0] = ov(o[0], '2f6f88' if LU else '9a2450', f_ * (X > .014) * (X < .072) * ss(.0042 * (1 - .7 * u) + .0008, .0030 * (1 - .7 * u), np.abs(Y - by)) * .95)
-        w_ = .0235; k_ = np.clip(X / w_, 0, 1); Yy = Y - 1.5385 - 5.0 * X * X; up = .0088 * (1 - k_ ** 1.6) * (1 - .34 * np.exp(-(X / .0045) ** 2)); lo = .0112 * (1 - k_ ** 2.2); lips = f_ * (X < w_) * ss(-.0008, .0006, up - Yy) * ss(-.0008, .0006, Yy + lo); o[0] = ov(o[0], LIP, lips * .95); o[0] = ov(o[0], 'ff9ab0', lips * ss(.0045, .0, np.hypot(X * .45, Yy + .0058)) * .35); o[0] = ov(o[0], '4a0c1e', f_ * (X < w_ + .001) * ss(.0013, .0004, np.abs(Yy + .0004 * np.cos(X * 300))) * .9); o[2] = np.where(lips > .5, .18, .42); return o
-    def jacket(q):   # гладкая кожа с редкими складками, полосы на рукавах, молния
-        f, g1 = fbm(p[q] * (1, .55, 1), 16, 3), val(p[q], 420); o = [base[q] * (.80 + .30 * f + .05 * g1)[:, None], .0035 * f + .0002 * g1, .30 + .16 * f]; J_ = tag[q] == 'jak'; X, Y, Z = ax[q], y[q], z[q]; a_ = np.array(SH); d_ = np.array(EL) - a_; t = ((np.stack([X, Y, Z], -1) - a_) @ d_) / (d_ @ d_); arm = J_ * (X > .165); o[0] = ov(o[0], 'f2f0e8', arm * np.maximum(ss(.050, .040, np.abs(t - .42)), ss(.050, .040, np.abs(t - .60))))
-        ch = J_ * (X < .150) * ss(.0075, .0060, np.abs(Y - 1.300 + .28 * X)); o[0] = ov(o[0], 'f2f0e8', ch); zp = J_ * (Z < 0) * (Y < 1.415); k = (np.floor(Y / .006) % 2); o[0] = ov(o[0], '0c0c12', zp * ss(.0085, .0070, X)); o[0] = ov(o[0], 'e0b050', zp * ss(.0042, .0034, X) * (.55 + .45 * k)); return o
-    def locks(q):   # волосы: длинные шелковистые пряди
-        P_ = p[q] * (1., .07, 1.); f, g1, w = fbm(P_, 90, 3), val(P_, 330), fbm(p[q] * (1, .3, 1), 12, 2); s_ = ss(.30, .70, .6 * f + .4 * g1); o = [base[q] * (.74 + .34 * s_ + .12 * w)[:, None], .0030 * s_ + .0010 * g1, .34 + .2 * (1 - s_)]; o[0] = ov(o[0], 'ffffff', ss(.72, .95, s_) * .25); return o
-    def race(q):   # белый комбинезон: шашечки по бокам
-        o = cloth(q); u = ang[q]; X, Y = x[q], y[q]; side = ss(.030, .040, ax[q] - np.where(Y > .90, .075, KN[0] - .012)); k = (np.floor(Y / .034) + np.floor((z[q] + 1) / .034)) % 2; o[0] = ov(o[0], '16161c', side * k); o[2] = np.full(len(q), .55); return o
-    gloss = lambda q: (base[q], np.zeros(len(q)), np.full(len(q), .22))
-    F = dict(doll=doll, jacket=jacket, locks=locks, race=race, gloss=gloss, cloth=cloth,''')
-S_ = S_.replace("b.t('tail1')", "b.t('tail1')").replace("'fiends.py'", "'girls.py'").replace("print('МАНЬЯК'", "print('ДЕВУШКА'")
-S_ = S_.replace('int(os.environ.get(\'SIZE\', 2048))', "int(os.environ.get('SIZE', 2048))").replace('32000)', '60000)', 1)
-a_ = "V3.append(q * r_ + c_)"; assert a_ in S_; S_ = S_.replace(a_, "w_ = np.sign(c_[0]) * .38; R_ = np.array([[np.cos(w_), 0, np.sin(w_)], [0, 1, 0], [-np.sin(w_), 0, np.cos(w_)]]); UVE.append(q[:, :2] * (np.sign(c_[0]), -1) * .5 + .5); V3.append((q * r_) @ R_ + c_)").replace("V3 = []; TT = []", "UVE = []; V3 = []; TT = []").replace("np.zeros((len(pe), 2)), we, te)", "np.concatenate(UVE), we, te)")
-exec(compile(S_, 'girls_fiends', 'exec'))
+# blender -b --factory-startup -P girls.py -- art_src luna|vega : взрослые девушки-призраки, дают старт гонкам. Тело, голова, волосы, запекание в doll.py, здесь наряды. SIZE=512 для пробы
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import doll; from doll import *
+LU = WHO == 'luna'; rnd = np.random.default_rng(5)
+e2 = lambda x, y, cx, cy, rx, ry: (lambda k0, k1: k0 * (k0 - 1) / k1)(hyp((x - cx) / rx, (y - cy) / ry) + 1e-6, hyp((x - cx) / rx ** 2, (y - cy) / ry ** 2) + 1e-6)
+hipf = lambda q: smin(TO.dist(q), LE.dist(q), .045); figure()
+def along(f, c, ax, fr, to, n, off=0., y=None): d = dirf(np.linspace(fr, to, n)); o = V(*c) + V(0, 1, 0) * (y(d)[:, None] if y else 0.); return ray(f, o + d * .24, -d) + d * off, d
+def rect(f, cx, cy, w, h, col, r=.0022, off=.003, side=-1, tilt=0., **k): a = np.arange(28) / 28 * 2 * pi; u = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .45 * w; v = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .45 * h; tube(on(f, np.c_[cx + u * np.cos(tilt) - v * np.sin(tilt), cy + u * np.sin(tilt) + v * np.cos(tilt)], side, off)[0], r, col, True, 6, **k)
+def boots(top, off, flare, sole, heel, plat, name='boot'):   # сапог: голенище по ноге, стопа на каблуке, подошва
+    ft = F().p([(.095, .155, .014), (.096, .098, -.020), (.098, .055 + plat * .5, -.072), (.099, .036 + plat * .6, -.112)], [.0355, .0355, .0315, .0225], .02).e((.099, .036 + plat * .6, -.106), (.0325, .0225, .044), .02).e((.0955, .090, .036), (.0295, .050, .032), .02)
+    bf = lambda q: smin(LE.dist(q) - off - flare * clip(y_(q) - top + .10, 0, .1), smax(ft.dist(q), y_(q) - .20, .02), .018); y_ = lambda q: q[..., 1]
+    part(name, near(lambda q: smax(smax(bf(q), y_(q) - top - .10 * q[..., 2], .004), .012 + plat * .8 - y_(q), .003), (0, .005, -.17), (.17, top + .03, .10)), (.02, 0, -.18), (.17, top + .04, .11), .0036, 3000, sides=(1, -1))
+    so = F().e((.099, .012 + plat * .5, -.092), (.0365, .015 + plat * .62, .066), .01).c((.0985, .020 + plat * .6, -.045), (.096, .046, .040), .015, .017, .012); so.c((.0955, .046, .054), (.0955, .004, .060), .0205, heel, .012); part('sole', lambda q: smax(so.dist(q), -y_(q), .002), (.03, -.006, -.18), (.16, .08, .10), .0032, 1300, sides=(1, -1)); return bf
+def gloves(col, sides, wrist=-.045):
+    for s in sides: g = G[s]; part('glove', lambda q: smax(smin(g.dist(q), AR.dist(q), .006) - .0024, wrist - (q - WR) @ DF, .002), WR - (.11, .15, .13), WR + (.11, .10, .10), .0026, 1500, sides=(s,), only=None); P = around(lambda q: smin(g.dist(q), AR.dist(q), .006), WR + DF * (wrist + .012), DF, 26, .0030); [ribbon(Q, unit(Q - (WR + DF * (wrist + .012)) * (s, 1, 1)), .0075, .0022, col, True, rough=.4) for Q in [P * (s, 1, 1)]]
+G = hands(nail='38d8f0' if LU else 'ff3d8e')
+c_ = V(0, 1.4690, .0135); P = around(lambda q: headf(q), c_, (0, 1, -.10), 40, .0012); ribbon(P, unit(P - c_), .0068, .0022, '14121a', True, rough=.35)   # чокер
+if LU:
+    NEON, HR = '12c8f0', '5cc4ee'
+    def top(p): q = mir(p); x, y = q[..., 0], q[..., 1]; d = smin(skinf(p), ell(q, (0, 1.290, -.078), (.060, .040, .020)), .03) - .0040; d = smax(d, -e2(x, y, 0, 1.425, .066, .104), .004); d = smax(d, -e2(x, y, .154, 1.392, .058, .098), .004); return smax(smax(d, np.maximum(y - 1.47, x - .143), .004), 1.212 - y, .004)
+    part('top', near(top, (-.15, 1.20, -.15), (.15, 1.48, .13)), (-.16, 1.19, -.16), (.16, 1.49, .14), .0036, 3000); P = around(lambda p: skinf(p), (0, 1.218, .004), (0, 1, 0), 64, .0045); ribbon(P, unit((P - (0, 1.218, .004)) * (1, 0, 1)), .0080, .0024, '20242e', True, rough=.6)
+    # куртка: распахнута, короткая, рукава закатаны
+    opn = prof([1.12, 1.18, 1.26, 1.34, 1.40, 1.47], [.112, .104, .096, .086, .066, .052]); jb = lambda q: smin(TO.dist(q), AR.dist(q), .040); jo = lambda q: jb(q) - .0110 - .11 * clip(1.27 - q[..., 1], 0, .10) + .0016 * np.sin(q[..., 1] * 95 + q[..., 0] * 40) * ss(.15, .19, q[..., 0])
+    def jacket(p):
+        q = mir(p); x, y, z = q[..., 0], q[..., 1], q[..., 2]; o = jo(q); d = smax(o, -(o + .0058), .002); d = smax(d, 1.158 - .12 * z - y, .004); d = smax(d, -np.maximum(hyp(x, z - .018) - .066, 1.395 - y), .004); d = smax(d, (q - EL) @ DF - .030, .004)
+        r = hyp(x, (z - .020) * 1.04) - .070 - .30 * (y - 1.41); co = smax(np.abs(r) - .0036, np.maximum(y - 1.462 - .10 * z, 1.398 - y), .004); d = smin(d, co, .006); d = smax(d, -np.maximum(x - opn(y), z), .004)
+        s = (q - EL) @ DF - .032; a = AR.dist(q); return smin(d, smax(smax(a - .0205, np.abs(s) - .0165, .012), -(a - .007), .002), .003)
+    part('jacket', near(jacket, (-.36, 1.09, -.17), (.36, 1.49, .16)), (-.36, 1.08, -.17), (.36, 1.49, .17), .0034, 11000)
+    y0 = np.linspace(1.176, 1.400, 26); P = ray(lambda q: jo(mir(q)), np.c_[opn(y0) + .0035, y0, np.full(26, -.3)], V(0, 0, 1)); [tube(Q + (0, 0, -.0008), .0026, NEON, m=5, glow=1.) for Q in both(P)]
+    a0 = 1.02; P, d = along(lambda q: TO.dist(mir(q)) - .0110 - .11 * clip(1.27 - q[..., 1], 0, .10), (0, 1.166, .004), 0, a0, 2 * pi - a0, 60, .0005, lambda d: .12 * d[:, 2] * .09); tube(P, .0026, NEON, m=5, glow=1.)
+    for s in (1, -1):
+        for t in (.42, .56): c = SH * (1 - t) + EL * t; tube(around(lambda q: AR.dist(q) - .0110, c, DA, 30, .0006) * (s, 1, 1), .0030, NEON, True, 5, glow=1.)
+    a = np.linspace(.62, 2 * pi - .62, 30); R_ = .046; m = np.r_[np.c_[np.sin(a) * R_, np.cos(a) * R_], np.c_[np.sin(a[::-1]) * .036, np.cos(a[::-1]) * .036 + .0105]] ; w = .5; m = np.c_[m[:, 0] * np.cos(w) - m[:, 1] * np.sin(w), m[:, 0] * np.sin(w) + m[:, 1] * np.cos(w)] + (0, 1.305); tube(on(lambda q: jo(mir(q)), m, 1, .001)[0], .0024, NEON, True, 5, glow=1.)   # месяц на спине
+    # шорты, ремень, цепочка
+    hem = lambda q: .852 + .34 * clip(q[..., 0] - .055, 0, .1); wt = lambda q: 1.004 + .10 * q[..., 2]; sf = lambda q: hipf(q) - .0062 * ss(0, .035, q[..., 0] + .012) - .07 * clip(.92 - q[..., 1], 0, .1)
+    part('denim', near(lambda p: (lambda q: smax(smax(sf(q) - .0040 * ss(hem(q) + .020, hem(q) + .0175, q[..., 1]), hem(q) - q[..., 1], .004), q[..., 1] - wt(q), .003))(mir(p)), (-.20, .82, -.14), (.20, 1.03, .15)), (-.21, .81, -.15), (.21, 1.04, .16), .0036, 4200)
+    part('belt', near(lambda p: (lambda q: smax(smax(hipf(q) - .0115, np.abs(q[..., 1] - wt(q) + .013) - .0130, .003), -(hipf(q) - .003), .002))(mir(p)), (-.18, .95, -.13), (.18, 1.04, .13)), (-.19, .94, -.13), (.19, 1.05, .14), .0036, 2400); bl = lambda q: hipf(mir(q)) - .0115; rect(bl, 0, .982, .021, .0165, 'e8c070', .0026, .0022, rough=.22, glow=-1.); tube(on(bl, [(0, .982), (.021, .982)], -1, .004, 5)[0], .0018, 'e8c070', rough=.22, glow=-1.)
+    k = 30; a = np.linspace(.42, 1.95, k); d = dirf(a); y = .972 - .075 * np.sin(pi * np.linspace(0, 1, k)) ** .8; P = ray(lambda q: sf(mir(q)) - .004, np.c_[0 * a, y, 0 * a] + d * .3, -d) + d * .0045; t = unit(np.gradient(P, axis=0)); [ring(P[i], d[i] if i % 2 else np.cross(d[i], t[i]), .0046, .0011, 'dfe6ee', 9, 4, only='hips', rough=.2, glow=-1.) for i in range(k)]
+    bf = boots(.440, .0075, .13, '16141c', .0085, 0.); [ring((s * .0885, .428, .004), (0, 1, -.1), .0665, .0028, NEON, 36, 5, glow=1.) for s in ()]; P = around(bf, (.0885, .424, .003), (0, 1, -.10), 40, .0012, u=(1, 0, 0)); [tube(Q, .0028, NEON, True, 5, glow=1.) for Q in both(P)]
+    for y in (.150, .185): P = around(bf, (.0945, y, .012), (0, 1, .0), 30, .0010); [(ribbon(Q, unit((Q - (np.sign(Q[0, 0]) * .0945, y, .012)) * (1, 0, 1)), .0060, .0020, '2c2a36', True, rough=.35), ball(Q[8] if 0 else Q[np.argmax(np.abs(Q[:, 0]))], (.004, .0075, .0065), 'dfe6ee', rough=.2, glow=-1.)) for Q in both(P)]
+    gloves('2c2a36', (1, -1)); [ring((s * .0865, 1.5590, .0145), (1, 0, s * .5), .0190, .0015, 'e8c070', 30, 5, only='head', rough=.2, glow=-1.) for s in (1, -1)]; ball(V(0, 1.4590, -.0420), (.0050, .0065, .0030), NEON, n=10, glow=.8, rough=.1)
+    # волосы: высокий хвост, челка набок, длинные пряди у лица
+    TIE = skull(V(0, .80, .72))[0] if 0 else skull(V([0, .74, .67]).reshape(1, 3))[0]; td = unit(TIE - HC); cap_(HR, TIE); SC = [HR] * 5 + ['7fd8f6', '3f9edc', 'c9f3ff', '9a7cf0']; out = lambda P: unit(P - HC)
+    for i, a in enumerate(np.linspace(-pi, pi, 47)[:-1]):
+        r0 = root([a])[0]; d0 = unit(r0 - HC); t = np.linspace(0, 1, 9); D = slerp(d0, td, t); D[:, 0] += .10 * np.sin(pi * t) * rnd.uniform(-.5, .5); L_ = .0006 + .0095 * np.sin(pi * t) ** .7 + rnd.uniform(0, .003); lock(skull(D, L_), .0135 if abs(a) > 2 else .0120, .0046, out, SC[i * 5 % 9 if rnd.random() < .5 else 0], 13, tip=.16, root=.12)
+    ring(TIE + td * .016, td, .0225, .0068, '1c1a26', 26, 8, only='head', rough=.4); ring(TIE + td * .0175, td, .0275, .0026, NEON, 28, 5, only='head', glow=1.)
+    KB = TIE + td * .030; KM = KB + (0, -.12, .085); B = bones(tuple(KB), tuple(KM), True); wm = lambda P: ss(KM[1] + .07, KM[1] - .07, P[:, 1]); pw = dict(knotL=lambda P: 1 - wm(P), knotR=wm)
+    for i in range(44):
+        a = i * 2.39996; q = np.sqrt((i + .5) / 44); dx, dz = q * np.cos(a), q * np.sin(a); L_ = rnd.uniform(.80, 1.) - .10 * q; w = rnd.uniform(-.018, .018); sw = .020 * np.sin(np.arange(7) * 1.25 + .6 + dx)
+        P = [TIE + td * .006 + (dx * .016, dz * .012, 0), TIE + td * .040 + (dx * .024, .010 + dz * .022, 0), TIE + (dx * .040, .030 + dz * .030, .078 + dz * .012), TIE + (dx * .052 + w, -.050 + dz * .02, .118 + dz * .026), TIE + (dx * .055 + w + .010, -.170 * L_, .122 + dz * .034), TIE + (dx * .046 + w * 1.4 - .012, -.320 * L_, .104 + dz * .030), TIE + (dx * .024 + w * 1.6 + .008, -.475 * L_, .112 + dz * .016)]
+        lock(P, rnd.uniform(.0125, .0165), .0060, lambda P, c=TIE + V(0, -.12, .06): unit(P - c), SC[rnd.integers(9)], 17, tip=.62, root=.55, bone=pw)
+    for s, x0, pts, w in ((1, 0, [(-.022, 1.7220, -.0700), (.012, 1.7230, -.0930), (.046, 1.6960, -.0980), (.0735, 1.6500, -.0780), (.0840, 1.6000, -.0540), (.0800, 1.5550, -.0500)], .0125), (1, 0, [(-.020, 1.7270, -.0620), (.022, 1.7260, -.0880), (.058, 1.6950, -.0850), (.0820, 1.6400, -.0600), (.0890, 1.5750, -.0400), (.0820, 1.5050, -.0460), (.0880, 1.4500, -.0600)], .0110), (1, 0, [(-.024, 1.7180, -.0750), (.002, 1.7160, -.0950), (.030, 1.6960, -.1020), (.0590, 1.6640, -.0950), (.0740, 1.6300, -.0790)], .0095),
+        (-1, 0, [(.018, 1.7200, -.0720), (-.006, 1.7200, -.0900), (-.036, 1.7010, -.0950), (-.0660, 1.6600, -.0830), (-.0800, 1.6100, -.0570), (-.0780, 1.5600, -.0520)], .0100), (-1, 0, [(.016, 1.7250, -.0640), (-.020, 1.7250, -.0850), (-.055, 1.6950, -.0800), (-.0810, 1.6400, -.0550), (-.0880, 1.5700, -.0360), (-.0810, 1.5000, -.0440), (-.0900, 1.4350, -.0620)], .0105)): lock(pts, w, .0045, lambda P: unit((P - HC) * (1, .6, 1)), SC[rnd.integers(9)], 18, tip=.70, root=.30); lock(np.array(pts) * .985 + (s * -.002, .024, .002), w * .8, .0042, lambda P: unit((P - HC) * (1, .6, 1)), SC[7 if s > 0 else 8], 18, tip=.75, root=.30)
+    eyes()
+    def denim(p, n): q = mir(p); u = np.where(q[:, 1] > .90, np.arctan2(p[:, 0], -p[:, 2]) * .13, np.arctan2(q[:, 0] - .085, -p[:, 2]) * .085); o = list(m_denim(u, p[:, 1], p, hexc('3f6f9e'))); f = fbm(p, 13, 3, 2.); o[0] = ov(o[0], 'b8d2e6', ss(.05, .0, np.linalg.norm((q - (.085, .905, -.09)) * (1, .7, 1), axis=1)) * .55 + ss(.55, .75, f) * .2); h = hem(q); e = q[:, 1] - h; o[0] = ov(o[0], '9fc0d8', ss(.0195, .0175, e) * .35); st = lambda d: ss(.0011, .0005, np.abs(d)) * (np.sin((p[:, 1] + u) * 1400) > -.3); s = np.maximum(st(e - .0145), st(np.abs(q[:, 0]) - .0030 - 9. * (p[:, 2] > 0))); pk = np.maximum(np.abs(q[:, 0] - .062) - .032, np.abs(p[:, 1] - .945) - .032 + .25 * np.abs(q[:, 0] - .062)); s = np.maximum(s, st(pk) * (p[:, 2] > .02)); s = np.maximum(s, st(e2(q[:, 0], p[:, 1], .125, 1.005, .060, .050)) * (p[:, 2] < 0)); o[0] = ov(o[0], 'e0a050', s * .85); o[1] = o[1] - .0012 * ss(.003, .0, np.abs(pk)) * (p[:, 2] > .02) + .002 * f; return o
+    def lea(p, n): c, h, r = leather('242838')(p, n); q = mir(p); s = (q - EL) @ DF; c = ov(c, '39415a', ss(.014, .016, s) * (q[:, 0] > .2) * .8); return c, h, r
+    look = dict(skin=skin_look('ecc8bc'), head=face_look('f0cdc0', 'd23c62', '3a8fc0', '4a7f9c', mole=(.026, 1.5400)), top=lambda p, n: m_cloth(np.arctan2(p[:, 0], -p[:, 2]) * .12, p[:, 1], p, hexc('eef4f8'), .0040), jacket=lea, denim=denim, belt=leather('2a2028', .001), boot=leather('1e2030', .0045), sole=flat_('0e0e14', .4), glove=leather('1a1a24', .0012, .42))
+else:
+    NEON, HR = 'ff2a86', 'd42a72'; SC = [HR] * 4 + ['f25c98', 'f25c98', 'ff9cc4', 'a01a5c', 'ffb066']
+    line = lambda p: (p[..., 1] - 1.338 - .92 * (p[..., 0] + .105) + 2.2 * (p[..., 0] + .13) * (.055 - p[..., 0]) * .5) * .73   # косой вырез: плечо открыто
+    def top(p): q = mir(p); d = smin(skinf(p), ell(q, (0, 1.290, -.078), (.060, .040, .020)), .03) - .0042; d = smax(d, line(p), .004); d = smax(d, -e2(p[..., 0], p[..., 1], .156, 1.394, .056, .100), .004); d = smax(d, -e2(p[..., 0], p[..., 1], -.166, 1.390, .058, .110), .004); d = smax(d, -(hyp(q[..., 0], q[..., 2] - .018) - .056), .004); return smax(smax(d, np.maximum(p[..., 1] - 1.47, q[..., 0] - .143), .004), 1.192 - p[..., 1], .004)
+    part('top', near(top, (-.15, 1.18, -.15), (.15, 1.48, .13)), (-.16, 1.17, -.16), (.16, 1.49, .14), .0034, 4200)
+    P = around(skinf, (0, 1.198, .004), (0, 1, 0), 64, .0050); ribbon(P, unit((P - (0, 1.198, .004)) * (1, 0, 1)), .0065, .0024, '15131c', True, rough=.6); P = around(skinf, (0, 1.2065, .004), (0, 1, 0), 64, .0060); tube(P, .0020, NEON, True, 5, glow=1.)
+    for sd in (-1, 1): x = np.linspace(-.098, .052, 34); y = 1.338 + .92 * (x + .105) - 1.1 * (x + .13) * (.055 - x) - .0045; tube(on(lambda p: skinf(p) - .0042, np.c_[x, y], sd, .0008)[0], .0021, NEON, m=5, glow=1.)
+    # юбка-шорты: шорты по ноге, поверх короткая юбка складками, ремень
+    wt = lambda q: 1.004 + .10 * q[..., 2]; part('short', near(lambda p: (lambda q: smax(smax(hipf(q) - .0042, .848 - q[..., 1], .004), q[..., 1] - wt(q), .003))(mir(p)), (-.19, .82, -.13), (.19, 1.03, .14)), (-.20, .81, -.14), (.20, 1.04, .15), .0040, 2200)
+    sk = loft([(.80, .222, .172, .184), (.86, .200, .150, .164), (.92, .172, .117, .138), (.96, .1575, .097, .116), (1.0, .1480, .093, .104), (1.04, .140, .090, .098)], .004); pl = lambda p: (lambda a, t: .0075 * t * (2 * np.abs((a * 26 / 2 / pi) % 1 - .5) - .5))(np.arctan2(p[..., 0], -p[..., 2]), clip((.985 - p[..., 1]) / .12, 0, 1)); so_ = lambda p: sk(p) - pl(p)
+    part('skirt', near(lambda p: smax(smax(np.abs(so_(p) + .0025) - .0025, .866 - p[..., 1], .002), p[..., 1] - wt(p), .002), (-.23, .84, -.19), (.23, 1.03, .20)), (-.24, .84, -.20), (.24, 1.04, .21), .0032, 9000)
+    P = around(so_, (0, .8680, .004), (0, 1, 0), 208, .0004); tube(P, .0021, NEON, True, 4, glow=1.)
+    bl = lambda p: np.minimum(hipf(mir(p)) - .0100, sk(p) - .0022); part('belt', near(lambda p: smax(smax(bl(p) - .0040, np.abs(p[..., 1] - wt(p) + .012) - .0125, .003), -(bl(p) + .006), .002), (-.18, .95, -.13), (.18, 1.04, .14)), (-.19, .94, -.13), (.19, 1.05, .15), .0036, 2400); rect(lambda p: bl(p) - .004, 0, .983, .024, .0155, 'f0f0f6', .0026, .0020, rough=.2, glow=-1.); rect(lambda p: bl(p) - .004, 0, .983, .013, .0075, NEON, .0026, .0010, glow=1.)
+    # ботильоны на платформе, наколенник, повязка на бедре
+    bf = boots(.205, .0085, .10, '1a1820', .0185, .022); P = around(bf, (.0935, .196, .015), (0, 1, 0), 34, .0010); [tube(Q, .0030, NEON, True, 5, glow=1.) for Q in both(P)]
+    for y in (.110, .135, .160): P = around(bf, (.0948, y, .012 - (.16 - y) * .4), (0, 1, .25), 30, .0010); [ribbon(Q, unit((Q - (np.sign(Q[0, 0]) * .0948, y, .012)) * (1, 0, 1)), .0050, .0022, 'f0eef4', True, rough=.4) for Q in both(P)]
+    kp = lambda q: smax(LE.dist(q) - .0125 + .006 * ss(.020, .052, np.abs(q[..., 1] - .512)), ell(q, (.088, .510, -.050), (.050, .062, .042)), .008); part('pad', kp, (.02, .43, -.13), (.16, .60, .02), .0030, 1500, sides=(1,))
+    for y in (.482, .540): P = around(LE.dist, (.088, y, -.004), (0, 1, 0), 34, .0022); ribbon(P, unit((P - (.088, y, -.004)) * (1, 0, 1)), .0065, .0020, '15131c', True, rough=.5)
+    P = around(LE.dist, (.085, .775, 0), (0, 1, 0), 40, .0022) * (-1, 1, 1); ribbon(P, unit((P - (-.085, .775, 0)) * (1, 0, 1)), .0110, .0022, '15131c', True, rough=.5); P = around(LE.dist, (.085, .775, 0), (0, 1, 0), 40, .0042) * (-1, 1, 1); tube(P, .0018, NEON, True, 5, glow=1.)
+    gloves('1a1820', (-1,)); c0 = WR - DF * .012
+    for i, (o_, cl) in enumerate(((0, 'f0c050'), (.0075, 'ff2a86'), (.014, 'f0f0f6'), (.0215, 'f0c050'))): ring(c0 - DF * o_, DF + V(.10, 0, .08) * (i % 2 - .5), .0290, .0024, cl, 30, 6, rough=.2, glow=-1. if i != 1 else .7, only='foreL')
+    P = around(AR.dist, WR - DF * .062, DF, 30, .0030); ribbon(P, unit(P - (WR - DF * .062)), .0135, .0030, '15131c', True, rough=.6)
+    ball(V(0, 1.4590, -.0420), (.0060, .0060, .0030), 'f0c050', n=10, rough=.15, glow=-1.); cap_(HR, HC + V(.02, .1, 0)); waves(.026, SC)
+    # очки на лбу: ремешок поверх волос
+    f = lambda q: headf(q) - .0245; P, d = along(f, (0, 1.716, .012), 0, 2 * pi, 57, .0, lambda d: -.012 * (1 + d[:, 2])); ribbon(P[:-1], d[:-1], .0080, .0024, '15131c', True, rough=.5)
+    for s in (-1, 1):
+        d = unit(V(s * .40, .42, -1)); c = ray(f, (HC + V(s * .036, .058, 0) + d * .2)[None], -d[None])[0] + d * .004; ring(c, d, .0262, .0062, 'e8b84a', 30, 8, rough=.22, glow=-1., only='head'); ring(c - d * .007, d, .0275, .0075, '221e28', 30, 8, rough=.5, only='head'); u = unit(np.cross(V(0, 1, 0), d)); ball(c - d * .001, (.0245, .0245, .0070), '38d8e8', R=np.array([u, np.cross(d, u), d]), n=18, rough=.05, glow=.18, only='head')
+    ball(ray(f, V([0, 1.7150, -.3]).reshape(1, 3), V(0, 0, 1))[0], (.012, .0050, .0060), 'e8b84a', rough=.22, glow=-1., only='head'); eyes(); B = bones((.085, 1.60, .012), (-.085, 1.60, .012))
+    chk = lambda u, v, s: (np.floor(u / s) + np.floor(v / s)) % 2; seg = lambda x, y, a, b: (lambda d, t: hyp(x - a[0] - t * d[0], y - a[1] - t * d[1]))((b[0] - a[0], b[1] - a[1]), clip(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), 0, 1))
+    def seven(c, x, y, cx, cy, r, m): x, y = (x - cx) / r, (y - cy) / r; c = ov(c, 'ffffff', m * ss(1.03, .97, hyp(x, y))); c = ov(c, '15131c', m * ss(.10, .05, np.abs(hyp(x, y) - .86))); k = np.minimum(seg(x, y, (-.36, .46), (.36, .46)), seg(x, y, (.36, .46), (-.10, -.52))); return ov(c, '15131c', m * ss(.15, .10, k))
+    def ltop(p, n): x, y, z = p.T; o = list(m_cloth(np.arctan2(x, -z) * .12, y, p, hexc('f2f0f4'), .0036)); a = np.arctan2(x, -z) * .125; o[0] = ov(o[0], '15131c', (y < 1.2500) * (y > 1.2090) * chk(a, y - 1.2090, .01365)); k = line(p) / .73; o[0] = ov(o[0], 'e0246e', (k > -.030) * (y > 1.25)); o[0] = ov(o[0], '15131c', (k > -.038) * (k < -.030) * (y > 1.25)); o[0] = seven(o[0], -x, y, .0, 1.300, .034, z > 0); o[1] = o[1] * .5; o[2] = .45; return o
+    def lsk(p, n): x, y, z = p.T; a = np.arctan2(x, -z); o = list(m_cloth(a * .16, y, p, hexc('1c1a24'), .0036)); o[0] = ov(o[0], 'f2f0f4', (y < .9020) * (y > .8720) * chk(a * 26 / pi, np.floor((y - .8720) / .0150) + .5, 1.)); o[0] = ov(o[0], 'e0246e', (y > .9020) * (y < .9085)); o[1] = o[1] * .5; o[2] = .5; return o
+    s0 = skin_look('dcae98', 'c8583f')
+    def lskin(p, n): c, h, r = s0(p, n); x, y, z = p.T; u = (y - 1.296) / .022; v = (z - .016) / .022; a = np.arctan2(v, u); R = hyp(u, v); st = ss(.03, -.03, R - .52 / (np.cos(((a * 5 / 2 / pi + .5) % 1 - .5) * 2 * pi / 5) * .55 + .45) * (.62 + .38 * np.cos(a * 5))); m = (x < -.17) * (n[:, 0] < -.2); c = ov(c, '3a1a34', m * np.maximum(st, ss(.10, .05, np.abs(R - 1.05))) * .85); return c, h, r
+    def lpad(p, n): c, h, r = leather('f0eef4', .001)(p, n); x, y = p[:, 0] - .088, p[:, 1] - .511; return seven(c, x, y, 0, 0, .026, p[:, 2] < -.02), h, r
+    look = dict(skin=lskin, head=face_look('e2b6a0', 'c81e5a', 'b03a90', '7a2248', 'e85a5a', 'c8583f'), top=ltop, short=flat_('15131c', .6), skirt=lsk, belt=leather('e0246e', .001), boot=leather('1e1b26', .0035), sole=flat_('f0eef4', .5), glove=leather('1a1820', .0012, .42), pad=lpad)
+finish(look, metal=(), B=B, S=int(os.environ.get('SIZE', 2048)))
