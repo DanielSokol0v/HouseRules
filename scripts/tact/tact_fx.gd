@@ -136,7 +136,15 @@ func _put_heart(at: Vector3) -> void:
 func _boom_heart(at: Vector3) -> void:
 	_put_heart(Vector3.INF); var s := spot(at, 4.0); var a := Snd.at("t_blast", s, 12.0); a.max_distance = 200.0; a.unit_size = 30.0; Gfx.flash(s, Color("ff4a30"), 14.0, 22.0, 1.2, 1.0); Gfx.ring(s, 13.0, Color(2.6, 0.7, 0.4), 0.9, 0.3); Gfx.ring(s, 8.0, Color(2.6, 1.4, 0.5), 0.6, 0.5)
 	s.add_child(Gfx.burst(Gfx.bits(70, 1.0, Vector3.ONE * 0.5, Vector3.UP, 11.0, Vector2.ONE * 2.6, Color(3.0, 1.1, 0.4), "flame", Vector3.ZERO, 85.0))); s.add_child(Gfx.burst(Gfx.bits(60, 3.2, Vector3.ONE * 1.2, Vector3.UP, 7.0, Vector2.ONE * 3.6, Color(0.25, 0.16, 0.16, 0.7), "smoke", Vector3(0, 1.0, 0), 80.0))); s.add_child(Gfx.burst(Gfx.bits(80, 1.6, Vector3.ONE * 0.4, Vector3.UP, 16.0, Vector2(0.05, 0.6), Color(4.0, 2.0, 0.7), "streak", Vector3(0, -9, 0), 90.0)))
-	var m := g.play.me(); if m: g.me_.shake = clampf(1.8 - m.position.distance_to(at) / 30.0, 0.3, 1.5)
+	var w := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 1.0; sm.height = 2.0; w.mesh = sm; var wm := Gfx.mat("blast", {"noise": Gfx.noise()}); w.material_override = wm; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; s.add_child(w); var sec: float = Tact.WAVE[0] / Tact.WAVE[1]
+	var tw := w.create_tween(); tw.tween_method(func(v: float) -> void: w.scale = Vector3.ONE * maxf(0.1, v * Tact.WAVE[0]); wm.set_shader_parameter("t", v), 0.0, 1.0, sec); tw.tween_callback(w.queue_free)
+	for i in 20:   # вал пыли бежит вместе с волной
+		var a_ := TAU * i / 20.0; var o := Vector3(cos(a_), 0, sin(a_)); var c := Node3D.new(); s.add_child(c); var b := Gfx.bits(16, 0.9, Vector3(0.6, 0.2, 0.6), Vector3.UP, 1.6, Vector2.ONE * 2.2, Color(0.62, 0.48, 0.40, 0.55), "smoke", Vector3.ZERO, 60.0); b.position.y = 0.4; c.add_child(b)
+		var ct := c.create_tween(); ct.tween_property(c, "position", o * Tact.WAVE[0] * 0.85, sec); ct.tween_callback(func() -> void: b.emitting = false)
+	var m := g.play.me(); if m == null: return
+	g.me_.shake = clampf(1.8 - m.position.distance_to(at) / 30.0, 0.3, 1.5); var l := m.position.distance_to(at); if l > Tact.WAVE[0] or not g.alive(Net.me()): return
+	await get_tree().create_timer(l / Tact.WAVE[1]).timeout   # дошло до меня: толкает и сбивает с ног
+	if g.here() and is_instance_valid(m): var v := m.position - at; v.y = 0.0; m.gust = v.normalized() * 13.0 * (1.0 - l / Tact.WAVE[0]); m.velocity.y = 5.0 * (1.0 - l / Tact.WAVE[0]); g.me_.shake = 1.5
 func _process(d: float) -> void:
 	if not g.here(): return
 	if g.planted() and is_instance_valid(_heart) and g.phase in ["live", "end"]:   # чем меньше осталось, тем чаще бьётся

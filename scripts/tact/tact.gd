@@ -7,6 +7,7 @@ const BUY_ON := 20.0         # сколько ещё можно докупать
 const PLANT := 4.0
 const DEFUSE := 7.0
 const FUSE := 40.0
+const WAVE := [30.0, 45.0]   # взрывная волна: докуда и как быстро
 const START := 800
 const TOP := 16000
 const NAMES := ["Гвоздь", "Кочерга", "Шуруп", "Наждак", "Дядя Стёпа", "Табурет", "Кактус", "Скрепыш", "Валенок", "Плинтус", "Холодец", "Сухарь"]
@@ -105,11 +106,11 @@ func _next() -> void:
 		var l := crew(s); l.shuffle(); for i in l.size(): pub.where[l[i]] = map().spot(s, i) if map().map == pub.map else [Vector3(0, 60 + i, 0), 0.0]
 	for id: int in pub.team:
 		var f: Dictionary = S.f.get(id, _fresh(id)); if f.hp <= 0.0: f = _fresh(id)
-		f.merge({"hp": 100.0, "act": "", "at": 0.0, "idx": 0.0, "heart": false, "by": {}, "burn": 0.0, "hold": 0.0}, true); S.f[id] = f; if not id in pub.cash: pub.cash[id] = START; pub.kd[id] = {"k": 0, "d": 0, "a": 0, "dmg": 0, "mvp": 0}
+		f.merge({"hp": 100.0, "act": "", "at": 0.0, "idx": 0.0, "heart": false, "by": {}, "burn": 0.0, "hold": 0.0, "rk": 0, "rd": 0}, true); S.f[id] = f; if not id in pub.cash: pub.cash[id] = START; pub.kd[id] = {"k": 0, "d": 0, "a": 0, "dmg": 0, "mvp": 0}
 		for s: int in f.inv: _full(f.inv[s])
 		f.cur = _best(f)
 	var g_ := crew(0); var hum: Array = g_.filter(func(i: int) -> bool: return i > 0); var h: int = (hum if hum and randf() < 0.7 else g_).pick_random(); S.f[h].heart = true; pub.bomb.by = h
-	S.h = {}; phase = "buy"; S.t0 = clock; for id: int in S.f: S.f[id].paid = {}
+	S.h = {}; S.erase("wave"); phase = "buy"; S.t0 = clock; for id: int in S.f: S.f[id].paid = {}
 	_hands(); _push(FREEZE); for id: int in pub.team: _give(id); _vit(id)
 	brain.round_()
 func _full(q: Dictionary) -> void: var a: Dictionary = Guns.ALL[q.k]; q.mag = a.mag; q.res = a.res
@@ -149,6 +150,7 @@ func _serve(d: float) -> void:
 		if not id in S.h: S.h[id] = []
 		var l: Array = S.h[id]; l.append([now, p.position, p.body.rotation.y, p.low_walk]); while l.size() > 2 and l[0][0] < now - 0.45: l.pop_front()
 	for id: int in S.f.keys(): if id in S.f and alive(id): _tick(S.f[id], d)
+	if "wave" in S: _roll(d)
 	if phase != "live": return
 	if pub.open: S.open -= d; if S.open <= 0.0: pub.open = false; _push()
 	var b := bomb()
@@ -197,8 +199,15 @@ func _set_heart(id: int) -> void:
 func _calm_heart(id: int) -> void: S.f[id].act = ""; pub.bomb.st = "calm"; _pay(id, 300, "Сердце остановлено"); _all(&"_event", ["calm", id, bomb().p]); _all(&"_anim", [id, "", 0.0]); _end(1, "calm", id)
 func _blast() -> void:
 	var at: Vector3 = bomb().p; pub.bomb.st = "gone"; _all(&"_event", ["blast", bomb().by, at])
-	for id: int in pub.alive.duplicate(): var l := body(id).position.distance_to(at) if body(id) else 99.0; if l < 15.0: _hurt(bomb().by, id, 260.0 * (1.0 - l / 15.0), 0.0, "heart", "b", body(id).position + Vector3(0, .5, 0), (body(id).position - at).normalized(), false, true)
-	_end(0, "blast", bomb().by)
+	_end(0, "blast", bomb().by); S.wave = {"by": bomb().by, "at": at, "r": 0.0, "hit": {}}
+static func blow(l: float) -> float: return 500.0 * exp(-l * l / 200.0) if l < WAVE[0] else 0.0   # как в Counter-Strike: до 18 метров насмерть, дальше ранит, стены не спасают
+func _roll(d: float) -> void:   # волна идёт от Сердца, достаёт каждого по очереди
+	var w: Dictionary = S.wave; w.r += WAVE[1] * d
+	for id: int in pub.alive.duplicate():
+		var p := body(id); if p == null or id in w.hit: continue
+		var v: Vector3 = p.position - w.at; if v.length() > w.r: continue
+		w.hit[id] = true; if v.length() < WAVE[0]: _hurt(w.by, id, blow(v.length()), 0.0, "heart", "b", p.position + Vector3(0, .5, 0), v.normalized(), false, true)
+	if w.r > WAVE[0]: S.erase("wave")
 # ---------- хозяин: урон
 func at_time(id: int, t: float) -> Array:   # где он был в этот миг
 	var l: Array = S.h.get(id, []); if l.is_empty(): return []
@@ -255,7 +264,8 @@ func _kill(id: int, by: int, k: String, z: String, wall: bool) -> void:
 	if by in pub.kd and by != id and foes(by, id): pub.kd[by].k += 1; S.f[by].rk = S.f[by].get("rk", 0) + 1; _pay(by, int(Guns.ALL.get(k, {}).get("pay", 300)), "")
 	for o: int in f.by: if o != by and f.by[o] > 40.0 and o in pub.kd and foes(o, id): help = o
 	if help: pub.kd[help].a += 1; _pay(help, 100, "")
-	var v := Basis(Vector3.UP, p.yaw if p else 0.0) * Vector3(0, 0.5, -1.2)   # падает лучшее оружие, набор и Сердце
+	var v := Basis(Vector3.UP, p.yaw if p else 0.0) * Vector3(0, 0.5, -1.2); if k == "heart" and "wave" in S: v = (at - S.wave.at).normalized() * 5.0 + Vector3(0, 3, 0)   # вещи уносит волной
+	# падает лучшее оружие, набор и Сердце
 	if 1 in f.inv: _lay_item(f.inv[1].k, f.inv[1], at, v)
 	elif 2 in f.inv and f.inv[2].k != "nut": _lay_item(f.inv[2].k, f.inv[2], at, v)
 	if f.kit: _lay_item("kit", {}, at, -v)
@@ -383,7 +393,8 @@ func work(id: int, v: bool) -> void:   # держит «действие»: за
 		await _travel(pub.map); if here() and map().map == pub.get("map", ""): _got(phase, pub)
 		return
 	if fresh: _enter(ph)
-	if ph == "buy" and hash(pub.get("where")) != _spot: _spot = hash(pub.get("where")); _place()   # хозяин уточнил места после загрузки карты
+	var sp := hash([pub.get("round", 0), pub.get("where")])   # с номером раунда: места могли выпасть те же самые. И в бою: кто долго грузил карту, пропустил закупку
+	if ph in ["buy", "live"] and sp != _spot: _spot = sp; _place()
 	_people(); ui.refresh()
 var _going := false
 var _spot := 0

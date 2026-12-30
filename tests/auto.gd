@@ -488,6 +488,7 @@ func _walk(p: PlayHall, d: float) -> void:   # --walk: ногами по дом�
 func _tact(p: PlayHall, d: float) -> void:   # «Тактика»: --door=tact --topt=карта,побед,добить,боты [--tplay за меня играет бот] [--teye]
 	var c := p.tact; if not c.here() or p.busy: return
 	_sw += d
+	if c.phase + str(c.pub.get("round", 0)) != _st.get("ph", ""): if c.phase == "live" and c.pub.get("where", {}).has(Net.me()): print("МЕСТО ", arg("name"), " раунд ", c.pub.round, " от своей точки ", snappedf(p.me().position.distance_to(c.pub.where[Net.me()][0]), 0.1), " лавка ", c.can_buy(Net.me()))
 	if c.phase + str(c.pub.get("round", 0)) != _st.get("ph", ""): _st.ph = c.phase + str(c.pub.get("round", 0)); _sw = 0.0; print("ТА ", arg("name"), " ", snappedf(t, 0.1), " ", c.phase, " раунд ", c.pub.get("round", 0), " ", c.pub.get("map"), " живых ", c.pub.get("alive", []).size(), " ", c.pub.get("score", ""), " деньги ", c.pub.get("cash", {}).values(), " ", c.pub.get("hands", {}).values())
 	if c.phase == "wait" and c.side(Net.me()) < 0 and _sw > 0.6: _sw = 0.0; c._team.rpc_id(1, int(arg("side", str(Net.me() % 2))) if c.fits(Net.me(), int(arg("side", str(Net.me() % 2)))) else 0 if c.fits(Net.me(), 0) else 1)
 	if has("tshop") and c.phase == "buy" and _sw > 1.0 and not c.ui.store and not _st.has("sh"): _st.sh = 1; c.ui.shop()

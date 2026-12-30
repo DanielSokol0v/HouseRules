@@ -188,3 +188,26 @@ func gstart() -> void:   # старт с девушками: --rm номер т�
 		while r.my and not r.my.done and r.phase == "run" and r.my.prog < r.place.track.length * r.place.track.laps - 28.0: await wait(0.05)
 		await snap(3, 3); await big("fin"); await wait(6.0); await snap(3, 3); print("П93 место ", r.my.rank, " фаза ", r.phase)
 	save()
+func spawns() -> void:   # каждый раунд все стоят на своих местах и могут закупаться, на всех картах; --late=1 гость грузил карту дольше закупки
+	p.move_all("tact"); await wait(4.0); var g := p.tact; var bad := 0; var all := 0
+	for i in 5:
+		if i: g.opening(); await wait(0.6)
+		g._team.rpc_id(1, 0); await wait(0.3); g.opt = {"map": i, "goal": 13, "fill": int(a.arg("fill", "2")), "skill": 0}; g.pub.opt = g.opt; g.start(); while g._going or g.map().map != TactPlace.MAPS[i]: await wait(0.1)
+		await wait(0.6); g.brain.stop()
+		for r in 4:
+			print("П93 ", TactPlace.MAPS[i], " раунд ", g.pub.round, " ", g.phase, " ", snappedf(g.left, 0.1), " в игре ", g.pub.team.size(), " счёт ", g.pub.score)
+			for id: int in g.pub.team:
+				var b := g.body(id); all += 1
+				if not g.can_buy(id) or not b.is_on_floor() and b.mine: bad += 1; print("П93 ЧУЖОЕ МЕСТО ", TactPlace.MAPS[i], " раунд ", g.pub.round, " ", id, " ", b.position)
+				b.place(Vector3(0, 0.5, 0), 0.0)   # ушли на середину
+			if a.has("late"): g._spot = 0; g.left = 0.05; await wait(0.3); print("П93  фаза ", g.phase); for id: int in g.pub.team: if g.body(id).position.distance_to(g.pub.where[id][0]) > 3.0: bad += 1; print("П93 ОПОЗДАВШИЙ НЕ НА МЕСТЕ ", id, " ", g.body(id).position, " надо ", g.pub.where[id][0], " ", g._spot)
+			g.phase = "end"; g.left = 0.05; await wait(0.7)
+	print("П93 места: проверено ", all, " плохих ", bad)
+func blast() -> void:   # взрыв Сердца: кто погиб, у того пусто; кто выжил, при своём. Запускать с --topt=карта,13,8,0
+	p.move_all("tact"); await wait(4.0); var g := p.tact; while g.phase != "buy": await wait(0.1)
+	g.brain.stop(); g.left = 0.05; await wait(0.5); var ids: Array = g.pub.team.keys(); var at: Vector3 = g.pub.where[ids[0]][0]; g.pub.bomb = {"st": "planted", "by": 1, "p": at, "t": 0.3, "site": "A"}
+	for id: int in ids: g.S.f[id].inv[1] = {"k": "thunder", "mag": 30, "res": 90}
+	while g.phase == "live": await wait(0.05)
+	await wait(1.5); var dead := {}; for id: int in ids: dead[id] = not g.alive(id)
+	while g.phase == "end": await wait(0.1)
+	await wait(0.4); for id: int in ids: print("П93 взрыв ", "погиб " if dead[id] else "выжил ", "ВЕРНО" if (1 in g.S.f[id].inv) != dead[id] else "ОШИБКА")
