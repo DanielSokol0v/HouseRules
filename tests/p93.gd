@@ -211,3 +211,10 @@ func blast() -> void:   # взрыв Сердца: кто погиб, у тог�
 	await wait(1.5); var dead := {}; for id: int in ids: dead[id] = not g.alive(id)
 	while g.phase == "end": await wait(0.1)
 	await wait(0.4); for id: int in ids: print("П93 взрыв ", "погиб " if dead[id] else "выжил ", "ВЕРНО" if (1 in g.S.f[id].inv) != dead[id] else "ОШИБКА")
+func folk() -> void:   # жильцы холла вблизи
+	await wait(1.0); p.hud.visible = false; p.me().visible = false; var k := Camera3D.new(); p.add_child(k); k.fov = 32; var lb: Lobby = p.find_children("*", "Lobby", true, false)[0]; var l := OmniLight3D.new(); p.add_child(l); l.omni_range = 6.0; l.light_energy = 1.2
+	for q: Array in [["maid", 0.35, 0.6, 2.2], ["maid", -0.2, 0.9, 1.2], ["maid", PI, 0.6, 2.2], ["pian", 1.6, 0.6, 1.6], ["pian", -0.9, 0.8, 1.3], ["porter", 0.2, 0.8, 2.0]]:
+		var f: Folk = lb.folk[q[0]]; k.current = true
+		for i in 12: var o := f.global_position; var a_: float = f.global_rotation.y + q[1]; var h := Vector3(-sin(a_), 0, -cos(a_)); k.global_position = o + h * q[3] + Vector3(0, q[2] + 0.1, 0); k.look_at(o + Vector3(0, q[2], 0)); l.global_position = o + h * 2.0 + Vector3(0.6, 2.2, 0); await wait(0.05)
+		await snap(3, 3)
+	var ct: Node3D = lb._cat[0]; k.global_position = ct.global_position + Vector3(1.2, 0.5, -0.5); k.look_at(ct.global_position + Vector3(0, 0.12, 0)); l.global_position = k.global_position + Vector3(0, 0.8, 0); await wait(0.3); await snap(3, 3); save()
