@@ -39,10 +39,13 @@ def awning(a, w, m1, m2, y=0., dp=1.0, fall=.42):   # полосатый нав�
     n = max(4, round(w / .32)); [a.cloth(m1 if i % 2 else m2, [[(-w / 2 + w * (i + e) / n, y - fall * u - .05 * sin(u * pi) - (.10 if u == 1 and .2 < e < .8 else 0), .03 + dp * u) for e in (0, .5, 1)] for u in (0, .33, .66, 1)], i * .3, (0, y, 0), .03) for i in range(n)]
     [a.tube('beam', [(s * w * .48, y - fall - .02, dp), (s * w * .48, y - fall - .45, .02)], .022, 6).tube('beam', [(s * w * .48, y - fall, dp), (s * w * .48, y - .02, .02)], .018, 6) for s in (-1, 1)]; a.tube('beam', [(-w * .5, y - fall, dp), (w * .5, y - fall, dp)], .022, 6)
 def banner(a, w, h, m, trim='brass', sign=None, sm='brass', y=0., tail=True):   # знамя на палке, y верх
-    a.tube(trim, [(-w * .62, y, .09), (w * .62, y, .09)], .020, 7); [a.ball(trim, (s * w * .62, y, .09), .034, 8).tube(trim, [(s * w * .5, y, .0), (s * w * .5, y, .09)], .012, 6) for s in (-1, 1)]
-    a.cloth(m, [[(e * w / 2, y - h * u - (.16 * h * (1 - abs(e)) * (u == 1) if tail else 0), .09 + .025 * sin(e * 5 + u * 3)) for e in np.linspace(-1, 1, 7)] for u in np.linspace(0, 1, 7)], rnd(0, 6), (0, y, .09), .05); [a.tube(trim, [(s * w / 2, y - h * u, .09 + .025 * sin(s * 5 + u * 3)) for u in np.linspace(0, 1, 7)], .012, 5) for s in (-1, 1)]
-    if sign == 'face': face(a, sm, (0, y - h * .48), w * .42, .125)
-    elif sign: letter(a, sign, w * .62, sm, .125)
+    Z_ = .20   # дальше балок и пилястр: они выступают до .16
+    a.tube(trim, [(-w * .62, y, Z_), (w * .62, y, Z_)], .020, 7); [a.ball(trim, (s * w * .62, y, Z_), .034, 8).tube(trim, [(s * w * .5, y, .0), (s * w * .5, y, Z_)], .012, 6) for s in (-1, 1)]
+    ph = rnd(0, 6); a.cloth(m, [[(e * w / 2, y - h * u - (.16 * h * (1 - abs(e)) * (u == 1) if tail else 0), Z_ + .025 * sin(e * 5 + u * 3)) for e in np.linspace(-1, 1, 7)] for u in np.linspace(0, 1, 7)], ph, (0, y, Z_), .05); [a.tube(trim, [(s * w / 2, y - h * u, Z_ + .025 * sin(s * 5 + u * 3)) for u in np.linspace(0, 1, 7)], .012, 5) for s in (-1, 1)]
+    K.sway(.05, tuple(a.w((0, y, Z_))), ph)   # знак качается вместе с тканью
+    if sign == 'face': face(a, sm, (0, y - h * .48), w * .42, Z_ + .035)
+    elif sign: q = At(a.w((0, y - h * .5 - w * .31, 0)), a.yaw)(); letter(q, sign, w * .62, sm, Z_ + .035)
+    K.sway()
 def lantern(a, m='cast', pane='w_lit', arm=.34, y=0.):   # фонарь на кронштейне
     a.tube(m, [(0, y, .0), (0, y + .10, arm * .5), (0, y + .06, arm)], .018, 6).tube(m, [(0, y + .06, arm), (0, y - .08, arm)], .008, 5); a.lathe(m, (0, y - .42, arm), [(0, 0), (.07, .01), (.08, .035), (.062, .04)], 6, False).lathe(pane, (0, y - .38, arm), [(.058, 0), (.072, .17)], 6, False).lathe(m, (0, y - .21, arm), [(.088, 0), (.078, .02), (.03, .09), (.012, .13), (0, .13)], 6, False); [a.tube(m, [(.062 * cos(t), y - .38, arm + .062 * sin(t)), (.076 * cos(t), y - .21, arm + .076 * sin(t))], .006, 4) for t in np.arange(6) / 6 * 2 * pi]; a.box(m, (0, y, .01), (.10, .20, .02))
 def torch(a, y=1.9):
@@ -59,6 +62,7 @@ def coping(r, m, w=.30, h=.14, out=.06, y=0.):   # шапка по верху с
     for i in range(n): a = on(r, (i + .5) * L_); a.p[1] = r['y1'] + y; a(); a.box(m, (0, h / 2, out - w / 2), (L_ + .004, h, w), .02)
 def band(r, m, y, h, d, st=1.3):   # пояс вдоль стены
     n = max(1, round(r['len'] / st)); L_ = r['len'] / n
+    if y == 0 and r['kind'] in ('in', 'wall'): y, h = -.04, h + .04   # фаска плинтуса уходит под пол, иначе в щель светит небо
     for i in range(n): a = on(r, (i + .5) * L_, y)(); a.box(m, (0, h / 2, d / 2), (L_ - .006, h, d), .01)
 def slots(r, w, pad=.5):   # ровные места вдоль стены
     n = int((r['len'] - pad * 2 + .01) // w); return [r['len'] / 2 + (i - (n - 1) / 2) * w for i in range(n)]
@@ -226,9 +230,24 @@ def tower(x, z, r, h, m, roof, n=12, y0=0.):
 def ring_far(f):   # что видно за последними домами
     for i in range(30): t = i / 30 * 2 * pi + rnd(-.06, .06); d = rnd(44, 58); f(d * cos(t), d * sin(t), t, i)
 # ---------- пять обликов
+def solids():   # всё, что стоит у стен: вещи выше пояса, перегородки, помосты, лестницы, перила
+    o = []
+    for q in J['items']:
+        h = max(q['s'][0], q['s'][2]) / 2
+        if q['s'][1] > 1.3 or q['p'][1] > .9: o.append((q['p'][0] - h, q['p'][1], q['p'][2] - h, q['p'][0] + h, q['p'][1] + q['s'][1], q['p'][2] + h))
+    for w in J['walls']: (a, b), (c, d) = w['a'], w['b']; o.append((min(a, c) - .1, w['y'][0], min(b, d) - .1, max(a, c) + .1, w['y'][1], max(b, d) + .1))
+    for d in J['decks']: o.append((d['r'][0], d['y'] - .25, d['r'][1], d['r'][2], d['y'] + .1, d['r'][3]))
+    for q in J['ramps']: o.append((q['r'][0], min(q['ya'], q['yb']) - .2, q['r'][1], q['r'][2], max(q['ya'], q['yb']) + .1, q['r'][3]))
+    for x0, z0, x1, z1, y, h in J['rails']: o.append((min(x0, x1) - .05, y, min(z0, z1) - .05, max(x0, x1) + .05, y + h, max(z0, z1) + .05))
+    return o
+def hits(a, b): SOL[:] = SOL or solids(); return any(all(o[k] < b[k] and o[k + 3] > a[k] for k in range(3)) for o in SOL)
+SOL = []
+def clear(r, u, w, top=3.4):   # место на стене не занято
+    x, y, z = on(r, u, 0, .25).p; e = (.22, w / 2) if r['ax'] == 'x' else (w / 2, .22); return not hits((x - e[0], y + .15, z - e[1]), (x + e[0], y + top, z + e[1]))
+free = lambda r, u, w: abs(u - r.get('used', -99)) > .75 + w / 2 and clear(r, u, w)
 def common(RUN, CR, BLK, M):
     for q in J['items']:
-        if q['k'] in ITEM and q['m'] != 'none': a = At(q['p'], q['yaw']); a(); ITEM[q['k']](a, *q['s'])
+        if q['k'] in ITEM and q['m'] != 'none': a = At((q['p'][0], q['p'][1] - .015, q['p'][2]), q['yaw']); a(); ITEM[q['k']](a, *q['s'])
         else: print('НЕТ ВЕЩИ', q['k'])
     W = S['part']
     for w in J['walls']:   # перегородки
@@ -266,15 +285,14 @@ def common(RUN, CR, BLK, M):
         for d in np.arange(0, 6, .5):
             for t in np.arange(12) / 12 * 2 * pi:
                 x, z = c[0] + d * cos(t), c[1] + d * sin(t); i, j = int((x - M['BX']) / G), int((z - M['BZ']) / G); y = M['Y'][i, j]
-                if np.isnan(y) or np.nanmax(M['Y'][i - 5:i + 6, j - 5:j + 6]) - np.nanmin(M['Y'][i - 5:i + 6, j - 5:j + 6]) > .02 or np.isnan(M['Y'][i - 5:i + 6, j - 5:j + 6]).any() or any(np.hypot(x - o['p'][0], z - o['p'][2]) < 1.25 + max(o['s'][0], o['s'][2]) / 2 for o in J['items'] if abs(o['p'][1] - y) < 1): continue
+                if np.isnan(y) or np.nanmax(M['Y'][i - 5:i + 6, j - 5:j + 6]) - np.nanmin(M['Y'][i - 5:i + 6, j - 5:j + 6]) > .02 or np.isnan(M['Y'][i - 5:i + 6, j - 5:j + 6]).any() or any(np.hypot(x - o['p'][0], z - o['p'][2]) < 1.25 + max(o['s'][0], o['s'][2]) / 2 for o in J['items'] if abs(o['p'][1] - y) < 1) or hits((x - 1.15, y + .02, z - 1.15), (x + 1.15, y + 2, z + 1.15)): continue
                 best = (x, float(y), z); break
             if best: break
         if best: a = At(best, 0); K.at((best[0], best[1] + .006, best[2]), 0, -pi / 2); [a.slab(S['mark'], [(1.1 * cos(t), 1.1 * sin(t)) for t in np.linspace(u, u + .42, 5)] + [(1.0 * cos(t), 1.0 * sin(t)) for t in np.linspace(u + .42, u, 5)], 0, .006) for u in np.arange(10) / 10 * 2 * pi]; K.at((best[0], best[1] + .006, best[2] + .52), 0, -pi / 2); letter(a, ch, 1.1, S['mark'], -.004)
         near = sorted([r for r in RUN if r['kind'] == 'wall' and r['len'] > 3 and top_free(r, 0) > 3], key=lambda r: -r['len']); k = 0
         for r in near:
             m = on(r, r['len'] / 2).p
-            if q[0] - 4 < m[0] < q[2] + 4 and q[1] - 4 < m[2] < q[3] + 4 and k < 3: r['used'] = r['len'] / 2; a = on(r, r['len'] / 2, 0); a(); banner(a, 1.25, 1.7, S['ban'][0], S['ban'][1], ch, S['ban'][2], y=min(3.6, r['y1'] - r['y0'] - .25)); k += 1
-free = lambda r, u, w: abs(u - r.get('used', -99)) > .75 + w / 2
+            if q[0] - 4 < m[0] < q[2] + 4 and q[1] - 4 < m[2] < q[3] + 4 and k < 3 and (U := [u for u in sorted(np.arange(.9, r['len'] - .8, .3), key=lambda u: abs(u - r['len'] / 2)) if clear(r, u, 1.6, 3.9)]): r['used'] = U[0]; a = on(r, U[0], 0); a(); banner(a, 1.25, 1.7, S['ban'][0], S['ban'][1], ch, S['ban'][2], y=min(3.6, r['y1'] - r['y0'] - .25)); k += 1
 def dress(RUN, CR, BLK, M):
     common(RUN, CR, BLK, M); S['do'](RUN, CR, BLK, M)
 def beams(CR, m, st=1.3, h=.16, skip=()):   # балки под потолком

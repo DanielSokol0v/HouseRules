@@ -477,8 +477,8 @@ var _home := false
 var _wt := 0.0
 func _walk(p: PlayHall, d: float) -> void:   # --walk: ногами по дому, у вещей нажать «Действие», в конце --below=дверь
 	var m := p.me(); if p.place or p.busy or not p.vote.is_empty(): m.wish = Vector2.ZERO; return
-	var c := Hall.CELLAR; var W: Array = [[Vector3(3.6, 0, 4.0), true], [Vector3(-3.0, 0, 11.0), true], [Vector3(-5.5, 0, -1.0), false], [Vector3(-6.5, 0, -11.5), false], [Vector3(-6.5, -5, -22.0), false], [c + Vector3(0, 0, 3.0), false], [c + Vector3(3.6, 0, -8.6), true], [c + Vector3(-1.0, 0, -4.0), false]]
-	if has("up"): W.append_array([[c + Vector3(0, 0, 3.0), false], [Vector3(-6.5, 0, -12.5), false], [Vector3(0, 0, 0), false]])
+	var c := Hall.CELLAR; var W: Array = [[Vector3(3.6, 0, 4.0), true], [Vector3(-3.0, 0, 11.0), true], [Vector3(-5.5, 0, -1.0), false], [Vector3(-6.5, 0, -17.0), false], [Vector3(-6.5, -5, -27.5), false], [c + Vector3(0, 0, 3.0), false], [c + Vector3(3.6, 0, -8.6), true], [c + Vector3(-1.0, 0, -4.0), false]]
+	if has("up"): W.append_array([[c + Vector3(0, 0, 3.0), false], [Vector3(-6.5, 0, -18.0), false], [Vector3(0, 0, 0), false]])
 	var door := arg("below"); if door != "": for q: Dictionary in p.doors(): if q.id == door: W.append([Vector3(q.pos[0], q.pos[1], q.pos[2]) + Basis(Vector3.UP, q.yaw) * Vector3(0, 0, 1.6), true])
 	if _wp >= W.size(): m.wish = Vector2.ZERO; return
 	var g: Vector3 = W[_wp][0] - m.position; _wt += d; m.yaw = lerp_angle(m.yaw, atan2(-g.x, -g.z), 1.0 - exp(-6.0 * d)); m.wish = Vector2(0, -1)

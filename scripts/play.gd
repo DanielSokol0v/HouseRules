@@ -344,10 +344,10 @@ func _take(d: String) -> void:   # дверь открывается, руки �
 	_wind(0.0); create_tween().tween_property(hinge(d), "rotation:y", _door.yaw, 0.14); await get_tree().create_timer(0.14).timeout; Snd.play("slam", 2.0); Place.leaf(hinge(d), true); _portal.queue_free(); await _go(d)
 func _way(a: Vector3, b: Vector3) -> Vector3:   # между этажами руки летят по лестнице, а не сквозь пол
 	if place: return b
-	var st := absf(a.x + 6.5) < 1.6 and a.z < -13.3 and a.z > -23.0; var up := b.y > -3.0
-	if st and not (absf(b.x + 6.5) < 1.6 and b.z < -13.3 and b.z > -23.0): return Vector3(-6.5, 1.0, -12.9) if up else Vector3(-6.5, -5.0, -23.6)
+	var st := absf(a.x + 6.5) < 1.6 and a.z < -18.8 and a.z > -28.5; var up := b.y > -3.0
+	if st and not (absf(b.x + 6.5) < 1.6 and b.z < -18.8 and b.z > -28.5): return Vector3(-6.5, 1.0, -18.4) if up else Vector3(-6.5, -5.0, -29.1)
 	if (a.y > -3.0) == up: return b
-	return Vector3(-6.5, -4.6, -22.6) if up else Vector3(-6.5, 1.0, -13.6)
+	return Vector3(-6.5, -4.6, -28.1) if up else Vector3(-6.5, 1.0, -19.1)
 func _sole(q: Vector3) -> String:   # холл и подвал под ним
 	if q.y < -0.15: return "step"
 	if q.y > 3.0 and (absf(absf(q.x) - 8.5) < 0.8 or q.z < -11.0): return "soft"
@@ -383,7 +383,7 @@ func _start(i: int, n: int) -> Array:   # где встать после пер�
 	if q.is_empty(): return [Intro.spot(i, n) + Vector3(0, 0.05, 0), 0.0]
 	return [Vector3(q.pos[0], q.pos[1] + 0.1, q.pos[2]) + Basis(Vector3.UP, q.yaw) * Vector3((i % 4 - 1.5) * 0.75, 0, 1.3 + (i / 4) * 0.75), q.yaw + PI]
 func _fit(p: Player) -> void:   # игрок под новое место
-	p.grabbed = false; p.visible = place == null or place.id != "race"; p.process_mode = PROCESS_MODE_DISABLED if place and place.id == "race" else PROCESS_MODE_INHERIT; p.indoors = place == null; p.lock_first = place != null and place.id == "theatre"; p.low = -14.0 if place == null else -8.0; p.box = AABB(Vector3(-9.5, 0, -13.5), Vector3(19, 9, 27)) if place == null else AABB(Vector3(-55, -6, -46), Vector3(110, 30, 110)) if place.id == "camp" else AABB(Vector3(-15, -3.4, -10), Vector3(30, 14, 20)) if place.id == "manor" else AABB(Vector3(-17, 0, -17), Vector3(34, 12, 34)) if place.id == "arena" else AABB(place.position + Vector3(-19, 0, -15), Vector3(38, 8, 38)); p.home = _start(0, 1)[0] if place else Vector3(0, 0.5, 10); p.tag(true)
+	p.grabbed = false; p.visible = place == null or place.id != "race"; p.process_mode = PROCESS_MODE_DISABLED if place and place.id == "race" else PROCESS_MODE_INHERIT; p.indoors = place == null; p.lock_first = place != null and place.id == "theatre"; p.low = -14.0 if place == null else -8.0; p.box = AABB(Vector3(-11.5, 0, -19), Vector3(23, 9, 32.5)) if place == null else AABB(Vector3(-55, -6, -46), Vector3(110, 30, 110)) if place.id == "camp" else AABB(Vector3(-15, -3.4, -10), Vector3(30, 14, 20)) if place.id == "manor" else AABB(Vector3(-17, 0, -17), Vector3(34, 12, 34)) if place.id == "arena" else AABB(place.position + Vector3(-19, 0, -15), Vector3(38, 8, 38)); p.home = _start(0, 1)[0] if place else Vector3(0, 0.5, 10); p.tag(true)
 	p.floor_kind = _sole if place == null else slash._sole if place.id == "camp" else haunt._sole if place.id == "manor" else duel._sole if place.id == "arena" else (place as TactPlace).sole if place.id == "tact" else (place as MessPlace).sole if place.id == "mess" else (place as WildPlace).sole if place.id == "wild" else (func(q: Vector3) -> String: q -= AT.theatre; return "wood" if q.y > 0.3 or absf(q.x) > 8.0 or q.z < -12.0 else "soft")
 func land(n: String) -> void:   # вся компания оказывается в другом месте; экран в это время чёрный
 	busy = true; _flash.color = Color(0, 0, 0, 1); await get_tree().process_frame; await get_tree().process_frame   # сначала чернота, потом разборка
@@ -448,7 +448,7 @@ var _landed := {}           # у хозяина: кто уже где
 var _due := ""
 @rpc("any_peer", "call_local", "reliable") func _down(n: String) -> void:
 	var s := multiplayer.get_remote_sender_id(); _landed[s if s else 1] = n
-const HALL_SPOTS: Array[Vector3] = [Vector3(-8.5, 4.2, -8.0), Vector3(8.5, 4.2, -8.0), Vector3(-8.5, 4.2, 3.0), Vector3(8.5, 4.2, 3.0), Vector3(0, 4.2, -12.6), Vector3(-9.0, 0, -9.8), Vector3(9.0, 0, -9.8), Vector3(5.0, 4.2, -12.4)]
+const HALL_SPOTS: Array[Vector3] = [Vector3(-9.5, 4.2, -12.0), Vector3(9.5, 4.2, -12.0), Vector3(-9.5, 4.2, 3.0), Vector3(9.5, 4.2, 3.0), Vector3(0, 4.2, -18.1), Vector3(-10.5, 0, -10.3), Vector3(10.5, 0, -10.3), Vector3(5.0, 4.2, -17.9)]
 func move_all(n: String) -> void:   # хозяин переводит всех сразу
 	if multiplayer.is_server(): decoy.close(); race.close(); slash.close(); haunt.close(); duel.close(); quest.close(); tact.close(); mess.close(); wild.close(); land(n)
 @rpc("authority", "call_remote", "reliable") func _where(n: String) -> void:   # кто отстал или пришёл позже, догоняет
@@ -532,7 +532,7 @@ func _process(d: float) -> void:
 		if multiplayer.is_server() and vote.left <= 0.0: _check()
 	if _void == null or not is_instance_valid(_void):
 		var u := _clown_t * 0.16
-		if place == null: _below(); if me(): me().box = AABB(Hall.CELLAR + Vector3(-6, 0, -10.5), Vector3(12, 4, 18)) if me().position.y < -3.0 else AABB(Vector3(-9.5, 0, -13.5), Vector3(19, 9, 27))
+		if place == null: _below(); if me(): me().box = AABB(Hall.CELLAR + Vector3(-6, 0, -10.5), Vector3(12, 4, 18)) if me().position.y < -3.0 else AABB(Vector3(-11.5, 0, -19), Vector3(23, 9, 32.5))
 		var ct := Vector3(sin(u) * 4.6, 2.9 + sin(u * 2.3) * 0.5, 1.0 + cos(u * 1.3) * 5.0) if place or not _low else Hall.CELLAR + Vector3(sin(u) * 2.6, 2.05 + sin(u * 2.3) * 0.25, -3.0 + cos(u * 1.3) * 4.6)
 		clown.position = clown.position.lerp(ct, 1.0 - exp(-1.2 * d)); if _low and place == null and _line.is_empty(): clown.target_evil = 1.0
 		if me():

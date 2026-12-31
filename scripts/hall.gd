@@ -1,6 +1,6 @@
 class_name Hall extends Node3D
 # холл: модель, свет для персонажей, туман, таблички дверей
-const NAMES := {"hide": "ПРЯТКИ", "king": "ДУЭЛЬ ЧЕМПИОНОВ", "shoot": "ТАКТИКА", "race": "ЗАГРОБНЫЙ ЗАЕЗД", "logic": "КУЧА МАЛА", "last": "ПОСЛЕДНИЙ ВЫЖИВШИЙ", "wild": "ДИКАЯ ПОТАСОВКА", "secret": "ПРИКЛЮЧЕНИЕ"}
+const NAMES := {"hide": "ПРЯТКИ", "king": "ДУЭЛЬ ЧЕМПИОНОВ", "shoot": "ТАКТИКА", "race": "ЗАГРОБНЫЙ ЗАЕЗД", "logic": "КУЧА МАЛА", "last": "ПОСЛЕДНИЙ ВЫЖИВШИЙ", "wild": "ДИКАЯ ПОТАСОВКА", "secret": "ПРИКЛЮЧЕНИЕ", "winter": "НОВОГОДНИЙ ПЕРЕПОЛОХ", "casino": "БЕЗУМНОЕ КАЗИНО", "quiz": "ШОУ ХОХОТУНА"}
 var info: Dictionary
 var env: Environment
 var we := WorldEnvironment.new()
@@ -14,7 +14,7 @@ var _haze: Array[OmniLight3D] = []
 var _amb := 1.0
 var _probe: ReflectionProbe
 var game_doors := {}   # id -> петля створки
-const CELLAR := Vector3(-6.5, -7.0, -30.9)   # подвал настоящий, под домом: туда ведёт лестница за аркой
+const CELLAR := Vector3(-6.5, -7.0, -36.4)   # подвал настоящий, под домом: туда ведёт лестница за аркой
 var cellar: Place
 var deep := 0.0        # 0 зритель в холле, 1 в подвале
 var _mix: Environment
@@ -71,7 +71,7 @@ func _ready() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.12
 	env.adjustment_contrast = 1.04
-	chand = OmniLight3D.new(); chand.position = Vector3(0, 6.2, 2); chand.omni_range = 26; chand.omni_attenuation = 0.7; chand.light_cull_mask = 2; chand.shadow_enabled = false; add_child(chand)
+	chand = OmniLight3D.new(); chand.position = Vector3(0, 6.2, -2); chand.omni_range = 30; chand.omni_attenuation = 0.7; chand.light_cull_mask = 2; chand.shadow_enabled = false; add_child(chand)
 	key = DirectionalLight3D.new(); key.rotation = Vector3(-0.75, 0.5, 0); key.light_cull_mask = 2; key.light_specular = 0.4; add_child(key)   # мягкий рисующий свет только для персонажей
 	back = DirectionalLight3D.new(); back.rotation = Vector3(-0.35, PI - 0.6, 0); back.light_cull_mask = 6; add_child(back)   # контровой: край шерсти и колпака светится
 	for d: Dictionary in info.doors:
@@ -88,22 +88,22 @@ func _ready() -> void:
 		l.position = Vector3(d.pos[0], d.pos[1], d.pos[2]) + Basis(Vector3.UP, yaw) * Vector3(0, 2.56, 0.32) * bg; l.rotation.y = yaw; add_child(l)
 	_probe = ReflectionProbe.new()
 	_probe.position = Vector3(0, 3.0, 2)
-	_probe.size = Vector3(20.4, 10.4, 28.4)
+	_probe.size = Vector3(24.4, 10.4, 33.9)
 	_probe.origin_offset = Vector3(0, -0.5, 0)
 	_probe.position.y = 5.0
 	_probe.box_projection = true
 	_probe.interior = true
 	_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	_probe.max_distance = 60
-	_probe.position.z = 0
+	_probe.position.z = -2.75
 	add_child(_probe)
 	Gfx.air(env, 0.022)
-	_haze.append(Gfx.haze(Vector3(0, 6.2, 2), Color("ffb060"), 5.0, 8.0))
+	for z: float in [2.0, -9.0]: _haze.append(Gfx.haze(Vector3(0, 6.2, z), Color("ffb060"), 5.0, 8.0))
 	for d: Dictionary in info.doors: add_child(Gfx.haze(Vector3(d.pos[0], d.pos[1] + 1.0, d.pos[2]) + Basis(Vector3.UP, d.yaw) * Vector3(0, 0, 0.7), Color(d.color), 1.6, 2.6))
 	for f: Array in info.flames: if absf(f[0]) > 8.0: _haze.append(Gfx.haze(Vector3(f[0] - signf(f[0]) * 0.3, f[1], f[2]), Color("ffa050"), 1.3, 2.4))
 	for f: Array in info.fires: _haze.append(Gfx.haze(Vector3(f[0] + 1.0, 0.8, f[2]), Color("ff8030"), 4.0, 3.5))
 	for h in _haze: add_child(h)
-	Blood.put(self, "ПОДВАЛ УЖАСОВ", Transform3D(Basis(), Vector3(info.down[0], 3.71, -12.965)), Vector2(2.45, 0.56), 0.2, 0.1)
+	Blood.put(self, "ПОДВАЛ УЖАСОВ", Transform3D(Basis(), Vector3(info.down[0], 3.71, -18.465)), Vector2(2.45, 0.56), 0.2, 0.1)
 	cellar = Place.make("cellar"); cellar.sub = true; cellar.position = CELLAR; add_child(cellar); _mix = env.duplicate(); (cellar.game_doors as Dictionary).merge(game_doors); game_doors = cellar.game_doors
 	for q: Array in [["НАЗАД", Vector3(-1.13, 5.55, 11.5), PI / 2, Vector2(1.5, 0.6)], ["ОН УЖЕ ВНИЗУ", Vector3(1.13, 4.9, 10.0), -PI / 2, Vector2(1.7, 0.9)]]: Blood.put(cellar, q[0], Transform3D(Basis(Vector3.UP, q[2]), q[1]), q[3], 0.16, 0.5)
 	mood(0.0)

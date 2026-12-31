@@ -235,7 +235,7 @@ func run() -> void:
 	shot(Vector3(-2.4, 3.6, -1.6), Vector3(0, 1.2, 12), Vector3(-4.6, 1.8, 1.0), Vector3(0, 1.4, 8), 7.0); fade(0.0, 0.5); Snd.music("m_hall", -11.0, 2.0)
 	for i in acts.size(): _enter(i)
 	await w(6.2)
-	shot(Vector3(2.8, 1.0, 9.0), Vector3(0, 3.6, -4), Vector3(1.0, 1.7, 9.6), Vector3(0, 4.6, -6), 4.5)
+	shot(Vector3(2.8, 1.0, 9.0), Vector3(0, 3.6, -8), Vector3(1.0, 1.7, 9.6), Vector3(0, 4.6, -11), 4.5)
 	if not skip:
 		for i in acts.size(): acts[i].look = Vector2(0.5 if i % 2 else -0.5, 0.3)
 	await say(3, "Да это же дворец! Чур, моя комната самая большая!", 3.4); part = "slam"; await w(0.4)
@@ -305,8 +305,8 @@ func run() -> void:
 	shot(Vector3(4.5, 2.2, 6.5), Vector3(-10, 2.2, 3.5), Vector3(1.6, 2.4, 0.5), Vector3(-10, 2.2, -6), 6.6); await ghost("c4", "point_r", 0.0, 0.4)
 	part = "cellar"
 	hall.mood(0.95, 0.4)
-	shot(Vector3(-5.6, 1.6, -7.6), Vector3(-6.5, 1.7, -14), Vector3(-6.1, 1.4, -9.4), Vector3(-6.0, 1.7, -14), 7.0)
-	if clown: clown.position = Vector3(-4.2, 0.0, -12.6); clown.rotation.y = PI * 0.95; clown.look_at_pos = Vector3(-6.4, 1.3, -11)
+	shot(Vector3(-5.6, 1.6, -13.1), Vector3(-6.5, 1.7, -19.5), Vector3(-6.1, 1.4, -14.9), Vector3(-6.0, 1.7, -19.5), 7.0)
+	if clown: clown.position = Vector3(-4.2, 0.0, -18.1); clown.rotation.y = PI * 0.95; clown.look_at_pos = Vector3(-6.4, 1.3, -16.5)
 	await ghost("c5", "point_l", 1.0, 0.3); hall.mood(0.6, 1.0); part = "end"; clown.position = Vector3(0, 1.3, 1.2); clown.rotation.y = PI; clown.look_at_pos = Vector3(0, 1.2, 7)
 	shot(Vector3(-2.6, 1.6, 9.4), Vector3(0, 2.0, 1), Vector3(-1.8, 1.9, 8.8), Vector3(0, 2.2, 1), 7.0)
 	await ghost("c6", "juggle", 0.0, 0.3)

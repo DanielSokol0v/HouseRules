@@ -219,6 +219,27 @@
 "avg": "3a3040",
 "rough": 0.7
 },
+"d_winter": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "8ad0ff",
+"avg": "5a8ab0",
+"rough": 0.5
+},
+"d_casino": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "e02a50",
+"avg": "8a2038",
+"rough": 0.5
+},
+"d_quiz": {
+"tex": "woodlight",
+"scale": 1.3,
+"color": "ffb838",
+"avg": "b0782a",
+"rough": 0.5
+},
 "d_secret": {
 "tex": "woodlight",
 "scale": 1.3,

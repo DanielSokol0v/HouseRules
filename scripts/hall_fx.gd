@@ -23,16 +23,16 @@ func _ready() -> void:
 			var sd := side if k == 0 else dir.cross(side).normalized(); var wd: float = w[4] if k == 0 else w[5] * 0.62; var m := ImmediateMesh.new(); m.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 			for q: Array in [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]: m.surface_set_uv(Vector2(q[0] * 0.5 + 0.5, q[1])); m.surface_add_vertex(at + dir * len * q[1] + sd * q[0] * wd * 0.5 * (1.0 + 0.55 * q[1]))
 			m.surface_end(); var o := MeshInstance3D.new(); o.mesh = m; o.material_override = Gfx.mat("shaft"); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o)
-	var dust := Gfx.sparks(420, 14.0, Vector3(9.5, 4.2, 13.0), Vector3(1, 0.2, 0.4), 0.10, 0.022, Color(1.0, 0.82, 0.55, 0.55)); dust.position = Vector3(0, 4.4, 0); add_child(dust)
-	var wisp := Gfx.sparks(26, 9.0, Vector3(9.0, 1.2, 12.0), Vector3.UP, 0.25, 0.075, Color(0.35, 1.0, 0.62, 0.8) * 1.5); wisp.position = Vector3(0, 1.3, 0); add_child(wisp)
-	for i in (3 if Gfx.high else 1): _quad(Vector2(20, 28), Gfx.mat("mist", {"amount": 0.30}), Vector3(0, 0.10 + i * 0.13, 0), Vector3(-PI / 2, 0, 0))
+	var dust := Gfx.sparks(420, 14.0, Vector3(11.5, 4.2, 16.0), Vector3(1, 0.2, 0.4), 0.10, 0.022, Color(1.0, 0.82, 0.55, 0.55)); dust.position = Vector3(0, 4.4, -2.75); add_child(dust)
+	var wisp := Gfx.sparks(26, 9.0, Vector3(11.0, 1.2, 15.0), Vector3.UP, 0.25, 0.075, Color(0.35, 1.0, 0.62, 0.8) * 1.5); wisp.position = Vector3(0, 1.3, -2.75); add_child(wisp)
+	for i in (3 if Gfx.high else 1): _quad(Vector2(24, 33.5), Gfx.mat("mist", {"amount": 0.30}), Vector3(0, 0.10 + i * 0.13, -2.75), Vector3(-PI / 2, 0, 0))
 	if has_node("/root/Snd"):   # звуковой фон: дождь, ветер, камин, часы
 		var sn := get_node("/root/Snd")
 		for q: Array in [["rain", -24.0], ["wind", -23.0]]: _beds.append(sn.bed(q[0], q[1], self))
 		for f: Array in hall.info.fires: var h := Node3D.new(); h.position = Vector3(f[0], 0.6, f[2]); add_child(h); sn.at("fire", h, -4.0, 1.0, true).max_distance = 14.0
-		var ck := Node3D.new(); ck.position = Vector3(9.6, 1.4, 12.6); add_child(ck); sn.at("clock", ck, -8.0, 1.0, true).max_distance = 11.0
+		var ck := Node3D.new(); ck.position = Vector3(11.6, 1.4, 12.6); add_child(ck); sn.at("clock", ck, -8.0, 1.0, true).max_distance = 11.0
 	var c := 0   # паутина в углах: x, y, z, поворот, размер, вниз
-	for q: Array in [[-9.95, 9.6, -13.9, 0.785, 2.0], [9.95, 9.6, -13.9, -0.785, 1.7], [-9.95, 4.15, -13.9, 0.785, 1.1], [9.95, 4.15, -13.9, -0.785, 1.3], [9.95, 9.6, 13.9, -2.356, 1.9], [-9.95, 9.6, 13.9, 2.356, 1.6], [-3.05, 4.1, -10.4, 0.6, 0.9], [9.7, 3.4, 11.6, -1.57, 0.8]]:
+	for q: Array in [[-11.95, 9.6, -19.4, 0.785, 2.0], [11.95, 9.6, -19.4, -0.785, 1.7], [-11.95, 4.15, -19.4, 0.785, 1.1], [11.95, 4.15, -19.4, -0.785, 1.3], [11.95, 9.6, 13.9, -2.356, 1.9], [-11.95, 9.6, 13.9, 2.356, 1.6], [-3.05, 4.1, -15.9, 0.6, 0.9], [11.7, 3.4, 11.6, -1.57, 0.8]]:
 		var sg := 1.0 if q[0] < 0 else -1.0; var o := MeshInstance3D.new(); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var N := 6; var a0 := Vector3(q[0], q[1], q[2]); var zs := 1.0 if q[2] < 0 else -1.0; var ax := Vector3(sg, 0, zs).normalized() * float(q[4])
 		for y in N + 1:
 			for x in N + 1: var u := float(x) / N; var v := float(y) / N; st.set_uv(Vector2(u, v)); st.add_vertex(a0 + ax * u + Vector3(0, -v * float(q[4]), 0) + Vector3(sg, 0, zs) * 0.10 * sin(u * PI) * v)
@@ -57,7 +57,7 @@ func _process(d: float) -> void:
 		if _next < 0.0: _next = randf_range(14.0, 34.0); strike(randf_range(0.3, 1.6))
 	if storm and has_node("/root/Snd") and is_visible_in_tree():   # дом живёт: скрипы, шёпот, стук, капли
 		_spook -= d
-		if _spook < 0.0: _spook = randf_range(7.0, 18.0); var h := Node3D.new(); h.position = Vector3([-9.0, 9.0][randi() % 2], randf_range(1.0, 7.0), randf_range(-13.0, 12.0)); add_child(h); get_node("/root/Snd").at(["groan0", "groan1", "groan2", "whisper", "knock", "drip"][randi() % 6], h, randf_range(-7.0, -2.0), randf_range(0.85, 1.12)); get_tree().create_timer(8.0).timeout.connect(h.queue_free)
+		if _spook < 0.0: _spook = randf_range(7.0, 18.0); var h := Node3D.new(); h.position = Vector3([-11.0, 11.0][randi() % 2], randf_range(1.0, 7.0), randf_range(-18.5, 12.0)); add_child(h); get_node("/root/Snd").at(["groan0", "groan1", "groan2", "whisper", "knock", "drip"][randi() % 6], h, randf_range(-7.0, -2.0), randf_range(0.85, 1.12)); get_tree().create_timer(8.0).timeout.connect(h.queue_free)
 	_flash = maxf(0.0, _flash - d * 1.7); var f := _flash * _flash * (1.0 if fmod(_flash * 7.0, 1.0) > 0.35 else 0.15); f *= 1.0 - hall.deep; RenderingServer.global_shader_parameter_set("flash", f)
 	for i in _beds.size(): if is_instance_valid(_beds[i]) and _t > 2.5: _beds[i].volume_db = lerpf([-24.0, -23.0][i], [-44.0, -19.0][i], hall.deep)
 	hall.spark(f)
