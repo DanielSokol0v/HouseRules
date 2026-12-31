@@ -63,6 +63,8 @@ func _unhandled_input(e: InputEvent) -> void:   # мышь по сукну: кн
 	get_viewport().set_input_as_handled()
 func _physics_process(d: float) -> void:
 	super(d); var m := b(); if m == null or not g.here() or m.p == null: return
+	if v():   # сижу крепко: ни уступ, ни удар не снимут со стула
+		m.hang = []; m.climb = []; var x := v().global_transform * v().seat(c().seat[Net.me()][1]); m.p.pin = func() -> Transform3D: return x
 	if v(): m.p.away = true; hint = []; m.bal = 100.0
 	else: hint = near() if ok() else []
 	if _rest and (Input.is_action_just_pressed("fwd") or Input.is_action_just_pressed("jump") or m.p.pin.is_null()): _stand()

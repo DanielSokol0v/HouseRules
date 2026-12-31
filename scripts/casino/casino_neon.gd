@@ -96,7 +96,7 @@ func _ready() -> void:
 	board(Vector3(0, 4.45, 8.86), PI, 7.6, 1.30); text("ДЖЕКПОТ", Vector3(1.85, 4.45, 8.76), PI, 0.40, CYAN, 0); _tick = text("0000000", Vector3(-0.95, 4.45, 8.76), PI, 0.62, GOLD, 0); frame(Vector3(0, 4.45, 8.80), PI, 7.6, 1.30, RED, 3.0, 0.042)
 	text("БАР", Vector3(11.80, 4.55, -1.5), -PI / 2, 0.74, CYAN, 2); text("ШОУ", Vector3(11.80, 4.55, 1.5), -PI / 2, 0.74, PINK, 3); bulbs(run([Vector3(11.80, 0.1, -3.55), Vector3(11.80, 3.78, -3.55), Vector3(11.80, 3.78, 3.55), Vector3(11.80, 0.1, 3.55)], 0.16), GOLD)
 	text("VIP", Vector3(-11.80, 3.55, -4.45), PI / 2, 0.72, VIO, 2); text("КАССА", Vector3(-11.80, 3.55, 4.40), PI / 2, 0.52, GOLD, 0); for z: Array in [[-4.40, 0.92, VIO], [4.40, 1.06, GOLD]]: bulbs(run([Vector3(-11.80, 0.1, z[0] - z[1]), Vector3(-11.80, 2.95, z[0] - z[1]), Vector3(-11.80, 2.95, z[0] + z[1]), Vector3(-11.80, 0.1, z[0] + z[1])], 0.15), z[2])
-	text("УДАЧА", Vector3(11.80, 4.30, -5.9), -PI / 2, 0.62, LIME, 3); text("777", Vector3(-11.80, 2.60, -2.4), PI / 2, 0.70, RED, 3)
+	text("УДАЧА", Vector3(11.80, 4.30, -5.9), -PI / 2, 0.62, LIME, 3); text("777", Vector3(-11.80, 3.30, -2.2), PI / 2, 0.70, RED, 3)
 	for s: float in [-1.0, 1.0]:   # островки автоматов
 		for q: float in [0.0, PI]: text("777" if s < 0 else "ФОРТУНА", Vector3(5.2 * s, 2.32, 6.1 + (0.10 if q == 0.0 else -0.10)), q, 0.46 if s < 0 else 0.34, RED if s < 0 else CYAN, 3)
 		board(Vector3(5.2 * s, 2.32, 6.17), 0.0, 3.0, 0.62)
@@ -116,7 +116,7 @@ func _ready() -> void:
 	for q: Array in [[Vector3(0, 3.6, -7.2), PINK, 2.2, 7.0], [Vector3(0, 3.6, 7.2), Color("ff7a30"), 1.8, 7.0], [Vector3(10.2, 3.2, 0), CYAN, 1.5, 6.0], [Vector3(-10.2, 2.6, -3.4), VIO, 1.5, 5.5], [Vector3(-5.2, 2.6, 6.1), RED, 1.4, 4.5], [Vector3(5.2, 2.6, 6.1), CYAN, 1.4, 4.5], [Vector3(17, 3.4, -7.0), PINK, 1.4, 6.0], [Vector3(24.4, 3.6, 0), PINK, 2.0, 8.0], [Vector3(0, 1.0, 0), CYAN, 1.6, 4.0]]: glow(q[0], q[1], q[2], q[3])
 	_fountain()
 func _fountain() -> void:   # чаша в центре зала: двенадцать струй по кругу и высокая посередине
-	var w := MeshInstance3D.new(); var d := CylinderMesh.new(); d.top_radius = 1.13; d.bottom_radius = 1.13; d.height = 0.02; w.mesh = d; var m := StandardMaterial3D.new(); m.albedo_color = Color("0a5a80"); m.emission_enabled = true; m.emission = Color("0a6a98"); m.emission_energy_multiplier = 0.5; m.roughness = 0.05; m.metallic = 0.0; w.material_override = m; w.position = Vector3(0, 0.40, 0); w.layers = 2; add_child(w)
+	var w := MeshInstance3D.new(); var d := CylinderMesh.new(); d.top_radius = 1.13; d.bottom_radius = 1.13; d.height = 0.02; w.mesh = d; var m := StandardMaterial3D.new(); m.albedo_color = Color("062c40"); m.emission_enabled = true; m.emission = Color("18a8d8"); m.emission_energy_multiplier = 0.9; m.roughness = 0.22; m.metallic_specular = 0.25; m.metallic = 0.0; w.material_override = m; w.position = Vector3(0, 0.40, 0); w.layers = 2; add_child(w)
 	for i in 13: var c := CylinderMesh.new(); c.top_radius = 0.055 if i < 12 else 0.10; c.bottom_radius = 0.030 if i < 12 else 0.05; c.height = 1.0; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 12; var o := MeshInstance3D.new(); o.mesh = c; var a := i * TAU / 12.0; o.set_meta("o", Vector3(cos(a) * 0.86, 0.40, sin(a) * 0.86) if i < 12 else Vector3(0, 0.86, 0)); var j := Gfx.mat("jet").duplicate() as ShaderMaterial; o.material_override = j; o.layers = 2; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); jets.append(o)
 func step(c: float, d: float, dark: float) -> void:
 	win = maxf(0.0, win - d); var on := 1.0 - 0.94 * dark; var party := win > 0.0
@@ -128,10 +128,10 @@ func step(c: float, d: float, dark: float) -> void:
 		if party: k = 1.5 if fposmod(c * 6.0, 1.0) < 0.5 else 0.5
 		var x: Color = q[1]; (q[0] as StandardMaterial3D).albedo_color = Color(x.r * 2.1 + 0.18, x.g * 2.1 + 0.18, x.b * 2.1 + 0.18) * k * on
 	for i in spots.size(): spots[i].light_energy = float(spots[i].get_meta("e")) * on * (0.85 + 0.15 * sin(c * 1.7 + i * 2.0)) * (1.6 if party else 1.0)
-	spots[-1].light_color = Color.from_hsv(0.50 + 0.42 * (0.5 + 0.5 * sin(c * 0.35)), 0.7, 1.0)
+	spots[-1].light_color = Color.from_hsv(0.50 + 0.28 * (0.5 + 0.5 * sin(c * 0.35)), 0.7, 1.0)
 	if jack != want: jack = want if absi(jack - want) < 3 else jack + int((want - jack) * minf(1.0, d * 5.0)) + signi(want - jack); var z := str(jack).pad_zeros(7); for i in 7: _tick[i].mesh = glyph(z[i])[0]; _tick[i].visible = i >= 7 - str(jack).length()
 	var act := int(c / 7.0) % 4; var u := fposmod(c, 7.0) / 7.0; var soft := smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.92, u)
 	for i in jets.size():   # фонтан танцует: волна, вздох, поочерёдно, вместе
 		var o := jets[i]; var a := i * TAU / 12.0; var h: float = [0.55 + 0.35 * sin(c * 3.0 + a), 0.35 + 0.65 * absf(sin(c * 1.3)), 0.95 if i % 2 == int(c * 1.8) % 2 else 0.30, 0.5 + 0.4 * sin(c * 2.0 + a * 3.0)][act]
 		if i == 12: h = [1.3, 1.0 + 0.6 * absf(sin(c * 1.3)), 1.5, 0.8 + 0.6 * sin(c * 2.0)][act]
-		h = lerpf(0.30, h, soft) * (0.25 + 0.75 * (1.0 - dark)) * (1.35 if party else 1.0); var y := lerpf(o.scale.y, h, 1.0 - exp(-7.0 * d)); var p: Vector3 = o.get_meta("o"); o.scale = Vector3(1, maxf(0.05, y), 1); o.position = p + Vector3(0, y / 2, 0); (o.material_override as ShaderMaterial).set_shader_parameter("col", Color.from_hsv(0.50 + 0.42 * (0.5 + 0.5 * sin(c * 0.35 + i * 0.12)), 0.65, 1.0))
+		h = lerpf(0.30, h, soft) * (0.25 + 0.75 * (1.0 - dark)) * (1.35 if party else 1.0); var y := lerpf(o.scale.y, h, 1.0 - exp(-7.0 * d)); var p: Vector3 = o.get_meta("o"); o.scale = Vector3(1, maxf(0.05, y), 1); o.position = p + Vector3(0, y / 2, 0); (o.material_override as ShaderMaterial).set_shader_parameter("col", Color.from_hsv(0.50 + 0.28 * (0.5 + 0.5 * sin(c * 0.35 + i * 0.12)), 0.65, 1.0))

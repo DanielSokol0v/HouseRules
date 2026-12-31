@@ -90,7 +90,7 @@ def liner():
     [pic(At((x, 0, -.14 if s < 0 else .14), pi if s < 0 else 0), 2.6) for x, s in ((-19.5, -1), (-14.6, -1), (-17.0, 1))]; pic(At((11.86, 0, -8.0), -pi / 2), 2.9, 1.2, .9)
     # столы главного зала: рулетка, кости, очко, покер; лицом к игрокам +Z своих осей
     tab = lambda k, x, z, yaw, **q: INFO['tab'].append(dict(k=k, p=r3((x, 0, z)), yaw=round(yaw, 4), **q))
-    tab('roul', -4.6, 1.2, 0.); tab('craps', 4.6, 1.2, 0.); tab('jack', -7.6, -5.9 + .4, 0.); tab('jack', 7.6, -5.5, 0.); tab('poker', 0, -5.3, 0.)
+    tab('roul', -4.6, 1.2, 0.); tab('craps', 4.6, 1.2, 0.); tab('jack', -5.7, -5.5, 0.); tab('jack', 5.7, -5.5, 0.); tab('poker', 0, -5.3, 0.)
     for i, (x, sk) in enumerate(((-10.6, 'fruit'), (-9.5, 'sea'), (-8.4, 'ghost'), (8.4, 'ghost'), (9.5, 'fruit'), (10.6, 'sea'))): tab('slot', x, 8.45 if True else 0, pi, skin=sk)
     for i, sk in enumerate(('fruit', 'ghost', 'sea')): tab('slot', -11.45, -2.4 + i * 1.1 - 1.1, pi / 2, skin=sk)
     tab('roul', -17.6, -5.6, 0., vip=True); tab('jack', -14.6, -2.7, -pi / 2 * 0 + pi, vip=True); tab('slot', -21.4, -2.0, pi / 2, skin='ghost', vip=True); tab('slot', -21.4, -3.2, pi / 2, skin='sea', vip=True)

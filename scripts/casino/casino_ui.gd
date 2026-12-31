@@ -54,7 +54,7 @@ func _m_cash() -> void:
 func _m_shop() -> void:
 	var v := _card(640, Color("8a3ac8")); var me := Net.me(); var n := c().chips(me); _line(v, "ЛАВКА", 28, UI.GOLD, 900); _line(v, "У вас %d" % n, 17, BONE); var own: Array = g.pub.have.get(me, [])
 	for i in Casino.HATS.size():
-		var q: Array = Casino.HATS[i]; var has: bool = i + 1 in own; var on: bool = g.pub.hat.get(me, 0) == i + 1; var h := _row(v, 12); var l := UI.label(String(q[0]).capitalize(), 17, BONE, 650); l.custom_minimum_size.x = 300; h.add_child(l)
+		var q: Array = Casino.HATS[i]; var has: bool = i + 1 in own; var on: bool = g.pub.hat.get(me, 0) == i + 1; var h := _row(v, 12); var l := UI.label(String(q[0])[0].to_upper() + String(q[0]).substr(1), 17, BONE, 650); l.custom_minimum_size.x = 300; h.add_child(l)
 		var b := UI.button("снять" if on else "надеть" if has else "купить за %d" % q[1], func() -> void: c().do("hat", [i + 1]), Color("3a7a5a") if has else Color("6a3a8a"), 16); b.custom_minimum_size.x = 190; b.disabled = not has and n < q[1]; h.add_child(b)
 	var p := UI.button("Пропуск в ложу для своих: %d" % Casino.PASS if not me in g.pub.vip else "Пропуск в ложу у вас есть", func() -> void: c().do("vip"), Color("a8782a")); p.disabled = me in g.pub.vip or n < Casino.PASS; _row(v).add_child(p); _line(v, "В ложе ставки вдесятеро выше", 14, Color("c8b8a0")); _shut(v)
 func _m_bar() -> void:

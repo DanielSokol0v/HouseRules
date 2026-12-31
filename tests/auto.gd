@@ -579,5 +579,5 @@ var _q0 := Vector3.ZERO
 
 func _casino(p: PlayHall) -> void:   # «Безумное казино»: --door=casino --xtry=tables|town|look
 	if p.casino.here() and not p.busy and has("wsee"): _wsee(p.casino)
-	if _mt or not p.casino.here() or p.busy or arg("xtry") == "" or not multiplayer.is_server() or not p.casino.ready_all(): return
+	if _mt or not p.casino.here() or p.busy or arg("xtry") == "" or not (multiplayer.is_server() and p.casino.ready_all() or arg("xtry") == "net") or not Net.me() in p.casino.bodies: return
 	_mt = load("res://tests/casino_try.gd").new(); add_child(_mt); _mt.g = p.casino; _mt.go(arg("xtry"), arg("xopt"))
