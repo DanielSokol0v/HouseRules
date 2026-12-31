@@ -17,6 +17,11 @@ var _place: Label
 var _suf: Label
 var _lapl: Label
 var _wisp: Label
+var _wn := 0
+var _wl := 0.0
+var _warn: PanelContainer
+var _warni: TextureRect
+var _warnt := 0.0
 var _time: Label
 var _slot: Array[TextureRect] = []
 var _cnt: Label
@@ -73,6 +78,7 @@ func _hud() -> void:
 	for i in 2:
 		var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.08, 0.05, 0.2, 0.72), 24 if i == 0 else 16, 4 if i == 0 else 3, UI.GOLD if i == 0 else Color("8a70e0"), 5)); p.custom_minimum_size = Vector2.ONE * (112 if i == 0 else 64); UI.pin(p, "tl", Vector2(22, 70) if i == 0 else Vector2(140, 70)); _h.add_child(p); var t := TextureRect.new(); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; p.add_child(t); _slot.append(t); _box.append(p)
 	_cnt = UI.label("", 26, Color.WHITE, 900); UI.pin(_cnt, "tl", Vector2(102, 146)); _h.add_child(_cnt); _feed = VBoxContainer.new(); UI.pin(_feed, "l", Vector2(22, 40)); _feed.mouse_filter = MOUSE_FILTER_IGNORE; _h.add_child(_feed); _mini = MiniMap.new(); _mini.ui = self; UI.pin(_mini, "r", Vector2(18, 0)); _h.add_child(_mini)
+	_warn = PanelContainer.new(); _warn.add_theme_stylebox_override("panel", UI.box(Color(0.55, 0.05, 0.08, 0.85), 20, 4, Color("ffd24a"), 5)); _warn.custom_minimum_size = Vector2.ONE * 92; UI.pin(_warn, "b", Vector2(0, 40)); _warn.visible = false; _h.add_child(_warn); _warni = TextureRect.new(); _warni.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _warni.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; _warn.add_child(_warni)
 	_ban = UI.label("", 62, Color.WHITE, 900); UI.pin(_ban, "c", Vector2.ZERO); _ban.offset_top = -190; _ban.offset_bottom = -190; _ban.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _h.add_child(_ban); _big = UI.label("", 170, UI.GOLD, 900); UI.pin(_big, "c", Vector2.ZERO); _big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _big.add_theme_constant_override("outline_size", 34); _h.add_child(_big); _tr = UI.label("ТРЮК!", 40, Color("7dffb8"), 900); UI.pin(_tr, "c", Vector2.ZERO); _tr.offset_top = 90; _tr.offset_bottom = 90; _tr.modulate.a = 0.0; _h.add_child(_tr)
 	_wrong = UI.label("НЕ ТУДА! РАЗВЕРНИТЕСЬ", 44, Color("ff5a5a"), 900); UI.pin(_wrong, "c", Vector2.ZERO); _wrong.visible = false; _h.add_child(_wrong); _fl = ColorRect.new(); _fl.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _fl.color = Color(1, 1, 1, 0); _fl.mouse_filter = MOUSE_FILTER_IGNORE; _h.add_child(_fl)
 func _end() -> void: _board = _panel(_e, "l", Vector2(40, 0), 520.0); _board.add_theme_constant_override("separation", 3)
@@ -118,6 +124,10 @@ func tick(d: float) -> void:
 	if k == null: _lapl.text = "Вы смотрите заезд, в следующем поедете сами"; return
 	_place.text = str(k.rank); _pw = maxf(0.0, _pw - d * 3.0); if _was != k.rank: _pw = 1.0; _was = k.rank
 	_place.pivot_offset = _place.size / 2; _place.scale = Vector2.ONE * (1.0 + 0.35 * _pw); _place.add_theme_color_override("font_color", [UI.GOLD, Color("d8e0f0"), Color("e09a5a")][k.rank - 1] if k.rank < 4 else Color("b8a8e8")); _lapl.text = "Круг %d/%d" % [clampi(k.lap, 1, r.place.track.laps), r.place.track.laps]; _wisp.text = "Огоньки %d" % k.wisps + ("  (предел)" if k.wisps == 10 else "")
+	if k.wisps < _wn: _wl = 1.0   # потеряли: счётчик вздрагивает красным
+	_wn = k.wisps; _wl = maxf(0.0, _wl - d * 1.2); _wisp.modulate = Color.WHITE.lerp(Color(2.0, 0.5, 0.5), _wl); _wisp.pivot_offset = _wisp.size / 2; _wisp.scale = Vector2.ONE * (1.0 + 0.4 * _wl)
+	var th: Array = r.items.threat(k) if not k.done else []; _warn.visible = th.size() > 0   # сзади или сверху что-то летит
+	if th: _warni.texture = icon("it_" + th[0]); var hz: float = lerpf(9.0, 2.5, clampf(th[1] / 40.0, 0.0, 1.0)); _warnt += d * hz; _warn.pivot_offset = _warn.size / 2; _warn.scale = Vector2.ONE * (1.0 + 0.16 * absf(sin(_warnt * PI))); if _warnt >= 1.0: _warnt = 0.0; Snd.play("r_beep", -15.0, 1.6)
 	_wrong.visible = k.wrong > 1.0 and fmod(k.wrong, 0.6) < 0.4 and not k.done
 	_roll += d * 14.0; var keys := RaceItems.DB.keys()
 	if k.slots.is_empty(): _slot[0].texture = null; _cnt.text = ""

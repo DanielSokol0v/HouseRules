@@ -31,6 +31,7 @@ var clock := 0.0             # время заезда, по нему ходят
 var hz: Array = []           # {type, node, s, x, r, amp, per, ph, k}
 var boxes: Array = []        # [позиция, сколько ещё нет, s, x]
 var wisps: Array = []
+var loose: Array = []         # огоньки, выбитые ударом: [имя, откуда, куда, сколько лежит, где сейчас, кто потерял]
 var _world: Node3D
 var _spin: Array = []
 var _bm: Array[MultiMesh] = []
@@ -60,7 +61,7 @@ func load_map(m: String) -> void:
 	if _bed: _bed.queue_free()
 	_bed = Snd.bed("b_" + m, -19.0, self); map = m; track = Track.read(m); if _world: remove_child(_world); _world.queue_free()
 	giant = null
-	_world = Node3D.new(); add_child(_world); hz.clear(); boxes.clear(); wisps.clear(); _spin.clear(); _bm.clear(); clock = 0.0; var L: Dictionary = LOOK[m]; var s: Array = L.sky; var sm: ShaderMaterial = _sky.sky_material
+	_world = Node3D.new(); add_child(_world); hz.clear(); boxes.clear(); wisps.clear(); loose.clear(); _spin.clear(); _bm.clear(); clock = 0.0; var L: Dictionary = LOOK[m]; var s: Array = L.sky; var sm: ShaderMaterial = _sky.sky_material
 	for i in 4: sm.set_shader_parameter(["top", "low", "mid", "moon"][i], Color(s[i]))
 	Kit.surround(Color(s[1]).lightened(0.15), Color(s[2]), s[4]); sm.set_shader_parameter("moon_dir", s[4]); for i in 4: sm.set_shader_parameter(["size", "stars", "clouds", "milky"][i], s[5 + i])
 	env.fog_light_color = Color(L.fog[0]); env.fog_density = L.fog[1]; env.ambient_light_color = Color(L.amb[0]); env.ambient_light_energy = L.amb[1]; _sun.light_color = Color(L.sun[0]); _sun.light_energy = L.sun[1]; _sun.rotation = L.sun[2]; _sun.light_cull_mask = 0xFFFFF & ~512; _rim.light_cull_mask = 0xFFFFF & ~512; _rim.light_color = Color(L.back[0]); _rim.light_energy = L.back[1]; _rim.rotation = Vector3(-0.35, L.sun[2].y + PI, 0)
@@ -73,9 +74,9 @@ func load_map(m: String) -> void:
 	for r: Array in it.ramps: _ramp(r)
 	sm.set_shader_parameter("eye", 1.0 if m == "mad" else 0.0)
 	for i in it.pads.size(): _pad(it.pads[i], m == "mad" and i % 2 == 1)
-	for b: Array in it.boxes: boxes.append([track.place(b[0], b[1], 0.95), 0.0, b[0], b[1], b.size() > 2])
+	for b: Array in it.boxes: boxes.append([track.place(b[0], b[1], 0.95), 0.0, b[0], b[1], b.size() > 2, b.size() <= 2 and boxes.size() % 4 == 2])   # последнее: двойной ящик
 	for b: Array in it.wisps: wisps.append([track.place(b[0], b[1], 0.75), 0.0, b[0], b[1]])
-	_bm = [_swarm("it_box", boxes.size())]; _wm = _swarm("", wisps.size())
+	_bm = [_swarm("it_box", boxes.size()), _swarm("it_box", boxes.size())]; _wm = _swarm("", wisps.size() + LOOSE)
 	for h: Array in it.hz: _hazard(h)
 	var dust := Gfx.sparks(260, 9.0, Vector3(40, 9, 40), Vector3(1, 0.3, 0.2), 0.5, 0.09, Color({"grave": "8affb0", "swamp": "a0ff70", "kitchen": "ffe0a0", "carnival": "ff90d0", "moon": "c0d8ff", "mad": "ff5060"}[m]) * 1.3); dust.name = "Dust"; _world.add_child(dust); dust.local_coords = false
 var _walls: Array[Shape3D] = []
@@ -86,6 +87,17 @@ func _solid(m: Mesh, l: Array) -> void:   # стены только для ка�
 func dust_at(p: Vector3) -> void: var n := _world.get_node_or_null("Dust") if _world else null; if n: n.position = p + Vector3(0, 5, 0)
 func _swarm(n: String, c: int) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _mesh(n) if n else wisp(); mm.instance_count = c; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 300, 800)); _world.add_child(o); return mm
+const LOOSE := 40
+func spill(id: String, i: int, w: int, s: float, x: float, from: Vector3) -> void:   # огонёк вылетает из машины и ложится на дорогу
+	if loose.size() >= LOOSE: loose.pop_front()
+	var a := TAU * (0.12 + i / 3.0) + s; var q := track.spot(w, s + cos(a) * 3.6); var to := q.p + q.r * clampf(x + sin(a) * 3.2, -q.hw + 0.9, q.hw - 0.9) + q.u * 0.75; loose.append(["%s_%d" % [id, i], from, to, 0.0, from, q.ground])
+func _roll_loose(d: float) -> void:
+	for i in LOOSE:
+		if i >= loose.size(): _wm.set_instance_transform(wisps.size() + i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO)); continue
+		var l: Array = loose[i]; l[3] += d; var u: float = clampf(l[3] / 0.6, 0.0, 1.0); var y := 7.6 * u * (1.0 - u); if u >= 1.0: var v: float = clampf((l[3] - 0.6) / 0.35, 0.0, 1.0); y = 2.0 * v * (1.0 - v)
+		l[4] = (l[1] as Vector3).lerp(l[2], u) + Vector3(0, y, 0); if not l[5]: l[4] -= Vector3(0, 9.0 * l[3] * l[3], 0)
+		var k: float = 0.85 if l[3] < 9.0 or fmod(l[3], 0.3) < 0.18 else 0.001; _wm.set_instance_transform(wisps.size() + i, Transform3D(Basis.from_scale(Vector3.ONE * k), l[4]))
+	loose = loose.filter(func(l: Array) -> bool: return l[3] < (12.0 if l[5] else 1.2))
 static func wisp() -> Mesh:   # синее пламя: квадрат лицом к камере
 	if _wq == null: _wq = QuadMesh.new(); _wq.size = Vector2(1.15, 1.5); _wq.center_offset = Vector3(0, 0.12, 0); _wq.material = Gfx.mat("wispfire", {"noise": Gfx.noise()})
 	return _wq
@@ -205,6 +217,8 @@ func _process(d: float) -> void:
 	for h in hz: var o: Array = h.now; _move_hz(h); _cry(h, o)
 	for q: Array in _spin: q[0].rotate_object_local((q[1] as Vector3).normalized(), (q[1] as Vector3).length() * d)
 	for i in boxes.size(): boxes[i][1] = maxf(0.0, boxes[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, boxes[i][1]); _bm[0].set_instance_transform(i, Transform3D(Basis(Vector3(0.35, 1, 0.2).normalized(), _t * (1.2 if not boxes[i][4] else -2.6) + i).scaled(Vector3.ONE * maxf(k * (1.0 if not boxes[i][4] else 1.0 + 0.13 * sin(_t * 11.0)), 0.001)), boxes[i][0] + Vector3(0, 0.12 * sin(_t * 2.0 + i), 0)))
+	for i in boxes.size(): var k: float = (1.0 - smoothstep(0.0, 0.3, boxes[i][1])) * (0.72 if boxes[i][5] else 0.0); _bm[1].set_instance_transform(i, Transform3D(Basis(Vector3(0.2, 1, 0.35).normalized(), -_t * 1.5 + i).scaled(Vector3.ONE * maxf(k, 0.001)), boxes[i][0] + Vector3(0, 1.25 + 0.12 * sin(_t * 2.0 + i), 0)))
+	_roll_loose(d)
 	for i in wisps.size(): wisps[i][1] = maxf(0.0, wisps[i][1] - d); var k: float = 1.0 - smoothstep(0.0, 0.3, wisps[i][1]); _wm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(k * 1.25, 0.001)), wisps[i][0] + Vector3(0, 0.10 * sin(_t * 3.0 + i), 0)))
 func gate(_i: int, _s: bool) -> void: pass
 func flicker(_s := 0.7) -> void: pass

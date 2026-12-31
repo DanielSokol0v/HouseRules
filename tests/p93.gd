@@ -218,3 +218,27 @@ func folk() -> void:   # жильцы холла вблизи
 		for i in 12: var o := f.global_position; var a_: float = f.global_rotation.y + q[1]; var h := Vector3(-sin(a_), 0, -cos(a_)); k.global_position = o + h * q[3] + Vector3(0, q[2] + 0.1, 0); k.look_at(o + Vector3(0, q[2], 0)); l.global_position = o + h * 2.0 + Vector3(0.6, 2.2, 0); await wait(0.05)
 		await snap(3, 3)
 	var ct: Node3D = lb._cat[0]; k.global_position = ct.global_position + Vector3(1.2, 0.5, -0.5); k.look_at(ct.global_position + Vector3(0, 0.12, 0)); l.global_position = k.global_position + Vector3(0, 0.8, 0); await wait(0.3); await snap(3, 3); save()
+func ride() -> void:   # заезд глазами игрока: --rm трасса, --hit=1 меня бьют на 6-й секунде
+	p.move_all("race"); await wait(4.0); var r := p.race; var m := int(a.arg("rm", "0")); r.opt = {"cup": 0, "map": m, "class": int(a.arg("cl", "1")), "all": 12}; r.set_opt("map", m); r._bot = true; r.begin()
+	while r.phase != "run": await wait(0.05)
+	print("П93 круг ", r.place.track.length, " м"); await wait(5.0); await snap(3, 3); await wait(3.0); await snap(3, 3)
+	r.my.wisps = 8; r.my.safe = 0.0; var ok := r.strike(r.my, "spin"); print("П93 удар ", ok, " огоньков ", r.my.wisps, " на дороге ", r.place.loose.size()); await wait(0.25); await snap(3, 3); await wait(0.3); await snap(3, 3); await wait(0.8); await snap(3, 3); await wait(1.0); print("П93 осталось на дороге ", r.place.loose.size()); await snap(3, 3)
+	for i in 3: await wait(4.0); await snap(3, 3); print("П93 скорость ", snappedf(r.my.speed, 0.1), " место ", r.my.rank, " пройдено ", int(r.my.prog), " за ", snappedf(r.clock, 0.1))
+	save()
+func spill() -> void:   # сеть: у гостя выбивает огоньки, их видят оба, поднятый пропадает у обоих; двойной ящик; столкновение предметов
+	var r := p.race; var host := multiplayer.is_server(); var who := "ХОЗЯИН" if host else "ГОСТЬ"
+	if host: await wait(8.0); p.move_all("race"); await wait(5.0); r.opt = {"cup": 0, "map": 0, "class": 1, "all": 2}; r.set_opt("map", 0); r.begin()
+	while r.phase != "run": await wait(0.05)
+	await wait(2.0); var k: Kart = r.my; var end := func(t: String) -> void: print("П93 ", who, " ", t, " на дороге ", r.place.loose.map(func(l: Array) -> String: return l[0]), " мои огоньки ", r.my.wisps)
+	if not host: k.wisps = 8; k.safe = 0.0; r.strike(k, "spin")
+	await wait(1.0); end.call("после удара")
+	if host: await wait(1.0); var l: Array = r.place.loose[0]; k.put(l[2] - Vector3(0, 0.7, 0), k.yaw); await wait(0.6)
+	else: await wait(1.6)
+	end.call("хозяин подобрал"); var i := 0
+	while not r.place.boxes[i][5]: i += 1
+	k.slots = []; r._open.rpc_id(1, k.key, i); await wait(1.0); print("П93 ", who, " двойной ящик ", k.slots); k.slots = []
+	if host: r._all(&"_spawn", [901, "slime", k.key, [0, 300.0, 2.0, true, 0, 0.0]]); await wait(1.0); r._all(&"_spawn", [902, "skull", k.key, [0, 270.0, 0.0, false, 0, 0.0]]); await wait(0.2)
+	else: await wait(1.2)
+	print("П93 ", who, " предметы до ", r.items.live.keys())
+	for z in 12: await wait(0.06); if 902 in r.items.live and 901 in r.items.live: print("П93 ", who, " ", r.items.live[902].s, " ", r.items.live[902].x, " до слизи ", r.items.live[901].node.position.distance_to(r.items.live[902].node.position))
+	await wait(0.8); print("П93 ", who, " предметы после ", r.items.live.keys()); print("П93 КОНЕЦ")

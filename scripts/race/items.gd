@@ -88,6 +88,23 @@ func tick(d: float) -> void:
 					var u: float = (o.t - 1.9) / 0.35; n.position = (o.at as Vector3) + Vector3(0, 6.5 * (1.0 - u * u), 0); race.shade(uid, o.at, 1.0)
 					if u >= 1.0: race.shade(uid, o.at, -1.0); _blast(uid, o); continue
 		_touch(uid, o)
+	if race.multiplayer.is_server(): _cross()
+func _cross() -> void:   # летящее сбивает то, что лежит или летит навстречу. Решает хозяин
+	for u: int in live.keys():
+		if not u in live or not live[u].k in ["skull", "bat"] or live[u].t < 0.3: continue
+		for v: int in live.keys():
+			if v == u or not v in live or not live[v].k in ["slime", "bomb", "skull"] or live[v].t < maxf(0.3, live[v].arc) or (live[v].node as Node3D).position.distance_to(live[u].node.position) > 1.3: continue
+			race.tell_clash(u, v); break
+func threat(k: Kart) -> Array:   # что летит в меня: [вид, метров]
+	var best := []
+	for o: Dictionary in live.values():
+		if o.key == k.key and o.t < 1.5: continue
+		var l: float = (o.node as Node3D).position.distance_to(k.position)
+		if o.k in ["bat", "piano"] and o.tg == k.key: pass
+		elif o.k == "skull" and o.w == k.at.w and l < 40.0: var ds := race.place.track.gap(k.at.s, o.s); if ds * signf(o.vs) < 0.0 or absf(o.x - k.at.x) > 3.5: continue
+		else: continue
+		if best.is_empty() or l < best[1]: best = [o.k, l]
+	return best
 func _touch(uid: int, o: Dictionary) -> void:
 	if o.k == "piano" or (o.arc > 0.0 and o.t < o.arc): return
 	var p: Vector3 = o.node.position; var r: float = {"slime": 1.55, "skull": 1.45, "bat": 1.5, "bomb": 1.7}[o.k]

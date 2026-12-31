@@ -55,6 +55,9 @@ var trick := 0.0
 var trick_no := 0
 var safe := 0.0              # после удара недолго не трогают
 var wisps := 0
+var tap := 9.0               # как давно нажали газ
+var _gas_was := 0.0
+var _inv := 0.0              # после удара мигает: пока не трогают
 var draft := 0.0
 var lost := 0.0              # упал, несёт рука
 var done := false
@@ -100,7 +103,7 @@ func hurt(kind_: String) -> bool:   # попали; true если подейст
 	vel *= Vector3(0.35, 1.0, 0.35); speed *= 0.35; return true
 func step(d: float) -> void:   # один шаг физики
 	for q in ["boost", "stun", "star", "small", "ghost", "safe", "pull", "trick", "fury"]: set(q, maxf(0.0, get(q) - d))
-	mad = maxf(0.0, mad - d * 0.025)
+	mad = maxf(0.0, mad - d * 0.025); tap = 0.0 if gas > 0.0 and _gas_was <= 0.0 else tap + d; _gas_was = gas
 	if lost > 0.0: _carry(d); return
 	if pull > 0.0: _towed(d); return
 	var st := clampf(steer, -1, 1) if stun <= 0.0 else 0.0; if fury > 0.0 and grounded and not (at and at.flag & 3): st = clampf(st + 0.12 * sin(fury * 3.0), -1, 1)
@@ -203,6 +206,7 @@ func _carry(d: float) -> void:   # рука дома поднимает и ст�
 	lost -= d; var o := track.spot(0, _back_s); var to := o.p + o.r * _back_x + Vector3.UP * (0.0 if lost < 0.35 else 3.2); vel = Vector3.ZERO; speed = 0.0; grounded = false
 	position = position.lerp(to, 1.0 - exp(-(5.0 if lost < 1.6 else 1.2) * d)) if position.distance_to(to) < 90.0 else to; yaw = lerp_angle(yaw, atan2(-o.t.x, -o.t.z), 1.0 - exp(-5.0 * d))
 	if lost <= 0.0: lost = 0.0; position = o.p + o.r * _back_x; at = track.spot(0, _back_s, at); at.x = _back_x; grounded = true; safe = 1.5; air = 0.0
+	if lost <= 0.0 and gas > 0.0 and tap < 0.4: give(0.9, 1.0); boosted.emit(2)   # газ ровно в миг, когда рука отпустила
 func _towed(d: float) -> void:   # «Рука дома» тащит вперёд сама
 	var sp := s_top * turbo * 1.65; if at.w: at = track.find(position, 0, track.along(at), at, 60.0)
 	var o := track.spot(0, at.s + sp * d); var x := lerpf(at.x, 0.0, 1.0 - exp(-2.0 * d)); var to := o.p + o.r * x + o.u * 0.15; vel = o.t * sp; speed = sp; position = to; yaw = lerp_angle(yaw, atan2(-o.t.x, -o.t.z), 1.0 - exp(-10.0 * d)); at = o; at.x = x; grounded = true; glide = false; _progress(d)
@@ -232,7 +236,7 @@ func show_look(d: float) -> void:   # положение машины на эк�
 	if lost <= 0.0 and at.ground:   # ни одно колесо не уходит ниже дороги или досок
 		for q: Vector3 in WHEELS: var h := _above(look.transform * q.rotated(Vector3.UP, look.yawn)); need = maxf(need, -h); air_h = minf(air_h, h)
 	_lift = maxf(minf(need, 1.2), _lift - d * 2.5); look.position += up * _lift; look.size = lerpf(look.size, 0.5 if small > 0.0 else 1.0, 1.0 - exp(-8.0 * d))
-	look.drive(d, speed, steer if stun <= 0.0 else 0.0, drift if grounded else 0, {"vel": vel, "air": not grounded, "off": _off and grounded, "glide": glide, "boost": boost > 0.0 or pull > 0.0, "trick": trick, "room": maxf(0.0, air_h + _lift), "no": trick_no, "stun": stun}); look.tint(level); look.skin(1 if star > 0.0 else 2 if ghost > 0.0 else 3 if fury > 0.0 else 0); look.visible = not (ghost > 0.0 and not mine and true) or fmod(ghost, 0.5) > 0.42
+	look.drive(d, speed, steer if stun <= 0.0 else 0.0, drift if grounded else 0, {"vel": vel, "air": not grounded, "off": _off and grounded, "glide": glide, "boost": boost > 0.0 or pull > 0.0, "trick": trick, "room": maxf(0.0, air_h + _lift), "no": trick_no, "stun": stun}); look.tint(level); look.skin(1 if star > 0.0 else 2 if ghost > 0.0 else 3 if fury > 0.0 else 0); _inv = 1.6 if stun > 0.0 else maxf(0.0, _inv - d); look.visible = (not (ghost > 0.0 and not mine) or fmod(ghost, 0.5) > 0.42) and not (_inv > 0.0 and stun <= 0.0 and fmod(_inv, 0.18) < 0.07)
 	look.tracks(d, grounded and lost <= 0.0 and absf(speed) > 4.0 and (drift != 0 or stun > 0.0 or (gas < 0.0 and speed > 6.0 and mine)), level); _wear(d); _sound()
 const AXLE := 0.56
 const WHEELS := [Vector3(-0.6, 0, -0.62), Vector3(0.6, 0, -0.62), Vector3(-0.6, 0, 0.62), Vector3(0.6, 0, 0.62)]

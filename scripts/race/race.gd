@@ -295,6 +295,16 @@ func _pick_up(k: Kart) -> void:
 		b[1] = 9.0; _taken.rpc(1, i); if k.wisps < 10: k.wisps += 1
 		if k.boost < 0.15 and k.speed > 10.0: k.speed += 0.6
 		if k == my: Snd.play("r_wisp", -8.0, 1.0 + k.wisps * 0.05)
+	for l: Array in place.loose:   # чужие и свои огоньки с дороги
+		if l[3] < 0.55 or not l[5] or k.stun > 0.0 or k.lost > 0.0 or k.position.distance_squared_to(l[4] - Vector3(0, 0.5, 0)) > 2.6: continue
+		_scoop.rpc(l[0]); if k.wisps < 10: k.wisps += 1
+		if k == my: Snd.play("r_wisp", -8.0, 1.0 + k.wisps * 0.05)
+		break
+@rpc("any_peer", "call_local", "reliable") func _scoop(id: String) -> void: if place: place.loose = place.loose.filter(func(l: Array) -> bool: return l[0] != id)
+var _spn := 0
+@rpc("any_peer", "call_local", "reliable") func _spill(key: int, no: int, n: int, w: int, s: float, x: float) -> void:   # удар выбил огоньки: они ложатся на дорогу, поднять может любой
+	if place == null or not _own(key) or not key in karts or w < 0 or w >= place.track.ways.size() or not is_finite(s + x): return
+	for i in clampi(n, 0, 3): place.spill("%d_%d" % [key, no], i, w, s, x, karts[key].position + Vector3(0, 1.0, 0))
 @rpc("any_peer", "call_remote", "unreliable") func _taken(t: int, i: int) -> void:
 	if not here() or place == null: return
 	var a: Array = place.wisps if t else place.boxes; if i >= 0 and i < a.size(): a[i][1] = 9.0 if t else 3.0
@@ -317,14 +327,18 @@ func _meet(k: Kart, d: float) -> void:   # толчки по весу и езд�
 	_drag[k.key] = v; k.draft = v
 func strike(k: Kart, how: String) -> bool:
 	if not k.hurt(how): return false
-	k.wisps = maxi(0, k.wisps - 3); k.trail = ""; if k == my: _shake = 1.0
+	var n := mini(3, k.wisps); if n: k.wisps -= n; _spn += 1; _spill.rpc(k.key, _spn, n, k.at.w, k.at.s, k.at.x); if k == my: for i in n: get_tree().create_timer(0.09 * i).timeout.connect(Snd.play.bind("r_wisp", -7.0, 0.8 - 0.12 * i))
+	if k.trail != "": k.trail = ""; lose(k)
+	if k == my: _shake = 1.0
 	return true
 # предметы
 @rpc("any_peer", "call_local", "reliable") func _open(key: int, i: int) -> void:
 	if not multiplayer.is_server() or phase != "run" or not _own(key) or not key in karts: return
-	_taken.rpc(0, i); var k: Kart = karts[key]; var q := float(k.rank - 1) / maxf(1.0, karts.size() - 1); var it := RaceItems.roll(q, k.rank == 1, S.busy); if it in ["piano", "clock"]: S.busy[it] = 25.0
-	if k.mine: _give(key, it)
-	else: _give.rpc_id(key, key, it)
+	_taken.rpc(0, i); var k: Kart = karts[key]; var far := clampf((order()[0].prog - k.prog) / 220.0, 0.0, 1.0); var q := 0.5 * float(k.rank - 1) / maxf(1.0, karts.size() - 1) + 0.5 * far; var it := RaceItems.roll(q, k.rank == 1, S.busy); if it in ["piano", "clock"]: S.busy[it] = 25.0
+	for z in 2 if i >= 0 and i < place.boxes.size() and place.boxes[i][5] else 1:   # двойной ящик: второй предмет про запас
+		if z: it = RaceItems.roll(minf(q, 0.5), k.rank == 1, {"piano": 1.0, "clock": 1.0})
+		if k.mine: _give(key, it)
+		else: _give.rpc_id(key, key, it)
 @rpc("authority", "call_remote", "reliable") func _give(key: int, it: String) -> void:
 	var k: Kart = karts.get(key); if k == null or k.slots.size() >= 2 or not it in RaceItems.DB: return
 	k.slots.append([it, RaceItems.DB[it][2]]); if k.slots.size() == 1: k.rollt = 2.4; if k == my: Snd.play("r_roll", -6.0)
@@ -333,6 +347,7 @@ func lose(k: Kart) -> void:   # предмет потрачен
 	if k.slots.is_empty(): return
 	k.slots[0][1] -= 1; if k.slots[0][1] <= 0: k.slots.pop_front(); if k.slots.size(): k.rollt = 0.0
 func press(k: Kart) -> void:
+	if k.rollt > 0.0: k.rollt = 0.0 if k.rollt < 1.8 else k.rollt; return   # остановить барабан раньше
 	if k.slots.is_empty() or k.rollt > 0.0 or k.stun > 0.0 or k.lost > 0.0 or k.ghost > 0.0 and k.slots[0][0] != "candle" or k.pull > 0.0: return
 	if k.slots[0][0] in RaceItems.HOLD:
 		k.trail = k.slots[0][0]
@@ -385,6 +400,12 @@ func _web(o: Kart) -> void:
 	if karts[to].mine: _give(to, it)
 	elif to in Net.players: _give.rpc_id(to, to, it)
 func tell_hit(uid: int, key: int, how: String, by: int) -> void: _hit.rpc(uid, key, how, by)
+func tell_clash(a: int, b: int) -> void: _clash.rpc(a, b)
+@rpc("authority", "call_local", "reliable") func _clash(a: int, b: int) -> void:   # два предмета столкнулись
+	for u in [a, b]:
+		if not u in items.live: continue
+		if items.live[u].k == "bomb": items.blast(u)
+		else: items.gone(u, "bone" if items.live[u].k == "skull" else "puff")
 func tell_blast(uid: int) -> void: _boomed.rpc(uid)
 @rpc("any_peer", "call_remote", "reliable") func _boomed(uid: int) -> void: if place: items.blast(uid)
 @rpc("any_peer", "call_local", "reliable") func _hit(uid: int, key: int, how: String, by: int) -> void:
