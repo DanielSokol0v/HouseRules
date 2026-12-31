@@ -11,10 +11,10 @@ def grid(mat, o, u, v, st=.5):   # большая плита, нарезанна
     o, u, v = (np.array(q, float) for q in (o, u, v)); n, m = max(1, round(np.linalg.norm(u) / st)), max(1, round(np.linalg.norm(v) / st))
     for i in range(n):
         for j in range(m): p = o + u * i / n + v * j / m; quad(mat, tuple(p), tuple(p + u / n), tuple(p + u / n + v / m), tuple(p + v / m))
-def hy(i, j, a, b):   # высота пола клетки в углу
+def hy(i, j, a, b):   # высота пола клетки в углу; у лестниц ниже: ступени лежат под уклоном, стена должна уходить за них
     r = R[i, j]
     if r < 0: return float(Y[i, j])
-    q = J['ramps'][r]; ax = q['ax'] == 'x'; lo, hi = (q['r'][0], q['r'][2]) if ax else (q['r'][1], q['r'][3]); p = BX + (i + a) * G if ax else BZ + (j + b) * G; return q['ya'] + (q['yb'] - q['ya']) * min(1, max(0, (p - lo) / (hi - lo)))
+    q = J['ramps'][r]; ax = q['ax'] == 'x'; lo, hi = (q['r'][0], q['r'][2]) if ax else (q['r'][1], q['r'][3]); p = BX + (i + a) * G if ax else BZ + (j + b) * G; return (-.2 if q['stairs'] else 0) + q['ya'] + (q['yb'] - q['ya']) * min(1, max(0, (p - lo) / (hi - lo)))
 fm = lambda i, j: S['floor'].get(str(FM[i, j]), S['floor']['']); wm = lambda i, j: S['wall'].get(str(WM[i, j]), S['wall'][''])
 # ---------- пол и потолок
 done = np.zeros_like(OP)
@@ -67,7 +67,7 @@ for (ax, line, sg, y1, mat, kind), D in E.items():
     if HUE and mat == HUE[0]: mat = HUE[int(line * 7 + sg * 3 + (ax == 'x') * 5) % len(HUE)]   # у каждой стены своя краска
     ks = sorted(D); st = 0
     for q in range(1, len(ks) + 1):
-        if q == len(ks) or ks[q] != ks[q - 1] + 1 or abs(D[ks[q]][0] - D[ks[q - 1]][1]) > .02 or (kind[0] != 'r' and abs((D[ks[q]][1] - D[ks[q]][0]) - (D[ks[st]][1] - D[ks[st]][0])) > .02):
+        if q == len(ks) or ks[q] != ks[q - 1] + 1 or abs(D[ks[q]][0] - D[ks[q - 1]][1]) > .02 or abs((D[ks[q]][1] - D[ks[q]][0]) - (D[ks[st]][1] - D[ks[st]][0])) > .02:
             a, b = ks[st], ks[q - 1] + 1; RUN.append(dict(ax=ax, p=line * G + (BX if ax == 'x' else BZ), s=sg, a=a * G + (BZ if ax == 'x' else BX), b=b * G + (BZ if ax == 'x' else BX), y0=D[a][0], y0b=D[b - 1][1], y1=y1, mat=mat, kind=kind)); st = q
 for r in RUN:   # полотно стены
     n = max(1, round((r['b'] - r['a']) / .5)); y1 = r['y1']; hi = max(r['y0'], r['y0b']); lo = min(r['y0'], r['y0b'])

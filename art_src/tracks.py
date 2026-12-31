@@ -36,7 +36,8 @@ T['mad'] = dict(name='Безумие Хохотуна', laps=3, side=1.1, bank=.
     hz=[('swing', 'h_chand', 3.4, 0, 1.2, 8.4, 4.6, 0, 1.), ('swing', 'h_chand', 16.8, 0, 1.2, 8.4, 4.6, 1.5, 1.), ('cross', 'h_eye', 6.6, 0, 1.1, 4.4, 4.0, 0, 1.), ('cross', 'h_eye', 14.0, 0, 1.1, 4.4, 4.4, 0, 1.), ('cross', 'h_eye', 14.3, 0, 1.1, 4.4, 4.4, 2.2, 1.), ('pop', 'h_arm', 20.0, -3.5, 1.1, 0, 3.8, 0, 1.), ('pop', 'h_arm', 20.12, 0.5, 1.1, 0, 3.8, 1.2, 1.), ('pop', 'h_arm', 20.24, 4.0, 1.1, 0, 3.8, 2.4, 1.), ('pop', 'h_arm', 8.7, 2.5, 1.1, 0, 4.2, .8, 1.), ('run', 'h_clock', 12.4, 2.6, .9, 60, 7.0, 0, 1.)])
 def ins(n, after, pts, swap={}, **add):   # новый участок посередине трассы: старые места сдвигаются сами
     D = T[n]; c = len(pts); f = lambda u: u + c if u > after + .5 else u; P = list(D['pts']); [P.__setitem__(k, v) for k, v in swap.items()]; D['pts'] = P[:after + 1] + pts + P[after + 1:]; D['sh'] = f
-    for k in ('gap', 'glide', 'deck', 'bridge', 'bare', 'zebra', 'halls'): D[k] = [(f(a), f(b)) for a, b in D.get(k, [])]
+    for k in ('gap', 'glide', 'deck', 'bridge', 'bare', 'zebra', 'halls'):
+        if k in D: D[k] = [(f(a), f(b)) for a, b in D[k]]   # пустых не заводить: само наличие halls строит коридор
     for b in D.get('branch', []): b['a'], b['b'] = f(b['a']), f(b['b'])
     for k in ('ramps', 'pads'): D[k] = [(f(q[0]), *q[1:]) for q in D[k]]
     D['boxes'] = [f(u) for u in D['boxes']]; D['hz'] = [(q[0], q[1], f(q[2]), *q[3:]) for q in D['hz']]
@@ -196,7 +197,7 @@ def make(n):
             for i in range(p.n):
                 for q, sg in ((0, -1), (1, 1)):
                     e = p.P[i] + p.R[i] * sg * ow[q][i]; j = int(np.argmin(((o.P - e) ** 2).sum(1))); v = e - o.P[j]
-                    if abs(v[1]) < 2 and abs(v @ o.R[j]) < ((o.hw[j] - .2 if pi_ == 0 else o.hw[j] + .9) if 'halls' in D else o.hw[j] + (1.5 if pi_ == 0 else .2)) and abs(v @ o.T[j]) < 3: opn[q][i] = True
+                    if abs(v[1]) < 2 and abs(v @ o.R[j]) < ((o.hw[j] - .2 if pi_ == 0 else o.hw[j] + .9) if 'halls' in D else (o.hw[j] + 1.5 if pi_ == 0 else max(o.w[0][j], o.w[1][j]) + .5)) and abs(v @ o.T[j]) < 3: opn[q][i] = True
                 if pi_: j = int(np.argmin(((o.P - p.P[i]) ** 2).sum(1))); inside[i] |= np.linalg.norm(p.P[i] - o.P[j]) < o.hw[j] - p.hw[i] + .3
         for q in (0, 1): opn[q] = np.convolve(np.r_[opn[q][-2:], opn[q], opn[q][:2]] if p.closed else np.pad(opn[q], 2), np.ones(5), 'valid') > (2 if 'halls' in D else 0)
         if 'halls' in D and pi_ == 0: ow = [ow[q] + np.convolve(np.pad(opn[q].astype(float), 2, 'wrap'), np.ones(5) / 5, 'valid') * 1.6 for q in (0, 1)]; p.ow = ow; p.opn = opn   # у развилки пол шире, без щелей
@@ -214,14 +215,15 @@ def make(n):
                 for k in range(9):
                     j_ = ((main.P[None][:, :, [0, 2]] - A[:, k][:, None][:, :, [0, 2]]) ** 2).sum(2).argmin(1); v_ = A[:, k] - main.P[j_]; rh = np.hypot(main.R[j_, 0], main.R[j_, 2]); la = (v_[:, 0] * main.R[j_, 0] + v_[:, 2] * main.R[j_, 2]) / rh; y_ = main.P[j_, 1] + la * main.R[j_, 1] / rh + np.where(np.abs(la) > main.hw[j_], .05, -.05)
                     w_ = np.clip((np.maximum(*main.ow)[j_] + 5 - np.hypot(v_[:, 0], v_[:, 2])) / 5, 0, 1) * (np.abs(v_[:, 1]) < 3); A[:, k, 1] = A[:, k, 1] * (1 - w_) + y_ * w_
+            jc_ = ((main.P[None] - p.P[:, None]) ** 2).sum(2).argmin(1); lc_ = ((p.P - main.P[jc_]) * main.R[jc_]).sum(1); h_ = p.n // 2; g_ = np.nonzero(abs(lc_) > 2)[0]; sd_ = np.where(np.arange(p.n) < h_, np.sign(lc_[g_[0]]), np.sign(lc_[g_[-1]]))   # с какой стороны ветка: на другой стороне главной дороги её полотна нет
             for k in range(8):
-                c_ = (A[:, k] + A[:, k + 1]) / 2; j_ = ((main.P[None] - c_[:, None]) ** 2).sum(2).argmin(1); v_ = c_ - main.P[j_]; in_ = (abs((v_ * main.R[j_]).sum(1)) < main.hw[j_] - (.1 if 'halls' in D else 1.3)) & (abs(v_[:, 1]) < 1.6); [M.strip(m_, A[:, k:k + 2], uv[:, k:k + 2], p.closed, in_ | o_) for m_, o_ in (('road', dk), ('road_deck', ~dk)) if (~o_).any()]
+                c_ = (A[:, k] + A[:, k + 1]) / 2; j_ = ((main.P[None] - c_[:, None]) ** 2).sum(2).argmin(1); v_ = c_ - main.P[j_]; in_ = (abs((v_ * main.R[j_]).sum(1)) < main.hw[j_] - (.1 if 'halls' in D else 1.3)) & (abs(v_[:, 1]) < 1.6); in_ |= ('halls' not in D) & ((v_ * main.R[j_]).sum(1) * sd_ < 0) & (abs((v_ * main.R[j_]).sum(1)) < np.maximum(*main.ow)[j_] + 2) & (abs(v_[:, 1]) < 1.6); [M.strip(m_, A[:, k:k + 2], uv[:, k:k + 2], p.closed, in_ | o_) for m_, o_ in (('road', dk), ('road_deck', ~dk)) if (~o_).any()]
         else: strips('road', row(xs), uv, gp | (zb & np.roll(zb, 1) & np.roll(zb, -1)) | (dk & np.roll(dk, 1) & np.roll(dk, -1)) | (inside & np.roll(inside, 1) & np.roll(inside, -1)))
         for q, sg in ((0, -1), (1, 1)):   # обочина, бордюр, торец моста
             f = [p.hw, p.hw + (ow[q] - p.hw) * .5, ow[q]]; oq = opn[q] * (.45 if 'halls' in D else 0.); hs = [-.0, -.06 + .05 * np.sin(s * .7) - oq * .7, -.03 - oq]; A = row([sg * x for x in f], hs); no = gp | (ow[q] - p.hw < .15) | (inside if 'halls' in D else opn[q] if pi_ else False); U = np.stack([np.stack([x * sg / 4, s / 4], 1) for x in f], 1); strips('side', A, U, no, flip=sg < 0)
             c = [p.hw - .42, p.hw - .36, p.hw + .04, p.hw + .10]; A = row([sg * x for x in c], [0, .05, .05, -.02]); U = np.stack([np.stack([np.full(p.n, k / 3), s], 1) for k in range(4)], 1); strips('curb', A, U, gp | inside | opn[q], flip=sg < 0)
             hang = br | dk | (n in ('moon', 'kitchen')); e = ow[q]; th = np.where(br | (n == 'moon'), 1.0, .3); A = row([sg * e, sg * (e + .25), sg * (e + .25), sg * (e - .6)], [0, -.1, -th, -th - .5]); U = np.stack([np.stack([np.full(p.n, k), s / 2], 1) for k in (0, .15, .6, 1.)], 1); strips('edge', A, U, gp | ~hang | inside, flip=sg < 0)
-            r = np.array([(0, 0), (0, .55), (.10, .72), (.34, .72), (.42, .55), (.42, -.3)]); A = np.stack([pt(sg * (e + .1 + a), b) for a, b in r], 1); U = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]], 1); strips('rail', A, U, ~rails[q] | (hl if 'halls' in D else False), flip=sg < 0)
+            r = np.array([(0, -.3), (0, .55), (.10, .72), (.34, .72), (.42, .55), (.42, -.3)]); A = np.stack([pt(sg * (e + .1 + a), b) for a, b in r], 1); U = np.stack([np.stack([np.full(p.n, k), s], 1) for k in np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))]], 1); strips('rail', A, U, ~rails[q] | (hl if 'halls' in D else False), flip=sg < 0)
         if 'halls' in D:   # коридор дома: панель, обои, карниз, потолок, снаружи доски; у провала стены обломаны
             rr = np.random.default_rng(4 + pi_); e0 = np.convolve(np.r_[hl, hl, hl].astype(float), np.ones(15) / 15, 'same')[p.n:2 * p.n]; H = np.where(e0 > .97, 1., np.clip((e0 - .45) * 1.7, .12, 1) * rr.uniform(.55, 1., p.n)) * (9.5 if pi_ == 0 else 6.5); inb = inside | np.roll(inside, 1) | np.roll(inside, -1); full = e0 > .97; lb = zn == 'lib'; zs = [('', ~zb & ~lb), ('_z', zb), ('_lib', lb)]
             for q, sg in ((0, -1), (1, 1)):
@@ -250,6 +252,9 @@ def make(n):
             env = (np.where(AB | dkm, ry - 2.2, ry - .34) + .55 * np.maximum(d - .3, 0)).min(1); return np.minimum(h, env)
         g = 3.0; gx = np.arange(tr['box'][0], tr['box'][1] + g, g); gz = np.arange(tr['box'][2], tr['box'][3] + g, g); XX, ZZ = np.meshgrid(gx, gz); H = np.concatenate([height(a, b) for a, b in zip(np.array_split(XX.ravel(), 12), np.array_split(ZZ.ravel(), 12))]).reshape(XX.shape); nx, nz = len(gx), len(gz)
         i = np.arange(nx * nz).reshape(nz, nx); a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); M.add('land', np.stack([XX, H, ZZ], -1), np.stack([XX, ZZ], -1) / 4, np.r_[np.stack([a, d, c], 1), np.stack([a, c, b], 1)])
+        ex = np.r_[gx, np.full(nz - 2, gx[-1]), gx[::-1], np.full(nz - 2, gx[0])]; ez = np.r_[np.full(nx, gz[0]), gz[1:-1], np.full(nx, gz[-1]), gz[1:-1][::-1]]; eh = np.r_[H[0], H[1:-1, -1], H[-1][::-1], H[1:-1, 0][::-1]]   # холмы за краем, чтобы земля не обрывалась под небом
+        mid = np.array((gx.mean(), gz.mean())); half = np.array((np.ptp(gx), np.ptp(gz))) / 2; up_ = np.array((0, 1.5, 6, 15, 26, 22)); out_ = np.array((0, 14, 45, 100, 180, 330)); dx, dz = (ex - mid[0]) / half[0], (ez - mid[1]) / half[1]; ln = np.hypot(dx, dz); FX, FZ = ex[None] + out_[:, None] * (dx / ln)[None], ez[None] + out_[:, None] * (dz / ln)[None]
+        FH = eh[None] * np.exp(-out_ / 60)[:, None] + up_[:, None] * (.75 + .45 * noise(FX.ravel(), FZ.ravel(), .014, 8).reshape(FX.shape)); A = np.stack([FX, FH, FZ], -1); M.strip('land', np.swapaxes(A, 0, 1), np.swapaxes(np.stack([FX, FZ], -1) / 4, 0, 1), True, flip=False)
         bad = 0; tot = 0; mx = 0.   # проверка: трава нигде не выше дороги
         for p in paths:
             for k_ in np.linspace(-1, 1, 7):
