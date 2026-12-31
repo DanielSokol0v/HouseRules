@@ -39,7 +39,8 @@ func games(o: String) -> void:
 var _im: Array = []
 func snap(cam: Camera3D, o: Vector3, t: Vector3) -> void:
 	cam.global_position = o; cam.look_at(t); cam.current = true; for i in 8: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; var i := get_viewport().get_texture().get_image(); i.convert(Image.FORMAT_RGB8); i.resize(960, 540); _im.append(i)
+	await RenderingServer.frame_post_draw; var i := get_viewport().get_texture().get_image(); i.convert(Image.FORMAT_RGB8); if OS.get_environment("FULL"): i.save_jpg("%s_%02d.jpg" % [OS.get_environment("FULL"), _im.size()], 0.92)
+	i.resize(960, 540); _im.append(i)
 func look(o: String) -> void:   # виды: места и бой. --xopt=ФАЙЛ
 	var c := Camera3D.new(); c.fov = 70; c.far = 500; add_child(c); g.play.hud.visible = false; g.ui.panel = false
 	for q: Array in [["village", [[0, 3, 22, 0, 4, 0], [22, 2.4, 24, 20, 1, 8], [-20, 3, 6, 4, 3, -8], [-14, 4, -6, -27, 2, -20]]], ["fort", [[0, 5, 17, 0, 1, 0], [-15, 3.4, 0, 8, 0.5, 0]]], ["pier", [[0, 6, 18, 0, 0, -4]]], ["roofs", [[0, 8, 19, 0, 0, 0]]], ["peak", [[9, 6, 13, 0, 1.5, 0], [0, 4.6, 6, 0, 0, -8]]]]:

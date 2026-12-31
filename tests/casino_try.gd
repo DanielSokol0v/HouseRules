@@ -75,7 +75,8 @@ func events() -> void:
 func snap(cam: Camera3D, o: Vector3, t: Vector3) -> void: cam.global_position = o; cam.look_at(t); cam.current = true; await shot(8)
 func shot(n := 4) -> void:
 	for i in n: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; var i := get_viewport().get_texture().get_image(); i.convert(Image.FORMAT_RGB8); i.resize(960, 540); _im.append(i)
+	await RenderingServer.frame_post_draw; var i := get_viewport().get_texture().get_image(); i.convert(Image.FORMAT_RGB8); if OS.get_environment("FULL"): i.save_jpg("%s_%02d.jpg" % [OS.get_environment("FULL"), _im.size()], 0.92)
+	i.resize(960, 540); _im.append(i)
 func save(o: String) -> void:
 	var W := Image.create(960 * 2, 540 * ceili(_im.size() / 2.0), false, Image.FORMAT_RGB8); for i in _im.size(): W.blit_rect(_im[i], Rect2i(0, 0, 960, 540), Vector2i(i % 2 * 960, i / 2 * 540))
 	W.save_jpg(o, 0.85)
