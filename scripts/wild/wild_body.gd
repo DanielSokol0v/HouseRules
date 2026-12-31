@@ -111,7 +111,7 @@ func _physics_process(d: float) -> void:
 	if acts > 0.0: acts -= d; if acts <= 0.0 and act not in ["fly", "down"]: say("")
 	for h: Array in _hits.duplicate(): h[0] -= d; if h[0] <= 0.0: _hits.erase(h); g.ask(id, h[1], look())
 	if gone > 0.0: return
-	var fl := p.is_on_floor(); var m := g.map(); var wet := g.slippery(); p.weigh = g.gravity(); p.leap = 6.0 if g.gravity() > 0.7 else 5.0
+	var fl := p.is_on_floor(); var m := g.map(); var wet := g.slip(p.position); p.weigh = g.gravity(); p.leap = 6.0 if g.gravity() > 0.7 else 5.0
 	if by:
 		var hh: Dictionary = g.holds.get(by, {})   # держащий улетел или отпустил, а весть потерялась
 		if g.body(by) == null or hh.get("t", "") != "p" or hh.id != id or p.position.y < m.kill: held_by(0, "")
@@ -129,7 +129,7 @@ func _physics_process(d: float) -> void:
 		if down <= 0.0: say("rise", 0.55); p.stun = 0.45; bal = 60.0; inv = 0.9
 	else:
 		bal = minf(100.0, bal + 12.0 * d); var busy := holds(); p.grip = 0.15 if wet else 0.62; if p.stun > 0.0: p.grip *= 0.35
-		var r := g.quick(); var it := item(); if it: r *= clampf(1.08 - it.mass * 0.011, 0.52, 1.0)
+		var r := g.quick() * g.drag(id); var it := item(); if it: r *= clampf(1.08 - it.mass * 0.011, 0.52, 1.0)
 		if busy.get("t", "") == "p":
 			r *= 0.62; sta -= (18.0 if busy.mode == "lift" else 9.0) * d; if sta <= 0.0: g.ask(id, "drop", Vector3.ZERO); g.tired(id)
 		elif it and it.a().get("big", false): sta = maxf(0.0, sta - it.mass * 0.10 * d)

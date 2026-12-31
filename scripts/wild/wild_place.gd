@@ -20,6 +20,7 @@ var kill := -6.0             # ниже этого вылет
 var heat := 0.0              # 0..1: насколько всё ускорилось
 var roll := Vector2.ZERO     # качка: наклон палубы
 var _rim: Node3D
+var _bits: GPUParticles3D
 var _sunl: DirectionalLight3D
 var _sky: ProceduralSkyMaterial
 var _low0: Array = []
@@ -45,7 +46,7 @@ func _air() -> void:
 	env.ssao_enabled = Gfx.high; env.ssao_radius = 0.7; env.ssao_intensity = 1.8; env.fog_enabled = true; env.fog_light_color = Color(a.fog[0]); env.fog_density = a.fog[1]; env.fog_sky_affect = 0.2; env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.06
 	var d := v(a.dir).normalized(); _sunl = DirectionalLight3D.new(); _sunl.basis = Basis.looking_at(-d); _sunl.light_color = Color(a.sun[0]); _sunl.light_energy = a.sun[1]; _sunl.shadow_enabled = true; _sunl.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; _sunl.directional_shadow_max_distance = 48.0; _sunl.shadow_bias = 0.04; _sunl.shadow_normal_bias = 1.3; add_child(_sunl)
 	if map == "factory": _sunl.light_cull_mask = 0xFFFFF & ~16
-	var u: Array = DUST[map]; Kit.tact_air(Color(a.sky[0]), Color(a.sky[1]), Color(u[0]), u[1], u[2]); Kit.surround(Color(a.sky[0]), Color(a.sky[1]), d)
+	var u: Array = DUST.get(map, DUST.ice); Kit.tact_air(Color(a.sky[0]), Color(a.sky[1]), Color(u[0]), u[1], u[2]); Kit.surround(Color(a.sky[0]), Color(a.sky[1]), d)
 	for q: Array in info.lamps: var l := OmniLight3D.new(); l.position = v(q); l.light_color = Color("ffb868"); l.light_energy = 1.4 * float(q[3]); l.omni_range = 6.0; l.light_cull_mask = 0xFFFFF & ~16; l.distance_fade_enabled = true; l.distance_fade_begin = 24.0; l.distance_fade_length = 6.0; add_child(l)
 	for q: Array in info.fire: var k: float = q[3]; var fl := Gfx.bits(int(6 + 9 * k), 0.7, Vector3(0.16, 0.03, 0.16) * k, Vector3.UP, 0.9 * k + 0.2, Vector2(0.42, 0.55) * k, Color(2.4, 1.1, 0.35), "flame", Vector3(0, 1.2, 0), 12.0); fl.position = v(q); fl.visibility_range_end = 45.0; add_child(fl)
 	var g: GPUParticles3D
@@ -55,13 +56,13 @@ func _air() -> void:
 		"snow": g = Gfx.sparks(560, 7.0, Vector3(20, 6, 20), Vector3(0.8, -1.1, 0.4), 0.4, 0.035, Color(1, 1, 1, 0.9))
 		"moth": g = Gfx.sparks(150, 9.0, Vector3(14, 4, 12), Vector3(0.4, 0.2, 0.3), 0.15, 0.024, Color(1.0, 0.85, 0.5, 0.6))
 		_: g = Gfx.sparks(200, 8.0, Vector3(16, 6, 14), Vector3(0.4, -0.8, 0.2), 0.35, 0.05, Color(1.5, 0.8, 1.2, 0.9))
-	g.position.y = 4.0; add_child(g)
+	g.position.y = 4.0; add_child(g); _bits = g
 func _low() -> void:   # что внизу: расплав, море, прорубь, туман
 	tide = Node3D.new(); add_child(tide); base = -8.3 if map == "factory" else float(info.get("sea", info.get("water", info.get("mist", -7.5)))); var o := MeshInstance3D.new(); var p := PlaneMesh.new(); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	match map:
 		"factory": p.size = Vector2(56, 46); o.material_override = Gfx.mat("lava"); var l := OmniLight3D.new(); l.light_color = Color("ff7a30"); l.light_energy = 2.5; l.omni_range = 16.0; l.position.y = 2.0; l.light_cull_mask = 0xFFFFF & ~16; tide.add_child(l)
 		"ship": p.size = Vector2(420, 420); o.material_override = Gfx.mat("water", {"deep": Color("0c3a4c"), "slime": Color("2a7a86"), "glow": Color("ffd8a8")})
-		"ice": p.size = Vector2(30, 30); o.material_override = Gfx.mat("water", {"deep": Color("0a2c4a"), "slime": Color("3a86b0"), "glow": Color("c8ecff")})
+		_ when info.has("water"): p.size = Vector2(30, 30) if map == "ice" else Vector2(110, 110); o.material_override = Gfx.mat("water", {"deep": Color("0a2c4a"), "slime": Color("3a86b0"), "glow": Color("c8ecff")})
 		_:
 			for i in 3: var q := QuadMesh.new(); q.size = Vector2(120, 120); var n := MeshInstance3D.new(); n.mesh = q; n.material_override = Gfx.mat("mist", {"amount": 0.55}); n.position.y = -0.4 + i * 0.7; n.rotation.x = -PI / 2; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; tide.add_child(n)
 	if p.size != Vector2(2, 2): o.mesh = p; tide.add_child(o)
@@ -154,7 +155,7 @@ func turn(c: float, d: float) -> void:   # c общие часы
 func _debris(p: Vector3, c: Color, n := 24) -> void: var b := Gfx.burst(Gfx.bits(n, 0.9, Vector3(0.7, 0.05, 0.7), Vector3.UP, 4.0, Vector2(0.10, 0.10), c, "dot", Vector3(0, -9, 0), 70.0)); b.position = p; add_child(b); var t := b.create_tween(); t.tween_interval(2.0); t.tween_callback(b.queue_free)
 func drop(i: int, forever: bool) -> void:   # плита трещит и падает
 	var e: Dictionary = tiles[i]; if e.st >= 0.0: e.gone = e.gone or forever; return
-	e.st = 0.0; e.gone = forever; Snd.at("o_ice" if map == "ice" else "o_crack", e.n, -4.0, randf_range(0.9, 1.1)); _debris(e.x.origin, Color(0.85, 0.95, 1.1) if map == "ice" else Color(0.6, 0.42, 0.26), 12)
+	e.st = 0.0; e.gone = forever; Snd.at("o_ice" if info.has("ice") else "o_crack", e.n, -4.0, randf_range(0.9, 1.1)); _debris(e.x.origin, Color(0.85, 0.95, 1.1) if info.has("ice") else Color(0.6, 0.42, 0.26), 12)
 func fall(i: int) -> void: var e: Dictionary = movers[i]; if e.q.k == "chand" and e.st == 0: e.st = 1; e.t = 0.0; Snd.at("o_creak", e.n[0], 2.0)
 func mend() -> void:   # всё целое перед новым раундом
 	for e: Dictionary in tiles: e.st = -1.0; e.gone = false; e.n.visible = true; e.n.transform = e.x; (e.n.get_child(0) as CollisionShape3D).disabled = false

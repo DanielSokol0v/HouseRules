@@ -6,6 +6,7 @@ const MODS := [["", "без причуд"], ["moon", "лунное притяж�
 const BOTN := ["Пыжик", "Дуралей", "Шлёпыч", "Бублик", "Кекс", "Пончик", "Фунтик", "Батон", "Тюфяк", "Рулет", "Кнопка", "Ватрушка"]
 const HIT := {"punch": [1.20, 3.4, 0.9, 22.0], "kick": [1.30, 7.4, 2.8, 46.0], "shove": [1.30, 6.4, 1.1, 26.0], "trip": [0.95, 3.0, 2.4, 70.0]}   # достаёт, толкает, подкидывает, сбивает
 var play: PlayHall
+var pid := "wild"            # чьё место: зимний режим живёт на том же движке
 var me_: WildMe
 var ui: WildUI
 var rules: WildRules
@@ -28,7 +29,7 @@ var host_clown: Clown
 func _ready() -> void:
 	name = "Wild"; process_physics_priority = -10; rules = WildRules.new(); rules.g = self; me_ = WildMe.new(); me_.g = self; add_child(me_); ui = WildUI.new(); ui.g = self; play.hud.add_child(ui)
 func on() -> bool: return phase != "off"
-func here() -> bool: return on() and play.place != null and play.place.id == "wild"
+func here() -> bool: return on() and play.place != null and play.place.id == pid
 func map() -> WildPlace: return play.place as WildPlace
 func body(id: int) -> Player: return folk[id] if id in folk and is_instance_valid(folk[id]) else null
 func who(id: int) -> String: return Net.players[id].name if id in Net.players else pub.get("names", {}).get(id, ["Кто-то"])[0]
@@ -38,6 +39,18 @@ func mod() -> String: return MODS[int(pub.get("opt", opt).mod)][0]
 func teams() -> bool: return mode() in ["team", "ball", "loot"]
 func side(id: int) -> int: return int(pub.get("team", {}).get(id, -1))
 func gravity() -> float: return 0.45 if mod() == "moon" else 1.0
+func mname() -> String: return MODE[mode()][0]
+func mnote() -> String: return MODE[mode()][1]
+func pname() -> String: return WildPlace.NAMES[pub.map]
+func needs_foe() -> bool: return mode() in ["last", "team", "ball", "loot"]
+func arms() -> Array: return WildItem.ARMS[map().map]
+func slip(_p: Vector3) -> bool: return slippery()
+func drag(_id: int) -> float: return 1.0
+func brain() -> WildBrain: return WildBrain.new()
+func extra(_id: int, _w: String, _p: Player, _v: Vector3) -> void: pass
+func joined(_id: int) -> void: pass
+func fx(e: String, id: int, p: Vector3) -> void: WildFx.event(self, e, id, p)
+func idle_text() -> String: return "Разминка. %s: выбрать игру и арену" % Settings.key("map")
 func quick() -> float: return 1.32 if mod() == "fast" else 1.0
 func slippery() -> bool: return mod() == "ice" or (here() and map().slick())
 func scale_() -> float: return 1.45 if mod() == "big" else 0.68 if mod() == "tiny" else 1.0
@@ -60,7 +73,7 @@ func set_opt(k: String, v: int) -> void:
 func start() -> void:
 	if not multiplayer.is_server() or phase != "wait" or not here() or not ready_all(): return
 	_wipe_items(); S = _blank(); var want := int(opt.bots); var n := came.size()
-	if n + want < 2 and mode() in ["last", "team", "ball", "loot"]: want = 3   # одному тренироваться с куклами
+	if n + want < 2 and needs_foe(): want = 3   # одному тренироваться с куклами
 	want = mini(want, 12 - n); var kinds := Animal.KINDS.duplicate(); kinds.shuffle(); for id: int in came: kinds.erase(kind(id))
 	var nm := BOTN.duplicate(); nm.shuffle(); pub.names = {}; pub.bots = []; for i in want: pub.names[-i - 1] = [nm[i], kinds[i % maxi(1, kinds.size())]]; pub.bots.append(-i - 1)
 	var ids: Array = came.keys() + pub.bots; pub.team = {}; if teams(): _split(ids)
@@ -122,7 +135,7 @@ func _feed(d: float) -> void:   # свежие предметы на арене
 	if n >= (5 if phase == "wait" else mini(16, 5 + folk.size())): return
 	var l: Array = map().info.item.filter(func(q: Array) -> bool: return q[1] > map().kill + 0.5 and not items.values().any(func(o: WildItem) -> bool: return o.global_position.distance_to(WildPlace.v(q)) < 1.4)); if l.is_empty(): return
 	var p := WildPlace.v(l.pick_random()); if not _solid(p - Vector3(0, 0.6, 0)): return
-	make(WildItem.ARMS[map().map].pick_random(), p + Vector3(0, 0.6, 0)); event("item", 0, p)
+	make(arms().pick_random(), p + Vector3(0, 0.6, 0)); event("item", 0, p)
 # ---------- хозяин: просьбы бойцов
 func ask(id: int, w: String, v: Vector3) -> void: _ask.rpc_id(1, id, w, v)
 @rpc("any_peer", "call_local", "reliable") func _ask(id: int, w: String, v: Vector3) -> void:
@@ -141,6 +154,7 @@ func ask(id: int, w: String, v: Vector3) -> void: _ask.rpc_id(1, id, w, v)
 		"squirm": _squirm(id)
 		"use": _use(id, p, v)
 		"fell": event("fell", id, p.position)
+		_: extra(id, w, p, v)
 func foe(a: int, b: int) -> bool: return a != b and b in folk and not (side(a) >= 0 and side(a) == side(b)) and (phase == "wait" or b in pub.get("alive", []))
 func _strike(id: int, p: Player, w: String, v: Vector3) -> void:
 	var h: Array = HIT[w]; var o := p.position + Vector3(0, 0.55, 0); v.y = 0.0; v = v.normalized(); var any := false
@@ -221,7 +235,7 @@ func boom(o: Vector3, by: int, r := 3.3, conf := false) -> void:
 func tile(i: int, ever := false) -> void: if map().tiles[i].st < 0.0 or ever: _all(&"_tile", [i, ever])
 var _step := {}
 func trod(i: int) -> void:   # тяжёлый топот: лёд и гнилые доски держат недолго
-	if map().map in ["ice", "manor"]: _load.rpc_id(1, i)
+	if map().map in ["ice", "manor", "pier", "peak"]: _load.rpc_id(1, i)
 @rpc("any_peer", "call_local", "unreliable") func _load(i: int) -> void:
 	if not multiplayer.is_server() or not here() or i < 0 or i >= map().tiles.size(): return
 	S.tile[i] = float(S.tile.get(i, 0.0)) + 1.0
@@ -333,7 +347,7 @@ func _swap(m: String) -> void:   # другая арена на том же ме
 @rpc("authority", "call_local", "unreliable_ordered") func _level(r: float, h: float) -> void: if here(): map().rise = r; map().heat = h
 @rpc("authority", "call_local", "reliable") func _nope() -> void: if Net.me() in bodies: bodies[Net.me()].say("shove", 0.3)
 @rpc("authority", "call_local", "reliable") func _koed(id: int, by: int) -> void: if here(): ui.feed(id, by)
-@rpc("authority", "call_local", "reliable") func _event(e: String, id: int, p: Vector3) -> void: if here(): WildFx.event(self, e, id, p)
+@rpc("authority", "call_local", "reliable") func _event(e: String, id: int, p: Vector3) -> void: if here(): fx(e, id, p)
 @rpc("any_peer", "call_local", "reliable") func _act(id: int, a: String) -> void: if id == _by() or _by() == 1: acts[id] = [a, 0.0]; if here() and not id in bodies: WildFx.act(self, id, a)
 func tell_act(id: int, a: String) -> void: _act.rpc(id, a)
 @rpc("any_peer", "call_local", "unreliable") func _boing(i: int) -> void: if here() and i >= 0 and i < map().springs.size(): map().springs[i].set_meta("u", 1.0); Snd.at("o_boing", map().springs[i], -2.0, randf_range(0.95, 1.08))
@@ -352,6 +366,7 @@ func arrived() -> void:
 	pub.came = came.keys(); if phase != "wait": pub.late = pub.get("late", []) + [id]
 	_push(); for i: int in items: if id != 1: _item.rpc_id(id, i, items[i].k, items[i].transform, items[i].size)
 	for h: int in holds: if id != 1: _hold.rpc_id(id, h, holds[h])
+	joined(id)
 func _clown() -> void: host_clown = Clown.new(); map().add_child(host_clown); host_clown.scale = Vector3.ONE * 1.7; host_clown.position = Vector3(0, 5.5, -13.0 if map().map != "fair" else -14.5)
 func _crew() -> void:   # свои, чужие и куклы
 	for id: int in play.players: if not id in folk: folk[id] = play.players[id]; _dress(id)
@@ -372,7 +387,7 @@ func _dress(id: int) -> void:
 	if q.sim or q.mine:
 		var b := WildBody.new(); b.g = self; b.id = id; b.p = q; b.name = "B%d" % id; b.process_physics_priority = -5; add_child(b); bodies[id] = b; q.platform_floor_layers = 0; q.low = -90.0; q.collision_mask = 1 | 2 | 8 | 32; q.floor_max_angle = deg_to_rad(52); q.pace = WildBody.PACE; q.deep = 1.0; q.floor_kind = map().sole
 		if q.mine: q.lock_first = false; q.first = false; q._zoom = 4.6; q._dist = 4.6
-		if id < 0 and multiplayer.is_server(): var w := WildBrain.new(); w.g = self; w.b = b; add_child(w); brains[id] = w
+		if id < 0 and multiplayer.is_server(): var w := brain(); w.g = self; w.b = b; add_child(w); brains[id] = w
 func leave() -> void:
 	for id: int in folk:
 		if not is_instance_valid(folk[id]): continue

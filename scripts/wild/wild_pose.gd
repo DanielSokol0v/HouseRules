@@ -50,6 +50,9 @@ static func apply(g: Wild, p: Player, id: int, b: Array) -> Vector3:
 		"climb": var q := sin(p.position.y * 7.0); b[AL] = Vector3(0.2, 1.1, 0.75 + 0.35 * q); b[AR] = Vector3(0.2, -1.1, -0.75 + 0.35 * q); b[LL].x = 0.7 + 0.5 * q; b[LR].x = 0.7 - 0.5 * q
 		"mantle": b[AL] = Vector3(0.3, 1.2, -0.55); b[AR] = Vector3(0.3, -1.2, 0.55); b[LL].x = 1.2; b[LR].x = 0.1; b[Animal.SPINE].x = -0.35
 		"zip": b[AL] = Vector3(0.1, 0.15, 1.5); b[AR] = Vector3(0.1, -0.15, -1.5); b[LL].x = 0.6; b[LR].x = 0.3
+		"angel": var q := 0.75 + 0.65 * sin(t * 4.2); turn = Vector3(1.52, 0, 0); off = Vector3(0, 0.12, 0); b[Animal.HIPS] = Vector3.ZERO; b[Animal.SPINE] = Vector3.ZERO; b[AL] = Vector3(0, 0, q); b[AR] = Vector3(0, 0, -q); b[LL] = Vector3(0, 0, 0.25 * q); b[LR] = Vector3(0, 0, -0.25 * q)
+		"mold": b[AL] = Vector3(0.1, 1.15 + 0.15 * sin(t * 14.0), -0.75); b[AR] = Vector3(0.1, -1.15 + 0.15 * sin(t * 14.0), 0.75); b[Animal.SPINE].x -= 0.55; b[Animal.HEAD].x -= 0.2; b[LL].x = 0.5; b[LR].x = 0.3; off.y = -0.06
+		"aim": b[AR] = Vector3(0.1, -0.5, -1.25); b[AL] = Vector3(0.15, 1.2, 0.1); b[Animal.HIPS].y += 0.35; b[Animal.SPINE].y += 0.25
 		"win": var j := absf(sin(s * 6.0)); off.y = 0.12 * j; b[AL] = Vector3(0, 0, 1.2); b[AR] = Vector3(0, 0, -1.2); b[LL].x = 0.3 * j
 		"lose": b[Animal.HEAD].x = -0.6; b[Animal.SPINE].x = -0.3; b[AL] = Vector3(0, 0, -0.5); b[AR] = Vector3(0, 0, 0.5)
 	p.body.skel.basis = Basis(turn.normalized(), turn.length()) if turn.length() > 0.001 else Basis(); var mid := Vector3(0, 0.5, 0); p.body.skel.position = Vector3.ZERO if turn == Vector3.ZERO else mid - p.body.skel.basis * mid + Vector3(0, off.y - 0.12, 0) if n in ["fly", "kick"] else Vector3(0, off.y, 0)

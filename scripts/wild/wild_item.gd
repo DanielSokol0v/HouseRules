@@ -24,6 +24,14 @@ const ALL := {
 	"chest": {"n": "сундук", "m": 48.0, "s": ["b", 0.94, 0.58, 0.54], "hit": 1.7, "snd": "wood", "v": 8, "big": true},
 	"chaos": {"n": "мяч хаоса", "m": 12.0, "s": ["s", 0.86], "hit": 0.8, "snd": "rubber", "b": 0.7, "big": true},
 	"gsnow": {"n": "снежный ком", "m": 90.0, "s": ["s", 1.1], "hit": 1.6, "snd": "snow", "no": true},
+	"pres": {"n": "подарок", "m": 5.0, "s": ["b", 0.46, 0.44, 0.46], "hit": 0.6, "snd": "soft", "v": 1},
+	"pres2": {"n": "подарок", "m": 7.0, "s": ["b", 0.46, 0.44, 0.46], "hit": 0.6, "snd": "soft", "v": 2},
+	"presb": {"n": "огромный подарок", "m": 40.0, "s": ["b", 0.95, 0.9, 0.95], "hit": 1.2, "snd": "soft", "v": 5, "big": true},
+	"presg": {"n": "золотой подарок", "m": 5.0, "s": ["b", 0.5, 0.48, 0.5], "hit": 0.6, "snd": "coin", "v": 4},
+	"orn1": {"n": "красный шар", "m": 2.0, "s": ["s", 0.2], "hit": 0.5, "snd": "glass", "v": 1},
+	"orn2": {"n": "синий шар", "m": 2.0, "s": ["s", 0.2], "hit": 0.5, "snd": "glass", "v": 1},
+	"orn3": {"n": "жёлтый шар", "m": 2.0, "s": ["s", 0.2], "hit": 0.5, "snd": "glass", "v": 1},
+	"orng": {"n": "золотая звезда", "m": 3.0, "s": ["b", 0.5, 0.5, 0.14], "hit": 0.5, "snd": "coin", "v": 5},
 	"icic": {"n": "ледяная глыба", "m": 40.0, "s": ["b", 0.7, 1.1, 0.7], "hit": 1.5, "snd": "glass", "no": true}}
 const ARMS := {"factory": ["pipe", "crate", "barrel", "mallet", "bomb", "cball", "rock"], "ship": ["bat", "fish", "barrel", "cball", "crate", "bomb", "mallet"], "ice": ["fish", "snowb", "snowb", "beach", "rock", "bat", "gift"], "manor": ["pillow", "chair", "candela", "chair", "pillow", "gift", "mallet"], "fair": ["mallet", "beach", "pillow", "gift", "bat", "fish", "crate"]}
 var g: Wild

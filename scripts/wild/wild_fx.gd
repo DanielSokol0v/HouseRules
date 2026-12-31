@@ -49,9 +49,9 @@ static func event(g: Wild, e: String, id: int, p: Vector3) -> void:
 		"round": ui.head("РАУНД ЗА: %s" % g.who(id) if id else "НИЧЬЯ", "раунд %d из %d" % [g.pub.get("round", 1), WildRules.ROUNDS], UI.GOLD, 3.6); Snd.play("w_gong", -4.0); if id in g.bodies: g.bodies[id].say("win", 3.0)
 		"over": Snd.play("w_cheer", -4.0); g.say(["w_over1", "w_over2"].pick_random())
 		"out":
-			var c: Color = {"factory": Color(3.0, 1.1, 0.3), "ship": Color(0.8, 0.95, 1.1, 0.9), "ice": Color(0.8, 0.95, 1.1, 0.9)}.get(g.map().map, Color(0.8, 0.8, 1.0, 0.7)); var o := Vector3(p.x, maxf(p.y, g.map().tide.position.y) + 0.3, p.z); puff(g, o, 40, c, 0.16, 8.0, "dot"); puff(g, o, 12, Color(c.r, c.g, c.b, 0.6), 1.5, 4.0); at(g, "w_lava" if g.map().map == "factory" else "w_splash" if g.map().map in ["ship", "ice"] else "w_fall", o, 2.0, r)
+			var c: Color = {"factory": Color(3.0, 1.1, 0.3), "ship": Color(0.8, 0.95, 1.1, 0.9), "ice": Color(0.8, 0.95, 1.1, 0.9)}.get(g.map().map, Color(0.8, 0.8, 1.0, 0.7)); var o := Vector3(p.x, maxf(p.y, g.map().tide.position.y) + 0.3, p.z); puff(g, o, 40, c, 0.16, 8.0, "dot"); puff(g, o, 12, Color(c.r, c.g, c.b, 0.6), 1.5, 4.0); at(g, "w_lava" if g.map().map == "factory" else "w_splash" if (g.map().info.has("sea") or g.map().info.has("water")) else "w_fall", o, 2.0, r)
 			if randf() < 0.3: g.say(["w_out1", "w_out2", "w_out3", "w_out4"].pick_random())
-		"splash", "splash_i": var o := Vector3(p.x, g.map().tide.position.y + 0.3, p.z); puff(g, o, 14, Color(1.0, 0.95, 0.9, 0.7), 0.12, 5.0, "dot"); at(g, "w_lava" if g.map().map == "factory" else "w_splash" if g.map().map in ["ship", "ice"] else "w_fall", o, -4.0, r)
+		"splash", "splash_i": var o := Vector3(p.x, g.map().tide.position.y + 0.3, p.z); puff(g, o, 14, Color(1.0, 0.95, 0.9, 0.7), 0.12, 5.0, "dot"); at(g, "w_lava" if g.map().map == "factory" else "w_splash" if (g.map().info.has("sea") or g.map().info.has("water")) else "w_fall", o, -4.0, r)
 		"fell": if randf() < 0.12: g.say(["w_down1", "w_down2"].pick_random())
 		"item": at(g, "w_pop", p, -8.0, r); puff(g, p + Vector3(0, 0.5, 0), 8, Color(1.6, 1.4, 0.8), 0.10, 2.4, "star")
 		"puff": puff(g, p, 8, Color(0.9, 0.9, 0.95, 0.5), 0.6); at(g, "w_pop", p, -12.0, 0.8)

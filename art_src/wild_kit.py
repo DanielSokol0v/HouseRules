@@ -135,5 +135,56 @@ def rimw(K, r=4.):   # обод колеса обозрения, ось вдол
     K.at(); G = lambda x, r_, n: [(x, r_ * cos(t), r_ * sin(t)) for t in np.linspace(0, 2 * pi, n)]
     for s in (-1, 1): K.tube(g, 'n_red', G(s * 1.45, r, 49), .075, 8).tube(g, 'n_cream', G(s * 1.45, r * .55, 37), .05, 7); [K.tube(g, 'n_cream' if i % 2 else 'n_red', [(s * 1.75, 0, 0), (s * 1.45, r * cos(t), r * sin(t))], .045, 6) for i, t in enumerate(np.arange(12) / 12 * 2 * pi)]; [K.ball(g, 'bulb', (s * 1.53, r * cos(t), r * sin(t)), .075, 7) for t in np.arange(24) / 24 * 2 * pi]; K.at((s * 1.75, 0, 0), 0, 0, s * pi / 2); K.lathe(g, 'bonegold', (0, 0, 0), [(.42, 0), (.40, .1), (.15, .28), (0, .3)], 18); K.at()
     K.tube(g, 'cast', [(-2.2, 0, 0), (2.2, 0, 0)], .14, 10); [K.tube(g, 'cast', [(-1.45, r * cos(t), r * sin(t)), (1.45, r * cos(t), r * sin(t))], .05, 7) for t in np.arange(6) / 6 * 2 * pi]
-N_ = dict(rimw=rimw, icep=icep, gond=gond, pillow=pillow, mallet=mallet, bat=bat, beach=beach, snowb=snowb, fish=fish, chair=chair, candela=candela, cball=cball, gift=gift, coins=coins, crown=crown, gem=gem, idol=idol, chest=chest, chaos=chaos, goal=goal, bank=bank, plat=plat, tilew=tilew, grate=grate, chand=chand, disc=disc, bopper=bopper, glove=glove, tramp=tramp, stairs=stairs, mast=mast, gsnow=gsnow, berg=berg, icic=icic, hook=hook, shelfd=shelfd, ringz=ringz)
+# ---------- «Новогодний переполох»
+def swall(K):   # стенка из снежных кирпичей, стоит на полу
+    r = np.random.default_rng(12); K.at()
+    for j in range(4):
+        n = 4; [K.box(g, 'qsnow', (-.95 + (i + .5 + (.25 if j % 2 else 0)) * 1.9 / (n + .25), .14 + j * .28, r.uniform(-.02, .02)), (1.9 / (n + .25) - .012, .272, .46), .06) for i in range(n)]
+    [K.box(g, 'm4top', (-.95 + (i + .5) * .475, 1.20, 0), (.34, .20, .42), .07) for i in range(4)]
+def rocket(K, m='cred', t='ccream', r=.055, l=.34, nose='bonegold', fins=3):   # летит вдоль -Z
+    K.at((0, 0, 0), 0, -pi / 2, 0); K.lathe(g, m, (0, -l * .5, 0), [(0, 0), (r * .8, 0), (r, .02), (r, l * .72)], 18); K.lathe(g, nose, (0, l * .22, 0), [(r * 1.18, 0), (r * 1.1, .02), (r * .6, l * .20), (0, l * .34)], 18); [K.lathe(g, t, (0, -l * .5 + l * q, 0), [(r * 1.01, 0), (r * 1.03, .006), (r * 1.03, .024), (r * 1.01, .03)], 18) for q in (.12, .34, .56)]
+    for i in range(fins): a = i * 2 * pi / fins; K.at((0, 0, 0), 0, -pi / 2, 0); K.tube(g, nose, [(r * cos(a), -l * .28, r * sin(a)), (r * 2.1 * cos(a), -l * .52, r * 2.1 * sin(a)), (r * cos(a), -l * .48, r * sin(a))], r * .16, 6)
+    K.at(); K.tube(g, 'woodlight', [(r * 1.1, 0, -l * .1), (r * 1.1, 0, l * 1.5)], r * .13, 6)
+def rk1(K): rocket(K)
+def rk2(K): rocket(K, 'n_viol', 'bonegold', .06, .36, 'n_pink'); K.at(); [K.ball(g, 'white', (s * .034, .035, -.13), .024, 9).ball(g, 'black', (s * .036, .038, -.150), .012, 7) for s in (-1, 1)]   # самонаводящаяся смотрит, куда летит
+def rk3(K): K.at(); rocket(K, 'cblue', 'ccream', .075, .26, 'cred', 4); K.at(); [K.lathe(g, 'rubber', (0, -.012, 0), [(0, 0), (.10, 0), (.115, .012), (.10, .024), (0, .024)], 20)]
+def rk4(K): rocket(K, 'n_blue', 'bonegold', .19, 1.15, 'n_red', 4)
+def petard(K):   # связка петард
+    K.at(); [K.at((x, 0, z), 0, 0, 0) and K.lathe(g, m, (0, -.13, 0), [(0, 0), (.042, 0), (.046, .01), (.046, .25), (.040, .26), (0, .26)], 14).lathe(g, 'bonegold', (0, -.05, 0), [(.0465, 0), (.049, .01), (.049, .05), (.0465, .06)], 14) for x, z, m in ((-.048, -.03, 'n_red'), (.048, -.03, 'n_blue'), (0, .053, 'n_teal'))]; K.at(); K.tube(g, 'coir', [(0, .13, 0), (.02, .19, .01), (-.01, .23, .03), (.03, .27, .02)], .009, 6).ball(g, 'bulb', (.03, .28, .02), .022, 8)
+def fount(K):   # фонтан искр: конус на блюдце, стоит на полу
+    K.at(); K.lathe(g, 'cast', (0, 0, 0), [(0, 0), (.24, 0), (.26, .02), (.24, .04), (0, .04)], 24); [K.lathe(g, m, (0, y, 0), [(a, 0), (b, h)], 24) for m, y, a, b, h in (('n_viol', .04, .19, .145, .13), ('bonegold', .17, .150, .135, .04), ('n_red', .21, .132, .085, .13), ('bonegold', .34, .088, .072, .04), ('n_teal', .38, .070, .035, .09))]; K.ball(g, 'bulb', (0, .48, 0), .03, 8)
+def salvo(K):   # короб с двенадцатью стволами, стоит на полу
+    K.at(); K.box(g, 'n_red', (0, .17, 0), (.62, .34, .48), .02); [K.box(g, 'bonegold', (0, y, 0), (.64, .035, .50), .01) for y in (.03, .32)]; [K.lathe(g, 'n_cream', (-.21 + i * .14, .30, -.14 + j * .14), [(.050, 0), (.050, .10), (.036, .10), (.036, .02)], 14).ball(g, ('n_blue', 'cred', 'n_teal')[(i + j) % 3], (-.21 + i * .14, .385, -.14 + j * .14), .034, 8) for i in range(4) for j in range(3)]
+    K.at((0, .17, .241)); K.slab(g, 'bonegold', [(.11 * (1 if i % 2 == 0 else .45) * sin(i * pi / 5), .11 * (1 if i % 2 == 0 else .45) * cos(i * pi / 5)) for i in range(10)], 0, .012, .003); K.at()
+def presentz(K, m, r, z):   # подарок с бантом, на своей середине
+    K.at(); h = z * .92; K.box(g, m, (0, 0, 0), (z, h, z), z * .05); K.box(g, m, (0, h * .40, 0), (z * 1.06, h * .24, z * 1.06), z * .04); K.box(g, r, (0, 0, 0), (z * 1.012, h * 1.01, z * .17), .004).box(g, r, (0, 0, 0), (z * .17, h * 1.01, z * 1.012), .004); K.box(g, r, (0, h * .40, 0), (z * 1.072, h * .25, z * .18), .004).box(g, r, (0, h * .40, 0), (z * .18, h * .25, z * 1.072), .004)
+    for s in (-1, 1): K.tube(g, r, [(0, h * .52, 0), (s * z * .16, h * .80, z * .05), (s * z * .36, h * .74, 0), (s * z * .22, h * .56, -z * .04), (0, h * .53, 0)], z * .055, 9); K.tube(g, r, [(0, h * .53, 0), (s * z * .20, h * .56, z * .28), (s * z * .26, h * .50, z * .46)], z * .035, 7)
+    K.ball(g, r, (0, h * .56, 0), z * .08, 12)
+def pres(K): presentz(K, 'cblue', 'ccream', .46)
+def pres2(K): presentz(K, 'cred', 'bonegold', .46)
+def presb(K): presentz(K, 'w_plum', 'bonegold', .95)
+def presg(K): presentz(K, 'gold', 'cred', .50); K.at(); [K.ball(g, 'bulb', (x * .22, y * .20, z * .22), .024, 7) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+def ornament(K, m, k=0):   # ёлочный шар: пояс, крышечка, петля
+    r = .20; K.at(); K.ball(g, m, (0, 0, 0), r, 26); K.lathe(g, 'bonegold', (0, r * .93, 0), [(.062, 0), (.066, .01), (.058, .05), (0, .055)], 16); K.tube(g, 'bonegold', [(.028 * cos(t), r + .075 + .028 * sin(t), 0) for t in np.linspace(0, 2 * pi, 13)], .007, 6)
+    if k == 0: [K.lathe(g, 'bonegold', (0, y, 0), [((r * r - y * y) ** .5 * 1.004, -.008), ((r * r - y * y) ** .5 * 1.03, 0), ((r * r - y * y) ** .5 * 1.004, .008)], 36) for y in (-.05, .05)]
+    elif k == 1: [K.ball(g, 'ccream', tuple(r * .98 * np.array((cos(a) * cos(b), sin(b), sin(a) * cos(b)))), .024, 7) for i in range(10) for a, b in ((i * 2 * pi / 10, .35 * (-1) ** i),)]
+    else: [K.tube(g, 'cred', [tuple(r * 1.005 * np.array((cos(a + t * .9) * cos(t), sin(t), sin(a + t * .9) * cos(t)))) for t in np.linspace(-1.35, 1.35, 13)], .009, 5) for a in np.arange(6) / 6 * 2 * pi]
+def orn1(K): ornament(K, 'cred', 0)
+def orn2(K): ornament(K, 'cblue', 1)
+def orn3(K): ornament(K, 'cyel', 2)
+def orng(K):   # золотая звезда, редкая
+    K.at(); P = lambda r: [(r * (1 if i % 2 == 0 else .44) * sin(i * pi / 5), r * (1 if i % 2 == 0 else .44) * cos(i * pi / 5)) for i in range(10)]; K.slab(g, 'gold', P(.27), 0, .06, .03).slab(g, 'gold', P(.27), 0, -.06, .03).slab(g, 'bulb', P(.12), .058, .072, .006).slab(g, 'bulb', P(.12), -.058, -.072, .006)
+def wbox(K):   # парящий короб с сюрпризом: ледяной куб в лентах, внутри звезда
+    K.at(); z = .5; [K.box(g, 'm4ice', (0, 0, 0), (z, z, z), .06)]; [K.tube(g, 'bonegold', [(a * z / 2, b * z / 2, -z / 2), (a * z / 2, b * z / 2, z / 2)], .022, 8).tube(g, 'bonegold', [(a * z / 2, -z / 2, b * z / 2), (a * z / 2, z / 2, b * z / 2)], .022, 8).tube(g, 'bonegold', [(-z / 2, a * z / 2, b * z / 2), (z / 2, a * z / 2, b * z / 2)], .022, 8) for a in (-1, 1) for b in (-1, 1)]
+    for y in (0, pi / 2, pi, -pi / 2): K.at((0, 0, 0), y); K.slab(g, 'bulb', [(.15 * (1 if i % 2 == 0 else .45) * sin(i * pi / 5), .15 * (1 if i % 2 == 0 else .45) * cos(i * pi / 5)) for i in range(10)], z / 2, z / 2 + .016, .004)
+    K.at(); [K.tube(g, 'cred', [(0, z / 2, 0), (s * .13, z / 2 + .18, 0), (s * .22, z / 2 + .08, 0), (0, z / 2 + .01, 0)], .03, 7) for s in (-1, 1)]
+def trapw(K):   # ловушка: сугроб с торчащими ветками и красной верёвкой, на полу
+    r = np.random.default_rng(6); K.at(); K.ball(g, 'qsnow', (0, -.04, 0), (.72, .16, .72), 20); [K.ball(g, 'qsnow', (.5 * cos(a), .0, .5 * sin(a)), (.2, .11, .2), 9) for a in np.arange(7) / 7 * 2 * pi]; K.tube(g, 'cred', [(.60 * cos(t), .075 + .02 * sin(t * 5), .60 * sin(t)) for t in np.linspace(0, 2 * pi, 33)], .018, 6); [K.tube(g, 'bark', [(.3 * cos(a), .05, .3 * sin(a)), (.4 * cos(a), .24, .4 * sin(a)), (.5 * cos(a + .2), .33, .5 * sin(a + .2))], [.018, .014, .007], 6) for a in r.uniform(0, 6.28, 5)]
+def sman1(K): K.at(); K.ball(g, 'qsnow', (0, .40, 0), .47, 22)
+def sman2(K): sman1(K); K.ball(g, 'qsnow', (0, 1.03, 0), .34, 20); [K.ball(g, 'black', (0, y, -z), .03, 8) for y, z in ((1.15, .32), (1.0, .34), (.86, .31))]
+def sman3(K):   # готовый снеговик, лицо в -Z
+    sman2(K); K.ball(g, 'qsnow', (0, 1.52, 0), .25, 20); [K.ball(g, 'black', (s * .09, 1.58, -.225), .032, 8) for s in (-1, 1)]; K.tube(g, 'f_corg', [(0, 1.51, -.22), (0, 1.49, -.48)], [.045, .008], 9); [K.ball(g, 'black', (.10 * cos(t), 1.47 + .07 * sin(t), -.232), .013, 6) for t in np.linspace(pi * 1.12, pi * 1.88, 6)]
+    K.tube(g, 'cred', [(.25 * cos(t), 1.29, .25 * sin(t)) for t in np.linspace(0, 2 * pi, 21)], .062, 8).tube(g, 'cred', [(.12, 1.28, -.25), (.17, 1.05, -.33), (.15, .84, -.37)], .05, 7); [K.tube(g, 'bark', [(q * .28, 1.08, 0), (q * .60, 1.30, -.05), (q * .80, 1.52, -.02)], [.03, .024, .012], 6).tube(g, 'bark', [(q * .64, 1.33, -.05), (q * .77, 1.32, -.12)], .012, 5) for q in (-1, 1)]
+    K.lathe(g, 'n_viol', (0, 1.70, 0), [(0, 0), (.31, 0), (.31, .03), (.20, .04), (.185, .34), (0, .35)], 24).lathe(g, 'bonegold', (0, 1.74, 0), [(.200, 0), (.197, .07)], 24)
+N_ = dict(rimw=rimw, icep=icep, gond=gond, pillow=pillow, mallet=mallet, bat=bat, beach=beach, snowb=snowb, fish=fish, chair=chair, candela=candela, cball=cball, gift=gift, coins=coins, crown=crown, gem=gem, idol=idol, chest=chest, chaos=chaos, goal=goal, bank=bank, plat=plat, tilew=tilew, grate=grate, chand=chand, disc=disc, bopper=bopper, glove=glove, tramp=tramp, stairs=stairs, mast=mast, gsnow=gsnow, berg=berg, icic=icic, hook=hook, shelfd=shelfd, ringz=ringz, swall=swall, rk1=rk1, rk2=rk2, rk3=rk3, rk4=rk4, petard=petard, fount=fount, salvo=salvo, pres=pres, pres2=pres2, presb=presb, presg=presg, orn1=orn1, orn2=orn2, orn3=orn3, orng=orng, wbox=wbox, trapw=trapw, sman1=sman1, sman2=sman2, sman3=sman3)
 for k_, f_ in N_.items(): M['v_' + k_] = f_

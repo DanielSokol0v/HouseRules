@@ -5,6 +5,8 @@ const TIME := {"team": 240.0, "king": 210.0, "ball": 240.0, "loot": 200.0}
 const GOAL := {"team": 50, "king": 45, "ball": 5}
 const ROUNDS := 3
 var g: Wild
+func times() -> Dictionary: return TIME
+func goals_() -> Dictionary: return GOAL
 var t := 0.0                 # время раунда
 var _a := 0.0
 var _b := 0.0
@@ -25,7 +27,7 @@ func begin() -> void:   # до свистка
 		"king": g.pub.hill = 0; g._push()
 		"team": g.pub.zones = [1, 2]; g.pub.own = [-1, -1]; g._push()
 		"loot": for i in 3 + g.pub.score.size() / 2: _treasure()
-func live() -> void: if g.mode() in TIME: g.pub.end = g.clock + float(TIME[g.mode()]); g._push()
+func live() -> void: if g.mode() in times(): g.pub.end = g.clock + float(times()[g.mode()]); g._push()
 func _kick_off() -> void: var o := g.map().hills[0]; ball = g.make("chaos", o + Vector3(0, 1.6, 0)).iid; g.pub.ball = ball; g._push()
 func left() -> void: if g.mode() in ["last", "storm"]: _check()
 func sunk(o: WildItem) -> void:
