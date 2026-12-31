@@ -42,7 +42,7 @@ func idle_text() -> String: return "%s: доска шоу" % Settings.key("map")
 func step() -> Dictionary: return pub.get("step", {})
 func pts(id: int) -> int: return int(pub.get("pts", {}).get(id, 0))
 func pod(id: int) -> int: return int(pub.get("pod", {}).get(id, -1))
-func seated(id: int) -> bool: return phase == "show" and pod(id) >= 0 and not step().get("free", false)
+func seated(id: int) -> bool: return phase in ["show", "over"] and pod(id) >= 0 and not step().get("free", false)
 func men() -> Array: return pub.get("pts", {}).keys().filter(func(id: int) -> bool: return id in Net.players and id in Net.here)
 func foe(a: int, b: int) -> bool: return a != b and b in folk
 # ---------- хозяин: подготовка

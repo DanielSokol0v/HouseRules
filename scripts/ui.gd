@@ -25,8 +25,9 @@ static func pin(c: Control, side: String, m := Vector2(20, 14)) -> Control:   # 
 static func wrap(l: Label) -> Label:   # перенос по словам, который не сжимается в столбик по одной букве, когда у родителя нет своей ширины
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.resized.connect(_widen.bind(l, 10)); return l
-static func _widen(l: Label, n: int) -> void:   # десять отложенных вызовов: к этому времени вложенные контейнеры уже разложились, но кадр ещё не нарисован
-	if not is_instance_valid(l) or l.custom_minimum_size.x > 0.0: return
+static func _widen(o: Variant, n: int) -> void:   # десять отложенных вызовов: к этому времени вложенные контейнеры уже разложились, но кадр ещё не нарисован
+	if not is_instance_valid(o): return
+	var l: Label = o; if l.custom_minimum_size.x > 0.0: return
 	if n > 0: _widen.call_deferred(l, n - 1); return
 	if l.size.x > 60.0 and l.get_line_count() < 7: return
 	var w := minf(l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x + 8.0, 620.0)
