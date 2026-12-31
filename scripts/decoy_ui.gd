@@ -71,7 +71,7 @@ func refresh() -> void:
 func _card(w: float, c := Color("6a4a3a")) -> VBoxContainer:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.07, 0.04, 0.12, 0.95), 22, 3, c, 24)); p.custom_minimum_size.x = w; UI.pin(p, "c"); _big.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v); return v
 func _line(v: Node, t: String, z := 18, c := Color.WHITE, w := 600) -> Label:
-	var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l); return l
+	var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; UI.wrap(l); v.add_child(l); return l
 func _dim(a := 0.55) -> void: var b := ColorRect.new(); b.color = Color(0.01, 0, 0.03, a); b.set_anchors_preset(Control.PRESET_FULL_RECT); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; _big.add_child(b)
 func _who(id: int) -> Array: return [Net.players[id].name, Net.players[id].kind] if id in Net.players else d.pub.get("names", {}).get(id, ["Кто-то", "rat"])
 func _wait() -> void:

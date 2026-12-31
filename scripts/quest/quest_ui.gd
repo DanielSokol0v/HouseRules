@@ -128,7 +128,7 @@ func toss(who: Node3D, n: int, b: int, ac: int, foe: bool) -> void:   # d20 ка
 	_pops = _pops.filter(func(q: Dictionary) -> bool: return q.get("who") != who); _pops.append({"who": who, "h": (who as Puppet).tall() + 0.55 if who is Puppet else 3.0 if foe else 1.85, "p": who.global_position, "n": n, "b": b, "ac": ac, "u": 0.0, "foe": foe, "spin": randf() * 6.0})
 	if who == d.play.me() and is_instance_valid(_die): _die.die.roll(n, 0.5); _mine = [n, b, ac, 0.0]
 func line(v: Node, t: String, z := 18, c := INK, w := 500, mid := false) -> Label:
-	var l := Label.new(); l.text = t; l.add_theme_font_override("font", face(w)); l.add_theme_font_size_override("font_size", z); l.add_theme_color_override("font_color", c); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.mouse_filter = Control.MOUSE_FILTER_IGNORE; if mid: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var l := Label.new(); l.text = t; l.add_theme_font_override("font", face(w)); l.add_theme_font_size_override("font_size", z); l.add_theme_color_override("font_color", c); UI.wrap(l); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; if mid: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l); return l
 func _ruler(v: Node) -> void: var r := ColorRect.new(); r.color = Color(RED, 0.45); r.custom_minimum_size.y = 2; v.add_child(r)
 func _sheet(w: float, side := "c", m := Vector2.ZERO, pad := 30) -> VBoxContainer: var s := Sheet.make(w, pad); UI.pin(s, side, m); _big.add_child(s); return s.v()

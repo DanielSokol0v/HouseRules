@@ -36,7 +36,7 @@ func refresh(force := false) -> void:
 	elif g.phase == "over": _over()
 	elif store: _shop()
 func _card(w: float, c: Color) -> VBoxContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.075, 0.050, 0.070, 0.95), 18, 3, c, 20)); p.custom_minimum_size.x = w; UI.pin(p, "c"); _big.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v); return v
-func _line(v: Node, t: String, z := 17, c := Color.WHITE, w := 600) -> Label: var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l); return l
+func _line(v: Node, t: String, z := 17, c := Color.WHITE, w := 600) -> Label: var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; UI.wrap(l); v.add_child(l); return l
 func _row(v: Node, sep := 10) -> HBoxContainer: var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation", sep); v.add_child(h); return h
 func _wait() -> void:
 	var v := _card(820, Color("c8743a")); _line(v, "КУЧА МАЛА", 36, UI.GOLD, 900); _line(v, "Заберитесь на гору и позвоните в колокол. Дорога обвалилась, так что мосты, лестницы и машины придётся собирать из хлама. Клей у вас бесконечный, терпение нет.", 16, Color("e0ccb0"))

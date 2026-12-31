@@ -43,7 +43,7 @@ func _check(t: String, k: String, tip := "", done := Callable()) -> void:
 	var h := _row(t); var b := UI.button("", func() -> void: pass, Color("4a4460"), 17); b.custom_minimum_size.x = 96
 	var paint := func() -> void: b.text = "Да" if Settings.v[k] else "Нет"; b.self_modulate = Color(0.75, 1.5, 0.9) if Settings.v[k] else Color.WHITE
 	paint.call(); b.pressed.connect(func() -> void: Settings.put(k, not Settings.v[k]); paint.call(); if done.is_valid(): done.call()); h.add_child(b)
-	if tip: var l := UI.label(tip, 14, Color(1, 1, 1, 0.6), 500); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l)
+	if tip: var l := UI.label(tip, 14, Color(1, 1, 1, 0.6), 500); UI.wrap(l); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l)
 func _mic() -> void:
 	_check("Микрофон в игре", "mic", "Друзья слышат вас, только когда включено.", func() -> void: Voice.on = Settings.v.mic)
 	var h := _row("Какой микрофон"); var o := OptionButton.new(); o.add_theme_font_override("font", UI.bold(600)); o.size_flags_horizontal = Control.SIZE_EXPAND_FILL; o.clip_text = true; o.focus_mode = Control.FOCUS_NONE

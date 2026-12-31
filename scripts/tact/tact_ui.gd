@@ -93,7 +93,7 @@ func _faces() -> void:   # лица обеих команд сверху, выб
 		for id: int in l:
 			var b := PanelContainer.new(); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; var on := g.alive(id); b.add_theme_stylebox_override("panel", UI.box(Color(0.06, 0.04, 0.05, 0.75), 9, 3 if id == Net.me() else 2, UI.GOLD if id == Net.me() else [RED, BLU][s], 3)); b.add_child(DecoyUI.Face.make(g.who(id)[1], z)); b.modulate = Color.WHITE if on else Color(0.35, 0.33, 0.38, 0.6); _team[s].add_child(b)
 func _card(w: float, c: Color) -> VBoxContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.070, 0.050, 0.062, 0.95), 18, 3, c, 20)); p.custom_minimum_size.x = w; UI.pin(p, "c"); _big.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 9); p.add_child(v); return v
-func _line(v: Node, t: String, z := 17, c := Color.WHITE, w := 600) -> Label: var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l); return l
+func _line(v: Node, t: String, z := 17, c := Color.WHITE, w := 600) -> Label: var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; UI.wrap(l); v.add_child(l); return l
 func _row(v: Node, sep := 10) -> HBoxContainer: var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation", sep); v.add_child(h); return h
 func _opt(k: String, x: int) -> String:
 	match k:

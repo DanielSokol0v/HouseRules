@@ -91,6 +91,7 @@ func frame(p: Vector3, yaw: float, w: float, h: float, c: Color, gap := 4.0, r :
 func board(p: Vector3, yaw: float, w: float, h: float) -> void: var o := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(w, h, 0.08); o.mesh = b; var m := StandardMaterial3D.new(); m.albedo_color = Color("140812"); m.roughness = 0.35; m.metallic = 0.3; o.material_override = m; o.position = p - Basis(Vector3.UP, yaw).z * 0.07; o.rotation.y = yaw; o.layers = 2; add_child(o)
 func glow(p: Vector3, c: Color, e: float, r: float) -> void: var l := OmniLight3D.new(); l.position = p; l.light_color = c; l.light_energy = e; l.omni_range = r; l.set_meta("e", e); add_child(l); spots.append(l)
 func _ready() -> void:
+	if has_meta("quiz"): return   # в студии только вывески, их ставит сама студия
 	# большой зал
 	board(Vector3(0, 4.42, -8.72), 0.0, 9.4, 1.30); text("БОЛЬШОЙ КУШ", Vector3(0, 4.42, -8.68), 0.0, 0.84, PINK, 1); frame(Vector3(0, 4.42, -8.66), 0.0, 9.4, 1.30, GOLD, 4.0, 0.042)
 	board(Vector3(0, 4.45, 8.86), PI, 7.6, 1.30); text("ДЖЕКПОТ", Vector3(1.85, 4.45, 8.76), PI, 0.40, CYAN, 0); _tick = text("0000000", Vector3(-0.95, 4.45, 8.76), PI, 0.62, GOLD, 0); frame(Vector3(0, 4.45, 8.80), PI, 7.6, 1.30, RED, 3.0, 0.042)
@@ -128,6 +129,7 @@ func step(c: float, d: float, dark: float) -> void:
 		if party: k = 1.5 if fposmod(c * 6.0, 1.0) < 0.5 else 0.5
 		var x: Color = q[1]; (q[0] as StandardMaterial3D).albedo_color = Color(x.r * 2.1 + 0.18, x.g * 2.1 + 0.18, x.b * 2.1 + 0.18) * k * on
 	for i in spots.size(): spots[i].light_energy = float(spots[i].get_meta("e")) * on * (0.85 + 0.15 * sin(c * 1.7 + i * 2.0)) * (1.6 if party else 1.0)
+	if spots.is_empty(): return
 	spots[-1].light_color = Color.from_hsv(0.50 + 0.28 * (0.5 + 0.5 * sin(c * 0.35)), 0.7, 1.0)
 	if jack != want: jack = want if absi(jack - want) < 3 else jack + int((want - jack) * minf(1.0, d * 5.0)) + signi(want - jack); var z := str(jack).pad_zeros(7); for i in 7: _tick[i].mesh = glyph(z[i])[0]; _tick[i].visible = i >= 7 - str(jack).length()
 	var act := int(c / 7.0) % 4; var u := fposmod(c, 7.0) / 7.0; var soft := smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.92, u)

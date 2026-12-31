@@ -77,7 +77,7 @@ func refresh() -> void:
 func _card(w: float, c := Color("6a4a3a")) -> VBoxContainer:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.06, 0.045, 0.09, 0.95), 22, 3, c, 24)); p.custom_minimum_size.x = w; UI.pin(p, "c"); _big.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v); return v
 func _line(v: Node, t: String, z := 18, c := Color.WHITE, w := 600) -> Label:
-	var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l); return l
+	var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; UI.wrap(l); v.add_child(l); return l
 func _dim(a := 0.55) -> void: var b := ColorRect.new(); b.color = Color(0.01, 0, 0.03, a); b.set_anchors_preset(Control.PRESET_FULL_RECT); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; _big.add_child(b)
 func _opt(k: String, x: int) -> String: return {0: "случайно", 1: "кто вызвался", 3: "голосование"}.get(x, "") if k == "pick" else ("случайный" if x == 0 else "на выбор маньяка" if x == 6 else Killers.ALL[Killers.ORDER[x - 1]].name) if k == "kind" else str(x)
 func _vote_row(v: Node) -> void:   # голосование: кого поставить маньяком

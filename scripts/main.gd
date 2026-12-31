@@ -105,7 +105,7 @@ func menu() -> void:
 	if Net.steam_ok:
 		var via := UI.button("", func() -> void: pass, Color("3a4a80"), 16); var paint := func() -> void: via.text = "Связь: домашняя сеть" if Settings.v.lan else "Связь: Steam, через интернет"
 		paint.call(); via.pressed.connect(func() -> void: Settings.put("lan", not Settings.v.lan); paint.call()); v.add_child(via)
-	else: var no := UI.label("Рядом с игрой не хватает её файлов, поэтому Steam недоступен. Не копируйте HouseRules.exe отдельно: держите папку целиком, а на рабочий стол вынесите ярлык." if Net.steam_why == "files" else "Steam пока не отвечает. Откройте его и войдите в аккаунт: игра подключится сама. Без него можно играть только в домашней сети.", 14, Color("ffc9a0"), 550); no.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(no)
+	else: var no := UI.label("Рядом с игрой не хватает её файлов, поэтому Steam недоступен. Не копируйте HouseRules.exe отдельно: держите папку целиком, а на рабочий стол вынесите ярлык." if Net.steam_why == "files" else "Steam пока не отвечает. Откройте его и войдите в аккаунт: игра подключится сама. Без него можно играть только в домашней сети.", 14, Color("ffc9a0"), 550); UI.wrap(no); v.add_child(no)
 	v.add_child(UI.button("Настройки", _settings, Color("3a4a80"), 19))
 	v.add_child(UI.button("Выход", func() -> void: get_tree().quit(), Color("6a3050"), 17))
 func _pals() -> void:   # свой список вместо окна Steam: оно не открывается, если игра запущена не из библиотеки

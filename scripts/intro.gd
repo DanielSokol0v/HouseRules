@@ -69,7 +69,7 @@ func _ready() -> void:
 	sub.offset_right = -140
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UI.wrap(sub)
 	hud.add_child(sub)
 	for i in kinds.size(): var a := Animal.make(kinds[i]); acts.append(a)
 	Voice.heard.connect(func(i: int, lv: float, mn: int) -> void: _vo[i] = [lv, mn])

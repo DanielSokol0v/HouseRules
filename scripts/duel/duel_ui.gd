@@ -74,7 +74,7 @@ func refresh(force := false) -> void:
 func _card(w: float, c := Color("7a5a30")) -> VBoxContainer:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.075, 0.05, 0.085, 0.94), 22, 3, c, 20)); p.custom_minimum_size.x = w; UI.pin(p, "c"); _big.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 9); p.add_child(v); return v
 func _line(v: Node, t: String, z := 18, c := Color.WHITE, w := 600) -> Label:
-	var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l); return l
+	var l := UI.label(t, z, c, w); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; UI.wrap(l); v.add_child(l); return l
 func _tile(on: bool, f: Callable, z: Vector2) -> Button:   # плитка выбора
 	var b := Button.new(); b.custom_minimum_size = z; b.focus_mode = Control.FOCUS_NONE; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, UI.box(Color("5a3420") if on else Color("2a2030") if st == "normal" else Color("3a2c40"), 14, 3 if on else 2, UI.GOLD if on else Color("4a3c50"), 8))

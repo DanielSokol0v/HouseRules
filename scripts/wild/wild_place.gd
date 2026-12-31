@@ -3,7 +3,7 @@ class_name WildPlace extends Place
 const MAPS := ["factory", "ship", "ice", "manor", "fair"]
 const NAMES := {"factory": "СТАРАЯ ФАБРИКА", "ship": "ПИРАТСКИЙ КОРАБЛЬ", "ice": "ЛЕДЯНОЕ ОЗЕРО", "manor": "ЗАБРОШЕННЫЙ ОСОБНЯК", "fair": "БЕЗУМНЫЙ КАРНАВАЛ"}
 const BOX := {"plat": [2.4, 0.2, 2.4, 0, -0.06, 0], "gond": [2.44, 0.2, 2.44, 0, -0.1, 0], "berg": [2.7, 0.9, 2.7, 0, -0.46, 0], "mast": [5.6, 0.32, 0.34, 2.8, 0, 0], "shelfd": [2.0, 2.6, 0.42, 1.0, 1.3, 0], "bopper": [0.8, 2.3, 0.8, 0, 1.15, 0], "glove": [0.62, 0.6, 0.62, 0, 0, -0.75], "hook": [1.0, 1.0, 1.0, 0, -3.85, 0], "chand": [1.5, 0.5, 1.5, 0, -1.15, 0]}
-const DUST := {"factory": ["6a5a48", 0.8, 0.5], "ship": ["c8b090", 0.1, 1.6], "ice": ["f4f8ff", 0.7, 1.6], "manor": ["54506a", 0.9, 0.5], "fair": ["6a4a68", 0.4, 0.8], "liner": ["5a3a30", 0.0, 0.6]}
+const DUST := {"factory": ["6a5a48", 0.8, 0.5], "ship": ["c8b090", 0.1, 1.6], "ice": ["f4f8ff", 0.7, 1.6], "manor": ["54506a", 0.9, 0.5], "fair": ["6a4a68", 0.4, 0.8], "liner": ["5a3a30", 0.0, 0.6], "studio": ["5a4660", 0.0, 0.6]}
 var map := "factory"
 var solid: StaticBody3D
 var movers: Array = []       # {q, n: [тела], x: [исходные места], ...}

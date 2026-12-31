@@ -85,7 +85,7 @@ func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
 	if Snd._name != _mus: _mus = Snd._name; print("МУЗЫКА %.0f %s" % [t, _mus])
-	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _wild(p, d); _winter(p); _casino(p); _duel(p, d)
+	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _wild(p, d); _winter(p); _casino(p); _quiz(p); _duel(p, d)
 	if p and has("qtry"): _quit(p, d)
 	if p and arg("fin") != "" and t > float(arg("fin")) and has("host") and p.race.phase == "run" and not log_in.has("fin"): log_in.fin = 1; p.race._finish()
 	if p and has("go") and has("host") and t > 14.0 and not log_in.has("go"): log_in.go = 1; (p.wild if p.wild.on() else p.mess).start()
@@ -577,6 +577,9 @@ func _quit(p: PlayHall, d: float) -> void:   # --qtry: свободный кур
 	elif _qs == 7 and _qt > 4.0: get_tree().quit()
 var _q0 := Vector3.ZERO
 
+func _quiz(p: PlayHall) -> void:   # «Шоу Хохотуна»: --door=quiz --xtry=show|net --xopt=ДЛИНА,УСКОРЕНИЕ[,снимки.jpg]
+	if _mt or not p.quiz.here() or p.busy or arg("xtry") == "" or not p.quiz.on() or not Net.me() in p.quiz.bodies: return
+	_mt = load("res://tests/quiz_try.gd").new(); add_child(_mt); _mt.g = p.quiz; _mt.go(arg("xtry"), arg("xopt"))
 func _casino(p: PlayHall) -> void:   # «Безумное казино»: --door=casino --xtry=tables|town|look
 	if p.casino.here() and not p.busy and has("wsee"): _wsee(p.casino)
 	if _mt or not p.casino.here() or p.busy or arg("xtry") == "" or not (multiplayer.is_server() and p.casino.ready_all() or arg("xtry") == "net") or not Net.me() in p.casino.bodies: return

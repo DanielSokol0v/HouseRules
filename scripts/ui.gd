@@ -22,6 +22,15 @@ static func pin(c: Control, side: String, m := Vector2(20, 14)) -> Control:   # 
 	c.anchor_left = x; c.anchor_right = x; c.anchor_top = y; c.anchor_bottom = y
 	c.grow_horizontal = [Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN][int(x * 2)]; c.grow_vertical = [Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN][int(y * 2)]
 	var o := Vector2(m.x * (1.0 - 2.0 * x), m.y * (1.0 - 2.0 * y)); c.offset_left = o.x; c.offset_right = o.x; c.offset_top = o.y; c.offset_bottom = o.y; return c
+static func wrap(l: Label) -> Label:   # перенос по словам, который не сжимается в столбик по одной букве, когда у родителя нет своей ширины
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.resized.connect(_widen.bind(l, 10)); return l
+static func _widen(l: Label, n: int) -> void:   # десять отложенных вызовов: к этому времени вложенные контейнеры уже разложились, но кадр ещё не нарисован
+	if not is_instance_valid(l) or l.custom_minimum_size.x > 0.0: return
+	if n > 0: _widen.call_deferred(l, n - 1); return
+	if l.size.x > 60.0 and l.get_line_count() < 7: return
+	var w := minf(l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x + 8.0, 620.0)
+	if w > l.size.x + 1.0: l.custom_minimum_size.x = w
 static func label(t: String, size := 20, c := Color.WHITE, w := 600) -> Label:
 	var l := Label.new()
 	l.text = t
