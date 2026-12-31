@@ -35,7 +35,9 @@ func feed(id: int, by: int) -> void: feed_text("%s выкидывает: %s" % [
 func feed_text(t: String, c: Color) -> void: _feed.push_front([t, c, 5.0]); if _feed.size() > 6: _feed.pop_back()
 func phase_(ph: String) -> void: panel = ph == "wait"; count = 3.6 if ph == "count" else 0.0; refresh(true); if ph == "wait": _feed = []; task = []
 static func pic(m: String) -> Texture2D:
-	if not m in _ics: var f := "res://art/wild/pic_%s.jpg" % m; _ics[m] = load(f) if ResourceLoader.exists(f) else null
+	if not m in _ics:
+		var f := "res://art/wild/pic_%s.jpg" % m; if not ResourceLoader.exists(f): f = "res://art/icons/map_%s.png" % m
+		_ics[m] = load(f) if ResourceLoader.exists(f) else null
 	return _ics[m]
 func _input(e: InputEvent) -> void:
 	if not visible or e.is_echo(): return

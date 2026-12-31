@@ -4,7 +4,7 @@ const ICE := Color("9fd8ff")
 func w() -> Winter: return g as Winter
 func phase_(ph: String) -> void: var first := g._was == "off" or ph != "wait"; super(ph); if ph == "wait" and not first: panel = false; refresh(true)
 func _wait() -> void:
-	var o: Dictionary = g.pub.get("opt", g.opt); var k: String = Winter.GAMES[int(o.mode)]; var v := _card(920, Color("4a9ad8")); _line(v, "НОВОГОДНИЙ ПЕРЕПОЛОХ", 32, UI.GOLD, 900); var a := _row(v)
+	var o: Dictionary = g.opt.merged(g.pub.get("opt", {}), true); var k: String = Winter.GAMES[int(o.mode)]; var v := _card(920, Color("4a9ad8")); _line(v, "НОВОГОДНИЙ ПЕРЕПОЛОХ", 32, UI.GOLD, 900); var a := _row(v)
 	for i in Winter.GAMES.size(): _tile(a, Winter.GAME[Winter.GAMES[i]][0], 142, 54, int(o.mode) == i, func() -> void: g.set_opt("mode", i))
 	_line(v, Winter.GAME[k][1], 16, BONE); var m := _row(v)
 	for i in Winter.WHERE[k].size(): var n: String = Winter.WHERE[k][i]; _tile(m, WinterPlace.TITLE.get(n, RacePlace.NAMES.get(n, n)).capitalize(), 210, 128, int(o.map) == i, func() -> void: g.set_opt("map", i), pic(n), 14)

@@ -9,10 +9,19 @@ def snowcap(a, w, d, y, h=.16):   # пухлая шапка снега на ко
     a.box(SNOW, (0, y + h / 2, 0), (w + .08, h, d + .08), h * .48); [a.ball(SNOW, (rnd(-.4, .4) * w, y + h * .8, rnd(-.4, .4) * d), (rnd(.12, .22) * w, h * .7, rnd(.14, .24) * d), 10) for _ in range(3)]
 def icicles(a, w, y, z, st=.22): [a.lathe(ICE, (x + rnd(-.05, .05), y - (q := rnd(.12, .42)), z), [(0, 0), (.035, q)], 5, False) for x in np.arange(-w / 2 + .1, w / 2, st) if rnd(0, 1) < .7]
 def wreath(a, y, r=.26, z=.16): a.tube('pinec', [(r * cos(t), y + r * sin(t), z) for t in T_(16)], .075, 7); [a.ball(pick('cred', 'bonegold'), (r * cos(t), y + r * sin(t), z + .07), .035, 7) for t in T_(8)[:-1]]; a.ball('cred', (-.09, y - r, z + .08), (.09, .06, .03), 8).ball('cred', (.09, y - r, z + .08), (.09, .06, .03), 8).ball('bonegold', (0, y - r, z + .10), .035, 7)
+def sheet(a, m, o, u, v, st=.8):   # плоскость сеткой: свет лежит в вершинах, на одном большом квадрате стена выходит чёрной
+    o, u, v = (np.array(q, float) for q in (o, u, v)); n = max(1, round(np.linalg.norm(u) / st)); k = max(1, round(np.linalg.norm(v) / st))
+    K.put(a.g, m, [o + u * i / n + v * j / k for j in range(k + 1) for i in range(n + 1)], [[j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i] for j in range(k) for i in range(n)], False, None, 'keep')
+def walls(a, m, c, z, st=.8):   # четыре стены коробки
+    w, h, d = z; x0, x1, y0, z0, z1 = c[0] - w / 2, c[0] + w / 2, c[1] - h / 2, c[2] - d / 2, c[2] + d / 2; up = (0, h, 0)
+    sheet(a, m, (x0, y0, z1), (w, 0, 0), up, st); sheet(a, m, (x1, y0, z0), (-w, 0, 0), up, st); sheet(a, m, (x1, y0, z1), (0, 0, -d), up, st); sheet(a, m, (x0, y0, z0), (0, 0, d), up, st)
+def gable(a, m, w, y, ph, z, n=6):   # треугольник под крышей с двух сторон, тоже сеткой
+    for s in (1, -1):
+        V = [(s * w * (i / n + j / n / 2 - .5), y + ph * j / n, s * z) for j in range(n + 1) for i in range(n + 1 - j)]; at = lambda i, j: sum(n + 1 - q for q in range(j)) + i
+        K.put(a.g, m, V, [[at(i, j), at(i + 1, j), at(i, j + 1)] for j in range(n) for i in range(n - j)] + [[at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)] for j in range(n) for i in range(n - j - 1)], False, None, 'keep')
 def house(x, z, yaw, w=6., d=5., h=3.2, kind=None, y=0., ph=None, shop=False, solid=True):   # дом с фахверком, снегом на крыше, гирляндой; лицо в +Z
     wall, tr = kind or pick(*WALLC); ph = ph or w * .42; o = At((x, y, z), yaw); o()
-    o.box('stoned', (0, .25, 0), (w + .16, .9, d + .16), .05).box(wall, (0, h / 2 + .3, 0), (w, h - .4, d), .02)
-    prof = [(-w / 2, h), (w / 2, h), (0, h + ph)]; o.slab(wall, prof, -d / 2, d / 2)
+    o.box('stoned', (0, .25, 0), (w + .16, .9, d + .16), .05); walls(o, wall, (0, h / 2 + .3, 0), (w, h - .4, d)); gable(o, wall, w, h, ph, d / 2)
     [o.box(tr, (sx * (w / 2 - .06), h / 2 + .3, sz * (d / 2 - .02)), (.24, h - .4, .24), .02) for sx in (-1, 1) for sz in (-1, 1)]; [o.box(tr, (0, yy, sz * (d / 2)), (w + .04, .18, .14), .02) for yy in (.78, h) for sz in (-1, 1)]; [o.box(tr, (sx * w / 2, yy, 0), (.14, .18, d + .04), .02) for yy in (.78, h) for sx in (-1, 1)]
     [o.box(tr, (sx * w / 2, h / 2 + .3, zz), (.12, h - .4, .16), .02) for sx in (-1, 1) for zz in np.linspace(-d / 2, d / 2, 4)[1:-1]]; o.box(tr, (0, h + ph * .45, d / 2 + .02), (.16, ph * .9, .10), .02).box(tr, (0, h + ph * .32, d / 2 + .02), (w * .62, .14, .10), .02)
     ov = .55; an = np.arctan2(ph, w / 2); L_ = np.hypot(ph, w / 2) + ov
@@ -181,7 +190,7 @@ def pier():
 # ================= крыши городка: плоские площадки, доски через улицу, трубы, внизу огни
 def roofs():
     def top(x, z, w, d, y, kind, trim='dwood', chim=True):   # дом с плоской крышей под снегом
-        wall, tr = kind; a = At((x, 0, z), 0)(); h = y + 9.; a.box(wall, (0, y - h / 2 - .3, 0), (w, h, d), .03).box(trim, (0, y - .22, 0), (w + .5, .30, d + .5), .05).box(SNOW, (0, y - .03, 0), (w + .3, .16, d + .3), .06); hard((x, y - .55, z), (w + .4, 1.1, d + .4)); hard((x, y - 5, z), (w, 9, d))
+        wall, tr = kind; a = At((x, 0, z), 0)(); h = y + 9.; walls(a, wall, (0, y - h / 2 - .3, 0), (w, h, d), 1.2); a.box(trim, (0, y - .22, 0), (w + .5, .30, d + .5), .05).box(SNOW, (0, y - .03, 0), (w + .3, .16, d + .3), .06); hard((x, y - .55, z), (w + .4, 1.1, d + .4)); hard((x, y - 5, z), (w, 9, d))
         for yy in (y - 2.0, y - 4.6):
             for s in (-1, 1): [L.window(At((x + u, yy, z + s * (d / 2 + .02)), 0 if s > 0 else pi)(), .85, 1.15, tr, pick('w_lit', 'w_lit', 'pane2'), (2, 3)) for u in np.arange(-w / 2 + 1.1, w / 2 - .6, 1.7)]; [L.window(At((x + s * (w / 2 + .02), yy, z + u), s * pi / 2)(), .85, 1.15, tr, pick('w_lit', 'w_lit', 'pane2'), (2, 3)) for u in np.arange(-d / 2 + 1.1, d / 2 - .6, 1.7)]
             a().box(tr, (0, yy + 1.7, 0), (w + .1, .16, d + .1), .02)

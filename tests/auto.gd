@@ -73,7 +73,7 @@ func _racing(p: PlayHall, d: float) -> void:   # гонка: выбрать, п�
 	if has("laps") and r.place.track: r.place.track.laps = int(arg("laps"))
 	if r.phase == "garage" and _rt > float(arg("gar", "3")):
 		_rt = -1e3
-		if has("host"): var o := arg("ropt", "0,0,1,8").split(","); r.opt = {"cup": int(o[0]), "map": int(o[1]), "class": int(o[2]), "all": int(o[3])}; r.begin()
+		if has("host"): var o := arg("ropt", "0,0,1,8").split(","); r.opt = {"cup": int(o[0]), "map": int(o[1]) if not Parts.sled else r.opt.map, "class": int(o[2]), "all": int(o[3])}; r.begin()
 	if arg("shots") != "" and _rs > float(arg("every", "2")): _rs = 0.0; _k += 1; get_viewport().get_texture().get_image().save_jpg("%s/%s%03d_%s.jpg" % [arg("shots"), arg("tag"), _k, r.phase], 0.85)
 	if has("dbg") and Engine.get_process_frames() % 60 == 0: print("DBG %s %.1f ref %s vis %s cam %s line %s" % [r.phase, r.clock, r.ref.position, r.ref.is_visible_in_tree(), r.cam.position, r._line.get("len", 0)], " ", ["%.1f gas %.1f prog %.0f stun %.1f b %.1f" % [r.my.speed, r.my.gas, r.my.prog, r.my.stun, r.my.boost]] if r.my else "", r.karts.values().map(func(k: Kart) -> String: return "%d:%.0f" % [k.rank, k.prog]))
 	if r.phase == "run" and arg("give") != "" and r.my and r.my.slots.is_empty() and Engine.get_process_frames() % 90 == 0: var g := arg("give").split(","); var it := g[(_k + Engine.get_process_frames() / 90) % g.size()]; r.my.slots = [[it, RaceItems.DB[it][2]]]; r.my.rollt = 0.0

@@ -11,6 +11,8 @@ func go(k: String, o: String) -> void:
 	if k == "games": await games(o)
 	elif k == "fun": await fun()
 	elif k == "look": await look(o)
+	elif k == "pics": await pics()
+	elif k == "sled": g.set_opt("mode", Winter.GAMES.find("sled")); g.set_opt("map", int(o)); await w(0.5); g.start(); return
 	print("ПРОВЕРКА ИТОГ ошибок ", bad); get_tree().quit()
 func put(o: Vector3, y := 0.0) -> void: b.fresh(); b.inv = 0.0; p.place(o, y); p.velocity = Vector3.ZERO
 func fun() -> void:   # площадь: все забавы, снежки, лепка, стенка
@@ -45,3 +47,9 @@ func look(o: String) -> void:   # виды: места и бой. --xopt=ФАЙ�
 		for v: Array in q[1]: await snap(c, Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]))
 	var W := Image.create(960 * 2, 540 * ceili(_im.size() / 2.0), false, Image.FORMAT_RGB8); for i in _im.size(): W.blit_rect(_im[i], Rect2i(0, 0, 960, 540), Vector2i(i % 2 * 960, i / 2 * 540))
 	W.save_jpg(o, 0.85)
+
+func pics() -> void:   # картинки мест для доски забав: art/wild/pic_*.jpg
+	var c := Camera3D.new(); c.fov = 60; c.far = 500; add_child(c); g.play.hud.visible = false; g.ui.panel = false; g.play.clown.visible = false
+	for q: Array in [["village", [-15, 5, 17, 0, 4.5, 0]], ["fort", [0, 6, 17, 0, 0.5, 0]], ["pier", [0, 7, 17, 0, -1, 0]], ["roofs", [0, 9, 18, 0, -1, 0]], ["peak", [8, 6, 12, 0, 1, 0]]]:
+		if g.map().map != q[0]: g.pub.map = q[0]; g._push(); await w(1.2)
+		var v: Array = q[1]; await snap(c, Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])); var i: Image = _im[-1]; i.resize(480, 270, Image.INTERPOLATE_LANCZOS); i.save_jpg("res://art/wild/pic_%s.jpg" % q[0], 0.88)
