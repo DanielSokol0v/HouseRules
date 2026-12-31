@@ -167,7 +167,7 @@ func _world(d: float, fl: bool, m: WildPlace) -> void:   # ветер, пар, �
 	elif w != Vector3.ZERO: p.velocity += w * d * ((0.35 if duck else 1.5) if fl else 0.9) * (0.5 if m.slick() and fl else 1.0)
 	if fl: var f := m.flow(p.position); if f != Vector3.ZERO: p.move_and_collide(f * d)
 	if m.roll != Vector2.ZERO and fl: p.velocity += Vector3(-m.roll.y, 0, m.roll.x) * d * 26.0
-	if m.map == "ship" and p.mine: p.lean = lerpf(p.lean, m.roll.y * cos(p.yaw) * 0.9 + m.roll.x * sin(p.yaw) * 0.9, 1.0 - exp(-3.0 * d))
+	if m.map in ["ship", "liner"] and p.mine: p.lean = lerpf(p.lean, m.roll.y * cos(p.yaw) * 0.9 + m.roll.x * sin(p.yaw) * 0.9, 1.0 - exp(-3.0 * d))
 	for i in m.springs.size():
 		var o := m.springs[i]; var v := p.position - o.position; if Vector2(v.x, v.z).length() < 1.0 and v.y < 0.62 and v.y > -0.1 and p.velocity.y < 2.0: p.velocity.y = 11.5; p.position.y = maxf(p.position.y, o.position.y + 0.42); g.boing(i); top = p.position.y
 	if inv > 0.0 or fly: return

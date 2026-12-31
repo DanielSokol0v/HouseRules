@@ -59,6 +59,7 @@ func _process(d: float) -> void:
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0; var r := Vector3(0.10 * sin(_t * 1.4 + i), 0, s * (0.16 + 0.04 * sin(_t * 1.3 + i * 2)))
 		if act == "play": r = Vector3(1.05 + 0.10 * sin(_t * 7.0 + i * 2.1), s * -0.12 + 0.22 * sin(_t * (1.3 + i * 0.4)), s * 0.12)
+		elif act == "deal": r = Vector3(0.95 + 0.18 * sin(_t * 2.2 + i * 2.6), s * -0.30 + 0.25 * sin(_t * 1.1 + i), s * 0.10)
 		elif act == "dust" and i == 1: r = Vector3(1.9 + 0.30 * sin(_t * 9.0), 0.35 * sin(_t * 4.5), 0.2)
 		elif talk: r = Vector3(0.75 + 0.35 * sin(_t * 4.0 + i * 2.4), 0, s * (0.35 + 0.2 * sin(_t * 3.1 + i)))
 		if _wave > 0.0 and i == 0: r = Vector3(0.25, 0, -2.45 + 0.35 * sin(_t * 12.0))

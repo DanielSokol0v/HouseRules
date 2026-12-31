@@ -4,7 +4,7 @@ func run() -> void:
 	var a := OS.get_cmdline_user_args(); var L: Array = Array(a[3].split(";")).map(func(s: String) -> Array: return Array(s.split(",")).map(func(v: String) -> float: return float(v)))
 	var W := 960; var H := 540; get_window().size = Vector2i(W, H); var maps := a[2].split(","); var o := Image.create(W * 2, H * ceili(maps.size() * L.size() / 2.0), false, Image.FORMAT_RGB8); var n := 0; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	for m in maps:
-		var p := WildPlace.create(m); add_child(p); var w := WorldEnvironment.new(); w.environment = p.env; add_child(w); var c := Camera3D.new(); c.fov = 70; c.far = 600; add_child(c); c.current = true
+		var p: WildPlace = CasinoPlace.create(m) if m == "liner" else WildPlace.create(m); add_child(p); var w := WorldEnvironment.new(); w.environment = p.env; add_child(w); var c := Camera3D.new(); c.fov = 70; c.far = 600; add_child(c); c.current = true
 		for q: Array in L:
 			c.position = Vector3(q[0], q[1], q[2]); c.look_at(Vector3(q[3], q[4], q[5]))
 			for k in 60: await get_tree().process_frame; p.turn(k * 0.05 + 2.0, 0.05)

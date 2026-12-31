@@ -102,5 +102,22 @@ func sym(c: Control, o: Vector2, n: String) -> void:   # 256 на 256
 			D.call(Vector2(0, 14), 17, RED); c.draw_arc(m + Vector2(0, 14), 44, 0.25, PI - 0.25, 28, RED, 13, true); c.draw_arc(m + Vector2(0, 14), 44, 0.35, PI - 0.35, 28, Color.WHITE, 4, true)
 func syms(c: Control) -> void: for y in 3: for i in 5: sym(c, Vector2(i * 256, y * 256), Luck.SLOT.values()[y].sym[i])
 func _init() -> void:
-	await process_frame; await shot("cards", Vector2i(2080, 1120), cards); await shot("roul", Vector2i(1344, 480), roul); await shot("wheel", Vector2i(1024, 1024), wheel); await shot("craps", Vector2i(1200, 500), craps); await shot("syms", Vector2i(1280, 768), syms)
+	await process_frame; if "vegas" in OS.get_cmdline_user_args(): await shot("vegas", Vector2i(1024, 1024), vegas); quit(); return
+	await shot("vegas", Vector2i(1024, 1024), vegas); await shot("cards", Vector2i(2080, 1120), cards); await shot("roul", Vector2i(1344, 480), roul); await shot("wheel", Vector2i(1024, 1024), wheel); await shot("craps", Vector2i(1200, 500), craps); await shot("syms", Vector2i(1280, 768), syms)
 	await shot("jack", Vector2i(1024, 640), func(c: Control) -> void: felt(c, Color("0f5a3c"), "ОЧКО ПЛАТИТ ТРИ К ДВУМ", "дилер берёт до семнадцати", 5)); await shot("poker", Vector2i(1024, 640), func(c: Control) -> void: felt(c, Color("5a1c34"), "ТЕХАССКИЙ ХОЛДЕМ", "две свои, пять общих, лучшая пятёрка забирает банк", 6)); quit()
+
+func vegas(c: Control) -> void:   # ковёр Лас-Вегаса: крупные завитки, веера и круги, края сходятся
+	c.draw_rect(Rect2(0, 0, 1024, 1024), Color("7a0f2c"))
+	for ox in [-1024, 0, 1024]: for oy in [-1024, 0, 1024]:
+		var o := Vector2(ox, oy)
+		for q: Array in [[Vector2(256, 256), 210.0, Color("2a1050")], [Vector2(768, 768), 210.0, Color("0d3a52")]]:
+			c.draw_circle(o + q[0], q[1], q[2], true, -1, true); ring_(c, o + q[0], q[1], GOLD, 12.0); ring_(c, o + q[0], q[1] - 26, Color("d8386a"), 7.0)
+			for k in 12:
+				var a := TAU * k / 12.0; var u := Vector2.from_angle(a); var P := PackedVector2Array(); for j in 17: var t := j / 16.0 * PI; P.append(o + q[0] + u * (60.0 + 100.0 * sin(t / 2.0)) + u.orthogonal() * sin(t * 2.0) * 24.0)
+				P.append(o + q[0] + u * 60.0); c.draw_circle(o + q[0] + u * 150.0, 13.0, GOLD, true, -1, true); c.draw_line(o + q[0] + u * 58.0, o + q[0] + u * 138.0, Color("f0a83c") if k % 2 else Color("e0406c"), 14.0, true)
+			c.draw_circle(o + q[0], 46.0, GOLD, true, -1, true); c.draw_circle(o + q[0], 30.0, Color("8a1230"), true, -1, true)
+		for q: Array in [[Vector2(768, 256), 1.0], [Vector2(256, 768), -1.0]]:
+			for m in 4:
+				var P := PackedVector2Array(); for j in 60: var t := j / 59.0; var r := 226.0 * (1.0 - t * 0.86); P.append(o + q[0] + Vector2.from_angle(m * TAU / 4.0 + t * 5.4 * q[1]) * r)
+				c.draw_polyline(P, Color("3a0818"), 34.0, true); c.draw_polyline(P, [GOLD, Color("e0406c"), Color("2f9ab0"), Color("f08a30")][m], 20.0, true); c.draw_circle(P[0], 18.0, GOLD, true, -1, true)
+			for m in 8: c.draw_circle(o + q[0] + Vector2.from_angle(m * TAU / 8.0 + 0.4) * 262.0, 9.0, Color("f4d488"), true, -1, true)

@@ -45,7 +45,8 @@ func rise(id: int, lost := false) -> void:   # встал из-за стола; 
 	seats[s] = 0
 	match k:
 		"poker":
-			if st.ph == "bet" and id in st.ord and not id in st.out: st.out.append(id); if st.turn == id: _next()
+			if st.ph == "bet" and id in st.ord and not id in st.out:
+				st.out.append(id); if st.turn == id: _next()
 			elif _alive().size() < 2: _finish()
 		"jack":
 			if st.turn == id: _turn()
@@ -55,6 +56,11 @@ func rise(id: int, lost := false) -> void:   # встал из-за стола; 
 	if lost: for b: Dictionary in (st.bets.values() if k in ["roul", "craps"] else []): b.erase(id)
 	hid.ready.erase(id); if k == "poker" and men().is_empty() and st.ph == "wait": seats.fill(0)
 	sync()
+func refund() -> void:   # вечер кончился: ставки возвращаются, все встают
+	if k in ["roul", "craps"]: for b: Dictionary in st.bets.values(): for id: int in b: g.give(id, 0, b[id], self)
+	if k == "jack" and st.ph != "done": for id: int in st.bets: g.give(id, 0, st.bets[id], self)
+	if k == "poker" and st.ph in ["bet", "run"]: for id: int in st.put: if id > 0: g.give(id, 0, st.put[id], self)
+	seats.fill(0); fresh(); sync()
 func act(id: int, w: String, a: Array) -> void:
 	if not id in seats: return
 	match k:
