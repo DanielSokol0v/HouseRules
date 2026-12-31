@@ -31,7 +31,7 @@ func games(o: String) -> void:
 		if a[1] != "all" and Winter.WHERE[m][j] != a[1]: continue
 		g.set_opt("mode", Winter.GAMES.find(m)); g.set_opt("map", j); g.set_opt("side", int(a[2])); g.set_opt("bots", int(a[3])); await w(0.5); g.start(); await w(1.5); p.bot = true; b = g.bodies[Net.me()]; var br := WinterBrain.new(); br.g = g; br.b = b; add_child(br); var t := 0.0; var fr := Engine.get_process_frames(); var worst := 0.0; var fly := 0
 		var walls := g.land().walls.size()
-		while t < lim and g.phase in ["count", "go", "round"]: await w(0.5); t += 0.5; worst = maxf(worst, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0); fly = maxi(fly, g.shots.all.size())
+		while t < lim and g.phase in ["count", "go", "round"]: await w(0.5); t += 0.5; worst = maxf(worst, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0); fly = maxi(fly, g.shots.all.size()); if fmod(t, 6.0) < 0.1: print("ГДЕ ", m, " ", t, " ", g.folk.keys().map(func(z: int) -> String: return "%d/%d:%.0f,%.0f" % [z, g.side(z), g.body(z).position.x, g.body(z).position.z] if g.body(z) else ""))
 		var ko := 0; var hits := 0; var coin := 0; for id: int in g.S.f: ko += int(g.S.f[id].fall); hits += int(g.S.f[id].hit); coin += int(g.S.f[id].coin)
 		if g.phase != "over": g.rules._end()
 		await w(1.0); ok("%s %s" % [m, g.pub.map], hits > 2 and (m in ["gift", "tree"] and coin > 0 or m not in ["gift", "tree"] and ko > 0), "%.0f с, выстрелов %d, попаданий %d, выбыло %d, ценностей %d, счёт %s %s, стенок %d из %d, в воздухе до %d, кадров/с %.0f, физика до %.1f мс" % [t, int(g.S.sn), hits, ko, coin, g.pub.score.values(), g.pub.ts, g.land().walls.size(), walls, fly, (Engine.get_process_frames() - fr) / maxf(1.0, t), worst])
