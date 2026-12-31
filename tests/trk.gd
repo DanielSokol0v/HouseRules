@@ -3,7 +3,7 @@ extends Node
 var fit := {}
 var seen := {}
 func run() -> void:
-	for m: String in ["grave", "swamp", "kitchen", "carnival", "moon", "mad"]:
+	for m: String in ["grave", "swamp", "kitchen", "carnival", "moon", "mad", "frost", "yule", "glacier"]:
 		var t := Track.read(m); print("== ", m, " длина ", roundi(t.length), " путей ", t.ways.size(), " трамплинов ", t.info.ramps.size(), " помех ", t.info.hz.map(func(h: Array) -> Array: return [h[0], h[1], h[4], h[8] if h.size() > 8 else 1]))
 		var bad := {}; var cut := {}; fit[m] = cut
 		for h: Array in t.info.hz:

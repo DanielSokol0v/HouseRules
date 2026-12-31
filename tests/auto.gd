@@ -85,7 +85,7 @@ func _process(d: float) -> void:
 	t += d; var i: Intro = get_parent().intro; var p: PlayHall = get_parent().play
 	if t > float(arg("sec", "60")): _bye(); return
 	if Snd._name != _mus: _mus = Snd._name; print("МУЗЫКА %.0f %s" % [t, _mus])
-	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _wild(p, d); _duel(p, d)
+	if p: _racing(p, d); _slash(p, d); _haunt(p, d); _tact(p, d); _mess(p, d); _wild(p, d); _winter(p); _duel(p, d)
 	if p and has("qtry"): _quit(p, d)
 	if p and arg("fin") != "" and t > float(arg("fin")) and has("host") and p.race.phase == "run" and not log_in.has("fin"): log_in.fin = 1; p.race._finish()
 	if p and has("go") and has("host") and t > 14.0 and not log_in.has("go"): log_in.go = 1; (p.wild if p.wild.on() else p.mess).start()
@@ -527,6 +527,11 @@ func _wild(p: PlayHall, _d: float) -> void:   # «Дикая потасовка�
 	if _mt or not p.wild.here() or p.busy or arg("wtry") == "" or not multiplayer.is_server(): return
 	if not p.wild.ready_all(): return
 	_mt = load("res://tests/wild_try.gd").new(); add_child(_mt); _mt.g = p.wild; _mt.go(arg("wtry"), arg("wopt"))
+
+func _winter(p: PlayHall) -> void:   # «Новогодний переполох»: --door=winter --xtry=games|fun|look
+	if p.winter.here() and not p.busy and has("wsee"): _wsee(p.winter)
+	if _mt or not p.winter.here() or p.busy or arg("xtry") == "" or not multiplayer.is_server() or not p.winter.ready_all(): return
+	_mt = load("res://tests/winter_try.gd").new(); add_child(_mt); _mt.g = p.winter; _mt.go(arg("xtry"), arg("xopt"))
 
 var _wb: WildBrain
 var _wtk := 0

@@ -121,7 +121,7 @@ func step(d: float) -> void:   # один шаг физики
 		elif g < 0.0: ac = 34.0 if speed > 0.5 else 12.0
 		else: ac = 9.0
 		if speed > want: ac = maxf(ac if g < 0.0 else 0.0, 9.0 if not off else 26.0)
-		speed = move_toward(speed, want, ac * d); var grip := 1.0 - exp(-(7.0 if stun <= 0.0 else 1.5) * d)
+		var ice: bool = at.flag & 16; speed = move_toward(speed, want, ac * d); var grip := 1.0 - exp(-(1.5 if stun > 0.0 else 1.9 if ice else 7.0) * d)
 		if stun > 0.0: speed = move_toward(speed, 0.0, 14.0 * d)
 		# поворот
 		var u := clampf(absf(speed) / 9.0, 0.0, 1.0); var rate := lerpf(2.3, 1.45, clampf(speed / TOP, 0.0, 1.0)) * s_turn * u * signf(speed if absf(speed) > 0.3 else 1.0)
@@ -258,5 +258,5 @@ func _wear(d: float) -> void:   # предмет позади и черепа в
 		elif id != "": _held = Kit.kart(RaceItems.DB[id][1]); look.add_child(_held); _held.position = Vector3(0, 0.05, 1.75)
 	_orb += d * 4.0; if _held and id == "skull3": _held.rotation.y = _orb
 func _sound() -> void:
-	if _eng == null: _eng = Snd.at("r_engine", look, -9.0 if mine and not auto else -8.0, 1.0, true); _eng.bus = "Fx"; _eng.max_distance = 45.0; _skid = Snd.at("r_skid", look, -60.0, 1.0, true); _skid.bus = "Fx"; _skid.max_distance = 35.0
+	if _eng == null: _eng = Snd.at("r_sled" if Parts.sled else "r_engine", look, -9.0 if mine and not auto else -8.0, 1.0, true); _eng.bus = "Fx"; _eng.max_distance = 45.0; _skid = Snd.at("r_skid", look, -60.0, 1.0, true); _skid.bus = "Fx"; _skid.max_distance = 35.0
 	_eng.pitch_scale = clampf(0.55 + absf(speed) / 23.0 * 0.95 + (0.25 if boost > 0.0 else 0.0) + (0.10 if not grounded else 0.0), 0.4, 2.2) * (0.92 + 0.04 * (Animal.KINDS.find(kind) % 5)); _skid.volume_db = move_toward(_skid.volume_db, -9.0 if drift and grounded else -60.0, 4.0); _skid.pitch_scale = 0.9 + 0.12 * level

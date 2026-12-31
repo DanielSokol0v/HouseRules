@@ -5,22 +5,23 @@ static var _ask: Array[String] = []
 static var _here := "hall"
 static var _shaders := []   # шейдеры живут всегда: иначе видеокарта собирала бы их заново после каждого возвращения
 static func home(n: String) -> String:   # чьё это: в памяти держим общее и то место, где сейчас игроки
-	if n.begins_with("trk_") or n.begins_with("tm_") or n.begins_with("mm_") or (n.begins_with("w") and n.length() > 4 and n.get_slice("_", 0).trim_prefix("w") in WildPlace.MAPS): return "-"   # трассы читаются на своём экране загрузки
+	if n.begins_with("trk_") or n.begins_with("tm_") or n.begins_with("mm_") or (n.begins_with("w") and n.length() > 4 and n.get_slice("_", 0).trim_prefix("w") in WildPlace.MAPS + WinterPlace.SPOTS): return "-"   # трассы читаются на своём экране загрузки
 	for q: Array in [["race", ["it_", "ka_", "kb_", "kg_", "kw_", "p_"]], ["theatre", ["g_", "theatre_", "lm_theatre"]], ["manor", ["manor_", "lm_manor", "stalker"]], ["quest", ["c_q", "i_"]], ["tact", ["c_g_", "c_t_"]], ["mess", ["c_m_"]], ["wild", ["c_v_"]], ["arena", ["c_d", "c_a"]], ["camp", ["butcher"]]]: for p: String in q[1]: if n.begins_with(p) and not n in ["c_dock", "c_door", "c_doorbits", "c_deadlog"]: return q[0]
 	if n.trim_suffix("_fur") in ["beaver", "bog", "drag", "dummy", "hedge", "mole", "moth", "owl", "pin", "queen", "sheet", "shroom", "slime", "sock", "spool", "tailor", "toad", "wolf"]: return "quest"
 	if n.begins_with("c_h") and n != "c_hood": return "manor"
 	if n.begins_with("c_l") and not n in ["c_lamppost", "c_lever", "c_leverarm", "c_locker", "c_lodge"]: return "hall"
 	return "camp" if n.begins_with("c_") else ""
+static func _ours(f: String, n: String) -> bool: var h := home(f); return h in ["", n] or (h == "wild" and n == "winter")   # зима держит предметы «Потасовки»
 static func load_all() -> void:
 	if DisplayServer.get_name() == "headless": return
 	for f in ResourceLoader.list_directory("res://shaders"): if f.ends_with(".gdshader"): _shaders.append(load("res://shaders/" + f))
 	_want("hall")
 static func _want(n: String) -> void:   # дочитать в фоне общее и своё
-	_ask.clear(); for f in ResourceLoader.list_directory("res://art"): if f.ends_with(".res") and home(f.get_basename()) in ["", n] and not "res://art/" + f in _keep: _ask.append("res://art/" + f)
+	_ask.clear(); for f in ResourceLoader.list_directory("res://art"): if f.ends_with(".res") and _ours(f.get_basename(), n) and not "res://art/" + f in _keep: _ask.append("res://art/" + f)
 	if not _busy: _pump()
 static func leave(n: String) -> void:   # пришли в новое место: всё, что было нужно только старому, из памяти вон
 	_here = n; if DisplayServer.get_name() == "headless": return
-	for p: String in _keep.keys(): if not home(p.get_file().get_basename()) in ["", n]: _keep.erase(p)
+	for p: String in _keep.keys(): if not _ours(p.get_file().get_basename(), n): _keep.erase(p)
 	_sweep(); Snd.forget(); _want(n); var tr: SceneTree = Engine.get_main_loop()
 	for t: float in [0.6, 3.0]: tr.create_timer(t).timeout.connect(_sweep)   # старое место исчезает не сразу и до того держит свои краски
 static func _sweep() -> void:   # сам подсчёт тоже держит вещь, поэтому сравниваем с заведомо ничьей
@@ -38,7 +39,7 @@ static func _pump() -> void:   # по четыре файла за раз
 		for p: String in run.duplicate():
 			var s := ResourceLoader.load_threaded_get_status(p)
 			if s == ResourceLoader.THREAD_LOAD_LOADED:
-				var r := ResourceLoader.load_threaded_get(p); run.erase(p); if home(p.get_file().get_basename()) in ["", _here]: _keep[p] = r
+				var r := ResourceLoader.load_threaded_get(p); run.erase(p); if _ours(p.get_file().get_basename(), _here): _keep[p] = r
 			elif s != ResourceLoader.THREAD_LOAD_IN_PROGRESS: run.erase(p)
 		await tr.process_frame
 	_busy = false
@@ -75,7 +76,8 @@ static func show(host: Node3D, what: String) -> void:   # what: hall, theatre
 		Gfx.ring(box, 2.0, Color.WHITE, 2.0); box.add_child(Kit.kart("c_dtomato")); var fr := MeshInstance3D.new(); fr.mesh = CylinderMesh.new(); fr.material_override = Gfx.mat("ringwall"); box.add_child(fr)
 	elif what == "mess":
 		for k: String in MessParts.ALL: box.add_child(MessParts.view(k))
-	elif what == "wild":
+	elif what in ["wild", "winter"]:
+		if what == "winter": for k: String in ["swall", "rk1", "rk2", "rk3", "rk4", "petard", "fount", "salvo", "trapw", "sman1", "sman2", "sman3", "wbox"]: box.add_child(Kit.kart("c_v_" + k))
 		for k: String in WildItem.ALL: box.add_child(WildItem.look(k))
 		for k: String in Gfx.BITS: box.add_child(Gfx.bits(4, 0.5, Vector3.ONE, Vector3.UP, 1.0, Vector2.ONE, Color.WHITE, k))
 	elif what == "tact":
@@ -102,20 +104,20 @@ static func first(main: Node) -> void:   # первый запуск: видео
 	var tr := main.get_tree(); var l := CanvasLayer.new(); l.layer = 90; main.add_child(l); var bg := ColorRect.new(); bg.color = Color("08060f"); bg.set_anchors_preset(Control.PRESET_FULL_RECT); l.add_child(bg)
 	var big := UI.label("Дом просыпается", 44, UI.GOLD, 900); UI.pin(big, "c"); l.add_child(big); var t := UI.label("Это только при первом запуске. Дальше сразу в игру", 18, Color(1, 1, 1, 0.7), 500); UI.pin(t, "c"); t.offset_top += 56; t.offset_bottom += 56; l.add_child(t)
 	var n := UI.label("0%", 26, Color("8dffb0"), 800); UI.pin(n, "c"); n.offset_top += 100; n.offset_bottom += 100; l.add_child(n)
-	AudioServer.set_bus_mute(0, true); var steps := ["hall", "theatre", "camp", "manor", "arena", "forge", "cloister", "quest", "tact", "mess", "wild", "grave", "swamp", "kitchen", "carnival", "moon", "mad", "out"]
+	AudioServer.set_bus_mute(0, true); var steps := ["hall", "theatre", "camp", "manor", "arena", "forge", "cloister", "quest", "tact", "mess", "wild", "winter", "grave", "swamp", "kitchen", "carnival", "moon", "mad", "out"]
 	for i in steps.size():
 		n.text = "%d%%" % (i * 100 / steps.size()); for q in 2: await tr.process_frame
 		var s: String = steps[i]; var box := Node3D.new(); main.add_child(box); var cam := Camera3D.new(); cam.far = 700.0; cam.fov = 75.0; var we := WorldEnvironment.new(); cam.position = Vector3(0, 1.7, 6)
 		if s == "hall": var h := Hall.new(); box.add_child(h); cam.position = Vector3(0, 2.2, 9)
 		elif s == "out": var o := Outside.new(); box.add_child(o); cam.position = Vector3(0, 2.0, 24)
-		elif s in ["theatre", "camp", "manor", "arena", "quest", "tact", "mess", "wild"]: var p: Place = QuestPlace.create() if s == "quest" else ArenaPlace.create() if s == "arena" else TactPlace.create() if s == "tact" else MessPlace.create() if s == "mess" else WildPlace.create() if s == "wild" else CampPlace.new() if s == "camp" else ManorPlace.create() if s == "manor" else Place.make(s); box.add_child(p); we.environment = p.env; cam.position = Vector3(0, 1.6, 5) if s != "quest" else Vector3(0, 9, 7); _grow(p)
+		elif s in ["theatre", "camp", "manor", "arena", "quest", "tact", "mess", "wild", "winter"]: var p: Place = QuestPlace.create() if s == "quest" else ArenaPlace.create() if s == "arena" else TactPlace.create() if s == "tact" else MessPlace.create() if s == "mess" else WildPlace.create() if s == "wild" else WinterPlace.create() if s == "winter" else CampPlace.new() if s == "camp" else ManorPlace.create() if s == "manor" else Place.make(s); box.add_child(p); we.environment = p.env; cam.position = Vector3(0, 1.6, 5) if s != "quest" else Vector3(0, 9, 7); _grow(p)
 		elif s in ["forge", "cloister"]: var p := ArenaPlace.create(); p.map = 1 if s == "forge" else 2; box.add_child(p); we.environment = p.env; cam.position = Vector3(0, 2.4, 8.5)
 		else: var r := RacePlace.create(); box.add_child(r); r.load_map(s); we.environment = r.env; var a := r.track.spot(0, 2.0); cam.position = a.p + Vector3(0, 3, 0); cam.rotation.y = atan2(-a.t.x, -a.t.z)
 		if we.environment: box.add_child(we)
 		box.add_child(cam); cam.current = true; await tr.process_frame
 		if s == "hall": await show(box, "hall")
 		elif s == "theatre": await show(box, "theatre")
-		elif s in ["camp", "manor", "arena", "quest", "tact", "mess", "wild"]: await show(box, s)
+		elif s in ["camp", "manor", "arena", "quest", "tact", "mess", "wild", "winter"]: await show(box, s)
 		elif s == "grave" or s == "mad": await _race(cam)
 		for q in 4: cam.rotation.y += PI / 2; for f in 2: await tr.process_frame
 		box.queue_free(); await tr.process_frame

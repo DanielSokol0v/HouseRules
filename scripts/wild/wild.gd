@@ -22,6 +22,7 @@ var holds := {}              # номер -> {t: i|p, id, mode}
 var items := {}
 var S := {}                  # только у хозяина
 var came := {}
+var words := {"again": "Ещё раз", "soon": "Скоро следующая драка"}
 var _was := "off"
 var _tune := ""
 var _sayt := 0.0

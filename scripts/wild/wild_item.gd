@@ -32,6 +32,7 @@ const ALL := {
 	"orn2": {"n": "синий шар", "m": 2.0, "s": ["s", 0.2], "hit": 0.5, "snd": "glass", "v": 1},
 	"orn3": {"n": "жёлтый шар", "m": 2.0, "s": ["s", 0.2], "hit": 0.5, "snd": "glass", "v": 1},
 	"orng": {"n": "золотая звезда", "m": 3.0, "s": ["b", 0.5, 0.5, 0.14], "hit": 0.5, "snd": "coin", "v": 5},
+	"roll": {"n": "снежный ком", "m": 34.0, "s": ["s", 0.62], "hit": 1.3, "snd": "snow", "no": true, "mdl": "c_v_gsnow", "sc": 0.56},
 	"icic": {"n": "ледяная глыба", "m": 40.0, "s": ["b", 0.7, 1.1, 0.7], "hit": 1.5, "snd": "glass", "no": true}}
 const ARMS := {"factory": ["pipe", "crate", "barrel", "mallet", "bomb", "cball", "rock"], "ship": ["bat", "fish", "barrel", "cball", "crate", "bomb", "mallet"], "ice": ["fish", "snowb", "snowb", "beach", "rock", "bat", "gift"], "manor": ["pillow", "chair", "candela", "chair", "pillow", "gift", "mallet"], "fair": ["mallet", "beach", "pillow", "gift", "bat", "fish", "crate"]}
 var g: Wild

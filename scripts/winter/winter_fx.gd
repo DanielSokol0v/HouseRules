@@ -25,3 +25,6 @@ static func frost(g: Winter, id: int, p: Vector3, fire: bool) -> void:   # вы�
 	if fire: WildFx.puff(g, p + Vector3(0, 0.6, 0), 60, COL.pick_random(), 0.16, 7.0, "star"); WildFx.puff(g, p, 12, Color(0.4, 0.38, 0.4, 0.6), 1.4, 2.0); WildFx.at(g, "n_boom", p, -2.0, 1.2); return
 	var o := Kit.kart("c_v_sman3"); o.layers = 2; o.position = p; o.scale = Vector3.ONE * 0.85; var q := g.body(id); if q: o.rotation.y = q.body.rotation.y
 	g.map().add_child(o); WildFx.at(g, "n_freeze", p, 0.0); WildFx.puff(g, p + Vector3(0, 0.6, 0), 20, Color(0.95, 1.0, 1.1, 0.6), 0.8, 2.0); o.create_tween().tween_callback(func() -> void: WildFx.puff(g, p + Vector3(0, 0.7, 0), 34, Color(0.95, 0.98, 1.08), 0.13, 4.5, "dot"); WildFx.at(g, "w_snow", p, 0.0, 0.8); o.queue_free()).set_delay(2.7)
+static func fountain(o: Node3D) -> void:
+	Snd.at("n_fount", o, 0.0)
+	for q: Array in [[90, COL.pick_random(), 6.5], [50, Color(3, 2.2, 0.8), 5.0]]: var s := Gfx.bits(q[0], 1.0, Vector3.ONE * 0.05, Vector3.UP, q[2], Vector2(0.12, 0.12), q[1], "star", Vector3(0, -7, 0), 24.0); s.position.y = 0.5; o.add_child(s)

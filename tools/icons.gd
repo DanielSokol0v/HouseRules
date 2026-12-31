@@ -16,7 +16,7 @@ func run() -> void:
 		v.add_child(h); h.add_child(m); m.position = -b.get_center(); for f in 4: await process_frame
 		v.get_texture().get_image().save_png("res://art/icons/it_%s.png" % n); h.queue_free(); if root.has_meta("gl"): root.get_meta("gl").queue_free(); root.remove_meta("gl")
 	var RP = load("res://scripts/race/race_place.gd"); var P = RP.create(); root.add_child(P); var we := WorldEnvironment.new(); we.environment = P.env; root.add_child(we); var cam := Camera3D.new(); cam.fov = 75; cam.far = 700; root.add_child(cam); cam.current = true; root.size = Vector2i(960, 540)
-	for m: String in RP.MAPS:
-		P.load_map(m); var s: float = P.track.length * {"grave": 0.93, "swamp": 0.955, "kitchen": 0.985, "carnival": 0.285, "moon": 0.10, "mad": 0.1}[m]; var o = P.track.spot(0, s); cam.position = o.p + o.u * 5.0; cam.look_at(P.track.spot(0, s + 26.0).p + Vector3(0, 2, 0)); for f in 12: await process_frame
+	for m: String in RP.MAPS + RP.SLED:
+		P.load_map(m); var s: float = P.track.length * {"grave": 0.93, "swamp": 0.955, "kitchen": 0.985, "carnival": 0.285, "moon": 0.10, "mad": 0.1, "frost": 0.86, "yule": 0.06, "glacier": 0.16}[m]; var o = P.track.spot(0, s); cam.position = o.p + o.u * 5.0; cam.look_at(P.track.spot(0, s + 26.0).p + Vector3(0, 2, 0)); for f in 12: await process_frame
 		var im := root.get_texture().get_image(); im.resize(384, 216, Image.INTERPOLATE_LANCZOS); im.save_png("res://art/icons/map_%s.png" % m)
 	quit()

@@ -2995,5 +2995,50 @@
 "avg": "ff5aa8",
 "rough": 0.18,
 "age": 0.35
+},
+"x_red": {
+"tex": "woodlight",
+"scale": 1.4,
+"color": "d23a34",
+"avg": "d23a34",
+"rough": 0.5,
+"bump": 0.8,
+"age": 0.12
+},
+"x_cream": {
+"tex": "woodlight",
+"scale": 1.4,
+"color": "f2e2c4",
+"avg": "f2e2c4",
+"rough": 0.5,
+"bump": 0.8,
+"age": 0.12
+},
+"x_teal": {
+"tex": "woodlight",
+"scale": 1.4,
+"color": "2f9c94",
+"avg": "2f9c94",
+"rough": 0.5,
+"bump": 0.8,
+"age": 0.12
+},
+"x_blue": {
+"tex": "woodlight",
+"scale": 1.4,
+"color": "3a66b8",
+"avg": "3a66b8",
+"rough": 0.5,
+"bump": 0.8,
+"age": 0.12
+},
+"x_viol": {
+"tex": "woodlight",
+"scale": 1.4,
+"color": "7c4cb0",
+"avg": "7c4cb0",
+"rough": 0.5,
+"bump": 0.8,
+"age": 0.12
 }
 }

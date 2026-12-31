@@ -1,7 +1,9 @@
 class_name RacePlace extends Place
 # карта гонок: полотно, земля, небо, вещи, ящики, огоньки, помехи. Меняется на ходу через load_map
+const SLED := ["frost", "yule", "glacier"]   # зимние трассы для саней
+static func maps() -> Array: return SLED if Parts.sled else MAPS
 const MAPS := ["grave", "swamp", "kitchen", "carnival", "moon", "mad"]
-const NAMES := {"grave": "Тихий погост", "swamp": "Ведьмино болото", "kitchen": "Кухня великана", "carnival": "Карнавал Хохотуна", "moon": "Лунная дорога", "mad": "Безумие Хохотуна"}
+const NAMES := {"grave": "Тихий погост", "swamp": "Ведьмино болото", "kitchen": "Кухня великана", "carnival": "Карнавал Хохотуна", "moon": "Лунная дорога", "mad": "Безумие Хохотуна", "frost": "Лесной склон", "yule": "Праздничный город", "glacier": "Сердце ледника"}
 # материал: [вид, текстура, цвет, цвет, цвет, масштаб, шероховатость, рельеф, свечение]
 const LOOK := {
 	"grave": {"road_nave": [11, "marblew", "3a3450", "b8b0d8", "7a2a4a", 1.0, 0.22, 0.6, 0.0], "side_nave": [0, "flags", "a8a0c0", "787090", "ffffff", 0.25, 0.6, 1.2, 0.0], "road_field": [2, "ground", "a8886c", "7c6458", "5a6a34", 0.22, 0.85, 1.4, 0.0], "road_via": [2, "flags", "b4acc8", "8880a4", "4f6a3a", 0.16, 0.6, 1.3, 0.0], "road": [2, "stone", "b9b6d0", "8f8fb0", "4f6a3a", 0.30, 0.62, 1.3, 0.0], "side": [1, "ground", "56703c", "3f5a3a", "8a9a4a", 1.0, 0.95, 1.0, 0.0], "land": [1, "ground", "4c6a3a", "33503a", "7f9048", 1.0, 0.97, 1.0, 0.0], "curb": [0, "stone", "e0d8f0", "a8a4c4", "ffffff", 0.5, 0.7, 1.0, 0.0], "rail": [0, "stone", "c4bedc", "8c88ac", "ffffff", 0.55, 0.75, 1.2, 0.0], "edge": [0, "stone", "9a96b8", "6c6a8c", "ffffff", 0.4, 0.8, 1.2, 0.0],
@@ -22,9 +24,16 @@ const LOOK := {
 	"mad": {"road_lib": [10, "carpet", "3a9a80", "e8c060", "6a4a90", 0.36, 0.9, 0.8, 0.0], "wall_lib": [9, "wallpaper", "5a8a70", "2c4c48", "ffffff", 0.30, 0.8, 0.9, 0.0], "road": [10, "carpet", "a01c34", "e0b050", "8a5638", 0.36, 0.9, 0.8, 0.0], "road_z": [11, "marblew", "141018", "e8e0d8", "a01020", 1.0, 0.25, 0.5, 0.0], "road_deck": [8, "floorwood", "a06a48", "6a4238", "5a2a50", 1.0, 0.55, 1.1, 0.0], "side": [8, "floorwood", "80503c", "543430", "3a2038", 1.0, 0.6, 1.0, 0.0], "land": [0, "floorwood", "80503c", "543430", "ffffff", 0.4, 0.7, 1.0, 0.0], "curb": [0, "gold", "d8a848", "a07830", "ffffff", 0.6, 0.35, 0.8, 0.0], "rail": [0, "wood", "8a4a48", "5c3038", "ffffff", 0.6, 0.45, 1.0, 0.0], "edge": [0, "wood", "6a4650", "3c2838", "ffffff", 0.35, 0.8, 1.2, 0.0],
 		"wall": [9, "wallpaper", "c87aa8", "8c4c90", "ffffff", 0.30, 0.8, 0.9, 0.0], "wall_z": [12, "plaster", "0c0a10", "e6ddd2", "b01020", 0.3, 0.7, 0.8, 0.0], "panel": [0, "floorwood", "e08a68", "a05a4c", "ffffff", 0.45, 0.42, 1.1, 0.0], "panel_z": [0, "floorwood", "903848", "502030", "ffffff", 0.7, 0.35, 1.1, 0.0], "trim": [0, "gold", "e0b050", "a07830", "ffffff", 0.7, 0.35, 0.8, 0.0], "ceil": [0, "ceil", "f0b8d8", "b080c0", "ffffff", 1.0, 0.8, 1.0, 0.0],
 		"sky": ["060208", "4a1430", "1c0818", "70182c", Vector3(-0.62, 0.42, -0.66), 1.1, 0.5, 0.6, 0.0], "fog": ["3a1228", 0.0055], "sun": ["ffb0a0", 0.9, Vector3(-0.7, 2.3, 0)], "amb": ["a06a90", 1.0], "back": ["ff5040", 0.45]}}
+const SNOWY := {"road": [16, "snowy", "eef4ff", "b8cdf0", "8fb4e8", 0.30, 0.62, 1.1, 1.0], "road_ice": [17, "icy", "bfe6ff", "6fa8d8", "f4fbff", 0.16, 0.10, 0.5, 0.0], "side": [16, "snowy", "f6f9ff", "c4d4f0", "8fb4e8", 0.30, 0.8, 1.2, 0.0], "land": [16, "snowy", "f2f6ff", "b4c6ea", "8fb4e8", 0.25, 0.85, 1.2, 0.0], "edge": [0, "rock", "a8c0e0", "7890b8", "ffffff", 0.35, 0.8, 1.2, 0.0], "rail": [0, "snowy", "f8fbff", "d0def8", "ffffff", 0.6, 0.7, 1.0, 0.0]}
+static func _snow(d: Dictionary) -> Dictionary: return SNOWY.merged(d, true)
+static var WINTER := {
+	"frost": _snow({"curb": [6, "enamel", "d23a34", "f4ead4", "ffffff", 0.35, 0.4, 0.0, 0.0], "sky": ["0a1440", "4a6ab8", "1c2c68", "f4f0ff", Vector3(0.55, 0.34, -0.75), 0.985, 1.0, 0.7, 0.2], "fog": ["3a5490", 0.0055], "sun": ["b8ccff", 1.35, Vector3(-0.60, -0.9, 0)], "amb": ["7c94d8", 1.0], "back": ["ffb070", 0.30]}),
+	"yule": _snow({"curb": [6, "enamel", "2f9c5a", "f4ead4", "ffffff", 0.35, 0.4, 0.0, 0.0], "sky": ["141038", "8a5a9c", "33265c", "fff0d8", Vector3(-0.6, 0.30, -0.7), 0.985, 0.8, 0.9, 0.0], "fog": ["5a4a80", 0.0050], "sun": ["c8c0ff", 1.15, Vector3(-0.72, 0.7, 0)], "amb": ["9088cc", 1.05], "back": ["ff9a58", 0.55]}),
+	"glacier": _snow({"curb": [6, "enamel", "2a78c8", "e8f6ff", "ffffff", 0.35, 0.3, 0.0, 0.0], "edge": [0, "icy", "a8d8f8", "6aa0d0", "ffffff", 0.2, 0.2, 0.8, 0.0], "rail": [0, "icy", "c8ecff", "8cc4ec", "ffffff", 0.35, 0.15, 0.6, 0.0], "sky": ["041030", "2a8a8c", "123a68", "e0fff4", Vector3(0.2, 0.36, -0.9), 0.98, 1.4, 0.3, 0.6], "fog": ["2a5c88", 0.0050], "sun": ["b0e4ff", 1.35, Vector3(-0.55, -0.3, 0)], "amb": ["6ca0cc", 1.0], "back": ["70ffd8", 0.45]})}
+static func look(m: String) -> Dictionary: return WINTER[m] if m in WINTER else LOOK[m]
 const SPIN := {"p_eyeball": Vector3(0.1, 0.25, 0), "p_mchair": Vector3(0.2, 0.15, 0.1), "p_books": Vector3(0.1, 0.3, 0.2), "p_carousel": Vector3(0, 0.35, 0), "p_gear": Vector3(0, 0, 0.5), "p_ringg": Vector3(0, 0, 0.35)}
 const SOFT := ["p_tuft", "p_candles", "p_reeds"]   # без тени
-const LIT := {"p_sconce": [Vector3(0, 0.7, 0.9), "ffa050"], "p_mtable": [Vector3(0, -4.6, 0), "ffc070"], "p_chand": [Vector3(0, -0.6, 0), "ffb468"], "p_lamp": [Vector3(0, 3.4, 1.0), "ffb060"], "p_pole": [Vector3(0, 2.4, 0.9), "ffb060"], "p_bulbpole": [Vector3(0, 5, 0), "ffc070"], "p_cauldron": [Vector3(0, 1.8, 0), "50ff90"], "p_shroom": [Vector3(0, 1.0, 0.6), "50ff90"], "p_bigcandle": [Vector3(0, 11, 0), "ffa850"]}
+const LIT := {"p_sconce": [Vector3(0, 0.7, 0.9), "ffa050"], "p_mtable": [Vector3(0, -4.6, 0), "ffc070"], "p_chand": [Vector3(0, -0.6, 0), "ffb468"], "p_lamp": [Vector3(0, 3.4, 1.0), "ffb060"], "p_pole": [Vector3(0, 2.4, 0.9), "ffb060"], "p_bulbpole": [Vector3(0, 5, 0), "ffc070"], "p_lampw": [Vector3(0, 3.3, 0.75), "ffb868"], "p_housew": [Vector3(0, 2.6, 4.6), "ffb060"], "p_shopw": [Vector3(0, 2.6, 4.8), "ffb060"], "p_cauldron": [Vector3(0, 1.8, 0), "50ff90"], "p_shroom": [Vector3(0, 1.0, 0.6), "50ff90"], "p_bigcandle": [Vector3(0, 11, 0), "ffa850"]}
 var map := ""
 var track: Track
 var clock := 0.0             # время заезда, по нему ходят помехи
@@ -48,10 +57,10 @@ func _ready() -> void:
 static func tmat(m: String, part: String) -> ShaderMaterial:
 	var key := m + part
 	if key in _mats: return _mats[key]
-	var q: Array = LOOK[m].get(part, LOOK[m].get(part.get_slice("_", 0), LOOK[m].road)); var o := ShaderMaterial.new(); o.shader = load("res://shaders/track.gdshader"); o.set_shader_parameter("tex", load("res://art/tex/%s.res" % q[1])); o.set_shader_parameter("nrm", load("res://art/tex/%s_n.res" % q[1])); o.set_shader_parameter("noise", Gfx.noise()); o.set_shader_parameter("style", q[0])
+	var all := look(m); var q: Array = all.get(part, all.get(part.get_slice("_", 0), all.road)); var o := ShaderMaterial.new(); o.shader = load("res://shaders/track.gdshader"); o.set_shader_parameter("tex", load("res://art/tex/%s.res" % q[1])); o.set_shader_parameter("nrm", load("res://art/tex/%s_n.res" % q[1])); o.set_shader_parameter("noise", Gfx.noise()); o.set_shader_parameter("style", q[0])
 	for i in 3: o.set_shader_parameter("c%d" % (i + 1), Color(q[2 + i]))
 	for i in 4: o.set_shader_parameter(["scale", "rough", "bump", "glow"][i], q[5 + i])
-	o.set_shader_parameter("sky_c", Color(LOOK[m].sky[1])); if m == "swamp": o.set_shader_parameter("water", -1.1)
+	o.set_shader_parameter("sky_c", Color(all.sky[1])); if m == "swamp": o.set_shader_parameter("water", -1.1)
 	_mats[key] = o; return o
 signal chop(p: Vector3)      # великан рубанул
 var giant: GiantCook
@@ -59,9 +68,9 @@ var _bed: AudioStreamPlayer    # звук места: лягушки, кухня
 func load_map(m: String) -> void:
 	if m == map: return
 	if _bed: _bed.queue_free()
-	_bed = Snd.bed("b_" + m, -19.0, self); map = m; track = Track.read(m); if _world: remove_child(_world); _world.queue_free()
+	_bed = Snd.bed({"frost": "b_w_fort", "yule": "b_w_village", "glacier": "b_w_peak"}.get(m, "b_" + m), -19.0, self); map = m; track = Track.read(m); if _world: remove_child(_world); _world.queue_free()
 	giant = null
-	_world = Node3D.new(); add_child(_world); hz.clear(); boxes.clear(); wisps.clear(); loose.clear(); _spin.clear(); _bm.clear(); clock = 0.0; var L: Dictionary = LOOK[m]; var s: Array = L.sky; var sm: ShaderMaterial = _sky.sky_material
+	_world = Node3D.new(); add_child(_world); hz.clear(); boxes.clear(); wisps.clear(); loose.clear(); _spin.clear(); _bm.clear(); clock = 0.0; var L: Dictionary = look(m); var s: Array = L.sky; var sm: ShaderMaterial = _sky.sky_material
 	for i in 4: sm.set_shader_parameter(["top", "low", "mid", "moon"][i], Color(s[i]))
 	Kit.surround(Color(s[1]).lightened(0.15), Color(s[2]), s[4]); sm.set_shader_parameter("moon_dir", s[4]); for i in 4: sm.set_shader_parameter(["size", "stars", "clouds", "milky"][i], s[5 + i])
 	env.fog_light_color = Color(L.fog[0]); env.fog_density = L.fog[1]; env.ambient_light_color = Color(L.amb[0]); env.ambient_light_energy = L.amb[1]; _sun.light_color = Color(L.sun[0]); _sun.light_energy = L.sun[1]; _sun.rotation = L.sun[2]; _sun.light_cull_mask = 0xFFFFF & ~512; _rim.light_cull_mask = 0xFFFFF & ~512; _rim.light_color = Color(L.back[0]); _rim.light_energy = L.back[1]; _rim.rotation = Vector3(-0.35, L.sun[2].y + PI, 0)
@@ -70,7 +79,7 @@ func load_map(m: String) -> void:
 	_walls.clear(); _solid(g.mesh, [Transform3D()]); var it: Dictionary = track.info; var bx: Array = it.box
 	if float(it.water) > -50.0: var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(bx[1] - bx[0], bx[3] - bx[2]) * 1.6; w.mesh = pm; w.position = Vector3((bx[0] + bx[1]) / 2, it.water, (bx[2] + bx[3]) / 2); w.material_override = Gfx.mat("water"); w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _world.add_child(w)
 	for n: String in it.deco: _deco(n, it.deco[n])
-	KartLook.dust_col = Color({"grave": "565a72", "swamp": "4c5a40", "kitchen": "d8c8b0", "carnival": "a88858", "moon": "8a90e0", "mad": "7a4a50"}[m])
+	KartLook.dust_col = Color({"grave": "565a72", "swamp": "4c5a40", "kitchen": "d8c8b0", "carnival": "a88858", "moon": "8a90e0", "mad": "7a4a50"}.get(m, "e8f0ff"))
 	for r: Array in it.ramps: _ramp(r)
 	sm.set_shader_parameter("eye", 1.0 if m == "mad" else 0.0)
 	for i in it.pads.size(): _pad(it.pads[i], m == "mad" and i % 2 == 1)
@@ -78,7 +87,8 @@ func load_map(m: String) -> void:
 	for b: Array in it.wisps: wisps.append([track.place(b[0], b[1], 0.75), 0.0, b[0], b[1]])
 	_bm = [_swarm("it_box", boxes.size()), _swarm("it_box", boxes.size())]; _wm = _swarm("", wisps.size() + LOOSE)
 	for h: Array in it.hz: _hazard(h)
-	var dust := Gfx.sparks(260, 9.0, Vector3(40, 9, 40), Vector3(1, 0.3, 0.2), 0.5, 0.09, Color({"grave": "8affb0", "swamp": "a0ff70", "kitchen": "ffe0a0", "carnival": "ff90d0", "moon": "c0d8ff", "mad": "ff5060"}[m]) * 1.3); dust.name = "Dust"; _world.add_child(dust); dust.local_coords = false
+	var dust := Gfx.sparks(260, 9.0, Vector3(40, 9, 40), Vector3(1, 0.3, 0.2), 0.5, 0.09, Color({"grave": "8affb0", "swamp": "a0ff70", "kitchen": "ffe0a0", "carnival": "ff90d0", "moon": "c0d8ff", "mad": "ff5060"}.get(m, "ffffff")) * 1.3) if not m in WINTER else _flakes(); dust.name = "Dust"; _world.add_child(dust); dust.local_coords = false
+func _flakes() -> GPUParticles3D: return Gfx.bits(900 if Gfx.high else 350, 4.0, Vector3(26, 7, 26), Vector3(0.25, -1, 0.1), 2.6, Vector2(0.075, 0.075), Color(0.92, 0.96, 1.0, 0.9), "dot", Vector3(0, -0.4, 0), 12.0)
 var _walls: Array[Shape3D] = []
 func _solid(m: Mesh, l: Array) -> void:   # стены только для камеры: слой 16, машины считают дорогу по кривой
 	var sh := m.create_trimesh_shape(); if sh == null: return
@@ -196,14 +206,14 @@ func _move_hz(h: Dictionary) -> void:   # где помеха сейчас: s, x
 		"pop": var k := smoothstep(0.0, 0.06, u - 0.45) * (1.0 - smoothstep(0.0, 0.08, u - 0.9)); m.position = Vector3(h.x, -3.6 * (1.0 - k) + (1.4 if h.k == "hand" else 0.0) + (0.12 if u > 0.33 and u < 0.45 else 0.0), 0); m.visible = u > 0.3; h.now = [h.s, h.x, 0.8 if k > 0.5 else -9.0]; if h.k == "hand": m.rotation.z = sin(t * 5.0) * 0.18
 		"fall":
 			var c := floori(t / h.per); var x: float = h.amp * sin(c * 2.4 + h.s); var y := lerpf(42.0, 0.9, u / 0.45) if u < 0.45 else 0.9; m.position = Vector3(x, y, 0); m.rotation.y = t * 3.0; m.visible = u < 0.88; m.scale = Vector3.ONE * 1.3 * h.z * (1.0 - smoothstep(0.8, 0.88, u)) + Vector3.ONE * 0.01; h.now = [h.s, x, 0.9 if u > 0.40 and u < 0.85 else -9.0]; var mk := n.get_node("Mark"); mk.position = Vector3(x, 0.08, 0); mk.visible = u < 0.45
-		"run": var s: float = h.s - h.amp * (u - 0.5); var o := track.spot(0, s); n.position = o.p; n.basis = Basis(o.r, o.u, -o.t); m.position = Vector3(h.x, 0.0, 0); m.rotation.x = h.amp * u / 0.7; m.position = Vector3(h.x, 0.7, 0) - m.basis * Vector3(0, 1.9, 0); m.visible = u > 0.03 and u < 0.97; h.now = [s, h.x, 0.7 if m.visible else -9.0]
-const CRY := {"jack": "z_jack", "hand": "z_hand", "h_log": "z_log", "h_tent": "z_tent", "p_pin": "z_pin", "h_ball": "z_ball", "h_fork": "z_fork", "h_jack": "z_box", "h_pend": "z_pend", "h_bell": "z_pend", "p_star": "z_star", "giant": "z_chop", "h_pinw": "z_pin", "h_cabb": "z_ball", "h_applr": "z_ball", "p_eggg": "z_star", "h_chand": "z_chand", "h_eye": "z_eye", "h_arm": "z_arm"}
+		"run": var s: float = h.s - h.amp * (u - 0.5); var o := track.spot(0, s); n.position = o.p; n.basis = Basis(o.r, o.u, -o.t); m.position = Vector3(h.x, 0.0, 0); m.rotation.x = h.amp * u / 0.7; m.position = Vector3(h.x, 0.7, 0) - m.basis * Vector3(0, 1.9, 0) if h.k != "h_snowb" else Vector3(h.x, h.r, 0); m.visible = u > 0.03 and u < 0.97; h.now = [s, h.x, 0.7 if m.visible else -9.0]
+const CRY := {"jack": "z_jack", "hand": "z_hand", "h_log": "z_log", "h_tent": "z_tent", "p_pin": "z_pin", "h_ball": "z_ball", "h_fork": "z_fork", "h_jack": "z_box", "h_pend": "z_pend", "h_bell": "z_pend", "p_star": "z_star", "giant": "z_chop", "h_pinw": "z_pin", "h_cabb": "z_ball", "h_applr": "z_ball", "p_eggg": "z_star", "h_chand": "z_chand", "h_eye": "z_eye", "h_arm": "z_arm", "h_snowb": "z_ball", "h_sman": "z_box", "h_baub": "z_pend", "h_icic": "z_star", "h_spike": "z_fork"}
 func _cry(h: Dictionary, o: Array) -> void:   # помеха подаёт голос: выскочила, качнулась мимо, покатилась
 	var a: Array = h.now; var go: bool = signf(a[1]) != signf(o[1]) if h.type in ["cross", "swing"] else o[2] < -1.0 and a[2] > -1.0
 	if h.type == "fall": var u := fposmod(clock + h.ph, h.per) / float(h.per); go = u < h.get("u", 0.0); h.u = u
 	if not go or not h.k in CRY: return
 	var c := get_viewport().get_camera_3d(); if c and c.global_position.distance_to(h.node.global_position) < 42.0: var q := Snd.at(CRY[h.k], h.node, -3.0, randf_range(0.92, 1.08)); q.max_distance = 48.0; q.bus = "Fx"
-const SIZE := {"jack": [0.6, 0.6], "hand": [1.1, 0.5], "h_bell": [1.4, 1.4], "h_log": [0.9, 1.5], "h_tent": [0.75, 0.75], "h_pinw": [3.7, 0.7], "h_cabb": [1.25, 1.25], "h_applr": [0.95, 0.95], "h_fork": [0.6, 0.3], "p_eggg": [1.0, 0.95], "h_jack": [0.8, 0.8], "h_ball": [0.95, 0.95], "h_pend": [1.05, 0.35], "p_star": [0.95, 0.9], "h_chand": [1.05, 1.05], "h_eye": [1.05, 1.05], "h_arm": [0.65, 0.65], "h_clock": [0.75, 1.1]}   # половина ширины и длины по самой модели
+const SIZE := {"jack": [0.6, 0.6], "hand": [1.1, 0.5], "h_bell": [1.4, 1.4], "h_log": [0.9, 1.5], "h_tent": [0.75, 0.75], "h_pinw": [3.7, 0.7], "h_cabb": [1.25, 1.25], "h_applr": [0.95, 0.95], "h_fork": [0.6, 0.3], "p_eggg": [1.0, 0.95], "h_jack": [0.8, 0.8], "h_ball": [0.95, 0.95], "h_pend": [1.05, 0.35], "p_star": [0.95, 0.9], "h_chand": [1.05, 1.05], "h_eye": [1.05, 1.05], "h_arm": [0.65, 0.65], "h_clock": [0.75, 1.1], "h_snowb": [1.15, 1.15], "h_sman": [0.8, 0.8], "h_baub": [1.1, 1.1], "h_icic": [0.95, 0.9], "h_spike": [0.8, 0.7]}   # половина ширины и длины по самой модели
 func hz_hit(o: Track.Spot, y: float) -> bool:   # задела ли помеха машину
 	if o.w: return false
 	for h in hz:

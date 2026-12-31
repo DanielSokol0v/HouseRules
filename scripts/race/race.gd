@@ -52,18 +52,24 @@ func _push(t := -1.0) -> void:
 	if t >= 0.0: left = t
 	pub.t = left; pub.opt = opt; _all(&"_got", [phase, pub])
 # хозяин: ход вечера
-func opening() -> void: S = {"picks": {}, "ready": {}}; phase = "garage"; pub = {"picks": {}, "ready": [], "map": RacePlace.MAPS[opt.map]}; _push(0.0)
+func opening() -> void:
+	S = {"picks": {}, "ready": {}}; Parts.sled = sledmap != ""; opt.map = RacePlace.SLED.find(sledmap) if sledmap else mini(opt.map, RacePlace.MAPS.size() - 1); if sledmap: opt.cup = 0
+	phase = "garage"; pub = _base().merged({"picks": {}}); _push(0.0)
 func close() -> void: phase = "off"; came = {}; pub = {}; _push(0.0)
+var sledmap := ""             # санные гонки: какая зимняя трасса, пусто: обычный заезд
+func sled(m: String) -> void: sledmap = m; play.move_all("race")
+func _base() -> Dictionary: return {"ready": [], "sled": sledmap != "", "map": RacePlace.maps()[opt.map]}
 func set_opt(k: String, v: int) -> void:
 	if not multiplayer.is_server() or phase != "garage": return
-	opt[k] = v; pub.map = RacePlace.MAPS[opt.map]; _push()
+	if k == "map": v = clampi(v, 0, RacePlace.maps().size() - 1)
+	opt[k] = v; pub.map = RacePlace.maps()[opt.map]; _push()
 func begin() -> void:   # хозяин нажал «Поехали»
 	if not multiplayer.is_server() or phase != "garage": return
 	var ids: Array = Net.players.keys(); ids.sort(); var g: Array = []
 	for id: int in ids: g.append([id, Net.players[id].kind, Net.players[id].name, pub.picks.get(id, Parts.any()), 0.0])
 	var free := range(11); free.shuffle(); var n := maxi(maxi(ids.size(), 6 if ids.size() < 2 else 2), mini(12, int(opt.all)))   # одному всегда есть с кем ехать
 	for i in n - ids.size(): g.append([-1001 - i, "clown%d" % free[i], "Клоун " + ClownRider.NAMES[free[i]], Parts.any(), randf_range(0.35, 1.0)])
-	S.racers = g; S.pts = {}; S.n = 0; S.maps = [RacePlace.MAPS[opt.map]] if not opt.cup else RacePlace.MAPS.duplicate(); _next()
+	S.racers = g; S.pts = {}; S.n = 0; S.maps = [RacePlace.maps()[opt.map]] if not opt.cup else RacePlace.maps().duplicate(); _next()
 func _seats() -> void:   # перед заездом: ушедших убрать, пришедших посадить
 	var g: Array = S.racers; var fresh: Array = Net.players.keys().filter(func(i: int) -> bool: return not g.any(func(q: Array) -> bool: return q[0] == i)); fresh.sort()
 	for id: int in fresh:
@@ -79,7 +85,7 @@ func _next() -> void:
 	var g: Array = S.racers.duplicate(); g.shuffle()
 	if S.pts: g.sort_custom(func(a: Array, b: Array) -> bool: return S.pts.get(a[0], 0) < S.pts.get(b[0], 0))
 	else: g.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < 0 and b[0] > 0)
-	S.loaded = {}; S.fin = {}; S.first = -1.0; S.uid = 1; S.busy = {}; phase = "load"; pub = {"map": S.maps[S.n], "grid": g, "n": S.n, "of": S.maps.size(), "pts": S.pts.duplicate(), "fin": {}, "picks": pub.get("picks", {}), "ready": []}; _push(14.0)
+	S.loaded = {}; S.fin = {}; S.first = -1.0; S.uid = 1; S.busy = {}; phase = "load"; pub = {"map": S.maps[S.n], "grid": g, "n": S.n, "of": S.maps.size(), "pts": S.pts.duplicate(), "fin": {}, "picks": pub.get("picks", {}), "ready": [], "sled": sledmap != ""}; _push(14.0)
 func _serve(d: float) -> void:
 	if phase != "garage" and Net.players.is_empty(): return
 	match phase:
@@ -101,7 +107,11 @@ func skip_end() -> void: if multiplayer.is_server() and phase == "end": left = 0
 func _after() -> void:
 	S.n += 1
 	if S.n < S.maps.size(): _next()
-	else: var pk: Dictionary = pub.picks; phase = "garage"; pub = {"picks": pk, "ready": [], "map": RacePlace.MAPS[opt.map]}; _push(0.0)
+	elif sledmap: home()   # победителю звезда вечера, и все обратно в деревню
+	else: var pk: Dictionary = pub.picks; phase = "garage"; pub = _base().merged({"picks": pk}); _push(0.0)
+func home() -> void:
+	var l: Array = pub.get("res", []).duplicate(); l.sort_custom(func(a: Array, b: Array) -> bool: return a[5] > b[5]); if l and l[0][0] > 0: var w: Dictionary = play.winter.keep; w[l[0][0]] = int(w.get(l[0][0], 0)) + 1
+	play.move_all("winter" if sledmap else "hall")
 func gone(id: int) -> void:   # игрок ушёл: за руль садится кукла
 	came.erase(id)
 	if not on(): return
@@ -120,26 +130,28 @@ func gone(id: int) -> void:   # игрок ушёл: за руль садитс�
 	S.fin[key] = maxf(t, 1.0); pub.fin = S.fin.duplicate(); _push(0.0)
 func _own(key: int) -> bool: var by := _by(); return by == key or by == 1   # свою машину ведёт игрок, кукол хозяин
 @rpc("authority", "call_local", "reliable") func _got(ph: String, p: Dictionary) -> void:
-	var was := phase if not multiplayer.is_server() else _was; phase = ph; _was = ph; pub = p; left = p.get("t", 0.0); opt = p.get("opt", opt)
+	var was := phase if not multiplayer.is_server() else _was; phase = ph; _was = ph; pub = p; left = p.get("t", 0.0); opt = p.get("opt", opt); var sl: bool = pub.get("sled", false) and ph != "off"; var swap := sl != Parts.sled and ph != "off"; if ph != "off": Parts.sled = sl
 	if not here() or place == null: return
+	if swap: _own_parts(); pick(picked, false)
 	if was != ph or ph == "garage": _enter(ph, was)
 	ui.refresh()
 var _was := "off"
 # у каждого
 func arrived() -> void:
-	place = play.place; place.chop.connect(_chopped); ui.visible = true; Voice.rule = _hear; cam.current = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; var c := ConfigFile.new(); c.load(Settings._path); picked = Parts.fix(c.get_value("race", "parts", [0, 0, 0])); if phase == "off": pub = {"map": "grave", "picks": {}, "ready": []}
+	place = play.place; place.chop.connect(_chopped); ui.visible = true; Voice.rule = _hear; cam.current = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _own_parts(); if phase == "off": pub = {"map": "grave", "picks": {}, "ready": []}
 	place.load_map(pub.get("map", "grave")); _enter(phase, "off"); _came.rpc_id(1); pick(picked, false); if not _heard: _heard = true; Voice.heard.connect(func(i: int, lv: float, mn: int) -> void: if i in karts and karts[i].look: karts[i].look.rider.talk = lv; karts[i].look.rider.manner = mn)
+func _own_parts() -> void: var c := ConfigFile.new(); c.load(Settings._path); picked = Parts.fix(c.get_value("race", "sled" if Parts.sled else "parts", [0, 0, 0]))
 var _heard := false
 func _chopped(p: Vector3) -> void:   # великан рубанул: доска подпрыгивает, летит стружка
 	var near := clampf(1.0 - cam.global_position.distance_to(p) / 60.0, 0.0, 1.0); if near <= 0.0: return
 	_shake = maxf(_shake, near * 0.9); var h := Node3D.new(); play.place.add_child(h); h.position = p; get_tree().create_timer(2.0).timeout.connect(func() -> void: if is_instance_valid(h): h.queue_free()); _puffs(h, 14, 0.7, 5.0, 1.6, Color(0.95, 0.72, 0.42, 0.7), "smoke", 0.5)
 func leave() -> void:
-	Voice.rule = Callable(); Voice.plain(); _wipe(); ui.visible = false; place = null; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Voice.rule = Callable(); Voice.plain(); _wipe(); ui.visible = false; place = null; Parts.sled = false; sledmap = ""; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 func _hear(_id: int, p: Node, _mn: int) -> bool:   # в гонке все говорят как по рации
 	if p is AudioStreamPlayer3D: p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED; p.max_distance = 0.0; p.panning_strength = 0.0; p.bus = "Voice"; p.volume_db = 5.0
 	return true
 func pick(p: Array, rd: bool) -> void:
-	picked = Parts.fix(p); var c := ConfigFile.new(); c.load(Settings._path); c.set_value("race", "parts", picked); c.save(Settings._path); _pick.rpc_id(1, picked, rd)
+	picked = Parts.fix(p); var c := ConfigFile.new(); c.load(Settings._path); c.set_value("race", "sled" if Parts.sled else "parts", picked); c.save(Settings._path); _pick.rpc_id(1, picked, rd)
 func _wipe() -> void:
 	items.clear(); for k: Kart in karts.values(): if k.look: k.look.queue_free(); k.queue_free()
 	if mad: mad.queue_free(); mad = null
@@ -160,7 +172,7 @@ func _enter(ph: String, was: String) -> void:
 	match ph:
 		"garage":
 			if was in ["end", "run", "load", "intro", "count"] or place.map != pub.map: _wipe(); place.load_map(pub.map)
-			Snd.music("m_garage", -13.0); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _stand()
+			Snd.music("m_x_village" if Parts.sled else "m_garage", -13.0); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _stand()
 		"load":
 			play._flash.color.a = 1.0; _wipe(); ui.load_card(); await get_tree().process_frame; await get_tree().process_frame; if place == null: return
 			place.load_map(pub.map); for i in pub.grid.size(): _make(pub.grid[i], i)
@@ -174,7 +186,7 @@ func _enter(ph: String, was: String) -> void:
 		"run":
 			if karts.is_empty(): _late()
 			if was == "count": Snd.play("r_go", -3.0); _start(); girls.go()
-		"end": Snd.music("m_result", -11.0, 0.6); _podium()
+		"end": Snd.music("m_x_win" if Parts.sled else "m_result", -11.0, 0.6); _podium()
 		"off": pass
 func _madden() -> void: if pub.map == "mad" and mad == null: mad = Madness.new(); mad.race = self; add_child(mad)
 func _girls() -> void: if girls == null: girls = StartGirls.new(); add_child(girls); girls.setup(self); _stalled = false; _jumped = false

@@ -43,6 +43,8 @@ var _tr: Label
 var _load: Label
 var _board: VBoxContainer
 var _rd := false
+var _title: Label
+var _yours: Label
 var _pw := 0.0
 static func icon(n: String) -> Texture2D: var p := "res://art/icons/%s.png" % n; return load(p) if ResourceLoader.exists(p) else null
 func _ready() -> void:
@@ -52,23 +54,23 @@ func _ready() -> void:
 func _panel(c: Control, side: String, m: Vector2, w := 0.0) -> VBoxContainer:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.07, 0.05, 0.16, 0.88), 22, 3, Color("5a3fb0"), 18)); UI.pin(p, side, m); p.custom_minimum_size.x = w; c.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 7); p.add_child(v); return v
 func _garage() -> void:
-	var t := VBoxContainer.new(); UI.pin(t, "t", Vector2(0, 12)); t.add_theme_constant_override("separation", -10); t.mouse_filter = MOUSE_FILTER_IGNORE; _g.add_child(t); var a := UI.label("ЗАГРОБНЫЙ ЗАЕЗД", 46, UI.GOLD, 900); a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; t.add_child(a); _mapn = UI.label("", 24, Color("a8ffc4"), 750); _mapn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; t.add_child(_mapn)
-	var v := _panel(_g, "l", Vector2(22, 0), 330.0); v.add_child(UI.label("Ваша машина", 22, UI.GOLD, 800))
+	var t := VBoxContainer.new(); UI.pin(t, "t", Vector2(0, 12)); t.add_theme_constant_override("separation", -10); t.mouse_filter = MOUSE_FILTER_IGNORE; _g.add_child(t); var a := UI.label("ЗАГРОБНЫЙ ЗАЕЗД", 46, UI.GOLD, 900); _title = a; a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; t.add_child(a); _mapn = UI.label("", 24, Color("a8ffc4"), 750); _mapn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; t.add_child(_mapn)
+	var v := _panel(_g, "l", Vector2(22, 0), 330.0); _yours = UI.label("Ваша машина", 22, UI.GOLD, 800); v.add_child(_yours)
 	for i in 3:
 		var h := HBoxContainer.new(); v.add_child(h); var ii := i; h.add_child(UI.button("<", func() -> void: _turn(ii, -1), Color("3a4a80"), 20)); var l := UI.label("", 20, Color.WHITE, 750); l.size_flags_horizontal = SIZE_EXPAND_FILL; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; h.add_child(l); _names.append(l); h.add_child(UI.button(">", func() -> void: _turn(ii, 1), Color("3a4a80"), 20))
 	for i in 6:
 		var h := HBoxContainer.new(); v.add_child(h); var l := UI.label(Parts.ST[i], 15, Color("d8d0ff"), 600); l.custom_minimum_size.x = 118; h.add_child(l); var b := StatBar.new(); h.add_child(b); _bars.append(b)
 	_ready_b = UI.button("Готов!", func() -> void: _rd = not _rd; r.pick(r.picked, _rd), Color("2c9a58"), 24); v.add_child(_ready_b)
 	var m := _panel(_g, "r", Vector2(22, 0), 330.0); m.add_child(UI.label("Трасса", 22, UI.GOLD, 800)); var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 8); gr.add_theme_constant_override("v_separation", 8); m.add_child(gr)
-	for i in RacePlace.MAPS.size():
-		var id: String = RacePlace.MAPS[i]; var b := UI.button("", func() -> void: r.set_opt("map", i), Color("2a2450"), 15); b.custom_minimum_size = Vector2(156, 96); b.clip_contents = true; gr.add_child(b); var im := TextureRect.new(); im.texture = icon("map_" + id); im.set_anchors_and_offsets_preset(PRESET_FULL_RECT); im.offset_left = 5; im.offset_top = 5; im.offset_right = -5; im.offset_bottom = -8; im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; im.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(im)
+	for id: String in RacePlace.MAPS + RacePlace.SLED:
+		var i := maxi(RacePlace.MAPS.find(id), RacePlace.SLED.find(id)); var b := UI.button("", func() -> void: r.set_opt("map", i), Color("2a2450"), 15); b.custom_minimum_size = Vector2(156, 96); b.clip_contents = true; gr.add_child(b); var im := TextureRect.new(); im.texture = icon("map_" + id); im.set_anchors_and_offsets_preset(PRESET_FULL_RECT); im.offset_left = 5; im.offset_top = 5; im.offset_right = -5; im.offset_bottom = -8; im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; im.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(im)
 		var l := UI.label(RacePlace.NAMES[id], 14, Color.WHITE, 800); l.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); l.offset_top = -30; l.offset_bottom = -9; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(l); _maps[id] = b
 	for q: Array in [["cup", "Заезд", ["Одна трасса", "Кубок: все трассы"], [0, 1]], ["class", "Скорость", Race.CLASS.map(func(e: Array) -> String: return e[0]), [0, 1, 2]], ["all", "Кто едет", ["Только игроки", "Игроки и клоуны, 12 машин"], [1, 12]]]:
 		var b := UI.button("", func() -> void: r.set_opt(q[0], q[3][(q[3].find(r.opt[q[0]]) + 1) % q[3].size()]), Color("3a4a80"), 17); m.add_child(b); _opt[q[0]] = [b, q]
-	var hh := HBoxContainer.new(); hh.add_theme_constant_override("separation", 8); m.add_child(hh); _go = UI.button("ПОЕХАЛИ!", func() -> void: r.begin(), Color("c8401c"), 24); _go.size_flags_horizontal = SIZE_EXPAND_FILL; hh.add_child(_go); var bk := UI.button("В холл", func() -> void: r.play.move_all("hall"), Color("6a3050"), 17); hh.add_child(bk); _opt.back = bk
+	var hh := HBoxContainer.new(); hh.add_theme_constant_override("separation", 8); m.add_child(hh); _go = UI.button("ПОЕХАЛИ!", func() -> void: r.begin(), Color("c8401c"), 24); _go.size_flags_horizontal = SIZE_EXPAND_FILL; hh.add_child(_go); var bk := UI.button("В холл", func() -> void: r.home(), Color("6a3050"), 17); hh.add_child(bk); _opt.back = bk
 	_who = UI.label("", 17, Color("d8d0ff"), 600); UI.pin(_who, "b", Vector2(0, 46)); _who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _g.add_child(_who); _hint = UI.label("", 15, Color(1, 1, 1, 0.7), 500); UI.pin(_hint, "b", Vector2(0, 14)); _hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _g.add_child(_hint)
 func _turn(i: int, s: int) -> void:
-	var p: Array = r.picked.duplicate(); p[i] = posmod(p[i] + s, Parts.ALL[i].size())
+	var p: Array = r.picked.duplicate(); var n := Parts.span(i); p[i] = n.x + posmod(p[i] - n.x + s, n.y - n.x)
 	if i == 0 and Parts.BODY[p[0]][0] == "melon": p[1] = 6
 	_rd = false; r.pick(p, false); r.repick(); Snd.play("r_bump", -12.0, 1.4); refresh()
 func _hud() -> void:
@@ -88,6 +90,7 @@ func refresh() -> void:
 	var ph := r.phase; _g.visible = ph in ["garage", "off"]; _h.visible = ph in ["count", "run"]; _e.visible = ph == "end"; _load.visible = ph in ["load", "intro"]; var host := r.multiplayer.is_server()
 	if ph == "intro": _load.modulate.a = 1.0
 	if _g.visible:
+		_title.text = "САННЫЙ ЗАЕЗД" if Parts.sled else "ЗАГРОБНЫЙ ЗАЕЗД"; _yours.text = "Ваши сани" if Parts.sled else "Ваша машина"; _opt.back.text = "В деревню" if Parts.sled else "В холл"; for id: String in _maps: (_maps[id] as Button).visible = id in RacePlace.maps()
 		for i in 3: _names[i].text = Parts.ALL[i][r.picked[i]][1]
 		var s := Parts.stats(r.picked); for i in 6: _bars[i].v = s[i]
 		_mapn.text = RacePlace.NAMES.get(r.pub.get("map", "grave"), ""); for id: String in _maps: (_maps[id] as Button).modulate = Color.WHITE if id == r.pub.get("map", "") or r.opt.cup else Color(0.62, 0.62, 0.7); (_maps[id] as Button).disabled = not host

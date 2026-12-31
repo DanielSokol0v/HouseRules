@@ -21,7 +21,18 @@ def place(n, tr, near, sc, main, paths, S, M=None):
         i, e = main.at(a), main.at(b); k = 0
         while i < e: t = main.T[i]; add(alt if alt and k % 5 in (2, 3) else m, main.P[i][0], main.P[i][1] + dy, main.P[i][2], np.arctan2(t[0], t[2]), s); i += max(1, int(round(step / main.ds))); k += 1
     def mix(d): [out.setdefault(k, []).extend(v) for k, v in d.items()]
-    w0 = max(main.ow[0][0], main.ow[1][0]); over('p_start', 0, (w0 + 1.3) / 9.2 if n != 'moon' else .80)
+    w0 = max(main.ow[0][0], main.ow[1][0]); over('p_start' if n not in ('frost', 'yule', 'glacier') else 'p_arcw', 0, (w0 + 1.3) / 9.2 if n != 'moon' else .80)
+    if n == 'frost':
+        row('p_lampw', 0, 23, 30, .7, 1.1); [by('p_sman', u, s, 2.4, 1.1) for u, s in ((1.3, -1), (4.4, 1), (8.3, -1), (11.2, 1), (18.2, 1), (22.2, -1))]; [by('p_icec', u, s, 3., 1.2) for u, s in ((5.6, 1), (6.4, -1), (7.1, 1), (7.4, -1), (20.2, 1))]; over('p_arcw', 15.2, (main.ow[0][main.at(15.2)] + 1.3) / 9.2); [by('p_cane', u, s, 1.2, 1.3) for u in (.35, 22.6, 15.05) for s in (-1, 1)]
+        mix(sc([('p_housew', 5, 9, 40, 1.1, 1.4, 7, 'face'), ('p_firw', 520, 2, 60, 1.1, 2.6, 1.7), ('p_seracs', 14, 14, 58, 1.0, 1.8, 4.5), ('p_sman', 16, 1.4, 16, .8, 1.2, 1.2, 'face'), ('p_icec', 26, 5, 40, .8, 1.6, 2.)]))
+    if n == 'yule':
+        row('p_lampw', 0, 20, 21, .6, 1.15); [over('p_arcw', u, (max(main.ow[0][main.at(u)], main.ow[1][main.at(u)]) + 1.3) / 9.2) for u in (4.2, 12.2, 15.2, 18.2)]; [by('p_xtree', u, s, 9, 1.15) for u, s in ((3.4, 1), (18.6, -1))]
+        [by(('p_housew', 'p_shopw')[k % 2], u, s, 7.2, 1.25) for k, (u, s) in enumerate([(u, s) for u in np.r_[np.arange(.4, 8.2, .42), np.arange(12.1, 20, .42)] for s in (-1, 1)]) if near(*(lambda q: (q[0], q[2]))(main.P[main.at(u)] + main.R[main.at(u)] * s * (main.ow[0 if s < 0 else 1][main.at(u)] + 7.2)))[0] > 5.6 and not (abs(u - 3.4) < .3 and s > 0 or abs(u - 18.6) < .3 and s < 0)]
+        [by('p_gifts', u, s, 1.9, 1.15) for u, s in ((.9, 1), (2.2, -1), (5.6, 1), (7.0, -1), (12.8, 1), (14.5, -1), (16.3, 1), (17.4, -1), (19.4, 1))]; [by('p_cane', u, s, 1.0, 1.2) for u in (.25, 6.1, 13.3, 16.9) for s in (-1, 1)]
+        mix(sc([('p_housew', 26, 22, 62, 1.1, 1.5, 6.5, 'face'), ('p_shopw', 20, 22, 62, 1.1, 1.5, 6.5, 'face'), ('p_firw', 260, 12, 64, 1.0, 2.2, 1.8), ('p_sman', 24, 1.4, 14, .8, 1.2, 1.2, 'face'), ('p_gifts', 26, 1.4, 14, .8, 1.3, 1.6)]))
+    if n == 'glacier':
+        row('p_lampw', 0, 3, 28, .7, 1.1); row('p_icec', 3, 26, 26, 1.8, 1.25); [over('p_icearch', u, (max(main.ow[0][main.at(u)], main.ow[1][main.at(u)]) + 1.9) / 9.2, -.2) for u in (3.6, 4.6, 5.6, 6.2, 11.8, 12.4, 16.7, 17.4, 18.0)]; [by('p_cane', u, s, 1.2, 1.3) for u in (.35, 25.4) for s in (-1, 1)]; [over('p_icearch', k, .52, -.2, 1) for k in (.35, .5, .65)]
+        mix(sc([('p_seracs', 120, 5, 58, 1.0, 2.8, 4.2), ('p_icec', 130, 3, 40, 1.0, 2.6, 2.), ('p_firw', 60, 6, 40, .9, 1.6, 1.8), ('p_sman', 10, 1.4, 12, .8, 1.1, 1.2, 'face')]))
     if n == 'grave':
         P = paths[1]; i = P.n // 2; t = P.T[i]; add('p_crypt', P.P[i][0], P.P[i][1] - 1.0, P.P[i][2], np.arctan2(t[0], t[2]), .9); row('p_lamp', 0, 19, 27, .9, 1.25)
         [by('p_angel', u, s, 2.2, 1.7) for u, s in ((3.6, 1), (5.0, -1), (8.0, 1), (12.2, 1), (15.4, -1), (18.4, 1))]
@@ -118,7 +129,7 @@ def place(n, tr, near, sc, main, paths, S, M=None):
                 x, z = c0[0] + r.normal(0, 62), c0[2] + r.normal(0, 48); s_ = r.uniform(s0, s1); d, i, f = near(x, z); j = min(i, main.n - 1) if i < main.n else 0
                 if d < 2.5 + rad * s_ or (z > -40 and abs(x) < 130) : continue
                 y = 12 + r.uniform(-22, 26); out.setdefault(m, []).append([round(float(v), 2) for v in (x, y, z, f + r.normal(0, .5), s_, r.uniform(-.7, .7), r.uniform(-.7, .7))]); c += 1
-    if 'terrain' in tr:   # трава кустиками вдоль дороги
+    if 'terrain' in tr and n not in ('frost', 'yule', 'glacier'):   # трава кустиками вдоль дороги
         r = np.random.default_rng(21); L = []; k = {'grave': 2600, 'swamp': 2200, 'carnival': 1300}[n]
         while len(L) < k:
             p = paths[0]; i = r.integers(0, p.n); q = r.integers(0, 2); off = p.hw[i] + .7 + abs(r.normal(0, 9)); pt = p.P[i] + p.R[i] * (-1 if q == 0 else 1) * off

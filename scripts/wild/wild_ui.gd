@@ -87,8 +87,8 @@ func _over() -> void:
 		for id: int in r.f: if int(r.f[id][q[0]]) > (int(r.f[b][q[0]]) if b else 0): b = id
 		if b: tl.append("%s: %s" % [q[1], g.who(b)])
 	_line(v, "    ".join(tl), 15, Color("d8c0a0")); if r.f.values().any(func(f: Dictionary) -> bool: return f.star): _line(v, "★ личное задание выполнено", 13, Color("a89888"))
-	var c := _row(v, 14); if Net.is_host(): c.add_child(UI.button("Ещё раз", func() -> void: g.again(), Color("3a8a5a"))); c.add_child(UI.button("В особняк", func() -> void: g.play.move_all("hall"), Color("5a4058")))
-	else: _line(v, "Скоро следующая драка", 15, Color("a89888"))
+	var c := _row(v, 14); if Net.is_host(): c.add_child(UI.button(g.words.again, func() -> void: g.again(), Color("3a8a5a"))); c.add_child(UI.button("В особняк", func() -> void: g.play.move_all("hall"), Color("5a4058")))
+	else: _line(v, g.words.soon, 15, Color("a89888"))
 func _process(d: float) -> void:
 	if not visible: return
 	_word[1] = maxf(0.0, _word[1] - d); _head[2] = maxf(0.0, _head[2] - d); _mark = maxf(0.0, _mark - d); _hurt = maxf(0.0, _hurt - d * 1.8); _tired = maxf(0.0, _tired - d); count = maxf(0.0, count - d); for f: Array in _feed.duplicate(): f[2] -= d; if f[2] <= 0.0: _feed.erase(f)

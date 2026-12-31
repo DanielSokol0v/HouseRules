@@ -1,8 +1,9 @@
 class_name KartLook extends Node3D
 # вид машины: кузов, колёса, крыло, зверь за рулём, искры и огонь
-const SEAT := {"coffin": Vector3(0, 0.46, 0.155), "tub": Vector3(0, 0.54, 0.10), "chair": Vector3(0, 0.50, 0.285), "bus": Vector3(0, 0.525, 0.175), "van": Vector3(0, 0.55, 0.175), "hunt": Vector3(0, 0.47, 0.175), "ship": Vector3(0, 0.47, 0.175), "clown": Vector3(0, 0.47, 0.235), "melon": Vector3(0, 0.48, 0.225)}
+const SEAT := {"coffin": Vector3(0, 0.46, 0.155), "tub": Vector3(0, 0.54, 0.10), "chair": Vector3(0, 0.50, 0.285), "bus": Vector3(0, 0.525, 0.175), "van": Vector3(0, 0.55, 0.175), "hunt": Vector3(0, 0.47, 0.175), "ship": Vector3(0, 0.47, 0.175), "clown": Vector3(0, 0.47, 0.235), "melon": Vector3(0, 0.48, 0.225), "swood": Vector3(0, 0.46, 0.155), "sbob": Vector3(0, 0.46, 0.155), "stube": Vector3(0, 0.46, 0.155), "sroyal": Vector3(0, 0.46, 0.155)}
 const SIT := 0.163   # на столько тело в позе водителя выше своего нуля
 const R := {"cart": 0.29, "pump": 0.26, "spool": 0.25, "tire": 0.28, "helm": 0.29, "ball": 0.27, "melon": 0.285}
+const RUN := ["rsteel", "rski", "rblade"]   # полозья: одна деталь на обе стороны
 const HALF := {"cart": 0.10, "pump": 0.13, "spool": 0.13, "tire": 0.085, "helm": 0.08, "ball": 0.20, "melon": 0.09}   # половина толщины колеса
 const MID := Vector3(0, 0.62, 0)   # середина машины
 const TURN := 0.24   # наибольший поворот передних колёс
@@ -61,10 +62,11 @@ func dress(p: Array) -> void:
 	jets.clear(); wheels.clear(); _pivots.clear(); sparks.clear(); flames.clear(); var b: String = Parts.BODY[p[0]][0]; var wn: String = Parts.WHEEL[p[1]][0]; _sway.clear(); _turn = null; var bm := Kit.kart("kb_" + b); car.add_child(bm); _sway.append(bm)
 	if b in EXTRA: _turn = Kit.kart(EXTRA[b][0]); _turn.position = EXTRA[b][1]; car.add_child(_turn)
 	rim = Node3D.new(); rim.position = SEAT[b] + Vector3(0, 0.235, -0.185); var ps := Kit.kart("ka_post"); ps.position = rim.position; car.add_child(ps); if b == "ship": _ghost(ps)
-	rim.rotation.x = -0.55; rim.scale = Vector3.ONE * 0.84; var rm := Kit.kart("kb_helm" if b == "ship" else "kb_rim"); rm.rotation.x = 0.0; rim.add_child(rm); if b == "ship": _ghost(rm)
+	rim.rotation.x = -0.55; rim.scale = Vector3.ONE * 0.84; var rm := Kit.kart("kb_helm" if b == "ship" or Parts.sled else "kb_rim"); rm.rotation.x = 0.0; rim.add_child(rm); if b == "ship": _ghost(rm)
 	car.add_child(rim)
 	var gh := b == "ship"
-	for z in [-0.55, 0.55]:
+	if wn in RUN: car.add_child(Kit.kart("kw_" + wn))
+	for z in ([] if wn in RUN else [-0.55, 0.55]):
 		var wx: float = KartFit.X[b][wn][0 if z < 0 else 1]   # вплотную к кузову, числа считает tests/kart_fit.gd
 		var ax := Kit.kart("ka_axle"); ax.scale.x = wx; ax.position = Vector3(0, R[wn], z); car.add_child(ax); if gh: _ghost(ax)
 		for x in [-1, 1]: var br := Kit.kart("ka_brk"); br.position = Vector3(x * minf(0.40, wx - HALF[wn] - 0.06), R[wn], z); car.add_child(br); if gh: _ghost(br)

@@ -36,7 +36,7 @@ func _physics_process(d: float) -> void:
 		if e.t > float(a.life): if srv: g.burst(n); continue
 		if e.t > float(a.life) + 0.5: pop(n, e.p); continue
 		if e.off: continue
-		var vv: Vector3 = e.v; if a.has("seek") and e.t > 0.18: var q := g.body(e.tgt); if q and q.visible: var w := (q.position + Vector3(0, 0.6, 0) - e.p).normalized() * float(a.sp); vv = vv.slerp(w, 1.0 - exp(-float(a.seek) * d)) if vv.length() > 0.1 else w
+		var vv: Vector3 = e.v; if a.has("seek") and e.t > 0.18: var q := g.body(e.tgt); if q and q.visible: var w: Vector3 = (q.position + Vector3(0, 0.6, 0) - e.p).normalized() * float(a.sp); vv = vv.slerp(w, 1.0 - exp(-float(a.seek) * d)) if vv.length() > 0.1 else w
 		vv.y -= float(a.g) * d; var to: Vector3 = e.p + vv * d; var h := ray(e.p, to + vv.normalized() * float(a.r) * 0.6)
 		if srv:
 			var z := g.struck(e, to, float(a.r)); if z: g.burst(n, z); continue
