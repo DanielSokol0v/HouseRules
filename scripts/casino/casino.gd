@@ -251,7 +251,7 @@ func leave() -> void:
 	for id: int in folk: if is_instance_valid(folk[id]): crew_hat(id, 0)
 	if play.me(): play.me().body.visible = true
 	seat = {}; crew = null; RenderingServer.global_shader_parameter_set("flash", 0.0); RenderingServer.global_shader_parameter_set("power", 1.0); super()
-func _clown() -> void: host_clown = Clown.new(); map().add_child(host_clown); host_clown.scale = Vector3.ONE * 1.25; host_clown.position = Vector3(17, 2.6, 8.0)
+func _clown() -> void: host_clown = Clown.new(); map().add_child(host_clown); host_clown.scale = Vector3.ONE * 1.25; host_clown.set_meta("y", 1.1); host_clown.position = Vector3(17, 1.1, 8.0)
 func crew_hat(id: int, n: int) -> void:   # шляпа из лавки на голове зверя
 	var q := body(id); if q == null or q.get_meta("hatn", 0) == n: return
 	q.set_meta("hatn", n); var o: Node = q.get_meta("hat", null) if q.has_meta("hat") else null; if is_instance_valid(o): o.queue_free()

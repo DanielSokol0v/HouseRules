@@ -96,4 +96,4 @@ static func frame(g: Wild, _d: float) -> void:   # круги на полу, в�
 			if i < _ring.size(): _ring[i] = o
 			else: _ring.append(o)
 		var n: MeshInstance3D = _ring[i]; n.position = (want[i][0] as Vector3) + Vector3(0, 0.07 + 0.02 * sin(g.clock * 3.0), 0); var k: float = want[i][2] if want[i].size() > 2 else 1.0; n.scale = Vector3(k, 0.5, k) * (1.0 + 0.02 * sin(g.clock * 4.0)); (n.material_override as StandardMaterial3D).albedo_color = Color(want[i][1]) * 1.7
-	if is_instance_valid(g.host_clown): var c := g.host_clown; c.position.y = 5.5 + sin(g.clock * 0.9) * 0.4; var q := g.play.me(); if q: var v := q.position - c.position; c.rotation.y = lerp_angle(c.rotation.y, atan2(-v.x, -v.z), 0.05)
+	if is_instance_valid(g.host_clown) and not g.host_clown.has_meta("free"): var c := g.host_clown; c.position.y = float(c.get_meta("y", 5.5)) + sin(g.clock * 0.9) * 0.4; var q := g.play.me(); if q: var v := q.position - c.position; c.rotation.y = lerp_angle(c.rotation.y, atan2(-v.x, -v.z), 0.05)

@@ -62,7 +62,7 @@ func _walk(s: Dictionary) -> void:   # встаёт куда надо
 	elif s.k == "truth": p.position = Vector3(-11.6 if h else 11.6, 0.3, -1.6)
 	elif s.k == "find" and h:
 		for i: int in g.items: if g.FIND.get(g.items[i].k, "!").to_upper() in String(s.title): g.holds[Net.me()] = {"t": "i", "id": i, "mode": ""}; p.position = Vector3(0, 0.6, -3.6); return
-func shot(n: String) -> void: await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(800, 450); _im.append(im); print("СНИМОК ", _im.size(), " ", n)
+func shot(n: String) -> void: await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(800, 450); _im.append(im); print("СНИМОК ", _im.size(), " ", n); save()
 func save() -> void:
 	var o := Image.create(1600, 450 * ceili(_im.size() / 2.0), false, Image.FORMAT_RGB8); for i in _im.size(): o.blit_rect(_im[i], Rect2i(0, 0, 800, 450), Vector2i(i % 2 * 800, i / 2 * 450))
 	o.save_jpg(_shots, 0.85); print("СНИМКИ готовы")

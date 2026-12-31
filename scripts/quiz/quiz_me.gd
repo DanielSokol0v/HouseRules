@@ -53,16 +53,16 @@ func _physics_process(d: float) -> void:
 	m.p.away = sit
 func _process(d: float) -> void:
 	var m := b(); if m == null or not g.here() or m.p == null: return
-	if not q().seated(Net.me()):
+	if not q().seated(Net.me()) and not (g.phase == "over" and q().pod(Net.me()) >= 0):
 		if _in > 0.0 and not m.p.pin.is_valid(): _in = 0.0
 		super(d); return
 	var cam := m.p.cam; if cam == null: return
 	var D := q().deck(); var s := q().step(); var X := D.stand(q().pod(Net.me())); var shot: Variant = s.get("cam", 0); var mo := (get_viewport().get_mouse_position() / get_viewport().get_visible_rect().size - Vector2(0.5, 0.5)).clampf(-0.5, 0.5)
-	var e := X * Vector3(0, 1.72, 2.05); var to := Vector3(X.origin.x * 0.10 + mo.x * 1.8, 2.75 - mo.y * 1.2, -9.0); var fov := 62.0
-	if shot is String and g.host_clown: var h := g.host_clown.global_position; e = Vector3(sin(g.clock * 0.25) * 1.3, 1.9, 2.0); to = h + Vector3(0, 0.75, 0); fov = 58.0
-	elif shot is int and shot != 0 and q().pod(shot) >= 0: var z := D.stand(q().pod(shot)); e = z * Vector3(-0.5 + 0.25 * sin(g.clock * 0.7), 1.25, -3.1 if s.k == "meet" else -4.0); to = z * Vector3(0.35, 0.85, 0); fov = 46.0
-	elif s.k in ["odd", "look", "seq", "parade", "hide", "dance"]: e = X * Vector3(0, 2.1, 1.7); e = e.lerp(Vector3(0, 2.9, 2.4), 0.62); to = Vector3(mo.x * 0.8, 0.9 if s.k != "dance" else 2.0, -3.6 - mo.y * 0.5); fov = 60.0
-	var cut := str(shot) + String(s.k if s.k in ["odd", "look", "seq", "parade"] else ""); var k := 1.0 - exp(-(2.2 if cut == _cut else 60.0) * d)
+	var e := Vector3(X.origin.x * 0.12, 3.3, 0.6); var to := Vector3(mo.x * 0.7, 3.55 - mo.y * 0.5, -10.0); var fov := 47.0   # большой экран во весь кадр, ведущий рядом с ним
+	if shot is String and g.host_clown: var h := g.host_clown.global_position; e = Vector3(sin(g.clock * 0.25) * 1.2, 2.3, 3.2); to = h + Vector3(0, 1.75, 0); fov = 50.0
+	elif shot is int and shot != 0 and q().pod(shot) >= 0: var z := D.stand(q().pod(shot)); e = z * Vector3(-0.5 + 0.25 * sin(g.clock * 0.7), 1.25, -3.1 if s.get("k", "") == "meet" else -4.0); to = z * Vector3(0.35, 0.85, 0); fov = 46.0
+	elif s.get("k", "") in ["odd", "look", "seq", "parade", "hide", "dance"]: e = Vector3(X.origin.x * 0.10, 3.0, 2.2); to = Vector3(mo.x * 0.8, 1.5 if s.k != "dance" else 2.0, -3.6 - mo.y * 0.5); fov = 60.0
+	var cut := str(shot) + (String(s.k) if s.get("k", "") in ["odd", "look", "seq", "parade"] else ""); var k := 1.0 - exp(-(2.2 if cut == _cut else 60.0) * d)
 	if _in <= 0.0 or (cut != _cut and str(shot) != "0"): k = 1.0
 	_cut = cut; _in += d; _at = _at.lerp(e, k); _to = _to.lerp(to, k); cam.top_level = true; cam.global_position = _at; if _at.distance_to(_to) > 0.05: cam.look_at(_to)
-	cam.fov = lerpf(cam.fov, fov, k); D.screen.hot = aim() if s.k in ["board", "pick"] else -1
+	cam.fov = lerpf(cam.fov, fov, k); D.screen.hot = aim() if s.get("k", "") in ["board", "pick"] else -1

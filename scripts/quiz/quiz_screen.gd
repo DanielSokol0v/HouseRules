@@ -62,7 +62,7 @@ func _board() -> void:
 		var x := 40 + c * 242; _lab(String(_st.cats[c]).to_upper(), Rect2(x, 82, 232, 84), 28, Color("d8c8ff"), 850)
 		for r in 5: var b := c * 5 + r; var used: bool = b in _st.used; var q := Rect2(x, 176 + r * 98, 232, 88); _row(q, "" if used else str((r + 1) * 100), Color("1c1430") if used else Color("4a2a8c").lerp(Color("a03a5a"), r / 4.0), 46, HORIZONTAL_ALIGNMENT_CENTER)
 func _result() -> void:
-	_lab(_st.title, Rect2(60, 24, 1160, 110), 34, Color("d8c8f0"), 700); _lab(_st.ans, Rect2(60, 134, 1160, 120), 62, Color("7dffa0"), 900); _lab(_st.note, Rect2(80, 252, 1120, 64), 28, Color("f0e6ff"), 600)
+	_lab(_st.title, Rect2(60, 24, 1160, 110), 34, Color("d8c8f0"), 700); var A: String = _st.ans; _lab(A.left(1).to_upper() + A.substr(1), Rect2(60, 134, 1160, 120), 62, Color("7dffa0"), 900); _lab(_st.note, Rect2(80, 252, 1120, 64), 28, Color("f0e6ff"), 600)
 	var ids: Array = _st.res.keys(); ids.sort_custom(func(a: int, b: int) -> bool: return _st.res[a][2] > _st.res[b][2]); var two := ids.size() > 5; var h := minf(56.0, 270.0 / ceili(ids.size() / (2.0 if two else 1.0)) - 6.0)
 	for i in ids.size():
 		var r: Array = _st.res[ids[i]]; var x := 60.0 + (590.0 if two and i % 2 else 0.0); var y := 326.0 + (i / 2 if two else i) * (h + 6.0); var W := 570.0 if two else 1160.0; var c: Color = [Color("6a2a34"), Color("2a6a44"), Color("34304a")][int(r[0]) if r[0] >= 0 else 2]

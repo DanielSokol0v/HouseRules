@@ -402,15 +402,15 @@ func leave() -> void:
 	for id: int in folk: if is_instance_valid(folk[id]): crown(id, false)
 	if play.me(): play.me().body.visible = true
 	super()
-func _clown() -> void: host_clown = Clown.new(); map().add_child(host_clown); host_clown.scale = Vector3.ONE * 1.55; host_clown.position = Vector3(-5.6, 1.7, -7.6)
+func _clown() -> void: host_clown = Clown.new(); map().add_child(host_clown); host_clown.scale = Vector3.ONE * 2.1; host_clown.set_meta("free", 1); host_clown.position = Vector3(-6.2, 0.7, -6.2)
 func crown(id: int, on_: bool) -> void:
 	var q := body(id); if q == null: return
 	var o: Node = q.get_meta("hat", null) if q.has_meta("hat") else null; if is_instance_valid(o): o.queue_free()
 	q.remove_meta("hat") if q.has_meta("hat") else null; if not on_: return
 	var b := BoneAttachment3D.new(); q.body.skel.add_child(b); b.bone_idx = Animal.HEAD; var m := Kit.kart("c_v_crown"); m.layers = 2; b.add_child(m); m.transform = Transform3D(Basis(Vector3.RIGHT, -0.08).scaled(Vector3.ONE * 0.9), Vector3(0, 0.34, 0)); q.set_meta("hat", b)
 func _got(ph: String, p: Dictionary, c: float) -> void:
-	var n := int(step().get("n", -1)); super(ph, p, c); if not here(): return
-	if int(step().get("n", -1)) != n: mine.pick = []; mine.erase("sent"); ui.refresh(true)
+	super(ph, p, c); if not here(): return
+	var n := int(step().get("n", -1)); if int(mine.get("n", -2)) != n: mine.n = n; mine.pick = []; mine.erase("sent"); ui.refresh(true)   # у хозяина pub общий, поэтому номер шага помнится отдельно
 	deck().sync(self)
 func _enter(ph: String) -> void:
 	ui.phase_(ph); map().wipe()

@@ -570,6 +570,7 @@ func _process(d: float) -> void:
 	if quest.here(): if quest.phase == "play" and _sub.text != "" and _line and _line[0] == Snd.lines.get(Tale.STORIES.get(quest.pub.get("story", ""), {"voice": ""}).voice): _line = []; _sub.text = ""; if is_instance_valid(_vox): _vox.stop()
 	if quest.here():
 		var q: bool = quest.phase in ["play", "over"] or (quest.phase == "wait" and quest.ui.panel); _sub.anchor_top = 0.0 if q else 1.0; _sub.anchor_bottom = _sub.anchor_top; _sub.grow_vertical = Control.GROW_DIRECTION_END if q else Control.GROW_DIRECTION_BEGIN; _sub.offset_bottom = (150.0 if quest.in_fray(Net.me()) else 88.0 if quest.phase == "play" else 8.0) if q else -_sub.get_parent_area_size().y * 0.095; _sub.offset_top = _sub.offset_bottom
+	elif quiz.here(): _sub.offset_top = -210; _sub.offset_bottom = -160   # выше поля для ответа
 	elif _sub.anchor_top != 1.0 or _sub.offset_bottom != -70.0: _sub.anchor_top = 1.0; _sub.anchor_bottom = 1.0; _sub.grow_vertical = Control.GROW_DIRECTION_END; _sub.offset_top = -120; _sub.offset_bottom = -70
 	_mic.text = "Микрофон выключен (%s)" % Settings.key("mic") if not Voice.on else "Зажмите %s, чтобы говорить" % Settings.key("talk") if Settings.v.ptt and not Voice.pressed() else "Микрофон включён" + ("" if Voice.level < 0.05 else ": " + ["шёпот", "говорите", "КРИК"][Voice.manner])
 	var m := me()

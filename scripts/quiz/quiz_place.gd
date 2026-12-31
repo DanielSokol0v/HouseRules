@@ -31,7 +31,7 @@ func build(m: String) -> void:
 	var sh: Shader = load("res://shaders/cone.gdshader"); _beams = []; _bm = []; _crowd = []
 	for i in info.beam.size():
 		var a: Array = info.beam[i]; if i % 2 and not Gfx.high: continue
-		var c: Color = [Color("ffd9a0"), Color("c79aff"), Color("8ad0ff"), Color("ff9ac0")][i % 4]; var o := _cone(sh, 0.16, 1.25, v(a).distance_to(v(a, 3)), c, 0.085); o.position = v(a); o.set_meta("to", v(a, 3)); o.set_meta("i", i); _beams.append(o)
+		var c: Color = [Color("ffd9a0"), Color("c79aff"), Color("8ad0ff"), Color("ff9ac0")][i % 4]; var o := _cone(sh, 0.16, 1.25, v(a).distance_to(v(a, 3)), c, 0.045); o.position = v(a); o.set_meta("to", v(a, 3)); o.set_meta("i", i); _beams.append(o)
 	_spot = _cone(sh, 0.2, 1.0, 6.2, Color("fff0b0"), 0.55); _spot.visible = false; _spotl = OmniLight3D.new(); _spotl.light_color = Color("ffe9a0"); _spotl.light_energy = 3.0; _spotl.omni_range = 3.0; _spotl.visible = false; add_child(_spotl)
 	_people(); neon = CasinoNeon.new(); neon.set_meta("quiz", true); add_child(neon)
 	neon.text("ПРАВДА", Vector3(-14.10, 3.4, -1.6), PI / 2, 0.95, Color("5dff8a")); neon.text("ЛОЖЬ", Vector3(14.10, 3.4, -1.6), -PI / 2, 0.95, Color("ff5a50")); neon.text("ТИШИНА, ИДЁТ ШОУ", Vector3(0, 5.6, 11.32), PI, 0.85, Color("ffb040"))
@@ -110,14 +110,14 @@ func turn(c: float, d: float) -> void:
 	if k in ["odd"]: for i in _things.size(): _things[i].scale = Vector3.ONE * (1.0 + (0.12 + 0.03 * sin(c * 8.0) if i in _q.mine.get("pick", []) else 0.0))
 	if _q and is_instance_valid(_q.host_clown): _host(c, d, s, k)
 func _host(c: float, d: float, s: Dictionary, k: String) -> void:   # ведущий ходит по студии, смотрит на того, о ком речь, и говорит ртом
-	var h := _q.host_clown; var to := Vector3(-5.9, 1.55, -7.4); var face := Vector3(0, 1.2, 5.0)
-	if k in ["info", "award"]: to = Vector3(0, 1.45, -3.0)
-	elif k == "table": to = Vector3(5.9, 1.55, -7.4)
-	elif k == "meet": to = pod_x(maxi(0, _q.pod(int(s.id)))) * Vector3(1.7, 1.3, -1.1); face = pod_x(maxi(0, _q.pod(int(s.id)))) * Vector3(0, 1.0, 0.6)
-	elif k == "hide": to = v(info.stage) + Vector3(sin(c * 5.0) * 2.4, 1.3, cos(c * 6.0) * 1.4)
+	var h := _q.host_clown; var to := Vector3(-5.95, 0.6, -8.6); var face := Vector3(0, 1.2, 5.0)
+	if k in ["info", "award"]: to = Vector3(0, 0.75, -3.4)
+	elif k == "table": to = Vector3(5.95, 0.6, -8.6)
+	elif k == "meet": to = pod_x(maxi(0, _q.pod(int(s.id)))) * Vector3(2.0, 0.55, -1.0); face = pod_x(maxi(0, _q.pod(int(s.id)))) * Vector3(0, 1.0, 0.6)
+	elif k == "hide": to = v(info.stage) + Vector3(sin(c * 5.0) * 2.4, 0.5, cos(c * 6.0) * 1.4)
 	elif k in ["ring"]: face = pod_x(maxi(0, _q.pod(int(s.who)))).origin
-	elif k == "dance": to = Vector3(0, 1.45, -3.0)
-	elif _q.phase == "over": to = Vector3(0, 1.45, -2.0)
+	elif k == "dance": to = Vector3(-3.4, 0.75, -3.0)
+	elif _q.phase == "over": to = Vector3(0, 0.75, -3.4)
 	h.position = h.position.lerp(to + Vector3(0, sin(c * 1.4) * 0.08, 0), 1.0 - exp(-2.6 * d)); var f := face - h.position; h.rotation.y = lerp_angle(h.rotation.y, atan2(-f.x, -f.z), 1.0 - exp(-5.0 * d)); h.show = 1.0; h.look_at_pos = face
 	var talk := false; if voice: voice[1] += d; h.voice(voice[0], voice[1]); talk = voice[1] < float(voice[0].len); if not talk: voice = []; h.talk = 0.0
 	var mood := "float"

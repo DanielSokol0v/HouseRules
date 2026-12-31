@@ -15,7 +15,7 @@ func _ready() -> void: super(); _bar_ = _layer()
 func refresh(force := false) -> void:
 	super(force); if not visible: return
 	if g.phase != "show": _clear(); return
-	var s := q().step(); var sig := str(s.get("n", 0), Net.me() in g.pub.get("done", []), q().mine.get("sent", false), q().mine.get("card", []), q().seated(Net.me())); if sig == _hsig and not force: return
+	var s := q().step(); var sig := str(s.get("n", 0), Net.me() in g.pub.get("done", []), q().mine.get("sent", false), q().mine.get("card", []), q().seated(Net.me()), m().can()); if sig == _hsig and not force: return
 	_hsig = sig; _clear(); var k: String = s.get("k", "")
 	if q().mine.get("card", []): _card_()
 	if not q().seated(Net.me()): return
@@ -23,7 +23,8 @@ func refresh(force := false) -> void:
 	elif k == "stake" and m().can(): _stake(s)
 	elif k in ["buzz", "react"] and m().can(): var v := _low(); v.add_child(UI.button("  КНОПКА  (пробел)  ", m().press, Color("c0303a"), 26))
 	elif k in ["board", "pick"] and m().can(): _line(_low(), "Нажмите мышью прямо на большом экране", 18, BONE, 700)
-	elif k in ["odd", "seq"] and m().can(): _line(_low(), s.text + ". Повторное нажатие снимает выбор", 18, BONE, 700)
+	elif k in ["odd", "seq"] and m().can(): _line(_low(), s.text.trim_suffix(".") + ("" if s.text.ends_with("?") else ".") + " Повторное нажатие снимает выбор", 18, BONE, 700)
+	elif k == "keys" and m().can(): _line(_low(), "Стрелки или WASD, в том же порядке", 18, BONE, 700)
 	elif Net.me() in g.pub.get("done", []): _line(_low(), "Ответ принят, ждём остальных", 18, Color("8affb0"), 700)
 	elif s.get("want", []) and k != "show": _line(_low(), "Сейчас отвечают другие. Цифры 1–8: эмоции", 17, Color("c8b8d8"), 650)
 	elif k == "show": _line(_low(), "Цифры 1–8: помахать, похлопать, посмеяться, порадоваться, станцевать, всплакнуть, рассердиться, задуматься", 14, Color("c8b8d8"), 600)
@@ -34,7 +35,7 @@ func _clear() -> void:
 	for c in _bar_.get_children(): _bar_.remove_child(c); c.queue_free()
 func _low() -> VBoxContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color(0.06, 0.035, 0.10, 0.92), 16, 2, Color("8a5ad8"), 12)); UI.pin(p, "b", Vector2(0, 24)); _bar_.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); p.add_child(v); return v
 func _typing(s: Dictionary) -> void:
-	var v := _low(); var t: String = s.get("q", "Что на картинке?"); _line(v, t, 19 if t.length() < 90 else 16, Color.WHITE, 750).custom_minimum_size.x = 640
+	var v := _low()
 	var h := _row(v); _edit = LineEdit.new(); _edit.placeholder_text = "Ваш ответ"; _edit.max_length = int(s.get("max", 40)); _edit.custom_minimum_size = Vector2(500, 46); _edit.add_theme_font_size_override("font_size", 24); _edit.add_theme_stylebox_override("normal", UI.box(Color("1c1230"), 10, 2, Color("ff5a4a") if _bad > 0.0 else UI.GOLD, 8)); _edit.add_theme_stylebox_override("focus", UI.box(Color(0, 0, 0, 0), 10, 0, UI.GOLD, 8))
 	if int(q().mine.get("dn", -1)) == int(s.n): _edit.text = _draft if s.k != "pic" else ""
 	q().mine.dn = int(s.n); h.add_child(_edit); _edit.text_submitted.connect(func(_t: String) -> void: _go()); h.add_child(UI.button("Ответить", _go, Color("3a8a5a"), 20)); _edit.grab_focus.call_deferred()
@@ -50,7 +51,7 @@ func _card_() -> void:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", UI.box(Color("f0e2c0"), 12, 3, Color("a0302a"), 14)); UI.pin(p, "r", Vector2(24, 0)); p.mouse_filter = MOUSE_FILTER_IGNORE; _bar_.add_child(p); var v := VBoxContainer.new(); v.custom_minimum_size.x = 270; p.add_child(v)
 	_line(v, "ТОЛЬКО ДЛЯ ВАС", 14, Color("a0302a"), 850); _line(v, q().mine.card[0], 20, Color("2a1810"), 800); _line(v, q().mine.card[1], 14, Color("5a4030"), 650)
 func _wait() -> void:
-	var o: Dictionary = g.pub.get("opt", g.opt); var v := _card(860, Color("8a5ad8")); _line(v, "ШОУ ХОХОТУНА", 34, UI.GOLD, 900); _line(v, "Викторина, где знания помогают, но не всегда. Ответы пишутся словами, опечатки прощаются", 16, BONE); var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 26); gr.add_theme_constant_override("v_separation", 3); gr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(gr)
+	var o: Dictionary = g.pub.get("opt", g.opt); var v := _card(1000, Color("8a5ad8")); _line(v, "ШОУ ХОХОТУНА", 34, UI.GOLD, 900); _line(v, "Викторина, где знания помогают, но не всегда. Ответы пишутся словами, опечатки прощаются", 16, BONE); var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 26); gr.add_theme_constant_override("v_separation", 3); gr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(gr)
 	for k: String in Quiz.ROUNDS: if k != "final": var h := HBoxContainer.new(); gr.add_child(h); var a := UI.label(Quiz.ROUNDS[k][0].substr(0, 1) + String(Quiz.ROUNDS[k][0]).substr(1).to_lower(), 15, UI.GOLD, 750); a.custom_minimum_size.x = 180; h.add_child(a); h.add_child(_small(Quiz.ROUNDS[k][1]))
 	_line(v, "Между раундами: чёрный ящик, двойная ставка, тайный предатель, последний шанс и другие сюрпризы", 14, Color("c8b0e8")); _line(v, "Длина шоу", 16, Color("e8d8c0"), 650); var r := _row(v)
 	for i in Quiz.LENS.size(): _tile(r, "%s: раундов %d" % [Quiz.LENS[i][0], int(Quiz.LENS[i][1]) + 1], 200, 40, int(o.get("len", 1)) == i, func() -> void: g.set_opt("len", i))
@@ -58,7 +59,7 @@ func _wait() -> void:
 	if Net.is_host(): var b := UI.button("В эфир!" if g.ready_all() else "Ждём остальных", func() -> void: g.start(), Color("3a8a5a")); b.disabled = not g.ready_all(); c.add_child(b); c.add_child(UI.button("В особняк", func() -> void: g.play.move_all("hall"), Color("5a4058")))
 	else: _line(v, "Шоу начнёт хозяин комнаты", 16, Color("c8b8a0"))
 	_line(v, "%s: спрятать доску и побродить по студии. Блеф появляется, когда игроков трое и больше" % Settings.key("map"), 14, Color("a89888"))
-func _small(t: String) -> Label: var l := UI.label(t, 13, Color("d8c8b0"), 550); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 225; return l
+func _small(t: String) -> Label: var l := UI.label(t, 13, Color("d8c8b0"), 550); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = 300; return l
 func _over() -> void:
 	var r: Dictionary = g.pub.get("res", {}); if r.is_empty(): return
 	var v := _card(760, UI.GOLD); _line(v, "ПОБЕЖДАЕТ %s" % String(r.l[0].n).to_upper(), 34, UI.GOLD, 900); var gr := GridContainer.new(); gr.columns = 6; gr.add_theme_constant_override("h_separation", 20); gr.add_theme_constant_override("v_separation", 3); gr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(gr)
@@ -74,6 +75,6 @@ func _paint() -> void:   # поверх кадра: часы ответа и н�
 	if g.phase == "show" and s:
 		var left := float(s.t1) - g.clock
 		if k in ["type", "pic", "ring", "buzz", "stake", "board", "odd", "seq", "keys", "pick", "truth", "spot", "find"]: _txt(Vector2(W.x / 2, 54), str(maxi(0, ceili(left))), 40, UI.GOLD if left > 5.0 else Color("ff5a4a"), 1, 900)
-		if s.get("free", false) and k != "show": _txt(Vector2(W.x / 2, 92), s.get("q", s.title), 22, Color.WHITE, 1); if s.has("text"): _txt(Vector2(W.x / 2, 120), s.text, 16, BONE, 1, 600)
+		if s.get("free", false) and k != "show": _hud.draw_style_box(UI.box(Color(0.06, 0.035, 0.10, 0.85), 14, 2, Color("8a5ad8"), 8), Rect2(W.x / 2 - 420, 68, 840, 62)); _txt(Vector2(W.x / 2, 92), s.get("q", s.title), 20, Color.WHITE, 1); if s.has("text"): _txt(Vector2(W.x / 2, 118), s.text, 15, BONE, 1, 600)
 		if k == "keys": var a: Array = q().mine.get("pick", []); for i in int(s.len): var o := Vector2(W.x / 2 + (i - (int(s.len) - 1) / 2.0) * 62.0, W.y - 120); _hud.draw_circle(o, 26, Color(0, 0, 0, 0.6)); if i < a.size(): QuizScreen.arrow(_hud, o, 18.0, a[i])
 	super()
