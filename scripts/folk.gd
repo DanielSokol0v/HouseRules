@@ -1,6 +1,6 @@
 class_name Folk extends Node3D
 # житель дома: тело, голова, руки, глаза. Моргает, оглядывается на гостей, говорит и машет
-const SETS := {"porter": [0.735, Vector3(0.175, 0.655, 0)], "maid": [0.735, Vector3(0.150, 0.655, 0)], "pian": [0.735, Vector3(0.170, 0.655, 0)], "bone": [0.700, Vector3(0.125, 0.585, 0)]}
+const SETS := {"porter": [0.735, Vector3(0.175, 0.655, 0)], "maid": [0.735, Vector3(0.150, 0.655, 0)], "pian": [0.735, Vector3(0.170, 0.655, 0)], "bone": [0.700, Vector3(0.125, 0.585, 0)], "deal": [0.735, Vector3(0.165, 0.655, 0)], "barm": [0.735, Vector3(0.185, 0.655, 0)], "capt": [0.735, Vector3(0.180, 0.655, 0)], "mask": [0.735, Vector3(0.190, 0.655, 0)], "lady": [0.735, Vector3(0.140, 0.655, 0)], "madam": [0.735, Vector3(0.140, 0.655, 0)], "miss": [0.735, Vector3(0.140, 0.655, 0)], "gent": [0.735, Vector3(0.170, 0.655, 0)], "dandy": [0.735, Vector3(0.170, 0.655, 0)], "sir": [0.735, Vector3(0.170, 0.655, 0)]}
 var kind := "porter"
 var who := ""
 var pitch := 1.0
@@ -28,7 +28,7 @@ static func part(n: String, under: Node3D, at := Vector3.ZERO) -> MeshInstance3D
 func _ready() -> void:
 	var s: Array = SETS[kind]; _b = part(kind, self); _h = Node3D.new(); _h.position = Vector3(0, s[0], 0); _b.add_child(_h); part(kind + "_h", _h)
 	if kind == "bone": _j = part("bone_j", _h, Vector3(0, 0.035, 0.0))
-	else: _e = part("eyes", _h, Vector3(0, 0.150, -0.150))
+	elif kind != "mask": _e = part("eyes", _h, Vector3(0, 0.150, -0.150))
 	for k in 2: var p := Node3D.new(); p.position = s[1] * Vector3([-1, 1][k], 1, 1); _b.add_child(p); part(kind + ["_l", "_r"][k], p); _a.append(p)
 	_l = Label3D.new(); _l.font = UI.bold(700); _l.font_size = 44; _l.pixel_size = 0.0026; _l.outline_size = 16; _l.outline_modulate = Color(0.05, 0.02, 0.08, 0.95); _l.modulate = Color("fff2d8"); _l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _l.shaded = false; _l.width = 720; _l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; _l.position.y = 1.28; _l.visible = false; add_child(_l)
 func talking() -> bool: return _say < _len

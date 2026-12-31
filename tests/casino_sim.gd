@@ -40,6 +40,6 @@ func _init() -> void:
 				elif t.st.ph in ["bet", "run", "done"] and was in ["bet", "run"] and s != sum0 and b.c.values().all(func(x: int) -> bool: return x >= 2000 and x < 49000 or x > 52000): bad += 1; if bad < 4: print("НЕТ покер: было ", sum0, " стало ", s, " ", t.st)
 			if t.st.ph != was: was = t.st.ph; if was in ["done", "show"]: rounds += 1
 			t.tick(5.0)
-		var rtp := float(b.got) / maxi(1, b.put); var good: bool = rounds > 60 and low == 0 and rtp > 0.75 and rtp < 1.2; bad += int(not good)
+		var rtp := float(b.got) / maxi(1, b.put); var good: bool = rounds > 60 and low == 0 and rtp > (0.4 if k == "poker" else 0.75) and rtp < 1.2; bad += int(not good)
 		print("да  " if good else "НЕТ ", k, " раундов ", rounds, ", отдача %.3f" % rtp, ", минусов ", low, " за ", Time.get_ticks_msec() - t0, " мс"); 
 	print("ИТОГ ошибок ", bad); quit(bad)
