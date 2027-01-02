@@ -211,26 +211,30 @@ func _hold2(d: float) -> void:   # руки остальных: то же мес
 		"hunter":
 			p.y -= 0.02; r = Vector3(0.75, 0.35, 0.25)
 			if u >= 0.0 and u < 1.0: p = Vector3(0.44, -0.10, -0.40); r = Vector3(0.5, -0.9, -1.1); k = 30.0
-			elif u >= 1.0: k = 40.0 if h < 3.0 else 9.0; if h < 3.0: p = Vector3(-0.20, -0.20, -0.56); r = Vector3(0.1, 1.15, -1.2)
+			elif u >= 1.0:
+				k = 40.0 if h < 3.0 else 9.0; if h < 3.0: p = Vector3(-0.20, -0.20, -0.56); r = Vector3(0.1, 1.15, -1.2)
 			elif _do == "trap": p = Vector3(0.20, -0.42, -0.50); r = Vector3(-0.6, 0.2, 0.1)
 			elif _do == "sniff": p = Vector3(0.34, -0.40, -0.42); r = Vector3(0.2, 0.6, 0.5)
 		"wraith":
 			var fl := sin(_t * 1.3) * 0.012; p = Vector3(0.285, -0.30 + fl, -0.44 - 0.03 * m); r = Vector3(0.35 + 0.05 * sin(_t * 1.1), 0.12, 0.05)
 			if u >= 0.0 and u < 1.0: p += Vector3(0.0, 0.17, 0.08); r = Vector3(1.05, 0, -0.35 * _side); k = 30.0
-			elif u >= 1.0: k = 40.0 if h < 3.0 else 9.0; if h < 3.0: p += Vector3(-0.16 * _side, -0.04, -0.16); r = Vector3(-0.45, 0.35 * _side, 0.55 * _side)
+			elif u >= 1.0:
+				k = 40.0 if h < 3.0 else 9.0; if h < 3.0: p += Vector3(-0.16 * _side, -0.04, -0.16); r = Vector3(-0.45, 0.35 * _side, 0.55 * _side)
 			elif _do == "vanish": p += Vector3(0, 0.10, 0.04); r.x = 1.0
 			elif _do == "phantom": p += Vector3(0, 0.08, -0.14); r.x = 0.1
 		"brute":
 			p = Vector3(0.33 + s * 0.02 * m, -0.33 - absf(cos(_step)) * 0.030 * m + idle, -0.50); r = Vector3(0.10, 0.10, 0.0)
 			if u >= 0.0 and u < 1.0: p = Vector3(0.52, -0.22, -0.30); r = Vector3(0.2, -0.6, 0); k = 26.0
-			elif u >= 1.0: k = 34.0 if h < 3.2 else 8.0; if h < 3.2: p = Vector3(-0.06, -0.20, -0.74); r = Vector3(0.1, 0.8, 0.2)
+			elif u >= 1.0:
+				k = 34.0 if h < 3.2 else 8.0; if h < 3.2: p = Vector3(-0.06, -0.20, -0.74); r = Vector3(0.1, 0.8, 0.2)
 			elif _do in ["slam", "smash", "kick"]:
 				var q := _dt / _dn if _do == "slam" else fposmod(_dt * 1.4, 1.0); var a := 0.70 if _do == "slam" else 0.5; k = 12.0 if q < a else 34.0; p = Vector3(0.26, 0.10, -0.40) if q < a else Vector3(0.10, -0.42, -0.72); r = Vector3(1.1, 0, 0) if q < a else Vector3(-0.6, 0.1, 0)
 			elif _do == "wall": p = Vector3(0.24, -0.12, -0.62); r.x = 0.9
 		"ranger":
 			p = Vector3(0.20 + s * 0.010 * m, -0.23 - absf(cos(_step)) * 0.014 * m + idle, -0.34).lerp(Vector3(0.0, -0.198, -0.22), _aim); r = Vector3(0.03, 0.05, 0.02).lerp(Vector3.ZERO, _aim); k = 16.0
 			if u >= 0.0 and u < 1.0: p = Vector3(0.28, -0.18, -0.14); r = Vector3(0.3, 0.7, 0.4); k = 30.0
-			elif u >= 1.0: k = 40.0 if h < 3.0 else 9.0; if h < 3.0: p = Vector3(0.02, -0.18, -0.62); r = Vector3(0.05, 0.25, 0.2)
+			elif u >= 1.0:
+				k = 40.0 if h < 3.0 else 9.0; if h < 3.0: p = Vector3(0.02, -0.18, -0.62); r = Vector3(0.05, 0.25, 0.2)
 			elif _do == "load": p += Vector3(-0.03, -0.09, 0.02 + 0.025 * sin(_t * 11.0)); r = Vector3(0.45, 0.35, 0.35)
 			elif _do == "mark": p.y -= 0.12
 	if carry: p.y -= 0.12

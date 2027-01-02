@@ -25,7 +25,8 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("drop"):
 		if m.holds().is_empty() and w().bag.get("q", 0) > 0: var k: Dictionary = Shots.ALL.get(w().bag.k, Shots.ALL.hard); _go(m, "perk", aim(k.sp, k.g))
 		else: m.throw()
-	elif e.is_action_pressed("shop"): if m.able() and m.holds().is_empty(): m.p.body.rotation.y = m.p.yaw; g.ask(m.id, "wall", Vector3.ZERO)
+	elif e.is_action_pressed("shop"):
+		if m.able() and m.holds().is_empty(): m.p.body.rotation.y = m.p.yaw; g.ask(m.id, "wall", Vector3.ZERO)
 	elif e.is_action_pressed("use"):
 		var i := spot()
 		if i >= 0 and m.able(): _do(m, i)

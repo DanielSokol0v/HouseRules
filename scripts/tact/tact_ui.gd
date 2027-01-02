@@ -272,11 +272,11 @@ func _body(z: Vector2, c: Vector2, me: int, m: TactMe) -> void:
 	if _mark[0] > 0.0: var a := clampf(_mark[0] * 5.0, 0, 1); var mc := Color(Color("ff4a3a") if _mark[2] else Color("ffd860") if _mark[1] else Color.WHITE, a); for v: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: _hud.draw_line(c + v * 6, c + v * (15 if _mark[2] else 12), Color(0, 0, 0, 0.5 * a), 4.5); _hud.draw_line(c + v * 6, c + v * (15 if _mark[2] else 12), mc, 2.4)
 	for q2: Array in _hurts:   # откуда стреляли
 		var o: Vector3 = q2[0] - m.p().position; var a := Vector2(o.x, o.z).angle() - Vector2(-sin(m.p().yaw), -cos(m.p().yaw)).angle() - PI * 0.5; _hud.draw_arc(c, 120.0, a - 0.28, a + 0.28, 12, Color(0.95, 0.15, 0.1, clampf(q2[1], 0, 1) * 0.85), 9.0, true)
-	if m.act in ["plant", "defuse"]: var tot := Tact.PLANT if m.act == "plant" else Tact.DEFUSE * (0.5 if g.my.get("kit", false) else 1.0); _work = minf(1.0, _work + get_process_delta_time() / tot); _box(Rect2(c.x - 150, z.y * 0.62, 300, 20)); _hud.draw_rect(Rect2(c.x - 146, z.y * 0.62 + 4, 292.0 * _work, 12), [RED, BLU][0 if m.act == "plant" else 1]); _txt(Vector2(c.x, z.y * 0.62 - 8), "Заводим Сердце" if m.act == "plant" else "Останавливаем Сердце", 17, BONE, 1)
+	if m.act in ["plant", "defuse"]: var tot := Tact.PLANT if m.act == "plant" else Tact.DEFUSE * (0.5 if g.my.get("kit", false) else 1.0); var on_: bool = m.r() != null and m.r().move == m.act; _work = minf(1.0, _work + get_process_delta_time() / tot) if on_ else 0.0; _box(Rect2(c.x - 150, z.y * 0.62, 300, 20)); _hud.draw_rect(Rect2(c.x - 146, z.y * 0.62 + 4, 292.0 * _work, 12), [RED, BLU][0 if m.act == "plant" else 1]); _txt(Vector2(c.x, z.y * 0.62 - 8), "Стойте на месте" if not on_ else "Заводим Сердце" if m.act == "plant" else "Останавливаем Сердце", 17, BONE, 1)
 	else:
 		_work = 0.0; var t := ""; var p := m.p(); if g.phase == "live":
 			if g.side(me) == 0 and g.my.get("heart", false) and g.map().in_site(p.position) != "": t = "Держите %s: завести Сердце" % Settings.key("use")
-			elif g.side(me) == 1 and g.planted() and p.position.distance_to(g.bomb().p) < 1.15: t = "Держите %s: остановить Сердце" % Settings.key("use")
+			elif g.side(me) == 1 and g.at_heart(p.position): t = "Держите %s: остановить Сердце" % Settings.key("use")
 		if t == "" and g.phase in ["buy", "live"]: var it := m.near_item(); if it: t = "%s  взять: %s" % [Settings.key("use"), _gun(g.pub.item[it].k)]
 		if t: _txt(Vector2(c.x, z.y * 0.62), t, 19, UI.GOLD, 1)
 var _work := 0.0

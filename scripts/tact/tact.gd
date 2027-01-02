@@ -6,6 +6,7 @@ const FREEZE := 15.0
 const BUY_ON := 20.0         # сколько ещё можно докупать после начала
 const PLANT := 4.0
 const DEFUSE := 7.0
+const NEAR := 1.5            # откуда достают до Сердца
 const FUSE := 40.0
 const WAVE := [30.0, 45.0]   # взрывная волна: докуда и как быстро
 const START := 800
@@ -76,7 +77,7 @@ func start() -> void:
 	if not FileAccess.file_exists("res://art/tact/%s.json" % pub.map): pub.map = "ash"
 	for id: int in pub.team: pub.cash[id] = START; pub.kd[id] = {"k": 0, "d": 0, "a": 0, "dmg": 0, "mvp": 0}; S.f[id] = _fresh(id)
 	S.stat = {"win": [0, 0], "time": [], "why": {}, "gun": {}, "nade": {}}; _next()
-func _fresh(id: int) -> Dictionary: return {"id": id, "hp": 100.0, "vest": 0.0, "helm": false, "kit": false, "inv": {2: {"k": "nut", "mag": 15, "res": 60}}, "nades": [], "heart": false, "cur": "nut", "act": "", "at": 0.0, "idx": 0.0, "last": 0.0, "next": 0.0, "n": 0, "by": {}, "burn": 0.0, "hold": 0.0, "pick": 0.0, "paid": {}}
+func _fresh(id: int) -> Dictionary: return {"id": id, "hp": 100.0, "vest": 0.0, "helm": false, "kit": false, "inv": {2: {"k": "nut", "mag": 15, "res": 60}}, "nades": [], "heart": false, "cur": "nut", "act": "", "want": false, "at": 0.0, "idx": 0.0, "last": 0.0, "next": 0.0, "n": 0, "by": {}, "burn": 0.0, "hold": 0.0, "pick": 0.0, "paid": {}}
 func _even() -> void:   # после ухода игроков снова не больше одного разницы: первыми переходят боты, потом те, кто пришёл позже
 	for guard in 12:
 		var a := crew(0); var b := crew(1); if absi(a.size() - b.size()) <= 1: return
@@ -106,7 +107,7 @@ func _next() -> void:
 		var l := crew(s); l.shuffle(); for i in l.size(): pub.where[l[i]] = map().spot(s, i) if map().map == pub.map else [Vector3(0, 60 + i, 0), 0.0]
 	for id: int in pub.team:
 		var f: Dictionary = S.f.get(id, _fresh(id)); if f.hp <= 0.0: f = _fresh(id)
-		f.merge({"hp": 100.0, "act": "", "at": 0.0, "idx": 0.0, "heart": false, "by": {}, "burn": 0.0, "hold": 0.0, "rk": 0, "rd": 0}, true); S.f[id] = f; if not id in pub.cash: pub.cash[id] = START; pub.kd[id] = {"k": 0, "d": 0, "a": 0, "dmg": 0, "mvp": 0}
+		f.merge({"hp": 100.0, "act": "", "want": false, "at": 0.0, "idx": 0.0, "heart": false, "by": {}, "burn": 0.0, "hold": 0.0, "rk": 0, "rd": 0}, true); S.f[id] = f; if not id in pub.cash: pub.cash[id] = START; pub.kd[id] = {"k": 0, "d": 0, "a": 0, "dmg": 0, "mvp": 0}
 		for s: int in f.inv: _full(f.inv[s])
 		f.cur = _best(f)
 	var g_ := crew(0); var hum: Array = g_.filter(func(i: int) -> bool: return i > 0); var h: int = (hum if hum and randf() < 0.7 else g_).pick_random(); S.f[h].heart = true; pub.bomb.by = h
@@ -165,13 +166,14 @@ func _wipe() -> void:
 	elif a[0] == 0 and not planted(): _end(1, "kill")
 func _tick(f: Dictionary, d: float) -> void:
 	var id: int = f.id; f.idx = Guns.cool(f.cur, f.idx, d) if Guns.is_gun(f.cur) and clock - f.last > float(Guns.ALL[f.cur].gap) * 1.15 else f.idx; f.pick = maxf(0.0, f.pick - d); var p := body(id); if p == null: return
+	if f.want and not f.act in ["plant", "defuse"]: _begin(f)   # держит клавишу: начнёт, как только остановится и встанет рядом
 	if f.act != "":
 		f.at -= d
 		if f.act in ["plant", "defuse"]:
-			if (f.act == "plant" and not _can_plant(id)) or (f.act == "defuse" and not _can_defuse(id)): _halt(id)
+			if (f.act == "plant" and not _can_plant(id, true)) or (f.act == "defuse" and not _can_defuse(id, true)): _halt(id)
 			elif f.at <= 0.0: (_set_heart(id) if f.act == "plant" else _calm_heart(id))
 		elif f.at <= 0.0: _done(f)
-	if f.pick <= 0.0 and phase != "end":   # подобрать то, на что наступил
+	if f.pick <= 0.0 and phase != "end" and not f.act in ["plant", "defuse"]:   # подобрать то, на что наступил
 		for k: int in pub.item.keys(): if k in pub.item and p.position.distance_to(pub.item[k].p) < 0.75 and _takes(f, pub.item[k].k): _pick(id, k); break
 	if bomb().st == "ground" and side(id) == 0 and p.position.distance_to(bomb().p) < 0.8: f.heart = true; pub.bomb = {"st": "held", "by": id, "p": Vector3.ZERO, "t": 0.0, "site": ""}; _give(id); _all(&"_event", ["heart_up", id, p.position]); _push()
 func _done(f: Dictionary) -> void:
@@ -191,8 +193,9 @@ func _pick(id: int, k: int) -> void:
 func _take(f: Dictionary, k: String) -> void: f.cur = k; f.act = "draw"; f.at = float(Guns.ALL[k].get("draw", 0.4)); f.idx = 0.0; pub.hands[f.id] = k; _all(&"_hold", [f.id, k])
 func _halt(id: int) -> void: var f: Dictionary = S.f[id]; if f.act in ["plant", "defuse"]: f.act = ""; _all(&"_anim", [id, "", 0.0])
 func _still(id: int) -> bool: var p := body(id); return p != null and not p._air and Vector2(p.velocity.x, p.velocity.z).length() < 1.2
-func _can_plant(id: int) -> bool: return phase == "live" and alive(id) and S.f[id].heart and _still(id) and map().in_site(body(id).position) != ""
-func _can_defuse(id: int) -> bool: return phase == "live" and alive(id) and side(id) == 1 and planted() and _still(id) and body(id).position.distance_to(bomb().p) < 1.15
+func _can_plant(id: int, on_ := false) -> bool: return phase == "live" and alive(id) and S.f[id].heart and (on_ or _still(id)) and map().in_site(body(id).position) != ""
+func at_heart(p: Vector3, far := NEAR) -> bool: var v: Vector3 = p - bomb().p; return planted() and Vector2(v.x, v.z).length() < far and absf(v.y) < 1.4
+func _can_defuse(id: int, on_ := false) -> bool: return phase == "live" and alive(id) and side(id) == 1 and (on_ or _still(id)) and at_heart(body(id).position, NEAR + 0.5)
 func _set_heart(id: int) -> void:
 	var f: Dictionary = S.f[id]; f.act = ""; f.heart = false; var p := body(id); var at := nades.settle(p.position + Basis(Vector3.UP, p.body.rotation.y) * Vector3(0, 0.4, -0.35), Vector3.ZERO); pub.bomb = {"st": "planted", "by": id, "p": at, "t": FUSE, "site": map().in_site(p.position)}
 	_pay(id, 300, "Сердце заведено"); _take(f, _best(f)); _give(id); _all(&"_event", ["planted", id, at]); _push()
@@ -368,8 +371,11 @@ func burn(by: int, at: Vector3, r: float, d: float) -> void:   # огонь по
 func work(id: int, v: bool) -> void:   # держит «действие»: завести или остановить Сердце
 	if not id in S.get("f", {}): return
 	var f: Dictionary = S.f[id]
-	if not v: _halt(id)
-	elif f.act == "" or f.act == "draw":
+	f.want = v; if v: _begin(f)
+	else: _halt(id)
+func _begin(f: Dictionary) -> void:
+	var id: int = f.id
+	if f.act in ["", "draw", "reload"]:
 		if _can_plant(id): f.act = "plant"; f.at = PLANT; _all(&"_anim", [id, "plant", PLANT])
 		elif _can_defuse(id) and not S.f.values().any(func(q: Dictionary) -> bool: return q.act == "defuse"): f.act = "defuse"; f.at = DEFUSE * (0.5 if f.kit else 1.0); _all(&"_anim", [id, "defuse", float(f.at)])
 @rpc("any_peer", "call_local", "reliable") func _drop() -> void:

@@ -106,19 +106,24 @@ func release() -> void:
 func reload() -> void:
 	var q := gun(); if q.is_empty() or act != "" or q.res <= 0 or q.mag >= int(Guns.ALL[q.k].mag): return
 	zoom = 0; act = "reload"; at = Guns.ALL[q.k].rl; r().act("reload", at); g.fx.reload_(p(), q.k, at); if g.phase != "wait": g._re.rpc_id(1)
+var _job := false            # хозяин знает, что я держу «действие»
+func job() -> String:   # что можно сделать с Сердцем прямо здесь
+	var m := p(); if m == null or g.phase != "live" or not live(): return ""
+	if g.side(Net.me()) == 0: return "plant" if g.my.get("heart", false) and g.map().in_site(m.position) != "" else ""
+	return "defuse" if g.at_heart(m.position) else ""
+func _begin(j: String) -> void:
+	if j == "plant" and cur() != "heart": take("heart")
+	act = j; at = 99.0; _job = true; zoom = 0; _cook = false; trig = false; p().velocity = Vector3.ZERO; g._work.rpc_id(1, true)
 func use() -> void:
-	var m := p(); if m == null or act in ["plant", "defuse"]: return
-	if g.phase == "live":
-		var b := g.bomb()
-		if g.side(Net.me()) == 0 and g.my.get("heart", false) and g.map().in_site(m.position) != "": if cur() != "heart": take("heart")
-		if (g.side(Net.me()) == 0 and g.my.get("heart", false) and g.map().in_site(m.position) != "") or (g.side(Net.me()) == 1 and g.planted() and m.position.distance_to(b.p) < 1.15): act = "plant" if g.side(Net.me()) == 0 else "defuse"; at = 99.0; zoom = 0; m.velocity = Vector3.ZERO; g._work.rpc_id(1, true); return
+	if p() == null or act in ["plant", "defuse"]: return
+	if job() != "": _begin(job()); return
 	var k := near_item(); if k: g._grab.rpc_id(1, k)
 func near_item() -> int:
 	var m := p(); if m == null or m.cam == null: return 0
 	var best := 0; var bl := 1.6; var f := -m.cam.global_basis.z
 	for k: int in g.pub.get("item", {}): var q: Dictionary = g.pub.item[k]; var l: float = m.position.distance_to(q.p); if q.k != "kit" and l < bl and (q.p - m.cam.global_position).normalized().dot(f) > 0.5: bl = l; best = k
 	return best
-func stop_work() -> void: if act in ["plant", "defuse"]: act = ""; g._work.rpc_id(1, false); var R := r(); if R and R.move in ["plant", "defuse"]: R.move = ""
+func stop_work() -> void: if _job: _job = false; act = "" if act in ["plant", "defuse"] else act; g._work.rpc_id(1, false); var R := r(); if R and R.move in ["plant", "defuse"]: R.move = ""
 func speed() -> float: var m := p(); return Vector2(m.velocity.x, m.velocity.z).length()
 func fire() -> void:
 	var q := gun(); var m := p(); var R := r(); if q.is_empty() or m == null or R == null or _t < next: return
@@ -167,7 +172,8 @@ func _process(d: float) -> void:
 	sp_now = lerpf(sp_now, Guns.spread(k, idx, speed(), m._air, m.low_walk, zoom) if Guns.is_gun(k) else 0.8, 1.0 - exp(-18.0 * d))
 	if L and not stop and ((trig and w.get("auto", false)) or bot_fire): fire()
 	if R: R.aim = zoom > 0; R.block = false; if is_instance_valid(R.eyes): (R.eyes as GunHands).hidden = zoom > 0 and int(w.get("scope", 0)) > 0 and absf(m.cam.fov - m.lens) < 22.0
-	if act in ["plant", "defuse"] and not m.bot and not Input.is_action_pressed("use") and not Input.is_action_pressed("hit"): stop_work()
+	var e := Input.is_action_pressed("use"); if _job and not m.bot and not e and not (Input.is_action_pressed("hit") and cur() == "heart"): stop_work()
+	if e and not m.bot and not stop and not act in ["plant", "defuse", "cook", "throw"] and job() != "": _begin(job())   # добежал с зажатой клавишей
 	shake = move_toward(shake, 0.0, d * 3.2); var s := shake * shake * 0.045; m.cam.h_offset = randf_range(-s, s); m.cam.v_offset = randf_range(-s, s)
 func _done() -> void:
 	var a := act; act = ""

@@ -241,6 +241,7 @@ func trod(i: int) -> void:   # тяжёлый топот: лёд и гнилые
 	if not multiplayer.is_server() or not here() or i < 0 or i >= map().tiles.size(): return
 	S.tile[i] = float(S.tile.get(i, 0.0)) + 1.0
 func _out(id: int, v: Vector3) -> void:   # вылетел за край
+	if phase == "count" and id in pub.alive: _spawn(id); return   # свалился на отсчёте: на место, иначе весь раунд смотрел бы со стороны
 	if phase != "go" or not id in pub.alive or id in S.back: return
 	let(id); var h := holder_of(id); if h: let(h)
 	var l: Array = S.last.get(id, [0, -99.0]); var by: int = l[0] if clock - float(l[1]) < 7.0 and l[0] in pub.score else 0; if by == id: by = 0

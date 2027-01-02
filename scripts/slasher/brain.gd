@@ -51,7 +51,9 @@ func _go(id: int, b: Dictionary, p: Player, to: Vector3, dt: float, run := true,
 	var g := q - p.position; var y := atan2(-g.x, -g.z); p.yaw = lerp_angle(p.yaw, y, 1.0 - exp(-10.0 * dt)); p.wish = Vector2(0, -1) if absf(angle_difference(p.yaw, y)) < 0.9 else Vector2(0, -0.25); p.dash_run = run
 	b.stuck += dt
 	if b.stuck > 0.5:
-		b.stuck = 0.0; if b.last.distance_to(p.position) < 0.18 and not _busy(id): b.jam = int(b.get("jam", 0)) + 1; b.re = 0.0; if b.jam > 2: p.wish = Vector2(randf_range(-1, 1), randf_range(-1, 1)); b.path = PackedVector3Array(); stucks += 1; _unjam(id, p)
+		b.stuck = 0.0
+		if b.last.distance_to(p.position) < 0.18 and not _busy(id):
+			b.jam = int(b.get("jam", 0)) + 1; b.re = 0.0; if b.jam > 2: p.wish = Vector2(randf_range(-1, 1), randf_range(-1, 1)); b.path = PackedVector3Array(); stucks += 1; _unjam(id, p)
 		else: b.jam = 0
 		b.last = p.position
 	return false

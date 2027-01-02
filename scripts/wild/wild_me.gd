@@ -24,7 +24,7 @@ func _physics_process(_d: float) -> void:
 var _eye := Vector3(0, 9, 12)
 func _process(d: float) -> void:   # рука камеры двигает её в физическом кадре, поэтому ставим здесь
 	var m := b(); if m and g.here() and m.p and m.p.away: _watch(m, d)
-func _watch(m: WildBody, d: float) -> void:   # вылетевший смотрит за дракой со стороны
+func _watch(m: WildBody, d: float) -> void:   # вылетевший смотрит за дракой со стороны, мышь крутит вид
 	var c := m.p.cam; if c == null: return
 	var o := Vector3.ZERO; var n := 0; for id: int in g.pub.get("alive", []): if g.body(id) and id != m.id and g.body(id).position.y > -20.0: o += g.body(id).position; n += 1
-	o = o / n if n else Vector3.ZERO; c.top_level = true; var a := g.clock * 0.08; var to := o * 0.6 + Vector3(cos(a) * 11.0, 7.5, sin(a) * 11.0); _eye = _eye.lerp(to, 1.0 - exp(-3.0 * d)); c.global_position = _eye; c.look_at(o + Vector3(0, 0.6, 0))
+	o = o / n if n else Vector3.ZERO; c.top_level = true; var to := o * 0.6 + Basis(Vector3.UP, m.p.yaw) * Basis(Vector3.RIGHT, clampf(m.p.pitch - 0.4, -1.3, -0.15)) * Vector3(0, 0, 12.5); _eye = _eye.lerp(to, 1.0 - exp(-3.0 * d)); c.global_position = _eye; c.look_at(o + Vector3(0, 0.6, 0))

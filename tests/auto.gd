@@ -20,6 +20,8 @@ func _ready() -> void:
 	if has("backs"): add_child(load("res://tests/backs.gd").new())
 	if has("cap"): var cp := Node.new(); cp.set_script(load("res://tests/cap.gd")); cp.dir = arg("cap"); add_child(cp)
 	if has("prof"): var pf := Node.new(); pf.set_script(load("res://tests/prof.gd")); add_child(pf)
+	if has("camtry"): var cy := Node.new(); cy.set_script(load("res://tests/cam_try.gd")); cy.a = self; add_child(cy)
+	if has("bombtry"): var bt := Node.new(); bt.set_script(load("res://tests/bomb_try.gd")); bt.a = self; add_child(bt)
 	await get_tree().create_timer(0.5).timeout
 	if has("p93"): var pp := Node.new(); pp.set_script(load("res://tests/p93.gd")); pp.a = self; add_child(pp); pp.run()
 	if has("trk"): var pt := Node.new(); pt.set_script(load("res://tests/trk.gd")); add_child(pt); pt.run(); return

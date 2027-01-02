@@ -209,7 +209,8 @@ func _start() -> void:   # отсчёт кончился
 	for k: Kart in karts.values():
 		if not k.mine: continue
 		var h := _hold if k == my else randf_range(0.0, 2.2) if randf() < 0.8 else 0.0
-		if h > 0.7 and h < 1.75: k.give(1.25, 1.1); k.boosted.emit(2); if k == my: _jumped = true
+		if h > 0.7 and h < 1.75:
+			k.give(1.25, 1.1); k.boosted.emit(2); if k == my: _jumped = true
 		elif h >= 2.6 and k == my: _stall = 1.1; _stalled = true; boom("puff", k.position); Snd.play("r_stall", -3.0)
 func order() -> Array:   # по местам
 	var a: Array = karts.values(); var f: Dictionary = pub.get("fin", {}); a.sort_custom(func(x: Kart, y: Kart) -> bool:
@@ -353,7 +354,9 @@ func strike(k: Kart, how: String) -> bool:
 		else: _give.rpc_id(key, key, it)
 @rpc("authority", "call_remote", "reliable") func _give(key: int, it: String) -> void:
 	var k: Kart = karts.get(key); if k == null or k.slots.size() >= 2 or not it in RaceItems.DB: return
-	k.slots.append([it, RaceItems.DB[it][2]]); if k.slots.size() == 1: k.rollt = 2.4; if k == my: Snd.play("r_roll", -6.0)
+	k.slots.append([it, RaceItems.DB[it][2]])
+	if k.slots.size() == 1:
+		k.rollt = 2.4; if k == my: Snd.play("r_roll", -6.0)
 	elif k == my: Snd.play("r_get", -8.0)
 func lose(k: Kart) -> void:   # предмет потрачен
 	if k.slots.is_empty(): return
@@ -499,7 +502,7 @@ func _off(lap: int) -> void:   # вылетел с дороги: замечан�
 	if randf() < 0.5 and girls: girls.say(girls.pick("g_x", 6))
 	else: say("r5" if randf() < 0.6 else "r6")
 func _cheer(rank: int) -> void:   # финиш: победу и последние места встречают девушки, остальное Хохотун
-	if girls and (rank == 1 or rank > 3): if girls.say(girls.pick("g_w" if rank == 1 else "g_f", 6), true): _line = {}; _said.fin = 1
+	if girls and (rank == 1 or rank > 3) and girls.say(girls.pick("g_w" if rank == 1 else "g_f", 6), true): _line = {}; _said.fin = 1
 	else: _once("fin", "r7" if rank <= 3 else "r8")
 func _once(k: String, n: String) -> void:
 	if not _said.has(k): _said[k] = 1; say(n)

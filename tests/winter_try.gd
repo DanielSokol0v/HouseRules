@@ -10,6 +10,7 @@ func go(k: String, o: String) -> void:
 	await w(1.0); p = g.play.me(); b = g.bodies[Net.me()]
 	if k == "games": await games(o)
 	elif k == "fun": await fun()
+	elif k == "keys": await keys()
 	elif k == "look": await look(o)
 	elif k == "pics": await pics()
 	elif k == "sled": g.set_opt("mode", Winter.GAMES.find("sled")); g.set_opt("map", int(o)); await w(0.5); g.start(); return
@@ -54,3 +55,11 @@ func pics() -> void:   # картинки мест для доски забав:
 	for q: Array in [["village", [-15, 5, 17, 0, 4.5, 0]], ["fort", [0, 6, 17, 0, 0.5, 0]], ["pier", [0, 7, 17, 0, -1, 0]], ["roofs", [0, 9, 18, 0, -1, 0]], ["peak", [8, 6, 12, 0, 1, 0]]]:
 		if g.map().map != q[0]: g.pub.map = q[0]; g._push(); await w(1.2)
 		var v: Array = q[1]; await snap(c, Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])); var i: Image = _im[-1]; i.resize(480, 270, Image.INTERPOLATE_LANCZOS); i.save_jpg("res://art/wild/pic_%s.jpg" % q[0], 0.88)
+func press(a: String, on := true) -> void: var e := InputEventAction.new(); e.action = a; e.pressed = on; Input.parse_input_event(e)
+func keys() -> void:   # клавиши и мышь доходят до зверя, как у живого игрока
+	get_parent()._live = true; p.bot = false; g.ui.panel = false; g.ui.refresh(true); await w(1.0); var me: WinterMe = g.me_; var l: Array = g.map().info.use
+	put(Vector3(12, 0.2, 14)); await w(0.5); press("sab"); await w(0.1); ok("толчок", b.act == "shove", b.act); press("sab", false); await w(1.0)
+	g.make("gift", p.position + Basis(Vector3.UP, p.yaw) * Vector3(0, 0.5, -0.9)); await w(0.6); press("block"); await w(0.5); ok("взял предмет", not b.holds().is_empty(), str(b.holds())); press("block", false); await w(0.3)
+	if not b.holds().is_empty(): press("drop"); await w(0.5); ok("бросил", b.holds().is_empty()); press("drop", false)
+	press("hit"); await w(0.9); press("hit", false); var n: int = g.S.sn; await w(0.3); ok("снежок", n > 0 or int(g.S.sn) > 0); var i := -1; for k in l.size(): if l[k][0] == "snowman": i = k
+	put(WildPlace.v(l[i], 1) + Vector3(0, 0.1, 0.4)); await w(0.5); press("use"); await w(0.6); ok("действие: снеговик", int(g.pub.men.get(i, 0)) > 0, "%d место %d" % [i, me.spot()]); press("use", false)

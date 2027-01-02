@@ -101,7 +101,8 @@ func threat(k: Kart) -> Array:   # что летит в меня: [вид, ме�
 		if o.key == k.key and o.t < 1.5: continue
 		var l: float = (o.node as Node3D).position.distance_to(k.position)
 		if o.k in ["bat", "piano"] and o.tg == k.key: pass
-		elif o.k == "skull" and o.w == k.at.w and l < 40.0: var ds := race.place.track.gap(k.at.s, o.s); if ds * signf(o.vs) < 0.0 or absf(o.x - k.at.x) > 3.5: continue
+		elif o.k == "skull" and o.w == k.at.w and l < 40.0:
+			var ds := race.place.track.gap(k.at.s, o.s); if ds * signf(o.vs) < 0.0 or absf(o.x - k.at.x) > 3.5: continue
 		else: continue
 		if best.is_empty() or l < best[1]: best = [o.k, l]
 	return best
