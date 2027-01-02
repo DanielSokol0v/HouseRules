@@ -95,7 +95,7 @@ func menu() -> void:
 	sp.custom_minimum_size.y = 2
 	v.add_child(sp)
 	v.add_child(UI.label("Ваше имя", 15, Color(1, 1, 1, 0.75), 600)); var nm := LineEdit.new(); nm.text = Net.my_name; nm.placeholder_text = "Ваше имя"; nm.max_length = 16; _field(nm); nm.text_changed.connect(func(q: String) -> void: Net.my_name = q; Settings.v.name = q.strip_edges(); Settings.store()); v.add_child(nm)
-	v.add_child(UI.label("Название комнаты: латиница и цифры", 15, Color(1, 1, 1, 0.75), 600)); var rm := LineEdit.new(); rm.text = Settings.v.room if Settings.v.room != "" else Net.fresh(); rm.placeholder_text = "Например, GHOST13"; rm.max_length = 15; _field(rm); rm.add_theme_font_size_override("font_size", 26); v.add_child(rm)
+	v.add_child(UI.label("Название комнаты: латиница и цифры", 15, Color(1, 1, 1, 0.75), 600)); var rm := LineEdit.new(); rm.text = Settings.v.room if Settings.v.room != "" else Net.fresh(); rm.placeholder_text = "Например, GHOST13"; rm.max_length = 21; _field(rm); rm.add_theme_font_size_override("font_size", 26); v.add_child(rm)
 	rm.text_changed.connect(func(q: String) -> void:
 		if q.count(".") == 0: var at := rm.caret_column; rm.text = Net.clean(q); rm.caret_column = mini(at, rm.text.length())
 		Settings.v.room = rm.text)
@@ -103,11 +103,13 @@ func menu() -> void:
 	var mk := UI.button("Создать", func() -> void: Settings.store(); say("Создаю комнату %s..." % Net.clean(rm.text)); Net.create(rm.text), Color("2c9a58")); mk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(mk)
 	var en := UI.button("Войти к другу", func() -> void: Settings.store(); say("Ищу комнату %s..." % rm.text); Net.enter(rm.text)); en.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(en); rm.text_submitted.connect(func(_q: String) -> void: en.pressed.emit())
 	if Net.steam_ok:
-		var via := UI.button("", func() -> void: pass, Color("3a4a80"), 16); var paint := func() -> void: via.text = "Связь: домашняя сеть" if Settings.v.lan else "Связь: Steam, через интернет"
-		paint.call(); via.pressed.connect(func() -> void: Settings.put("lan", not Settings.v.lan); paint.call()); v.add_child(via)
+		var how := UI.label("Hamachi, Radmin: впишите название или адрес хозяина. Porthole: хозяин открывает порт UDP 27016, гости жмут кнопку ниже", 15, Color("d8d0ff"), 550); how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; how.custom_minimum_size.x = 400
+		var ph := UI.button("Войти через Porthole", func() -> void: say("Подключаюсь через Porthole..."); Net.join("127.0.0.1"), Color("2c7a8a"), 16)
+		var via := UI.button("", func() -> void: pass, Color("3a4a80"), 16); var paint := func() -> void: via.text = "Связь: локальная сеть, Hamachi, Porthole" if Settings.v.lan else "Связь: Steam, через интернет"; how.visible = Settings.v.lan; ph.visible = Settings.v.lan
+		paint.call(); via.pressed.connect(func() -> void: Settings.put("lan", not Settings.v.lan); paint.call()); v.add_child(via); v.add_child(how); v.add_child(ph)
 	else: var no := UI.label("Рядом с игрой не хватает её файлов, поэтому Steam недоступен. Не копируйте HouseRules.exe отдельно: держите папку целиком, а на рабочий стол вынесите ярлык." if Net.steam_why == "files" else "Steam пока не отвечает. Откройте его и войдите в аккаунт: игра подключится сама. Без него можно играть только в домашней сети.", 14, Color("ffc9a0"), 550); UI.wrap(no); v.add_child(no)
-	v.add_child(UI.button("Настройки", _settings, Color("3a4a80"), 19))
-	v.add_child(UI.button("Выход", func() -> void: get_tree().quit(), Color("6a3050"), 17))
+	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 10); v.add_child(h2)
+	for b: Button in [UI.button("Настройки", _settings, Color("3a4a80"), 19), UI.button("Выход", func() -> void: get_tree().quit(), Color("6a3050"), 19)]: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h2.add_child(b)
 func _pals() -> void:   # свой список вместо окна Steam: оно не открывается, если игра запущена не из библиотеки
 	if _mates and is_instance_valid(_mates): _mates.queue_free(); _mates = null; return
 	_mates = PanelContainer.new(); _mates.add_theme_stylebox_override("panel", UI.box(Color(0.07, 0.05, 0.16, 0.96), 20, 2, UI.GOLD, 18)); _layer.add_child(_mates); _mates.custom_minimum_size = Vector2(500, 0); UI.pin(_mates, "c")
@@ -149,6 +151,8 @@ func _room() -> void:   # список игроков поменялся
 	v.add_theme_constant_override("separation", 10)
 	ui.add_child(v)
 	v.add_child(UI.label("Название комнаты", 16, Color(1, 1, 1, 0.75), 600)); v.add_child(UI.label(Net.room, 46, Color("a8ffc4"), 900)); v.add_child(UI.label("Скажите его друзьям" + (": они входят через Steam" if Net.lobby else ", которые с вами в одной сети"), 15, Color("d8d0ff"), 550))
+	if Net.is_host() and not Net.lobby:
+		var ad := Net.my_address(); if ad: var cp := UI.button("Скопировать адрес для друзей", func() -> void: DisplayServer.clipboard_set(ad[1]), Color("2c9a58"), 17); cp.pressed.connect(func() -> void: cp.text = "Скопировано: " + String(ad[1])); v.add_child(cp); v.add_child(UI.label("Сеть: %s. Для Porthole порт UDP %d" % [ad[0], Net.PORT], 15, Color("d8d0ff"), 550))
 	v.add_child(UI.label("Компания: %d из %d" % [n, Net.MAX], 34, UI.GOLD, 850)); var ids: Array = Net.players.keys(); ids.sort()
 	if Net.lobby: v.add_child(UI.button("Позвать друзей", _pals, Color("2c9a58")))
 	var mic := UI.button("Микрофон: включён" if Voice.on else "Микрофон: выключен", func() -> void: Voice.on = not Voice.on; _room(), Color("3a6fb0") if Voice.on else Color("4a4460")); v.add_child(mic)

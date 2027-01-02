@@ -24,7 +24,7 @@ var steam_ok := false
 var lobby := 0
 var room := ""             # название комнаты: латиница и цифры
 var busy := false          # идёт поиск или создание комнаты
-const VER := "20"
+const VER := "21"
 var pings := {}            # id -> [мс, потери в процентах], у хозяина и у всех гостей
 var _run := 0              # номер подключения: новое отменяет старое
 var _back := false         # возвращаемся после обрыва
@@ -113,7 +113,7 @@ func enter(n: String) -> void:   # войти по названию; адрес 
 	stop(); busy = true; var my := _run; var ok: bool = await _search(n, 9.0)
 	if my != _run: return
 	busy = false
-	if not ok: failed.emit("Комнаты %s нет. Проверьте название и что друг уже её создал." % n + ("" if steam_ok else " Через интернет нужен запущенный Steam у обоих.")); return
+	if not ok: failed.emit("Комнаты %s нет. Проверьте название и что друг уже её создал." % n + ("" + (" В Hamachi и Radmin впишите вместо названия адрес хозяина." if Settings.v.lan else "") if steam_ok else " Через интернет нужен запущенный Steam у обоих.")); return
 	room = n
 	if _seen.get("lan", "") != "": join(_seen.lan)
 	else: join_lobby(_seen.steam)
@@ -256,6 +256,16 @@ func me() -> int:
 	return multiplayer.get_unique_id()
 func is_host() -> bool:
 	return online() and multiplayer.is_server()
+const VPN := {"hamachi": "Hamachi", "radmin": "Radmin VPN", "zerotier": "ZeroTier", "tailscale": "Tailscale"}
+func my_address() -> Array:   # [сеть, адрес], который дать друзьям: сначала общая сеть через программу, потом домашняя
+	var home := []
+	for i: Dictionary in IP.get_local_interfaces():
+		var n := (String(i.friendly) + " " + String(i.name)).to_lower()
+		for a: String in i.addresses:
+			if a.count(".") != 3 or a.begins_with("127.") or a.begins_with("169.254."): continue
+			for k: String in VPN: if k in n: return [VPN[k], a]
+			if home.is_empty() and (a.begins_with("192.168.") or a.begins_with("10.")) and not "virtual" in n and not "vethernet" in n: home = ["домашняя сеть", a]
+	return home
 func addresses() -> PackedStringArray:
 	var r := PackedStringArray()
 	for a in IP.get_local_addresses():
