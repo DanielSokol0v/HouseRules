@@ -1,12 +1,13 @@
 class_name Fray extends Node
-# бой «Приключения» в живом времени: считает хозяин, у остальных только показ. Герой обозначен своим номером, враг числом -1-i. Врагами думает fray_mind.gd, мои лапы и прицел в fray_hand.gd
+# бой «Приключения» по раундам: герои ходят вместе (движение, действие, бонусное, реакция), потом враги по одному. Решает d20: сначала он падает у всех на глазах, потом удар. Считает хозяин, у остальных только показ. Герой обозначен своим номером, враг числом -1-i. Врагами думает fray_mind.gd, мои лапы и прицел в fray_hand.gd
 const ENV := {"forest": "Сук над головами давно трещал", "swamp": "Кочка лопнула и окатила всех киселём", "grave": "Старый памятник качнулся и упал", "castle": "Люстра сорвалась с крюка", "cave": "С потолка посыпались камни", "shroom": "Гриб чихнул спорами", "field": "Копна поехала с холма", "snow": "Сошла маленькая, но злая лавина", "crypt": "Крышка гроба упала плашмя", "village": "Бочка покатилась под ноги"}
-const LAST := {"guard": 1.5, "taunt": 6.0, "smoke": 6.0, "stun": 2.6, "sleep": 7.0, "blind": 5.0, "cover": 5.0, "bless": 12.0, "march": 12.0, "oath": 12.0, "aid": 12.0, "burn": 4.4, "weak": 8.0, "soft": 8.0, "mad": 8.0, "dodge": 0.38}   # сколько секунд держится
-const PACE := {"warrior": 1.05, "mage": 1.25, "archer": 1.15, "rogue": 0.85, "paladin": 1.2, "cleric": 1.25, "bard": 1.1, "alchemist": 1.35}   # перерыв между обычными ударами
+const LAST := {"guard": 1, "taunt": 1, "smoke": 1, "stun": 1, "sleep": 2, "blind": 1, "cover": 1, "bless": 3, "march": 3, "oath": 3, "aid": 2, "burn": 3, "weak": 2, "soft": 2, "mad": 2, "dodge": 1}   # сколько раундов держится
+const ATK := {"smash": -3, "spark": 2, "frost": 2, "aim": 5, "rain": 1, "acid": 3}   # поправка приёма к попаданию
+const SURE := ["storm", "lull", "mock", "fire"]   # не промахиваются: кубик решает, насколько сильно вышло
+const TURN := 45.0           # сколько думают герои, когда их несколько
 const FAR := ["mage", "archer", "cleric", "bard", "alchemist"]
 const NEAR_SK := ["smash", "back", "steal", "smite"]
-const REST := {"def": 2.4, "aid": 8.0, "env": 6.0, "item": 3.0, "lift": 3.0, "dodge": 1.5}
-const TOUGH := 2.1           # живой бой быстрее пошагового, поэтому и здоровья у врагов больше
+const TOUGH := 0.95
 var d: Quest
 var mind: FrayMind
 var net: Array = []          # где враги: [место, поворот], приходит по сети
@@ -25,10 +26,27 @@ func foe(who: int) -> Dictionary: return F().foes[-1 - who]
 func alive() -> Array: return range(F().foes.size()).filter(func(i: int) -> bool: return F().foes[i].hp > 0)
 func ours() -> Array: return F().who.filter(func(i: int) -> bool: return i in d.pub.hero and not d.hero(i).down)
 func live() -> bool: return F().get("turn", "") == "live"
-func can(id: int) -> bool: return live() and d.in_fray(id) and not d.hero(id).down and not st(id).has("stun")
+func side() -> int: return int(F().get("side", 1))   # 1 ходят герои, -1 враги
+func ap(id: int) -> Array: return F().get("ap", {}).get(id, [0, 0, 0, true, false])   # действие, бонусное, реакция, ход закончен, добавка за двадцатку уже была
+func can(id: int) -> bool: return live() and side() == 1 and d.in_fray(id) and not d.hero(id).down and not st(id).has("stun") and not ap(id)[3]
+func cost(what: String, arg := "") -> int: return 2 if what == "dodge" or (what == "def" and side() < 0) else 1 if what in ["def", "aid", "item"] or (what == "sk" and Tale.SKILLS.get(arg, {}).get("to", "") in ["self", "ally", "allies"]) else 0
+func pay(id: int, what: String, arg := "") -> bool: return live() and d.in_fray(id) and not d.hero(id).down and not st(id).has("stun") and int(ap(id)[cost(what, arg)]) > 0 and (side() < 0 if cost(what, arg) == 2 else can(id))
+func ac_of(to: int) -> int: var f := foe(to); return f.ac - (4 if f.st.has("soft") else 0) + (4 if f.st.has("guard") else 0) - (4 if f.st.has("stun") or f.st.has("sleep") else 0)
+func bonus(id: int, k := "") -> int: var s := st(id); return d.aim(id) + int(ATK.get(k, 0)) + (3 if s.has("bless") else 0) + (2 if s.has("oath") else 0) + (4 if s.has("aid") else 0)
+func behind(id: int, to: int) -> bool:
+	var i := -1 - to; if i >= net.size(): return false
+	var v: Vector3 = d.pos(id) - (net[i][0] as Vector3); return absf(angle_difference(atan2(-v.x, -v.z), net[i][1])) > 1.9
+func edge_(id: int, to: int, k := "") -> Array:   # [преимущество 1, помеха -1 или 0, почему]: два кубика, берётся лучший или худший
+	var up := []; var dn := []; var f := foe(to); var near_: bool = k in NEAR_SK or (k == "" and not d.hero(id).cls in FAR)
+	if f.st.has("stun") or f.st.has("sleep"): up.append("враг не двигается")
+	if behind(id, to): up.append("со спины")
+	if d.pos(id).y - spot_of(to).y > 0.7: up.append("сверху")
+	if st(id).has("blind"): dn.append("вы ослеплены")
+	if not near_ and near(d.pos(id), 1.7).size() > 0: dn.append("враг вплотную")
+	var v := signi(up.size() - dn.size()); return [v, ", ".join(up if v > 0 else dn if v < 0 else [])]
+func chance(id: int, to: int, k := "") -> int: var p := clampf((21.0 - (ac_of(to) - bonus(id, k))) / 20.0, 0.05, 0.95); var e: int = edge_(id, to, k)[0]; return roundi(100.0 * (1.0 - (1.0 - p) * (1.0 - p) if e > 0 else p * p if e < 0 else p))
 func skills(id: int) -> Array: var h := d.hero(id); return (Tale.CLASSES[h.cls].sk as Array).slice(0, mini(3, h.lvl)) if h else []
 func cool(id: int, k: String) -> float: return float(F().get("cd", {}).get(id, {}).get(k, 0.0))
-func rest(id: int, k: String) -> float: return float(REST[k]) if k in REST else 1.0 + 4.0 * float(Tale.SKILLS[k].cd) if k in Tale.SKILLS else float(PACE.get(d.hero(id).get("cls", ""), 1.1))
 static func fat(k: String) -> float: return (1.0 if Tale.FOES[k].get("boss", false) else 0.35) * float(Tale.FOES[k].s)   # на сколько враг ближе своей середины
 func spot_of(w: int) -> Vector3: return d.pos(w) if w > 0 else (mind.B[-1 - w].p as Vector3) if mind and -1 - w < mind.B.size() else (net[-1 - w][0] as Vector3) if -1 - w < net.size() else Vector3(F().foes[-1 - w].p)
 func gap(a: int, b: int) -> float: var v := spot_of(a) - spot_of(b); v.y *= 0.4; return v.length() - (fat(foe(b).k) if b < 0 else 0.0)
@@ -60,7 +78,7 @@ func _share(dt: float) -> void:
 	if _st <= 0.0 and dirty:
 		_st = 0.2; dirty = false; d.stage._fight_on(); if L.is_empty(): return
 		var H := {}; for id: int in F().who: if id in d.pub.hero: var h := d.hero(id); H[id] = [h.hp, h.down, h.bag, h.luck]
-		var f := F(); var o := {"foes": f.foes, "st": f.st, "cd": f.cd, "turn": f.turn, "env": f.env}; for id: int in L: _state_.rpc_id(id, o, H, d.pub.gold)
+		var f := F(); var o := {"foes": f.foes, "st": f.st, "cd": f.cd, "turn": f.turn, "env": f.env, "side": f.side, "rd": f.rd, "tl": f.tl, "ap": f.ap}; for id: int in L: _state_.rpc_id(id, o, H, d.pub.gold)
 # ---------- кубики ----------
 func dice(a: Array) -> int:
 	var s := 0; for i in int(a[0]): var n := 1 + randi() % int(a[1]); _r.append([int(a[1]), n]); s += n
@@ -68,7 +86,7 @@ func dice(a: Array) -> int:
 func _cube(e: Dictionary, id: int, k: String) -> float:   # лечение и усиления тоже решает d20: насколько хорошо вышло
 	var n := d.d20(id); var b := d.stat(id, k); e.n = n; e.b = b; e.q = "crit" if n == 20 else "fumble" if n == 1 else "ok" if n + b >= 15 else ""; if n == 20: d._count(id, "crit", 1); d.S.stat[id].crit += 1
 	return 2.0 if n == 20 else 0.5 if n == 1 else 1.35 if n + b >= 15 else 1.0
-func put(s: Dictionary, k: String, m := 1.0) -> void: s[k] = maxf(float(s.get(k, 0.0)), float(LAST[k]) * m); dirty = true
+func put(s: Dictionary, k: String, m := 1.0) -> void: s[k] = maxi(int(s.get(k, 0)), maxi(1, roundi(LAST[k] * m))); dirty = true
 func _name(w: int) -> String: return Tale.FOES[foe(w).k].n if w < 0 else String(d.who(w)[0])
 # ---------- начало ----------
 func begin(id: int, list: Array, spot: int, after: String, hard: int, boss := false) -> void:
@@ -89,7 +107,7 @@ func begin(id: int, list: Array, spot: int, after: String, hard: int, boss := fa
 		for i in c: foes.append(_foe(list[i % list.size()], k, [-1, 1, 3][df] + int(lv / 2.0) + hard, [-1, 1, 2][df] + crowd))
 	var S := {}; var C := {}; for o: int in who: S[o] = {}; C[o] = {}; d.S.talk.erase(o); d._to(o, &"_scene", [{}])
 	mind = FrayMind.new(); mind.g = self; _out = {}; net = []; var R := 7.2 if deep else 11.0
-	_n += 1; d.pub.fray = {"n": _n, "who": who, "foes": foes, "at": at, "turn": "intro", "st": S, "cd": C, "after": after, "spot": spot, "boss": boss, "by": id, "env": 1 + n / 4, "half": false, "R": R}
+	_n += 1; d.pub.fray = {"n": _n, "who": who, "foes": foes, "at": at, "turn": "intro", "st": S, "cd": C, "after": after, "spot": spot, "boss": boss, "by": id, "env": 1 + n / 4, "half": false, "R": R, "side": 1, "rd": 0, "tl": 0.0, "ap": {}}; _q = []
 	for i in foes.size(): var q: Vector3 = mind.room(at * (Vector3(0, 0, -2.6) if boss else Vector3((i % 3 - (mini(3, foes.size()) - 1) / 2.0) * 1.9, 0, -1.2 - 1.8 * (i / 3)))); foes[i].p = q; mind.born(q, at.basis.get_euler().y + PI)
 	if boss:
 		var w := {}; for i in n: if d.pos(who[i]).distance_to(at.origin) > R - 1.0: w[who[i]] = [at * Vector3((i % 6 - (mini(6, n) - 1) / 2.0) * 1.3, 0.2, 3.6 + 1.1 * (i / 6)), at.basis.get_euler().y]
@@ -104,29 +122,53 @@ func join() -> void: _join.rpc_id(1)
 	if d.in_fray(id) and d.pos(id).distance_to(F().at.origin) > float(F().R): d._all(&"_port", [{id: [mind.room(F().at * Vector3(randf_range(-2, 2), 0.2, float(F().R) * 0.55)), F().at.basis.get_euler().y]}, true])
 func enter(id: int) -> void:
 	if not id in d.pub.hero or d.in_fray(id) or id in d.S.pend: return
-	F().who.append(id); F().st[id] = {}; F().cd[id] = {}; d.S.talk.erase(id); d._to(id, &"_scene", [{}]); d._push()
-func drop(id: int) -> void: F().who.erase(id); F().st.erase(id); F().cd.erase(id); _out.erase(id)   # вышел из игры или убежал
+	F().who.append(id); F().st[id] = {}; F().cd[id] = {}; F().ap[id] = [1, 1, 1, false, false] if side() > 0 else [0, 0, 1, true, false]; d.S.talk.erase(id); d._to(id, &"_scene", [{}]); d._push()
+func drop(id: int) -> void: F().who.erase(id); F().st.erase(id); F().cd.erase(id); F().ap.erase(id); _out.erase(id)   # вышел из игры или убежал
 # ---------- ход времени ----------
-func _process(dt: float) -> void:   # у гостей перерывы и метки тают сами, хозяин поправляет
-	if d.fighting() and live() and not multiplayer.is_server(): _fade(dt)
-func _fade(dt: float) -> void:
-	var f := F(); var L: Array = f.st.values() + f.cd.values(); for q: Dictionary in f.foes: L.append(q.st)
+func _process(dt: float) -> void:   # у гостей часы хода идут сами, хозяин поправляет
+	if d.fighting() and live() and not multiplayer.is_server(): F().tl -= dt
+var _q: Array = []           # брошенные кубики: [когда ляжет, кто, что, чем, в кого, сколько выпало]
+var _done := 0.0
+func _wane(L: Array, K: Array) -> void:
 	for s: Dictionary in L:
-		for k: String in s.keys(): if k != "ward": s[k] -= dt; if s[k] <= 0.0: s.erase(k)
+		for k: String in K:
+			if k in s: s[k] -= 1; if s[k] <= 0: s.erase(k)
+func _turn(sd: int) -> void:
+	var f := F(); f.side = sd; f.tl = TURN if sd > 0 and f.who.size() > 1 else 999.0; _q = []; _done = 0.0; var H: Array = f.st.values(); var E: Array = f.foes.map(func(q: Dictionary) -> Dictionary: return q.st)
+	if sd > 0:
+		_wane(H, ["guard", "taunt", "smoke", "cover", "dodge", "bless", "march", "oath"]) if f.rd > 0 else null; _wane(E, ["stun", "sleep", "weak", "soft", "mad"]) if f.rd > 0 else null; f.rd += 1
+		for id: int in f.who:
+			f.ap[id] = [1, 1, 1, false, false]; for k: String in f.cd[id].keys(): f.cd[id][k] -= 1; if f.cd[id][k] <= 0: f.cd[id].erase(k)
+	else:
+		_wane(H, ["stun", "blind", "aid"]); _wane(E, ["guard"]); for id: int in f.ap: f.ap[id][3] = true
+		_burn(); mind.start()
+	dirty = true; d._push()
 func serve(dt: float) -> void:
 	var f := F(); if f.who.is_empty(): _end("flee"); return
 	match f.turn:
-		"intro": _w -= dt; if _w <= 0.0: f.turn = "live"; dirty = true
+		"intro":
+			_w -= dt; if _w <= 0.0:
+				var a := 0; for id: int in f.who: a = maxi(a, d.stat(id, "dex"))
+				var x := 1 + randi() % 20; var y := 1 + randi() % 20; var we: bool = f.boss or x + a >= y + 2; f.turn = "live"; f.rd = 0 if we else 1; _turn(1 if we else -1)
+				_fire({"by": f.who[0], "act": "", "hits": [], "sk": "", "log": "Инициатива: %d против %d. %s" % [x + a, y + 2, "Вы ходите первыми" if we else "Враги ходят первыми"] if not f.boss else "Хозяин подземелья уступает вам первый ход. Зря"})
 		"live":
 			if ours().is_empty(): _go("lost", 2.4); return
-			_burn(dt); _fade(dt); _edge(dt); if f == F() and live(): mind.tick(dt)
+			_edge(dt); if f != F() or not live(): return
+			for q: Array in _q.duplicate():
+				q[0] -= dt; if q[0] <= 0.0: _q.erase(q); act(q[1], q[2], q[3], q[4], q[5]); if f != F() or not live(): return
+			if f.side > 0:
+				f.tl -= dt; var idle := ours().all(func(id: int) -> bool: var p := ap(id); return p[3] or st(id).has("stun") or p[0] + p[1] <= 0); _done = _done + dt if idle and _q.is_empty() else 0.0
+				if _done > 1.0 or (f.tl <= 0.0 and _q.is_empty()): _turn(-1)
+			elif mind.turn(dt) and f == F() and live(): _turn(1)
 		"end": _w -= dt; if _w <= 0.0: _end(_next); return
 	if f == F() and d.fighting(): _share(dt)
 func _go(n: String, sec: float) -> void: _next = n; _w = sec; F().turn = "end"; d._push()
-func _burn(dt: float) -> void:
+func _burn() -> void:
 	for i: int in alive():
 		var q: Dictionary = F().foes[i]; if not q.st.has("burn"): continue
-		if ceilf(float(q.st.burn)) != ceilf(float(q.st.burn) - dt): _r = []; var b := {"by": -1 - i, "act": "", "hits": [], "sk": "burn"}; _wound(b, -1 - i, dice([1, 4]) + 1, "burn", 0); _fire(b); _check()
+		q.st.burn -= 1; if q.st.burn <= 0: q.st.erase("burn")
+		_r = []; var b := {"by": -1 - i, "act": "", "hits": [], "sk": "burn"}; _wound(b, -1 - i, dice([1, 4]) + 1, "burn", 0); _fire(b)
+	_check()
 func _edge(dt: float) -> void:   # подошёл к полю: в бою. Ушёл за край: бросок ловкости
 	var f := F(); var c: Vector3 = f.at.origin
 	for id: int in d.crew():
@@ -147,14 +189,29 @@ func _run(id: int) -> void:
 # ---------- действия героя ----------
 func ask(what: String, arg := "", to := 0) -> void: _act.rpc_id(1, what, arg, to)
 @rpc("any_peer", "call_local", "reliable") func _act(what: String, arg: String, to: int) -> void: if multiplayer.is_server() and d.fighting(): act(d._by(), what, arg, to)
-func act(id: int, what: String, arg: String, to: int) -> bool:
-	var f := F(); if not can(id): return false
+func act(id: int, what: String, arg: String, to: int, die := 0) -> bool:   # die: кубик уже брошен и показан, осталось ударить
+	var f := F()
+	if what == "end":
+		if can(id) and not _q.any(func(q: Array) -> bool: return q[1] == id): f.ap[id][3] = true; dirty = true
+		return true
+	if what == "luck":   # переброс за удачу, пока кубик не лёг
+		for q: Array in _q: if q[1] == id and d.hero(id).luck > 0: d.hero(id).luck -= 1; _roll(q, true); return true
+		return false
+	var c := cost(what, arg); if die == 0 and (not pay(id, what, arg) or _q.any(func(q: Array) -> bool: return q[1] == id)): return false
 	var L := alive(); if L.is_empty(): return false
-	var key := arg if what == "sk" else "_" if what == "hit" else what; if cool(id, key) > 0.08 or (what in ["sk", "hit", "item", "env"] and cool(id, "_") > 0.08): return false
+	var key := arg if what == "sk" else what; if die == 0 and cool(id, key) > 0.0: return false
+	if to < 0 and (-1 - to >= f.foes.size() or foe(to).hp <= 0): if die: f.ap[id][c] += 1; dirty = true   # цель уже добили: действие возвращается
 	if to < 0 and (-1 - to >= f.foes.size() or foe(to).hp <= 0): return false
 	var h := d.hero(id); var e := {"by": id, "act": "hit", "hits": [], "sk": ""}; var my := st(id); var w: String = d.who(id)[0]; _r = []
 	if what in ["hit", "sk"] and (what == "hit" or Tale.SKILLS.get(arg, {}).get("to", "") == "foe" or arg in ["storm", "rain", "lull", "fire"]):
-		if to >= 0 or gap(id, to) > reach(id, arg) + 0.5 or not see(id, to): return false
+		if to >= 0 or (die == 0 and (gap(id, to) > reach(id, arg) + 0.5 or not see(id, to))): return false
+	if die == 0 and what == "lift" and (not (to in f.who and d.hero(to).down) or gap(id, to) > 2.6): return false
+	if die == 0 and what == "env" and f.env <= 0: return false
+	if die == 0 and what == "sk" and Tale.SKILLS.get(arg, {}).get("to", "") == "down" and not (to in f.who and d.hero(to).down): return false
+	if die == 0 and what in ["hit", "sk", "env", "lift"]:   # сначала кубик на глазах у всех, потом удар
+		if what == "sk" and not arg in skills(id): return false
+		f.ap[id][c] -= 1; dirty = true; var q := [0.0, id, what, arg, to, 0]; _q.append(q); _roll(q); return true
+	if die: d.force.push_front(die); e.shown = true
 	match what:
 		"hit": _blow(e, id, to); e.log = _tell(e, "%s бьёт" % w)
 		"dodge": put(my, "dodge"); e.act = "dodge"
@@ -196,10 +253,17 @@ func act(id: int, what: String, arg: String, to: int) -> bool:
 			if not arg in skills(id) or not _skill(e, id, arg, to): return false
 			e.sk = arg; if not e.has("log"): e.log = _tell(e, "%s: «%s»" % [w, Tale.SKILLS[arg].n])
 		_: return false
-	f.cd[id][key] = rest(id, key); if what in ["sk", "item", "env", "lift"]: f.cd[id]["_"] = 0.75
+	if die == 0: f.ap[id][c] -= 1
+	if what == "sk": f.cd[id][key] = int(Tale.SKILLS[arg].cd) + 1
+	dirty = true
 	if what in ["hit", "sk"]: my.erase("aid")
 	if to != 0: e.to = to
 	_fire(e); _check(); return true
+func _roll(q: Array, again := false) -> void:
+	var id: int = q[1]; var k: String = q[3]; var to: int = q[4]; var aimed: bool = to < 0 and not k in SURE; var e := edge_(id, to, k) if aimed else [0, ""]; var a := d.d20(id); var b := d.d20(id) if e[0] != 0 else 0
+	var n := maxi(a, b) if e[0] > 0 else mini(a, b) if e[0] < 0 else a; var bn := bonus(id, k) if aimed else maxi(d.stat(id, "con"), d.stat(id, "int")) if q[2] == "lift" else maxi(d.stat(id, "int"), d.stat(id, "str")) if q[2] == "env" else 0; var need := ac_of(to) if aimed else 9 if q[2] == "lift" else 11 if q[2] == "env" else 0
+	var bad: bool = n == 1 or (need > 0 and n < 20 and n + bn < need); q[5] = n; q[0] = 2.6 if bad and d.hero(id).luck > 0 else 1.35
+	_fire({"by": id, "act": "roll", "hits": [], "sk": k, "n": n, "b": bn, "ac": need, "two": [a, b] if e[0] != 0 else [], "adv": e[0], "why": e[1], "to": to, "again": again, "sec": q[0]})
 func near(p: Vector3, r: float) -> Array: return alive().filter(func(i: int) -> bool: var v := spot_of(-1 - i) - p; v.y *= 0.4; return v.length() - fat(F().foes[i].k) < r)
 func _tell(e: Dictionary, s: String) -> String:
 	var L: Array = []; for q: Array in e.hits:
@@ -207,20 +271,23 @@ func _tell(e: Dictionary, s: String) -> String:
 		elif q[2] in ["hit", "crit"]:
 			L.append(("%s −%d" % [_name(q[0]), q[1]]) + (", критический удар!" if q[2] == "crit" else ""))
 		elif q[2] == "heal": L.append("%s +%d" % [_name(q[0]), q[1]])
-	return s + (" (%d%+d)" % [e.n, e.b] if e.has("n") else "") + (": " + ", ".join(L) if L else "")
+	return s + (" (%d%+d)" % [e.n, e.b] if e.has("n") else "") + (": " + ", ".join(L) if L else "") + {"strong": ". Сильный удар!", "fumble": ". Единица! Враг бьёт в ответ"}.get(e.get("q", ""), "") + (" Ещё одно действие!" if e.has("more") else "")
 func _blow(e: Dictionary, id: int, to: int, o := {}) -> bool:
-	_r = []; var f := foe(to); var s := st(id); var n := d.d20(id); var b: int = d.aim(id) + int(o.get("atk", 0)) + (3 if s.has("bless") else 0) + (2 if s.has("oath") else 0) + (4 if s.has("aid") else 0) - (4 if s.has("blind") else 0)
-	var ac: int = f.ac - (4 if f.st.has("soft") else 0) + (4 if f.st.has("guard") else 0) - (4 if f.st.has("stun") or f.st.has("sleep") else 0); if not e.has("n"): e.n = n; e.b = b; e.ac = ac
-	var crit := n == 20 or (n == 19 and d.stat(id, "luk") >= 3); if n == 1 or (not crit and n + b < ac): e.hits.append([to, 0, "miss"]); if n == 1: d.S.stat[id].fail += 1
-	if n == 1 or (not crit and n + b < ac): return false
-	var dm: float = (dice(o.get("dice", Tale.CLASSES[d.hero(id).cls].d)) + int(o.get("add", d.power(id))) + (3 if s.has("march") else 0)) * float(o.get("mul", 1.0)) + int(o.get("plus", 0)); if crit: dm *= 2.0; d._count(id, "crit", 1); d.S.stat[id].crit += 1; d._say(["q_crit1", "q_crit2"].pick_random(), 45.0)
+	_r = []; var s := st(id); var n := d.d20(id); var b := bonus(id) + int(o.get("atk", 0)); var ac := ac_of(to); if not e.has("n"): e.n = n; e.b = b; e.ac = ac
+	var crit := n == 20 or (n == 19 and d.stat(id, "luk") >= 3); if n == 1 or (not crit and n + b < ac):
+		e.hits.append([to, 0, "miss"]); if n == 1:   # единица: враг бьёт в ответ, бонусное действие потеряно
+			d.S.stat[id].fail += 1; F().ap[id][1] = 0; e.q = "fumble"; if gap(id, to) < 3.0 and not foe(to).st.has("stun") and not foe(to).st.has("sleep"): _claw(e, -1 - to, id, Tale.FOES[foe(to).k].d)
+		return false
+	var dm: float = (dice(o.get("dice", Tale.CLASSES[d.hero(id).cls].d)) + int(o.get("add", d.power(id))) + (3 if s.has("march") else 0)) * float(o.get("mul", 1.0)) + int(o.get("plus", 0)); if not crit and n + b >= ac + 5: dm += dice([1, int(Tale.CLASSES[d.hero(id).cls].d[1])]); e.q = "strong"
+	if crit and not ap(id)[4]: F().ap[id][0] += 1; F().ap[id][4] = true; e.more = true   # двадцатка дарит ещё одно действие
+	if crit: dm *= 2.0; d._count(id, "crit", 1); d.S.stat[id].crit += 1; d._say(["q_crit1", "q_crit2"].pick_random(), 45.0)
 	_wound(e, to, maxi(1, roundi(dm)), "crit" if crit else "hit", id); return true
 func _wound(e: Dictionary, to: int, n: int, kind: String, by: int) -> void:
 	var f := foe(to); if f.hp <= 0: return
 	var full := n; n = mini(n, f.hp); f.hp -= n; f.st.erase("sleep"); e.hits.append([to, full, kind, _r.duplicate()]); dirty = true; if by in d.S.stat: d.S.stat[by].dmg += n
 	if f.hp <= 0: e.get_or_add("dead", []).append(to); if by in d.S.stat: d.S.stat[by].kill += 1; d._count(by, "kill", 1)
 func _mend(e: Dictionary, id: int, to: int, n: int) -> void: var was: int = d.hero(to).hp; d.hero(to).hp = mini(d.most(to), was + n); n = d.hero(to).hp - was; e.hits.append([to, n, "heal", _r.duplicate()]); dirty = true; d.S.stat[id].heal += n; if to != id: d._count(id, "heal", n)
-func _rise(e: Dictionary, to: int, n: int) -> void: var h := d.hero(to); h.down = false; h.hp = clampi(n, 1, d.most(to)); e.hits.append([to, h.hp, "rise"]); F().st[to] = {"cover": 3.0}; dirty = true
+func _rise(e: Dictionary, to: int, n: int) -> void: var h := d.hero(to); h.down = false; h.hp = clampi(n, 1, d.most(to)); e.hits.append([to, h.hp, "rise"]); F().st[to] = {"cover": 1}; F().ap[to] = [1, 1, 1, false, false] if side() > 0 else [0, 0, 1, true, false]; dirty = true
 func _doze(e: Dictionary, to: int) -> void:
 	var b: bool = Tale.FOES[foe(to).k].get("boss", false); if randf() < (0.3 if b else 0.75): put(foe(to).st, "sleep"); e.hits.append([to, 0, "sleep"])
 	else: e.hits.append([to, 0, "miss"])
@@ -240,7 +307,7 @@ func _skill(e: Dictionary, id: int, k: String, to: int) -> bool:
 		"aim": e.act = "hit"; _blow(e, id, to, {"atk": 5, "dice": [2, 8]})
 		"rain": e.act = "hit"; for i: int in hit: _blow(e, id, -1 - i, {"atk": 1, "dice": [1, 6], "add": 2})
 		"snare": var n := d.d20(id); e.n = n; e.b = d.aim(id); e.ac = foe(to).ac - 4; if n + e.b >= e.ac: _halt(e, to)
-		"back": e.act = "hit"; var free: bool = mind.back(-1 - to, id); _blow(e, id, to, {"atk": 2 if free else 0, "mul": 2.6 if free else 1.2})
+		"back": e.act = "hit"; var free: bool = behind(id, to) or mind.back(-1 - to, id); _blow(e, id, to, { "mul": 2.6 if free else 1.2})
 		"smoke":
 			var m := _cube(e, id, "dex"); for o: int in W: put(st(o), "smoke", m)
 			e.log = d.who(id)[0] + " пускает дым. Никого не видно, даже своих"
@@ -268,8 +335,9 @@ func _harm(e: Dictionary, id: int, n: int, crit := false) -> void:
 	h.hp = maxi(0, h.hp - n); e.hits.append([id, n, "crit" if crit else "hit", _r.duplicate()]); d._count(id, "hurt", n)
 	if h.hp <= 0: h.down = true; e.get_or_add("dead", []).append(id); d.S.stat[id].down += 1; F().st[id] = {}; d._say("q_down", 30.0)
 func _claw(e: Dictionary, i: int, id: int, dd: Array, atk := 0) -> bool:
-	_r = []; var f: Dictionary = F().foes[i]; var s := st(id); var n := 1 + randi() % 20; var ac := d.armor(id) + (3 if s.has("guard") else 0) + (4 if s.has("taunt") else 0) + (5 if s.has("smoke") else 0) + (2 if s.has("cover") else 0); if not e.has("n"): e.n = n; e.b = f.atk + atk; e.ac = ac
-	if s.has("dodge") or n == 1 or (n != 20 and n + f.atk + atk < ac): e.hits.append([id, 0, "dodge" if s.has("dodge") else "block" if s.has("guard") else "miss"]); return false
+	_r = []; var f: Dictionary = F().foes[i]; var s := st(id); var n := 1 + randi() % 20; var two: bool = s.has("dodge") or f.st.has("weak"); if two: n = mini(n, 1 + randi() % 20)
+	var ac := d.armor(id) + (3 if s.has("guard") else 0) + (4 if s.has("taunt") else 0) + (5 if s.has("smoke") else 0) + (2 if s.has("cover") else 0); if not e.has("n"): e.n = n; e.b = f.atk + atk; e.ac = ac
+	if n == 1 or (n != 20 and n + f.atk + atk < ac): e.hits.append([id, 0, "dodge" if s.has("dodge") else "block" if s.has("guard") else "miss"]); return false
 	_harm(e, id, maxi(1, (dice(dd) + f.dm + (2 if f.st.has("mad") else 0) - (3 if f.st.has("weak") else 0)) * (2 if n == 20 else 1)), n == 20); return true
 func _check() -> void:
 	if F().turn == "end": return
