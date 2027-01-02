@@ -12,6 +12,7 @@ const PORT := 27016
 const MAX := 12
 const MIN := 1             # пока можно и одному, посмотреть дом
 const STEAM_APP := 480
+const ICE := 104            # k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable
 var players := {}          # id -> {name, kind}
 var my_name := ""
 var solo := false          # только для проверок: разрешает начать одному
@@ -62,6 +63,7 @@ func _steam_try() -> bool:
 	if "--steamlate" in OS.get_cmdline_user_args() and _late < 2: _late += 1; return false   # проверка: первые попытки мимо
 	steam = Engine.get_singleton("Steam"); var r: Dictionary = steam.call("steamInitEx", STEAM_APP, true); steam_ok = int(r.get("status", 1)) == 0
 	if not steam_ok: print("Steam: ", r); return false
+	steam.call("setGlobalConfigValueInt32", ICE, 0x7fffffff)   # сначала напрямую: ближайший сервер Steam за тысячи километров, через него 160 мс даже в одном городе
 	my_name = String(steam.call("getPersonaName")).substr(0, 20)
 	steam.connect("lobby_created", func(ok: int, id: int) -> void:
 		if ok != 1: failed.emit("Steam не смог создать комнату."); return
@@ -141,6 +143,11 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_CLOSE_REQUEST and is_host(): stop()   # закрыли окно: попрощаться с гостями
 var _pt := 0.0
 var _got := {}             # id -> сколько ответов подряд не пришло
+func _route(id: int) -> String:   # как идёт связь с гостем: напрямую или через серверы Steam
+	var p := multiplayer.multiplayer_peer; if not p.is_class("SteamMultiplayerPeer"): return ""
+	var q: Object = p.call("get_peer", id); if q == null: return ""
+	var i: Dictionary = steam.call("getConnectionInfo", q.call("get_connection_handle")); if not "flags" in i: return ""
+	return "через Steam" if int(i.flags) & 16 else "напрямую"
 func _process(d: float) -> void:
 	if is_host() and players.size() > 1:
 		_pt -= d
@@ -152,6 +159,7 @@ func _process(d: float) -> void:
 				if int(_got[id]) > 1: pings[id] = [pings[id][0] if id in pings else 0, mini(100, int((pings[id][1] if id in pings else 0) * 0.8 + 20))]
 				elif id in pings: pings[id][1] = int(pings[id][1] * 0.8)
 			for id: int in pings.keys(): if not id in players: pings.erase(id)
+			for id: int in pings: pings[id] = [pings[id][0], pings[id][1], _route(id)]
 			_tick.rpc(Time.get_ticks_msec(), pings); pinged.emit()
 	if _ear == null: return
 	while _ear.get_available_packet_count() > 0:
