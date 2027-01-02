@@ -29,7 +29,7 @@ func on() -> bool: return d.here() and d.phase == "play" and d.in_fray(me()) and
 func say(t: String) -> void: tip = t; tip_t = 1.1
 func _process(dt: float) -> void:
 	if not d.here(): return
-	tip_t -= dt; _ask -= dt; var m := d.play.me(); if m == null: return
+	tip_t -= dt; _ask -= dt; var m := d.play.me(); if m == null or m.cam == null: return
 	if _push > 0.0: _push -= dt; if _push <= 0.0: m.push = Vector3.ZERO
 	if not d.in_fray(me()): foe = 0; pal = 0; lock = 0; return
 	_turn(m); _aim(m)
