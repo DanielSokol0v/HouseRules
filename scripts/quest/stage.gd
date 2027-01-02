@@ -223,6 +223,7 @@ func blow(e: Dictionary) -> void:
 		_foe_act(by, "wind" if (e.zone as Array).is_empty() or e.zone[0][0] == "cone" else "cast"); var wc := Color(LOOK["storm_" if e.sk == "storm" else e.sk][0]) if e.sk in LOOK else Color("ff6a4a"); for z: Array in e.zone: _warn(z, float(e.sec), wc.lerp(Color("ff4a2a"), 0.55))
 		if e.sk != "": Snd.at("wind", who, -8.0, 1.5)
 		return
+	if e.act == "roll": d.ui.cast(e, who); return
 	if e.act == "stop": _foe_act(by, "hurt"); return
 	if e.act == "dodge": if by != d.me(): act(by, "dodge", P(by).velocity); Snd.at("d_roll", who, -6.0)
 	if e.act == "dodge": return
@@ -238,7 +239,7 @@ func blow(e: Dictionary) -> void:
 	elif a in ["item", "env"]:
 		act(by, "throw" if a == "env" or Tale.ITEMS.get(e.get("item", ""), {}).has("blast") else "cast")
 	elif a == "call": _foe_act(by, "cast"); Snd.at("groan2", who, 2.0)
-	if e.has("n"): d.ui.toss(who, int(e.n), int(e.b), int(e.get("ac", 0)), by < 0); Snd.at("click", who, -4.0 if by > 0 else -10.0, 1.5)
+	if e.has("n") and not e.has("shown"): d.ui.toss(who, int(e.n), int(e.b), int(e.get("ac", 0)), by < 0); Snd.at("click", who, -4.0 if by > 0 else -10.0, 1.5)
 	if a == "hit": Snd.at("q_arrow" if c == "archer" else "d_swing" if c != "paladin" and not Tale.FOES.get(d.fray.foe(by).k if by < 0 else "", {}).get("boss", false) else "d_big", who, -2.0)
 	if a == "guard": Snd.at("d_block", who, -8.0, 0.8)
 	if sk in LOOK or (far and a == "hit"):
@@ -315,7 +316,7 @@ func _process(dt: float) -> void:
 	if ready_(): land().feet = ft; if land()._jobs.is_empty() and land().life == null: land().life = Locals.make(land(), d); land().W.add_child(land().life)
 	_people(dt, me); _fighters(dt); _host(dt); _view(dt, me)
 	var ph := d.phase; var free := false; var fr: bool = ph == "play" and d.in_fray(d.me()); free = d.ui.busy() or d.play.stopped(); me.frozen = ph in ["tale", "over"] or d.ui.busy() or (fr and (d.hero(d.me()).down or d.fray.st(d.me()).has("stun") or (d.pub.fray.turn == "intro" and d.pub.fray.boss)))
-	me.mute_keys = fr; me.strafe = fr and not d.hero(d.me()).down; me.side = move_toward(me.side, 0.78 if fr else 0.0, dt * 1.8); me.rate = (0.55 if d.fray.st(d.me()).has("guard") else 1.0) if fr else 1.0
+	me.mute_keys = fr; me.strafe = fr and not d.hero(d.me()).down; me.side = move_toward(me.side, 0.78 if fr else 0.0, dt * 1.8); me.rate = float(d.fray.can(d.me()) or d.hand._push > 0.0 or not d.fray.live()) if fr else 1.0
 	if fr and d.pub.fray.boss and d.pub.fray.turn != "end" and not d.hero(d.me()).down: var c0: Vector3 = d.pub.fray.at.origin; var g := Vector2(me.position.x - c0.x, me.position.z - c0.z); if g.length() > float(d.pub.fray.R) + 0.4: g = g.normalized() * (float(d.pub.fray.R) + 0.4); me.position.x = c0.x + g.x; me.position.z = c0.z + g.y   # от хозяина подземелья не уйти
 	me.lock_third = d.in_fray(d.me()) or ph in ["tale", "over"] or _duo_on; me.pace = Vector2(Player.WALK, Player.RUN) * (1.28 if d.hero(d.me()).get("buff", {}).has("wind") else 1.12)
 	if ph == "tale": free = d.play.stopped()

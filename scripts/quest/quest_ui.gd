@@ -87,14 +87,14 @@ class Slot extends Control:   # гнездо приёма: картинка, к�
 	var _pop := 0.0
 	static func make(u: QuestUI, w: String, a: String, k: String, c: String, pic: String, co: Color, z := 62.0) -> Slot:
 		var s := Slot.new(); s.ui = u; s.what = w; s.arg = a; s.key = k; s.cap = c; s.col = co; s.custom_minimum_size = Vector2(z, z + 18); s.mouse_filter = Control.MOUSE_FILTER_IGNORE; var p := Pict.item(pic, z - 12); p.position = Vector2(6, 6); p.size = Vector2(z - 12, z - 12); s.add_child(p); s._o.mouse_filter = Control.MOUSE_FILTER_IGNORE; s._o.set_anchors_preset(Control.PRESET_FULL_RECT); s._o.draw.connect(s._over); s.add_child(s._o); return s
-	func left() -> float: var f := ui.d.fray; var me := ui.d.me(); var k := arg if what == "sk" else "_" if what == "hit" else what; return ui.d.hand.roll_t if what == "dodge" else maxf(f.cool(me, k), f.cool(me, "_") if what in ["sk", "item", "env"] else 0.0)
-	func off() -> bool: return n == 0 or (what == "sk" and arg == "")
+	func left() -> float: var f := ui.d.fray; var me := ui.d.me(); var k := arg if what == "sk" else "_" if what == "hit" else what; return f.cool(me, k) if what == "sk" else 0.0
+	func off() -> bool: return n == 0 or not ui.d.fray.pay(ui.d.me(), what, arg) or (what == "sk" and arg == "")
 	func _process(dt: float) -> void: var l := left(); if _was > 0.02 and l <= 0.02 and what != "hit": _pop = 1.0
 	func _draw() -> void:
 		var z := size.x; draw_style_box(UI.box(Color(0.08, 0.05, 0.06, 0.88), 13, 0, Color.WHITE, 0), Rect2(-3, -3, z + 6, z + 6)); draw_style_box(UI.box(col.darkened(0.62), 11, 2, col.lerp(Color.WHITE, 0.15) if not off() else Color(0.35, 0.32, 0.3), 0), Rect2(0, 0, z, z))
 	func _over() -> void:
-		var z := size.x; var l := left(); _was = l; _pop = maxf(0.0, _pop - 0.05); var full := 0.75; var k := arg if what == "sk" else what; if l > 0.75 or what in ["hit", "def", "aid", "dodge", "lift"]: full = ui.d.fray.rest(ui.d.me(), k if what != "hit" else "_")
-		if off(): _o.draw_style_box(UI.box(Color(0.05, 0.03, 0.05, 0.62), 11, 0, Color.WHITE, 0), Rect2(0, 0, z, z))
+		var z := size.x; var l := left(); _was = l; _pop = maxf(0.0, _pop - 0.05); var full := l
+		if off() and l < 0.9: _o.draw_style_box(UI.box(Color(0.05, 0.03, 0.05, 0.62), 11, 0, Color.WHITE, 0), Rect2(0, 0, z, z))
 		elif l > 0.02:
 			var u := clampf(l / full, 0.0, 1.0); var P := PackedVector2Array([Vector2(z, z) / 2]); for i in 33: var a := -PI / 2 + TAU * (1.0 - u) + TAU * u * i / 32.0; var v := Vector2(cos(a), sin(a)); P.append(Vector2(z, z) / 2 + v / maxf(absf(v.x), absf(v.y)) * (z / 2 - 2))
 			if u > 0.01: _o.draw_colored_polygon(P, Color(0.04, 0.02, 0.05, 0.72))
@@ -127,6 +127,24 @@ func pop(p: Vector3, t: String, c: Color, k := 1.0, dice := []) -> void:
 func toss(who: Node3D, n: int, b: int, ac: int, foe: bool) -> void:   # d20 катится над тем, кто действует
 	_pops = _pops.filter(func(q: Dictionary) -> bool: return q.get("who") != who); _pops.append({"who": who, "h": (who as Puppet).tall() + 0.55 if who is Puppet else 3.0 if foe else 1.85, "p": who.global_position, "n": n, "b": b, "ac": ac, "u": 0.0, "foe": foe, "spin": randf() * 6.0})
 	if who == d.play.me() and is_instance_valid(_die): _die.die.roll(n, 0.5); _mine = [n, b, ac, 0.0]
+var _cast := {}              # мой бросок: кубик летит, потом ждёт, не перебросят ли
+func cast(e: Dictionary, who: Node3D) -> void:
+	toss(who, e.n, e.b, e.ac, e.by < 0); if e.by == d.me(): _cast = e.duplicate(); _cast.u = 0.0
+func _turns(Z: Vector2) -> void:   # чей ход, что осталось, шанс попасть, мой бросок
+	var F: Dictionary = d.pub.fray; var me := d.me(); var f := d.fray; if F.turn != "live": return
+	var mine: bool = f.side() > 0; var t: String = "Раунд %d.  %s" % [int(F.rd), "ХОД ГЕРОЕВ" if mine else "ХОД ВРАГОВ"]; _txt(Vector2(Z.x / 2, 92), t, 22, Color("ffe07a") if mine else Color("ff9a7a"), 1)
+	if mine and F.who.size() > 1: _txt(Vector2(Z.x / 2 + 190, 92), "%d" % maxi(0, ceili(F.tl)), 20, Color("ff8a6a") if F.tl < 10.0 else Color("f0e4d0"), 1)
+	var p := f.ap(me); var y := Z.y - 128; if not d.hero(me).down:
+		if mine: _txt(Vector2(Z.x / 2, y), "Ход закончен, ждём остальных" if p[3] else "Действие: %s     Бонусное: %s     Шагов: %.0f м     %s  конец хода" % [int(p[0]) if p[0] > 0 else "нет", "есть" if p[1] > 0 else "нет", maxf(0.0, d.hand.far_() - Vector2(d.pos(me).x - d.hand.from.x, d.pos(me).z - d.hand.from.z).length()), Settings.key("drop")], 16, Color("f0e4d0"), 1, 600)
+		else: _txt(Vector2(Z.x / 2, y), "%s  увернуться: враг бросает дважды и берёт худшее" % Settings.key("duck") if p[2] > 0 else "Ответ уже потрачен", 16, Color("a8f0ff"), 1, 600)
+	if mine and p[0] > 0 and not p[3] and d.hand.foe < 0 and _cast.is_empty() and -1 - d.hand.foe < F.foes.size():
+		var e := f.edge_(me, d.hand.foe); var need := clampi(f.ac_of(d.hand.foe) - f.bonus(me), 2, 20); _txt(Vector2(Z.x / 2, Z.y / 2 + 74), "Далеко для удара" if d.hand.far() else "Попасть: %d%%, нужно %d и больше%s" % [f.chance(me, d.hand.foe), need, ("  (два кубика, %s: %s)" % ["лучший" if e[0] > 0 else "худший", e[1]]) if e[0] != 0 else ""], 17, Color("ffe9b0"), 1, 600)
+	if not _cast.is_empty():
+		_cast.u += get_process_delta_time(); if _cast.u > float(_cast.sec): _cast = {}; return
+		if _cast.u < 0.5: _txt(Z / 2 + Vector2(0, 110), "Бросок...", 24, Color("ffe9b0"), 1); return
+		var s: int = _cast.n + _cast.b; var good: bool = _cast.n == 20 or (_cast.n > 1 and (_cast.ac == 0 or s >= _cast.ac)); _txt(Z / 2 + Vector2(0, 112), "%d %+d = %d" % [_cast.n, _cast.b, s] + ("  против %d" % _cast.ac if _cast.ac > 0 else ""), 34, Color("ffe07a") if _cast.n == 20 else Color("a8ffb0") if good else Color("ff9a88"), 1)
+		if _cast.two: _txt(Z / 2 + Vector2(0, 136), "выпало %d и %d, %s" % [_cast.two[0], _cast.two[1], _cast.why], 15, Color("d8d0c0"), 1, 500)
+		if not good and d.hero(me).luck > 0: _txt(Z / 2 + Vector2(0, 162), "%s  перебросить за удачу (%d)" % [Settings.key("sab"), d.hero(me).luck], 19, Color("a8ffc4"), 1)
 func line(v: Node, t: String, z := 18, c := INK, w := 500, mid := false) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", face(w)); l.add_theme_font_size_override("font_size", z); l.add_theme_color_override("font_color", c); UI.wrap(l); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; if mid: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l); return l
@@ -288,7 +306,7 @@ func _fight_bar() -> void:
 		for i in 3: var k: String = sk[i]; var ok: bool = i < int(H.lvl); add.call("sk", k if ok else "", str(i + 1), Tale.SKILLS[k].n if ok else "уровень %d" % (i + 1), PIC[k], Color(Stage.LOOK[k][0]) if k in Stage.LOOK else Color("d06a40"))
 		add.call("item", "0", "4", "Лечение", "i_potion", Color("e06080")); add.call("item", "1", "5", "Из сумки", "i_bag", Color("c09050"))
 		if d.pub.fray.who.size() > 1: add.call("aid", "", Settings.key("use"), "Помочь", "p_star", Color("ffe08a"))
-		add.call("env", "", Settings.key("report"), "Обрушить", "p_chand", Color("b09070")); add.call("dodge", "", Settings.key("duck"), "Кувырок", "i_laces", Color("80c8d8"))
+		add.call("env", "", Settings.key("report"), "Обрушить", "p_chand", Color("b09070")); add.call("dodge", "", Settings.key("duck"), "Уворот", "i_laces", Color("80c8d8")); add.call("end", "", Settings.key("drop"), "Конец хода", "it_moon", Color("c8b8f0"))
 	if not on: return
 	for q in _slots:
 		if q.what == "item":
@@ -380,7 +398,7 @@ func _duel(Z: Vector2) -> void:   # прицел, подсказки, мой к�
 	if H.down: _txt(Vector2(m.x, Z.y - 90), "Вы без чувств. Друг может поставить вас на ноги: подойти и нажать " + Settings.key("use") if d.fray.ours() else "Все упали...", 20, Color("ffd0c0"), 1); return
 	if F.turn == "intro": var a := 1.0; _txt(Vector2(m.x, Z.y * 0.30), Tale.FOES[F.foes[0].k].n if F.boss else "К бою!", 52, Color(1.0, 0.86, 0.5, a), 1); if F.boss: _txt(Vector2(m.x, Z.y * 0.30 + 34), Tale.FOES[F.foes[0].k].t, 20, Color(1, 0.95, 0.85, a), 1, 500)
 	if F.turn == "end": _txt(Vector2(m.x, Z.y * 0.30), "Победа!" if d.fray.alive().is_empty() else "", 56, Color("ffe07a"), 1); return
-	_hud.draw_circle(m, 3.0, Color(0.1, 0.05, 0.03, 0.6)); _hud.draw_circle(m, 2.0, Color(1, 0.95, 0.8, 0.95)); var hd := d.hand; if hd.tip_t > 0.0: _txt(m + Vector2(0, 46), hd.tip, 18, Color(1.0, 0.8, 0.7, clampf(hd.tip_t * 3.0, 0, 1)), 1)
+	_turns(Z); _hud.draw_circle(m, 3.0, Color(0.1, 0.05, 0.03, 0.6)); _hud.draw_circle(m, 2.0, Color(1, 0.95, 0.8, 0.95)); var hd := d.hand; if hd.tip_t > 0.0: _txt(m + Vector2(0, 46), hd.tip, 18, Color(1.0, 0.8, 0.7, clampf(hd.tip_t * 3.0, 0, 1)), 1)
 	var fl := hd.fallen(); if fl != 0 and d.pos(fl).distance_to(d.pos(d.me())) < 2.5: _txt(m + Vector2(0, 74), "%s  поставить на ноги: %s" % [Settings.key("use"), d.who(fl)[0]], 19, Color("a8ffc4"), 1)
 	var s := d.fray.st(d.me()); if s.has("stun"): _txt(m + Vector2(0, 100), "Вы не можете пошевелиться", 20, Color("ffb0a0"), 1)
 	if s.has("blind"): for i in 5: _hud.draw_circle(Vector2(Z.x * (0.12 + 0.19 * i), Z.y * (0.22 + 0.5 * absf(sin(i * 2.3)))), 110.0 + 30.0 * sin(_t * 2.0 + i), Color(0.75, 0.6, 0.35, 0.30 * clampf(s.blind, 0.0, 1.0)))

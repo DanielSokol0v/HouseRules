@@ -85,18 +85,24 @@ func _talk(d: Quest) -> void:
 	ft = d.stage._spin; var k := "%s_%s" % [d.talk.n, d.talk.i]; log_[k] = log_.get(k, 0) + 1
 	if L.is_empty() or log_[k] > 5: d.shut(); return
 	var o: Dictionary = L[0] if a.has("first_") else L.pick_random(); d.pick(o.q)
+var wait_ := 0.0
 func _fight(d: Quest, me: int) -> void:
 	th = 0.12; var m := d.play.me(); var hd := d.hand; m.wish = Vector2.ZERO; if not hd.on(): return
 	var F := d.fray.alive(); if F.is_empty(): return
 	F.sort_custom(func(x: int, y: int) -> bool: return d.fray.gap(me, -1 - x) < d.fray.gap(me, -1 - y)); hd.lock = -1 - F[0]; hd.foe = hd.lock; var v := d.stage.at(hd.foe) - m.position; m.yaw = atan2(-v.x, -v.z); m.pitch = -0.12
 	var far: bool = d.hero(me).cls in Fray.FAR; var g := d.fray.gap(me, hd.foe); var sd := sin(t * 0.7 + me % 5) * 0.5; m.wish = Vector2(sd, -1.0) if g > (8.0 if far else 1.6) else Vector2(sd, 0.8 if far and g < 4.0 else 0.0); m.dash_run = g > 6.0; var h := d.hero(me); var low := float(h.hp) / d.most(me)
-	if a.arg("skill", "0.5").to_float() > randf():   # видит зону на земле и уходит
-		for z: Decal in d.stage._tele: if is_instance_valid(z) and z.position.distance_to(m.position) < z.size.x * 0.5: m.wish = Vector2(1.0 if sd > 0.0 else -1.0, 0.6); hd.dodge(); return
-	if low < 0.4 and hd.bag_of(0)[0] >= 0 and d.fray.cool(me, "item") <= 0.0: hd.item(0); return
+	if d.fray.side() < 0: m.wish = Vector2.ZERO; if d.fray.pay(me, "dodge") and randf() < 0.1: hd.dodge()
+	if d.fray.side() < 0: return
+	if hd._from_t != hd._sig: hd._from_t = hd._sig; wait_ = 0.0
+	wait_ += 0.12; if not hd._sig.is_empty() and wait_ > 6.0 and d.fray.can(me): d.fray.ask("end"); return   # дальше не дойти
+	if d.ui._cast: if d.hero(me).luck > 0 and randf() < 0.05: d.fray.ask("luck")
+	if d.ui._cast: return
+	if d.fray.ap(me)[0] <= 0 and d.fray.ap(me)[1] > 0 and not hd.no("def"): d.fray.ask("def"); return
+	if low < 0.4 and hd.bag_of(0)[0] >= 0 and d.fray.pay(me, "item"): hd.item(0); return
 	var fl := hd.fallen(); if fl != 0: var w := d.pos(fl) - m.position; m.yaw = atan2(-w.x, -w.z); m.wish = Vector2(0, -1) if w.length() > 1.6 else Vector2.ZERO; hd.help(); if w.length() > 1.6: return
-	if hd.bag_of(1)[0] >= 0 and F.size() > 1 and d.fray.cool(me, "item") <= 0.0 and randf() < 0.05: hd.item(1); return
+	if hd.bag_of(1)[0] >= 0 and F.size() > 1 and d.fray.pay(me, "item") and randf() < 0.05: hd.item(1); return
 	var S := d.fray.skills(me); for i in S.size():
-		if d.fray.cool(me, S[i]) > 0.0 or d.fray.cool(me, "_") > 0.0: continue
+		if d.fray.cool(me, S[i]) > 0.0 or not d.fray.pay(me, "sk", S[i]): continue
 		var to: String = Tale.SKILLS[S[i]].to; if to == "down" and fl == 0: continue
 		if to == "ally" and not d.fray.ours().any(func(x: int) -> bool: return float(d.hero(x).hp) / d.most(x) < 0.6): continue
 		if to in ["foe", "foes"] and hd.far(S[i]) or (S[i] == "whirl" and g > 2.5): continue
