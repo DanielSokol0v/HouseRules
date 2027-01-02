@@ -88,7 +88,7 @@ class Slot extends Control:   # гнездо приёма: картинка, к�
 	static func make(u: QuestUI, w: String, a: String, k: String, c: String, pic: String, co: Color, z := 62.0) -> Slot:
 		var s := Slot.new(); s.ui = u; s.what = w; s.arg = a; s.key = k; s.cap = c; s.col = co; s.custom_minimum_size = Vector2(z, z + 18); s.mouse_filter = Control.MOUSE_FILTER_IGNORE; var p := Pict.item(pic, z - 12); p.position = Vector2(6, 6); p.size = Vector2(z - 12, z - 12); s.add_child(p); s._o.mouse_filter = Control.MOUSE_FILTER_IGNORE; s._o.set_anchors_preset(Control.PRESET_FULL_RECT); s._o.draw.connect(s._over); s.add_child(s._o); return s
 	func left() -> float: var f := ui.d.fray; var me := ui.d.me(); var k := arg if what == "sk" else "_" if what == "hit" else what; return f.cool(me, k) if what == "sk" else 0.0
-	func off() -> bool: return n == 0 or not ui.d.fray.pay(ui.d.me(), what, arg) or (what == "sk" and arg == "")
+	func off() -> bool: return n == 0 or (not ui.d.fray.can(ui.d.me()) if what == "end" else not ui.d.fray.pay(ui.d.me(), what, arg)) or (what == "sk" and arg == "")
 	func _process(dt: float) -> void: var l := left(); if _was > 0.02 and l <= 0.02 and what != "hit": _pop = 1.0
 	func _draw() -> void:
 		var z := size.x; draw_style_box(UI.box(Color(0.08, 0.05, 0.06, 0.88), 13, 0, Color.WHITE, 0), Rect2(-3, -3, z + 6, z + 6)); draw_style_box(UI.box(col.darkened(0.62), 11, 2, col.lerp(Color.WHITE, 0.15) if not off() else Color(0.35, 0.32, 0.3), 0), Rect2(0, 0, z, z))
