@@ -87,6 +87,7 @@ func _talk(d: Quest) -> void:
 	var o: Dictionary = L[0] if a.has("first_") else L.pick_random(); d.pick(o.q)
 var wait_ := 0.0
 func _fight(d: Quest, me: int) -> void:
+	var ks := "%d/%d/%d" % [d.pub.fray.n, d.pub.fray.rd, d.pub.fray.side]; if ks != last: last = ks; print("РАУНД ", ks, " жизнь ", d.hero(me).hp, "/", d.most(me), " враги ", d.pub.fray.foes.map(func(q: Dictionary) -> String: return "%s %d/%d" % [q.k, q.hp, q.max]))
 	th = 0.12; var m := d.play.me(); var hd := d.hand; m.wish = Vector2.ZERO; if not hd.on(): return
 	var F := d.fray.alive(); if F.is_empty(): return
 	F.sort_custom(func(x: int, y: int) -> bool: return d.fray.gap(me, -1 - x) < d.fray.gap(me, -1 - y)); hd.lock = -1 - F[0]; hd.foe = hd.lock; var v := d.stage.at(hd.foe) - m.position; m.yaw = atan2(-v.x, -v.z); m.pitch = -0.12

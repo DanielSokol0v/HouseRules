@@ -26,6 +26,7 @@ func foe(who: int) -> Dictionary: return F().foes[-1 - who]
 func alive() -> Array: return range(F().foes.size()).filter(func(i: int) -> bool: return F().foes[i].hp > 0)
 func ours() -> Array: return F().who.filter(func(i: int) -> bool: return i in d.pub.hero and not d.hero(i).down)
 func live() -> bool: return F().get("turn", "") == "live"
+func _acts() -> int: return 2 if F().who.size() == 1 else 1   # один в поле: два действия за ход
 func side() -> int: return int(F().get("side", 1))   # 1 ходят герои, -1 враги
 func ap(id: int) -> Array: return F().get("ap", {}).get(id, [0, 0, 0, true, false])   # действие, бонусное, реакция, ход закончен, добавка за двадцатку уже была
 func can(id: int) -> bool: return live() and side() == 1 and d.in_fray(id) and not d.hero(id).down and not st(id).has("stun") and not ap(id)[3]
@@ -100,7 +101,7 @@ func begin(id: int, list: Array, spot: int, after: String, hard: int, boss := fa
 	var n := who.size(); var lv := 0.0; for o: int in who: lv += d.hero(o).lvl - 1.0
 	lv /= n; var df := int(d.pub.opt.diff); var foes: Array = []; var crowd := 0 if n == 1 else roundi(0.4 * (n - 1) + 0.6 * lv)   # толпе героев достаётся крепче
 	if boss:
-		var k: float = TOUGH * 2.0 * (0.18 + 0.36 * n) * [0.80, 1.25, 1.55][df] * (1.0 + 0.05 * lv); if list[0] != "clown": k *= 1.0 - 0.14 * d.pub.keys.size() - (0.14 if d.flag("weak") else 0.0)
+		var k: float = TOUGH * 1.6 * (0.18 + 0.36 * n) * [0.80, 1.25, 1.55][df] * (1.0 + 0.05 * lv); if list[0] != "clown": k *= 1.0 - 0.14 * d.pub.keys.size() - (0.14 if d.flag("weak") else 0.0)
 		foes.append(_foe(list[0], k, [-1, 1, 3][df], [-1, 1, 2][df] + crowd))
 	else:
 		var want := list.size() * (0.30 + 0.35 * n) * (1.0 + 0.15 * hard); var c := clampi(roundi(want), 1, 9); var k: float = TOUGH * clampf(want / c, 0.62, 2.2) * [0.78, 1.25, 1.55][df] * (1.0 + 0.10 * lv)
@@ -122,7 +123,7 @@ func join() -> void: _join.rpc_id(1)
 	if d.in_fray(id) and d.pos(id).distance_to(F().at.origin) > float(F().R): d._all(&"_port", [{id: [mind.room(F().at * Vector3(randf_range(-2, 2), 0.2, float(F().R) * 0.55)), F().at.basis.get_euler().y]}, true])
 func enter(id: int) -> void:
 	if not id in d.pub.hero or d.in_fray(id) or id in d.S.pend: return
-	F().who.append(id); F().st[id] = {}; F().cd[id] = {}; F().ap[id] = [1, 1, 1, false, false] if side() > 0 else [0, 0, 1, true, false]; d.S.talk.erase(id); d._to(id, &"_scene", [{}]); d._push()
+	F().who.append(id); F().st[id] = {}; F().cd[id] = {}; F().ap[id] = [_acts(), 1, 1, false, false] if side() > 0 else [0, 0, 1, true, false]; d.S.talk.erase(id); d._to(id, &"_scene", [{}]); d._push()
 func drop(id: int) -> void: F().who.erase(id); F().st.erase(id); F().cd.erase(id); F().ap.erase(id); _out.erase(id)   # вышел из игры или убежал
 # ---------- ход времени ----------
 func _process(dt: float) -> void:   # у гостей часы хода идут сами, хозяин поправляет
@@ -138,7 +139,7 @@ func _turn(sd: int) -> void:
 	if sd > 0:
 		_wane(H, ["guard", "taunt", "smoke", "cover", "dodge", "bless", "march", "oath"]) if f.rd > 0 else null; _wane(E, ["stun", "sleep", "weak", "soft", "mad"]) if f.rd > 0 else null; f.rd += 1
 		for id: int in f.who:
-			f.ap[id] = [1, 1, 1, false, false]; for k: String in f.cd[id].keys(): f.cd[id][k] -= 1; if f.cd[id][k] <= 0: f.cd[id].erase(k)
+			f.ap[id] = [_acts(), 1, 1, false, false]; for k: String in f.cd[id].keys(): f.cd[id][k] -= 1; if f.cd[id][k] <= 0: f.cd[id].erase(k)
 	else:
 		_wane(H, ["stun", "blind", "aid"]); _wane(E, ["guard"]); for id: int in f.ap: f.ap[id][3] = true
 		_burn(); mind.start()
@@ -287,7 +288,7 @@ func _wound(e: Dictionary, to: int, n: int, kind: String, by: int) -> void:
 	var full := n; n = mini(n, f.hp); f.hp -= n; f.st.erase("sleep"); e.hits.append([to, full, kind, _r.duplicate()]); dirty = true; if by in d.S.stat: d.S.stat[by].dmg += n
 	if f.hp <= 0: e.get_or_add("dead", []).append(to); if by in d.S.stat: d.S.stat[by].kill += 1; d._count(by, "kill", 1)
 func _mend(e: Dictionary, id: int, to: int, n: int) -> void: var was: int = d.hero(to).hp; d.hero(to).hp = mini(d.most(to), was + n); n = d.hero(to).hp - was; e.hits.append([to, n, "heal", _r.duplicate()]); dirty = true; d.S.stat[id].heal += n; if to != id: d._count(id, "heal", n)
-func _rise(e: Dictionary, to: int, n: int) -> void: var h := d.hero(to); h.down = false; h.hp = clampi(n, 1, d.most(to)); e.hits.append([to, h.hp, "rise"]); F().st[to] = {"cover": 1}; F().ap[to] = [1, 1, 1, false, false] if side() > 0 else [0, 0, 1, true, false]; dirty = true
+func _rise(e: Dictionary, to: int, n: int) -> void: var h := d.hero(to); h.down = false; h.hp = clampi(n, 1, d.most(to)); e.hits.append([to, h.hp, "rise"]); F().st[to] = {"cover": 1}; F().ap[to] = [_acts(), 1, 1, false, false] if side() > 0 else [0, 0, 1, true, false]; dirty = true
 func _doze(e: Dictionary, to: int) -> void:
 	var b: bool = Tale.FOES[foe(to).k].get("boss", false); if randf() < (0.3 if b else 0.75): put(foe(to).st, "sleep"); e.hits.append([to, 0, "sleep"])
 	else: e.hits.append([to, 0, "miss"])

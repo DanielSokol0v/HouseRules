@@ -67,7 +67,7 @@ func dress(p: Array) -> void:
 	var gh := b == "ship"
 	if wn in RUN: car.add_child(Kit.kart("kw_" + wn))
 	for z in ([] if wn in RUN else [-0.55, 0.55]):
-		var wx: float = KartFit.X[b][wn][0 if z < 0 else 1]   # вплотную к кузову, числа считает tests/kart_fit.gd
+		var wx: float = KartFit.X.get(b, {}).get(wn, [0.45, 0.45])[0 if z < 0 else 1]   # вплотную к кузову, числа считает tests/kart_fit.gd
 		var ax := Kit.kart("ka_axle"); ax.scale.x = wx; ax.position = Vector3(0, R[wn], z); car.add_child(ax); if gh: _ghost(ax)
 		for x in [-1, 1]: var br := Kit.kart("ka_brk"); br.position = Vector3(x * minf(0.40, wx - HALF[wn] - 0.06), R[wn], z); car.add_child(br); if gh: _ghost(br)
 		for x in [-1, 1]:
